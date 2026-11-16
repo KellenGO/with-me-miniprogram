@@ -1,0 +1,151 @@
+/* 留言页：像微信，但更轻。没有表情面板、没有语音、没有"正在输入"。 */
+
+.msg-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 0;
+}
+
+.chat {
+  flex: 1;
+  /* 小程序 scroll-view 需要确定高度才能滚，光 flex:1 不够 */
+  height: 0;
+  min-height: 0;
+  padding: 24rpx 28rpx 16rpx;
+}
+
+/* ---------- 一行 ---------- */
+.row {
+  margin-bottom: 18rpx;
+}
+
+.row__time {
+  /* 时间要在整行居中，不能跟着气泡左右跑 */
+  width: 100%;
+  text-align: center;
+  font-size: 21rpx;
+  color: var(--ink-soft);
+  margin: 16rpx 0 18rpx;
+}
+
+.bubble-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 12rpx;
+  width: 100%;
+}
+
+.row--right .bubble-wrap {
+  justify-content: flex-end;
+}
+
+.bubble__av {
+  width: 60rpx;
+  height: 60rpx;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+
+/* ---------- 气泡 ---------- */
+.bubble {
+  max-width: 70%;
+  /* 给个下限，短句（比如「好」）不会被压成竖条 */
+  min-width: 80rpx;
+  padding: 18rpx 24rpx;
+  font-size: 30rpx;
+  line-height: 1.55;
+  /* 用 normal 而不是 pre-wrap：pre-wrap 会把 WXML 里的缩进和换行也当成内容，
+     真机上看着就是每句话前面多一个空格、还莫名折行 */
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* 对方：白底、左上角切一点 */
+.bubble--left {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 20rpx 20rpx 20rpx 6rpx;
+  box-shadow: 0 4rpx 14rpx var(--shadow);
+}
+
+/* 自己：主题色、右下角切一点 */
+.bubble--right {
+  background: var(--primary);
+  color: #fff;
+  border-radius: 20rpx 20rpx 6rpx 20rpx;
+  box-shadow: 0 4rpx 16rpx rgba(91, 143, 217, 0.3);
+}
+
+/* ---------- 空状态 ---------- */
+.chat-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  padding: 200rpx 40rpx;
+  color: var(--ink-soft);
+  font-size: var(--t-body);
+}
+
+.chat-empty__ic {
+  width: 92rpx;
+  height: 92rpx;
+  opacity: 0.3;
+}
+
+.chat-empty__hint {
+  font-size: 24rpx;
+  opacity: 0.75;
+}
+
+/* ---------- 输入栏 ---------- */
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1rpx solid var(--line);
+  flex-shrink: 0;
+}
+
+.composer__input {
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  padding: 0 28rpx;
+  background: var(--bg);
+  border-radius: 38rpx;
+  font-size: var(--t-body);
+  color: var(--ink);
+}
+
+.composer__send {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 50%;
+  background: var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.16s ease;
+}
+
+/* 有内容才亮起来，空的时候按了也没反应 */
+.composer__send.is-on {
+  background: var(--primary);
+  box-shadow: 0 4rpx 14rpx rgba(91, 143, 217, 0.35);
+}
+
+.composer__send:active {
+  transform: scale(0.94);
+}
+
+.composer__ic {
+  width: 34rpx;
+  height: 34rpx;
+}

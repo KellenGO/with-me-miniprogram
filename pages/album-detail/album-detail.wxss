@@ -1,0 +1,39 @@
+/* 相册内页：三列密排，照片自己说话。 */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8rpx;
+  padding-top: 8rpx;
+}
+
+.ph {
+  position: relative;
+  width: 100%;
+  padding-top: 100%;
+  border-radius: 12rpx;
+  overflow: hidden;
+  background: var(--primary-soft);
+}
+
+.ph__img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ph__cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 22rpx 10rpx 8rpx;
+  font-size: 20rpx;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(36, 43, 58, 0.62));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

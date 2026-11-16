@@ -1,0 +1,161 @@
+<view class="page">
+  <!-- ============ 页头 ============ -->
+  <view class="phead">
+    <view class="phead__badge">
+      <image class="phead__ic" src="/images/ic/settings-ink.png" mode="aspectFit" />
+    </view>
+    <text class="phead__title">我的</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">正在打开抽屉…</view>
+
+  <block wx:else>
+    <!-- ============ 天数 ============ -->
+    <view class="hero">
+      <view class="hero__num">{{daysTogether}}</view>
+      <view class="hero__sub">在一起</view>
+    </view>
+
+    <!-- ============ 我们俩 ============ -->
+    <view class="card">
+      <view class="sect">
+        <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
+        <text class="sect__title">我们俩</text>
+      </view>
+
+      <view class="who">
+        <!-- 头像分两层：
+             下面一层是普通的 view，负责画那个圆（不依赖 button 的任何样式）；
+             上面一层是透明的 button，只负责接住点击并触发 chooseAvatar。
+             这么拆是因为 button 在真机上自带一堆盒模型样式，
+             直接在里面画圆会被挤成水滴形 —— 踩过两次，不再赌它。 -->
+        <view class="av-box">
+          <view class="av-circle avatar--momo">
+            <image wx:if="{{momoAvatar}}" class="av-img" src="{{momoAvatar}}" mode="aspectFill" />
+            <text wx:else>{{momoName[0]}}</text>
+          </view>
+          <button class="av-hit" open-type="chooseAvatar" data-who="momo"
+            bindchooseavatar="onChooseAvatar"></button>
+        </view>
+
+        <view class="who__main">
+          <input class="who__input" type="nickname" value="{{draftMomoName}}" maxlength="12"
+            placeholder="我的昵称" bindinput="onMomoNameInput" bindblur="saveName" />
+          <view class="who__tip">点头像可以换</view>
+        </view>
+      </view>
+
+      <view class="who">
+        <view class="av-box">
+          <view class="av-circle avatar--ta">
+            <image wx:if="{{taAvatar}}" class="av-img" src="{{taAvatar}}" mode="aspectFill" />
+            <text wx:else>{{taName[0]}}</text>
+          </view>
+          <button class="av-hit" open-type="chooseAvatar" data-who="ta"
+            bindchooseavatar="onChooseAvatar"></button>
+        </view>
+
+        <view class="who__main">
+          <input class="who__input" type="nickname" value="{{draftTaName}}" maxlength="12"
+            placeholder="Ta 的昵称" bindinput="onTaNameInput" bindblur="saveName" />
+          <view class="who__tip">点头像可以换</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 在一起的第一天 ============ -->
+    <view class="card">
+      <picker mode="date" value="{{draftStartDate}}" end="{{today}}" bindchange="onStartDateChange">
+        <view class="pick-row">
+          <view class="pick-row__ic">
+            <image class="pick-row__img" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+          </view>
+          <view class="grow">
+            <view class="pick-row__label">在一起的第一天</view>
+            <view class="pick-row__value">{{startDateText || '还没设置'}}</view>
+          </view>
+          <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+        </view>
+      </picker>
+    </view>
+
+    <!-- ============ 作息 ============ -->
+    <view class="card">
+      <view class="sect">
+        <image class="sect__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+        <text class="sect__title">作息</text>
+      </view>
+
+      <view class="sc-row press" data-who="momo" bindtap="editSchedule" hover-class="none">
+        <view class="sc-row__av avatar avatar--momo">{{momoName[0]}}</view>
+        <view class="grow">
+          <view class="sc-row__name">{{momoName}}的课表</view>
+          <view class="sc-row__meta">{{momoMeta}}</view>
+        </view>
+        <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+      </view>
+
+      <view class="sc-row press" data-who="ta" bindtap="editSchedule" hover-class="none">
+        <view class="sc-row__av avatar avatar--ta">{{taName[0]}}</view>
+        <view class="grow">
+          <view class="sc-row__name">{{taName}}的课表</view>
+          <view class="sc-row__meta">{{taMeta}}</view>
+        </view>
+        <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+      </view>
+    </view>
+
+    <!-- ============ 状态 ============ -->
+    <view class="card">
+      <view class="sect">
+        <image class="sect__ic" src="/images/ic/mood-accent.png" mode="aspectFit" />
+        <text class="sect__title">状态</text>
+      </view>
+      <view class="btn-row">
+        <view class="pill press" data-who="momo" bindtap="clearStatus">清掉{{momoName}}的</view>
+        <view class="pill press" data-who="ta" bindtap="clearStatus">清掉{{taName}}的</view>
+      </view>
+    </view>
+
+    <!-- 云端状态：让用户随时知道数据存在哪、能不能同步 -->
+    <view class="mode mode--{{cloudReady ? 'cloud' : 'local'}}">
+      <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/tab-calendar-accent.png" mode="aspectFit" />
+      <image wx:else class="mode__ic" src="/images/ic/alert-accent.png" mode="aspectFit" />
+      <view class="mode__body">
+        <view class="mode__title">{{cloudReady ? '已接上云' : '只存在这台手机上'}}</view>
+        <view class="mode__desc">{{cloudReady ? '你们看到的是同一份数据' : '数据能存住，但两个人各看各的'}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- ============ 作息编辑弹层 ============ -->
+  <block wx:if="{{editingSchedule}}">
+    <view class="mask" bindtap="closeSchedule"></view>
+    <view class="sheet">
+      <view class="sheet__head">
+        <text class="sheet__title">{{editingSchedule === 'ta' ? taName : momoName}}的作息</text>
+        <view class="sheet__close" bindtap="closeSchedule">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <scroll-view class="sheet__scroll" scroll-y>
+        <view wx:for="{{scheduleRows}}" wx:key="index" class="pt">
+          <text class="pt__no">{{item.index}}</text>
+          <picker mode="time" value="{{item.startText}}" data-i="{{index}}" bindchange="onPeriodStart">
+            <view class="pt__time">{{item.startText}}</view>
+          </picker>
+          <text class="pt__dash">—</text>
+          <picker mode="time" value="{{item.endText}}" data-i="{{index}}" bindchange="onPeriodEnd">
+            <view class="pt__time">{{item.endText}}</view>
+          </picker>
+        </view>
+      </scroll-view>
+
+      <view class="btn-row" style="margin-top: 24rpx;">
+        <button class="btn grow" bindtap="saveSchedule">保存</button>
+        <button class="btn btn--ghost" bindtap="resetSchedule">恢复默认</button>
+      </view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,618 @@
+/* =====================================================================
+   With ME · 全局样式
+   ---------------------------------------------------------------------
+   设计原则（改版本时请守住）：
+
+   1. 不使用「大标题 + 小字说明」的组合。标题自己把话说清楚，
+      需要补充语境就用「图标 + 标题」或图标本身表达，不写说明书。
+
+   2. 字号阶梯只有 4 档，量出来能看出主次，不出现 20~24rpx 的碎字。
+
+   3. 一个页面最多一个视觉焦点（首页天数、课表网格）。
+
+   4. **颜色只从这里取**。页面里不写死色值，一律用变量。
+      这样以后换配色只改这一个文件。
+
+   配色：蓝为主、粉为辅。
+   蓝是「主色」，用在按钮、选中、数字这些要你注意的地方；
+   粉是「情感色」，用在和两个人的关系有关的点缀上，
+   比如 Ta 的头像、纪念、卡片里的柔光。
+   ===================================================================== */
+
+page {
+  /* ---------- 主色：蓝 ---------- */
+  --primary: #5b8fd9;
+  --primary-deep: #35619f;
+  --primary-soft: #e9f1fc;
+  --primary-line: #d6e4f8;
+
+  /* ---------- 情感色：粉 ---------- */
+  --pink: #ee8aa6;
+  --pink-deep: #c25e7e;
+  --pink-soft: #fdecf1;
+
+  /* ---------- 文字：三档就够 ---------- */
+  --ink: #242b3a;
+  --ink-mid: #58647c;
+  --ink-soft: #99a3b8;
+
+  /* ---------- 底色 ---------- */
+  --bg: #f8faff;
+  --surface: #ffffff;
+  --line: #e7edf7;
+
+  /* 阴影统一走这个，冷色调的浅影，比暖棕色干净 */
+  --shadow: rgba(74, 108, 170, 0.08);
+  --shadow-deep: rgba(74, 108, 170, 0.16);
+
+  /* ---------- 动效 ----------
+     弹簧曲线：cubic-bezier 的第四个值超过 1 就会"冲过头再回落"，
+     这就是按压回弹的手感。0.34, 1.56 是常用的弹性参数。
+     时长统一 220ms —— 短于 150 会觉得生硬，长于 300 会觉得拖沓。 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur: 220ms;
+
+  /* ---------- 字号阶梯 ---------- */
+  --t-hero: 112rpx;
+  --t-h1: 46rpx;
+  --t-h2: 34rpx;
+  --t-body: 30rpx;
+  --t-meta: 26rpx;
+
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  font-size: var(--t-body);
+  line-height: 1.55;
+}
+
+/* 注意 button 必须列进来：小程序 button 默认是 content-box，
+   不写就会在 .btn--block 上撑出容器（padding 被算在宽度之外）。 */
+view,
+text,
+input,
+textarea,
+button,
+picker,
+image,
+scroll-view {
+  box-sizing: border-box;
+}
+
+/* ---------------------------------------------------------------------
+   button 的默认样式要清掉。
+
+   微信的 button 自带 padding、背景、边框，还有一个 ::after 画的圆角描边。
+   这些默认值会把里面的元素压变形 —— 比如头像圆形会被挤成叶子形。
+   这里一次性清零，具体外观各页面自己定。
+   --------------------------------------------------------------------- */
+button {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  line-height: normal;
+  font-size: inherit;
+  color: inherit;
+}
+
+button::after {
+  content: none;
+  border: none;
+}
+
+/* ---------- 页面容器 ---------- */
+.page {
+  min-height: 100vh;
+  padding: 8rpx 32rpx 60rpx;
+}
+
+/* ---------- 页头：图标 + 标题 ---------- */
+.phead {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx 0 32rpx;
+}
+
+.phead__badge {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 24rpx;
+  background: var(--primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.phead__ic {
+  width: 42rpx;
+  height: 42rpx;
+}
+
+.phead__title {
+  font-size: var(--t-h1);
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  line-height: 1.2;
+}
+
+/* 页头右侧的操作，比如「＋」 */
+.phead__action {
+  margin-left: auto;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  background: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6rpx 18rpx var(--shadow-deep);
+}
+
+.phead__action .phead__ic {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.phead__action--quiet {
+  background: var(--surface);
+  border: 1rpx solid var(--line);
+  box-shadow: none;
+}
+
+/* ---------- 卡片 ---------- */
+.card {
+  background: var(--surface);
+  border-radius: 28rpx;
+  padding: 30rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 6rpx 24rpx var(--shadow);
+}
+
+.card--flat {
+  box-shadow: none;
+  border: 1rpx solid var(--line);
+}
+
+/* 区块标题：图标 + 文字，不用小字副标题 */
+.sect {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-bottom: 22rpx;
+}
+
+.sect__ic {
+  width: 34rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+}
+
+.sect__title {
+  font-size: var(--t-h2);
+  font-weight: 650;
+  letter-spacing: 0.5rpx;
+}
+
+.sect__more {
+  margin-left: auto;
+  font-size: var(--t-meta);
+  color: var(--ink-soft);
+}
+
+/* ---------- 按钮 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 0 40rpx;
+  height: 84rpx;
+  border-radius: 42rpx;
+  font-size: var(--t-body);
+  font-weight: 600;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  line-height: 1;
+  box-shadow: 0 6rpx 18rpx var(--shadow-deep);
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn--ghost {
+  background: var(--surface);
+  color: var(--primary-deep);
+  border: 1rpx solid var(--primary);
+  box-shadow: none;
+}
+
+.btn--quiet {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  box-shadow: none;
+}
+
+/* 删除类操作偏粉红，和主色区分开，避免误点 */
+.btn--danger {
+  background: var(--pink-soft);
+  color: var(--pink-deep);
+  box-shadow: none;
+}
+
+.btn--small {
+  height: 64rpx;
+  padding: 0 28rpx;
+  font-size: var(--t-meta);
+  border-radius: 32rpx;
+}
+
+.btn--block {
+  display: flex;
+  width: 100%;
+}
+
+.btn[disabled] {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.btn-row {
+  display: flex;
+  gap: 16rpx;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ---------- 选择小圆片 ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.chip {
+  padding: 14rpx 30rpx;
+  border-radius: 34rpx;
+  background: var(--bg);
+  color: var(--ink-mid);
+  font-size: var(--t-meta);
+  border: 1rpx solid var(--line);
+  transition: all 0.15s ease;
+}
+
+.chip--on {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  font-weight: 600;
+}
+
+/* ---------- 表单 ---------- */
+.field {
+  margin-bottom: 28rpx;
+}
+
+.field__label {
+  font-size: var(--t-meta);
+  color: var(--ink-mid);
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.input {
+  width: 100%;
+  height: 88rpx;
+  padding: 0 26rpx;
+  background: var(--bg);
+  border-radius: 20rpx;
+  font-size: var(--t-body);
+  color: var(--ink);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 220rpx;
+  padding: 22rpx 26rpx;
+  background: var(--bg);
+  border-radius: 20rpx;
+  font-size: var(--t-body);
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.picker-value {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+}
+
+.placeholder {
+  color: var(--ink-soft);
+}
+
+/* ---------- 头像 ----------
+   两个人各占一个情感色：我（momo）蓝，Ta 粉。
+   （用户喜欢蓝色，所以自己用蓝。） */
+.avatar {
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.avatar--momo {
+  background: linear-gradient(135deg, #7ba8e8, #5b8fd9);
+}
+
+.avatar--ta {
+  background: linear-gradient(135deg, #f5a8c0, #ee8aa6);
+}
+
+/* ---------- 空状态 ---------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
+  padding: 96rpx 40rpx;
+  color: var(--ink-soft);
+  font-size: var(--t-body);
+  text-align: center;
+}
+
+.empty__ic {
+  width: 88rpx;
+  height: 88rpx;
+  opacity: 0.3;
+}
+
+.loading {
+  text-align: center;
+  padding: 120rpx;
+  color: var(--ink-soft);
+  font-size: var(--t-body);
+}
+
+/* ---------- 通用行 ---------- */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.row--between {
+  justify-content: space-between;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.chev {
+  width: 26rpx;
+  height: 26rpx;
+  opacity: 0.4;
+  flex-shrink: 0;
+}
+
+.mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(36, 43, 58, 0.42);
+  z-index: 90;
+}
+
+/* ---------- 底部浮起的操作按钮 ---------- */
+.fab {
+  position: fixed;
+  right: 40rpx;
+  bottom: calc(48rpx + env(safe-area-inset-bottom));
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7ba8e8, #5b8fd9);
+  box-shadow: 0 12rpx 32rpx rgba(91, 143, 217, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 80;
+}
+
+.fab__ic {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+.fab:active {
+  transform: scale(0.94);
+}
+
+/* =====================================================================
+   交互细节
+   ---------------------------------------------------------------------
+   这部分是全站统一的按压手感，页面里不用再各自写一遍。
+
+   三种力度：
+     .press      普通可点区域：轻微缩小（0.97）
+     .press-soft 大面积卡片：更轻（0.985），大块缩小太多会显得晃
+     .press-icon 图标按钮：明显一点（0.9），小目标需要更强的反馈
+   ===================================================================== */
+
+.press,
+.press-soft,
+.press-icon {
+  transition: transform var(--dur) var(--ease-spring),
+    opacity var(--dur) var(--ease-out);
+}
+
+.press:active {
+  transform: scale(0.97);
+}
+
+.press-soft:active {
+  transform: scale(0.985);
+}
+
+.press-icon:active {
+  transform: scale(0.9);
+  opacity: 0.85;
+}
+
+/* 按钮统一带按压回弹 */
+.btn {
+  transition: transform var(--dur) var(--ease-spring),
+    box-shadow var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
+}
+
+.btn:active {
+  transform: scale(0.96);
+  box-shadow: 0 2rpx 8rpx var(--shadow);
+}
+
+/* 小圆片 / 标签 */
+.chip {
+  transition: transform var(--dur) var(--ease-spring),
+    background-color var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out);
+}
+
+.chip:active {
+  transform: scale(0.94);
+}
+
+.chip--on {
+  /* 选中时轻微"弹一下"，让状态变化可感知 */
+  animation: chip-pop var(--dur) var(--ease-spring);
+}
+
+@keyframes chip-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+/* 悬浮按钮：按下有明显凹陷 */
+.fab {
+  transition: transform var(--dur) var(--ease-spring),
+    box-shadow var(--dur) var(--ease-out);
+}
+
+.fab:active {
+  transform: scale(0.9);
+  box-shadow: 0 4rpx 12rpx rgba(91, 143, 217, 0.3);
+}
+
+/* 开关：拇指滑动带一点回弹，不是生硬地平移 */
+.wx-switch-input {
+  transition-timing-function: var(--ease-spring) !important;
+}
+
+/* 通用：卡片里的箭头，点按整行时箭头轻微右移，暗示"进去了" */
+.press-row {
+  transition: transform var(--dur) var(--ease-spring);
+}
+
+.press-row:active {
+  transform: translateX(4rpx) scale(0.99);
+}
+
+/* 触感反馈（可选）：有 wx.vibrateShort 的机型给一下 */
+
+/* ---------- 波纹跟手 ----------
+   结构：宿主元素 relative + overflow hidden，
+   波纹用一个绝对定位的圆，从触点位置长到覆盖整个元素。
+
+   为什么要 overflow:hidden：波纹是圆，长大会超出卡片；
+   裁掉才像"在卡片表面扩散"。 */
+.ripple-host {
+  position: relative;
+  overflow: hidden;
+}
+
+.ripple {
+  position: absolute;
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: 50%;
+  pointer-events: none;
+  /* 从触点开始，从小到大扩散并淡出 */
+  transform: scale(0);
+  opacity: 0.32;
+  animation: ripple-expand 560ms var(--ease-out) forwards;
+  background: currentColor;
+}
+
+/* 深色背景上的波纹用白色更明显 */
+.ripple--light {
+  background: #fff;
+}
+
+@keyframes ripple-expand {
+  0% {
+    transform: scale(0.2);
+    opacity: 0.32;
+  }
+  55% {
+    opacity: 0.18;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+/* ---------- 入场：卡片依次浮现 ----------
+   只给"一次进来看得到"的内容用（首屏卡片），列表项不要用 ——
+   滚动时大量元素同时动画会卡，反而显得廉价。 */
+.enter {
+  animation: enter-up 420ms var(--ease-out) both;
+}
+
+.enter-d1 { animation-delay: 40ms; }
+.enter-d2 { animation-delay: 80ms; }
+.enter-d3 { animation-delay: 120ms; }
+.enter-d4 { animation-delay: 160ms; }
+
+@keyframes enter-up {
+  0% {
+    opacity: 0;
+    transform: translateY(16rpx);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 尊重系统的"减少动态效果"偏好：
+   有些用户开了这个开关，说明动效会让他们不适。 */
+@media (prefers-reduced-motion: reduce) {
+  .enter,
+  .press,
+  .press-soft,
+  .press-icon,
+  .ripple,
+  .chip--on {
+    animation: none !important;
+    transition: none !important;
+  }
+}

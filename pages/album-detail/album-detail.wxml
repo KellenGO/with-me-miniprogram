@@ -1,0 +1,22 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="loading">正在打开…</view>
+
+  <block wx:else>
+    <view wx:if="{{list.length > 0}}" class="grid">
+      <view wx:for="{{list}}" wx:key="_id" class="ph" data-id="{{item._id}}">
+        <image class="ph__img" src="{{item.fileID}}" mode="aspectFill" lazy-load
+          data-index="{{index}}" bindtap="preview" bindlongpress="photoMenu" />
+        <view wx:if="{{item.caption}}" class="ph__cap">{{item.caption}}</view>
+      </view>
+    </view>
+
+    <view wx:else class="empty">
+      <image class="empty__ic" src="/images/ic/tab-album-accent.png" mode="aspectFit" />
+      <text>这个相册还空着</text>
+    </view>
+  </block>
+
+  <view class="fab" bindtap="choose">
+    <image class="fab__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+  </view>
+</view>

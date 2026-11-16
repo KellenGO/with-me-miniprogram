@@ -1,0 +1,31 @@
+# ============ 微信开发者工具的本地配置 ============
+# 这个文件里存的是「你这台机器上的」编译设置和个人偏好，
+# 换台电脑应该重新生成，不该共享。
+project.private.config.json
+
+# 开发者工具生成的其他本地文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ============ 依赖 ============
+# tools/ 下的脚本依赖 sharp / playwright，装了会几十 MB，
+# 这些依赖用 package.json 描述就行，不提交实体。
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+
+# ============ 工具产生的临时文件 ============
+# 图标下载的 SVG 缓存
+tools/_svg/
+
+# 预览渲染出来的 HTML 和截图
+tools/preview/
+tools/shots/
+
+# ============ 日志与备份 ============
+*.log
+npm-debug.log*
+*.bak
+*.tmp

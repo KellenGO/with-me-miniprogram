@@ -1,0 +1,167 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="loading">正在回到小屋…</view>
+
+  <view wx:elif="{{errorText}}" class="empty">
+    <image class="empty__ic" src="/images/ic/alert-accent.png" mode="aspectFit" />
+    <text>{{errorText}}</text>
+  </view>
+
+  <block wx:else>
+    <!-- ============ 顶部：在一起的天数 ============ -->
+    <view class="hero press-soft enter" bindtap="goMine" hover-class="none">
+      <view class="hero__date">
+        <text>从 {{startDateText}} 起</text>
+        <text class="hero__today">今天是 {{todayText}}</text>
+      </view>
+
+      <view class="hero__main">
+        <text class="hero__num">{{daysTogether}}</text>
+        <text class="hero__unit">天</text>
+      </view>
+
+      <view class="hero__foot">
+        <text class="hero__label">{{momoName}} · {{taName}}</text>
+        <text class="hero__hint">点头像和这里都能改资料</text>
+      </view>
+
+      <view class="hero__corner">
+        <view class="hero__avatar" wx:if="{{momoAvatar || taAvatar}}">
+          <image wx:if="{{momoAvatar}}" class="hero__av hero__av--l" src="{{momoAvatar}}" mode="aspectFill" />
+          <image wx:if="{{taAvatar}}" class="hero__av hero__av--r" src="{{taAvatar}}" mode="aspectFill" />
+        </view>
+        <image class="hero__chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+      </view>
+    </view>
+
+    <!-- ============ 两个人此刻 ============
+         结构完全一致：头像 + 名字 + 「图标+状态」+ 箭头。
+         不再用「改」这种字 —— 箭头已经表达了「点进去」，
+         具体做什么到了下一页再说。 -->
+    <view class="now-row now-row--me press-soft enter enter-d1" bindtap="openStatusSheet" hover-class="none">
+      <view class="now-row__av avatar avatar--momo">
+        <image wx:if="{{momoAvatar}}" class="now-row__av-img" src="{{momoAvatar}}" mode="aspectFill" />
+        <text wx:else>{{momoName[0]}}</text>
+      </view>
+
+      <view class="now-row__main">
+        <view class="now-row__name">{{momoName}}</view>
+        <view class="now-row__now">
+          <image class="now-row__ic" src="/images/st/{{myStatusIcon}}-accent.png" mode="aspectFit" />
+          <text class="now-row__text">{{myStatusText}}</text>
+        </view>
+      </view>
+
+      <text wx:if="{{myStatusRemain}}" class="now-row__ttl">{{myStatusRemain}}</text>
+      <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+    </view>
+
+    <view class="now-row now-row--ta press-soft enter enter-d2" bindtap="tapPerson" data-who="ta" hover-class="none">
+      <view class="now-row__av avatar avatar--ta">
+        <image wx:if="{{taAvatar}}" class="now-row__av-img" src="{{taAvatar}}" mode="aspectFill" />
+        <text wx:else>{{taName[0]}}</text>
+      </view>
+
+      <view class="now-row__main">
+        <view class="now-row__name">{{taName}}</view>
+        <view class="now-row__now">
+          <image class="now-row__ic" src="/images/st/{{taStatusIcon}}-pink.png" mode="aspectFit" />
+          <text class="now-row__text">{{taStatusText}}</text>
+        </view>
+      </view>
+
+      <text wx:if="{{taStatusRemain}}" class="now-row__ttl">{{taStatusRemain}}</text>
+      <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+    </view>
+
+    <!-- ============ 留言入口 ============ -->
+    <view class="msgcard press-soft enter enter-d3" bindtap="goMessage" hover-class="none">
+      <view class="msgcard__ic-wrap">
+        <image class="msgcard__ic" src="/images/ic/message-accent.png" mode="aspectFit" />
+      </view>
+
+      <view class="msgcard__body">
+        <view class="msgcard__title">{{lastMessage ? lastMessage.whoName : '留言'}}</view>
+        <view class="msgcard__text">{{lastMessage ? lastMessage.text : '还没说过话，先说一句'}}</view>
+      </view>
+
+      <view wx:if="{{unreadCount > 0}}" class="msgcard__dot">{{unreadCount}}</view>
+      <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+    </view>
+
+    <!-- ============ 下一个日子 ============ -->
+    <view class="card ms press-soft" bindtap="goCalendar" hover-class="none">
+      <view class="ms__left">
+        <view class="ms__title">{{nextMilestone ? nextMilestone.title : '还没有日子'}}</view>
+        <view wx:if="{{nextMilestone}}" class="ms__sub">
+          {{nextMilestone.dateText}} · {{nextMilestone.weekdayText}}
+        </view>
+      </view>
+
+      <view wx:if="{{nextMilestone}}" class="ms__right">
+        <text class="ms__dir">{{nextMilestone.dirText}}</text>
+        <text class="ms__num ms__num--{{nextMilestone.dir}}">{{nextMilestone.mainText}}</text>
+        <text wx:if="{{nextMilestone.unit}}" class="ms__unit">{{nextMilestone.unit}}</text>
+      </view>
+
+      <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+    </view>
+
+    <!-- ============ 最近记下的 ============ -->
+    <view class="sect sect--push">
+      <image class="sect__ic" src="/images/ic/tab-timeline-accent.png" mode="aspectFit" />
+      <text class="sect__title">最近的时光</text>
+      <text class="sect__more press" bindtap="goTimeline">全部</text>
+    </view>
+
+    <view wx:if="{{hasRecent}}" class="recent">
+      <view wx:for="{{recent}}" wx:key="_id" class="rec press-soft" bindtap="goTimeline" hover-class="none">
+        <view class="rec__av avatar avatar--{{item.whoClass}}">{{item.whoName[0]}}</view>
+        <view class="rec__body">
+          <view class="rec__text">{{item.text}}</view>
+          <view class="rec__meta">
+            <text>{{item.dateText}}</text>
+            <text wx:if="{{item.mood}}" class="rec__mood">{{item.mood}}</text>
+          </view>
+        </view>
+        <image wx:if="{{item.photo}}" class="rec__photo" src="{{item.photo}}" mode="aspectFill" />
+      </view>
+    </view>
+
+    <view wx:else class="card card--flat recent-empty press-soft" bindtap="goTimeline" hover-class="none">
+      <image class="recent-empty__ic" src="/images/ic/tab-timeline-accent.png" mode="aspectFit" />
+      <text class="recent-empty__text">记下今天的第一句</text>
+    </view>
+  </block>
+
+  <!-- ============ 状态面板 ============ -->
+  <block wx:if="{{statusSheet}}">
+    <view class="mask" bindtap="closeStatusSheet"></view>
+    <view class="sheet">
+      <view class="sheet__head">
+        <text class="sheet__title">我现在</text>
+        <view class="sheet__history" bindtap="goStatusHistory">
+          <image class="sheet__history-ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+          <text>记录</text>
+        </view>
+        <view class="sheet__close" bindtap="closeStatusSheet">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <scroll-view class="stscroll" scroll-y>
+        <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stgroup">
+          <view class="stgroup__title">{{grp.title}}</view>
+          <view class="stgrid">
+            <view wx:for="{{grp.items}}" wx:for-item="it" wx:key="kind"
+              class="stgrid__item ripple-host {{myStatusIcon === it.icon && myStatusText === it.text ? 'is-on' : ''}}"
+              data-kind="{{it.kind}}" bindtap="pickStatus" bindtouchstart="onStatusRipple">
+              <view wx:for="{{statusRipples}}" wx:key="key" class="ripple" style="{{item.style}}"></view>
+              <image class="stgrid__ic" src="/images/st/{{it.icon}}-accent.png" mode="aspectFit" />
+              <text class="stgrid__text">{{it.text}}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </block>
+</view>

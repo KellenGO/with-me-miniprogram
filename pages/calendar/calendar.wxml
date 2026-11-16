@@ -1,0 +1,119 @@
+<view class="page">
+  <!-- ============ 页头 ============ -->
+  <view class="phead">
+    <view class="phead__badge">
+      <image class="phead__ic" src="/images/ic/tab-calendar-accent.png" mode="aspectFit" />
+    </view>
+    <text class="phead__title">日子</text>
+    <view class="phead__action press-icon" bindtap="openAdd">
+      <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- ============ 筛选 ============ -->
+  <view wx:if="{{!editing && counts.all > 0}}" class="tabs">
+    <!-- 滑块位置跟着当前 tab 走 -->
+    <view class="tabs__thumb tabs__thumb--{{tab}}"></view>
+    <view wx:for="{{tabs}}" wx:key="key"
+      class="tabs__item {{tab === item.key ? 'tabs__item--on' : ''}}"
+      data-tab="{{item.key}}" bindtap="switchTab">
+      <text>{{item.text}}</text>
+      <text class="tabs__num">{{item.key === 'all' ? counts.all : (item.key === 'forward' ? counts.forward : counts.backward)}}</text>
+    </view>
+  </view>
+
+  <!-- ============ 新加 / 编辑 ============ -->
+  <block wx:if="{{editing}}">
+    <view class="card">
+      <view class="card__head">
+        <text class="card__title">{{formId ? '改一下' : '一个新的日子'}}</text>
+        <view class="card__close" bindtap="closeForm">
+          <image class="card__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="field">
+        <view class="field__label">叫什么</view>
+        <input class="input" value="{{formTitle}}" maxlength="20" placeholder="她的生日 / 一起去看海"
+          bindinput="onTitleInput" />
+      </view>
+
+      <view class="field">
+        <view class="field__label">哪一天</view>
+        <picker mode="date" value="{{formDate}}" bindchange="onDateChange">
+          <view class="input picker-value">{{formDate || '选个日子'}}</view>
+        </picker>
+      </view>
+
+      <view class="field">
+        <view class="repeat">
+          <text class="repeat__label">每年都过一次</text>
+          <switch checked="{{formRepeat}}" color="#5b8fd9" bindchange="onRepeatChange" />
+        </view>
+      </view>
+
+      <!-- 每年重复的日子有两个数字，得问一句想强调哪个 -->
+      <view wx:if="{{canPickDir}}" class="field">
+        <view class="field__label">这是个什么日子</view>
+        <view class="kinds">
+          <view class="kind {{formDir === 'backward' ? 'kind--on' : ''}}" data-dir="backward" bindtap="pickDir">
+            <view class="kind__name">纪念日</view>
+            <view class="kind__desc">数着已经过去多久</view>
+          </view>
+          <view class="kind {{formDir === 'forward' ? 'kind--on' : ''}}" data-dir="forward" bindtap="pickDir">
+            <view class="kind__name">倒数日</view>
+            <view class="kind__desc">数着还剩多久</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="field">
+        <view class="field__label">备注</view>
+        <textarea class="textarea" value="{{formNote}}" maxlength="200" placeholder="想留句话吗"
+          bindinput="onNoteInput" />
+      </view>
+
+      <button class="btn btn--block" bindtap="save">保存</button>
+    </view>
+  </block>
+
+  <!-- ============ 列表 ============ -->
+  <view wx:if="{{loading}}" class="loading">正在数日子…</view>
+
+  <block wx:elif="{{list.length > 0}}">
+    <view wx:for="{{list}}" wx:key="_id"
+      class="day day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}}"
+      data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById" hover-class="none">
+
+      <view class="day__left">
+        <view class="day__title">{{item.title}}</view>
+        <view class="day__date">
+          <text>{{item.dateText}}</text>
+          <text class="day__wd">{{item.weekdayText}}</text>
+          <text wx:if="{{item.repeat}}" class="day__tag">每年</text>
+        </view>
+        <view wx:if="{{item.note}}" class="day__note">{{item.note}}</view>
+        <view wx:if="{{item.info.subText}}" class="day__sub">{{item.info.subText}}</view>
+      </view>
+
+      <view class="day__right">
+        <text class="day__dir">{{item.info.dirText}}</text>
+        <view class="day__figures">
+          <text class="day__num">{{item.info.mainText}}</text>
+          <text wx:if="{{item.info.unit}}" class="day__unit">{{item.info.unit}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:elif="{{counts.all > 0}}" class="empty">
+    <image class="empty__ic" src="/images/ic/tab-calendar-accent.png" mode="aspectFit" />
+    <text>这一类还是空的</text>
+  </view>
+
+  <view wx:else class="empty">
+    <image class="empty__ic" src="/images/ic/tab-calendar-accent.png" mode="aspectFit" />
+    <text>记一个日子吧</text>
+    <button class="btn btn--small" bindtap="openAdd">加一个</button>
+  </view>
+</view>

@@ -1,0 +1,250 @@
+/**
+ * 相册内页：某个相册里的照片。
+ *
+ * 上传时带上当前 albumId，照片落进这个相册。
+ * 「未分类」是个虚拟相册（id 传 __unfiled__），
+ * 往里头传照片等于 albumId 留空。
+ */
+
+const store = require('../../utils/store.js');
+const time = require('../../utils/time.js');
+
+const UNFILED = '__unfiled__';
+
+Page({
+  data: {
+    loading: true,
+    albumId: '',
+    albumName: '',
+    list: [],
+    urls: [],
+    uploading: false,
+  },
+
+  onLoad: function (query) {
+    const id = query && query.id ? decodeURIComponent(query.id) : '';
+    const name = query && query.name ? decodeURIComponent(query.name) : '';
+    this.setData({
+      albumId: id,
+      albumName: id === UNFILED ? '未分类' : name || '相册',
+    });
+    wx.setNavigationBarTitle({ title: id === UNFILED ? '未分类' : name || '相册' });
+    this.refresh();
+  },
+
+  onShow: function () {
+    if (!this.data.loading) this.refresh();
+  },
+
+  onPullDownRefresh: function () {
+    this.refresh().then(function () {
+      wx.stopPullDownRefresh();
+    });
+  },
+
+  async refresh() {
+    try {
+      const photos = await store.fetchAll('photo');
+      const albumId = this.data.albumId;
+
+      const list = photos
+        .filter(function (p) {
+          if (albumId === UNFILED) return !p.albumId;
+          return p.albumId === albumId;
+        })
+        .sort(function (a, b) {
+          const da = String(a.date || '');
+          const db2 = String(b.date || '');
+          if (da !== db2) return da < db2 ? 1 : -1;
+          return (b._createdAt || 0) - (a._createdAt || 0);
+        })
+        .map(function (p) {
+          return Object.assign({}, p, { dateText: p.date || '' });
+        });
+
+      this.setData({
+        loading: false,
+        list: list,
+        urls: list.map(function (p) {
+          return p.fileID;
+        }),
+      });
+    } catch (error) {
+      console.error('[album-detail] 加载失败', error);
+      this.setData({ loading: false });
+      wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });
+    }
+  },
+
+  // ---------------- 上传 ----------------
+
+  choose: function () {
+    if (this.data.uploading) return;
+    const self = this;
+    wx.chooseMedia({
+      count: 9,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: function (res) {
+        self.upload(res.tempFiles || []);
+      },
+      fail: function () {},
+    });
+  },
+
+  async upload(files) {
+    if (files.length === 0) return;
+    this.setData({ uploading: true });
+
+    const today = time.formatDate(new Date());
+    const albumId = this.data.albumId === UNFILED ? '' : this.data.albumId;
+    let done = 0;
+    let failed = 0;
+
+    for (let i = 0; i < files.length; i += 1) {
+      wx.showLoading({
+        title: '上传中 ' + (i + 1) + '/' + files.length,
+        mask: true,
+      });
+      try {
+        const ext = this.extOf(files[i].tempFilePath);
+        const cloudPath =
+          'couple-photos/' + today + '/' + store.newId() + ext;
+        const uploaded = await wx.cloud.uploadFile({
+          cloudPath: cloudPath,
+          filePath: files[i].tempFilePath,
+        });
+        await store.addItem('photo', {
+          fileID: uploaded.fileID,
+          caption: '',
+          date: today,
+          who: 'momo',
+          albumId: albumId,
+        });
+        done += 1;
+      } catch (error) {
+        failed += 1;
+        console.error('[album-detail] 单张上传失败', error);
+      }
+    }
+
+    wx.hideLoading();
+    this.setData({ uploading: false });
+    wx.showToast({
+      title:
+        failed > 0
+          ? done > 0
+            ? failed + ' 张没传上去'
+            : '没传上去'
+          : '收好了',
+      icon: 'none',
+    });
+    this.refresh();
+  },
+
+  extOf: function (path) {
+    const m = /\.([a-zA-Z0-9]+)$/.exec(String(path || ''));
+    return m ? '.' + m[1].toLowerCase() : '.jpg';
+  },
+
+  // ---------------- 照片操作 ----------------
+
+  preview: function (e) {
+    const index = Number(e.currentTarget.dataset.index) || 0;
+    if (this.data.urls.length === 0) return;
+    wx.previewImage({
+      current: this.data.urls[index],
+      urls: this.data.urls,
+    });
+  },
+
+  editCaption: function (e) {
+    const id = e.currentTarget.dataset.id;
+    const item = this.data.list.filter(function (p) {
+      return p._id === id;
+    })[0];
+    if (!item) return;
+    const self = this;
+    wx.showModal({
+      title: '一句话',
+      editable: true,
+      placeholderText: '写一句',
+      content: item.caption || '',
+      success: async function (res) {
+        if (!res.confirm) return;
+        try {
+          await store.updateItem('photo', id, {
+            caption: String(res.content || '').trim(),
+          });
+          self.refresh();
+        } catch (error) {
+          console.error('[album-detail] 改说明失败', error);
+          wx.showToast({ title: '没改上', icon: 'none' });
+        }
+      },
+    });
+  },
+
+  /** 长按照片：移出相册 / 删除。 */
+  photoMenu: function (e) {
+    const id = e.currentTarget.dataset.id;
+    const self = this;
+    const inAlbum = this.data.albumId !== UNFILED;
+
+    const items = inAlbum ? ['移出这个相册', '删除照片'] : ['删除照片'];
+
+    wx.showActionSheet({
+      itemList: items,
+      success: function (res) {
+        if (inAlbum && res.tapIndex === 0) {
+          self.moveOut(id);
+        } else {
+          self.removeById(id);
+        }
+      },
+    });
+  },
+
+  /** 移出相册 = albumId 置空，回到未分类。 */
+  async moveOut(id) {
+    try {
+      await store.updateItem('photo', id, { albumId: '' });
+      this.refresh();
+    } catch (error) {
+      console.error('[album-detail] 移出失败', error);
+      wx.showToast({ title: '没移成', icon: 'none' });
+    }
+  },
+
+  removeById: function (id) {
+    const item = this.data.list.filter(function (p) {
+      return p._id === id;
+    })[0];
+    if (!item) return;
+    const self = this;
+
+    wx.showModal({
+      title: '删掉这张？',
+      content: '云端的原图也会一起删掉',
+      confirmText: '删除',
+      confirmColor: '#c25e7e',
+      success: async function (res) {
+        if (!res.confirm) return;
+        wx.showLoading({ title: '删除中', mask: true });
+        try {
+          if (item.fileID) {
+            await wx.cloud.deleteFile({ fileList: [item.fileID] });
+          }
+          await store.removeItem('photo', item._id);
+          wx.hideLoading();
+          self.refresh();
+        } catch (error) {
+          wx.hideLoading();
+          console.error('[album-detail] 删除失败', error);
+          wx.showToast({ title: '删除失败', icon: 'none' });
+        }
+      },
+    });
+  },
+});

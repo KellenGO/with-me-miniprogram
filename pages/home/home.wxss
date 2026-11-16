@@ -1,0 +1,550 @@
+/* 首页：一个视觉焦点（天数），其余都是低对比度的陪伴信息。 */
+
+/* ---------- 天数 ---------- */
+.hero {
+  position: relative;
+  border-radius: 36rpx;
+  padding: 32rpx 36rpx 36rpx;
+  margin-bottom: 24rpx;
+  background: linear-gradient(150deg, #e3edfc 0%, #f3f2fd 48%, #fdeef3 100%);
+  overflow: hidden;
+}
+
+/* 右上角一团柔光，让大数字不显得干 */
+.hero::after {
+  content: '';
+  position: absolute;
+  right: -80rpx;
+  top: -100rpx;
+  width: 320rpx;
+  height: 320rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(91, 143, 217, 0.2), transparent 70%);
+}
+
+/* 日期信息分两行：第一行说「从哪天起」，第二行单独说「今天是几号周几」。
+   原来的写法把日期和周几挤在一行，周几指的是「今天」还是「在一起那天」看不出来。 */
+.hero__date {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  font-size: var(--t-meta);
+  color: var(--primary-deep);
+  font-weight: 600;
+  letter-spacing: 0.5rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.hero__today {
+  font-weight: 500;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+}
+
+/* 右下角：头像 + 一个小箭头，告诉用户「这里点得进去」 */
+.hero__corner {
+  position: absolute;
+  right: 30rpx;
+  bottom: 26rpx;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  z-index: 1;
+}
+
+.hero__avatar {
+  display: flex;
+}
+
+.hero__av {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  border: 3rpx solid var(--surface);
+  background: var(--primary-soft);
+}
+
+.hero__av--l {
+  z-index: 2;
+}
+
+.hero__av--r {
+  margin-left: -20rpx;
+  z-index: 1;
+}
+
+.hero__main {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12rpx;
+  padding: 8rpx 0 4rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.hero__num {
+  font-size: var(--t-hero);
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--primary-deep);
+  letter-spacing: -2rpx;
+}
+
+.hero__unit {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--primary-deep);
+  opacity: 0.72;
+}
+
+.hero__foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.hero__label {
+  font-size: var(--t-meta);
+  color: var(--ink-mid);
+}
+
+.hero__chev {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.35;
+}
+
+.hero__hint {
+  font-size: 20rpx;
+  color: var(--ink-soft);
+  opacity: 0.75;
+}
+
+.hero__dot {
+  color: var(--ink-soft);
+  font-size: 20rpx;
+}
+
+/* ---------- 纪念日 ---------- */
+.ms {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 30rpx;
+}
+
+.ms__left {
+  flex: 1;
+  min-width: 0;
+}
+
+.ms__title {
+  font-size: var(--t-h2);
+  font-weight: 650;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ms__sub {
+  font-size: var(--t-meta);
+  color: var(--ink-soft);
+  margin-top: 6rpx;
+}
+
+.ms__right {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+  flex-shrink: 0;
+}
+
+.ms__dir {
+  font-size: 20rpx;
+  color: var(--ink-soft);
+  margin-right: 2rpx;
+}
+
+.ms__num {
+  font-size: 52rpx;
+  font-weight: 800;
+  color: var(--primary-deep);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「已经」的日子用蓝灰，和日子页保持一致 */
+.ms__num--backward {
+  color: var(--pink-deep);
+}
+
+.ms__unit {
+  font-size: var(--t-meta);
+  color: var(--ink-soft);
+}
+
+/* ---------- 最近的时光 ---------- */
+.sect--push {
+  margin-top: 12rpx;
+}
+
+.recent {
+  background: var(--surface);
+  border-radius: 28rpx;
+  overflow: hidden;
+  box-shadow: 0 6rpx 24rpx var(--shadow);
+}
+
+.rec {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 26rpx 28rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.rec:last-child {
+  border-bottom: none;
+}
+
+.rec:active {
+  background: var(--bg);
+}
+
+.rec__av {
+  width: 56rpx;
+  height: 56rpx;
+  font-size: 24rpx;
+}
+
+.rec__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.rec__text {
+  font-size: 28rpx;
+  line-height: 1.5;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+.rec__meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: var(--ink-soft);
+}
+
+.rec__mood {
+  color: var(--primary-deep);
+}
+
+.rec__photo {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 16rpx;
+  flex-shrink: 0;
+  background: var(--bg);
+}
+
+/* ---------- 空状态 ---------- */
+.recent-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  padding: 44rpx 30rpx;
+}
+
+.recent-empty__ic {
+  width: 44rpx;
+  height: 44rpx;
+  opacity: 0.75;
+}
+
+.recent-empty__text {
+  font-size: var(--t-body);
+  color: var(--primary-deep);
+  font-weight: 600;
+}
+/* ---------- 两个人此刻 ----------
+   两行结构完全一致：头像 + 名字 + [图标 状态] + 剩余时间 + 箭头。
+   差别只有颜色（我蓝 / Ta 粉）和背景色调。
+   不用「改」这种文字按钮 —— 箭头本身就说明「点进去」。 */
+.now-row {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 20rpx 24rpx;
+  background: var(--surface);
+  border-radius: 26rpx;
+  margin-bottom: 14rpx;
+  box-shadow: 0 6rpx 24rpx var(--shadow);
+  transition: transform 0.14s ease;
+}
+
+.now-row:active {
+  transform: scale(0.985);
+}
+
+/* Ta 那行带一点粉色底，不用看名字也知道是对方 */
+.now-row--ta {
+  background: linear-gradient(120deg, #fdf3f6, #ffffff 60%);
+}
+
+.now-row__av {
+  width: 72rpx;
+  height: 72rpx;
+  font-size: 28rpx;
+  flex-shrink: 0;
+}
+
+.now-row__av-img {
+  width: 100%;
+  height: 100%;
+}
+
+.now-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.now-row__name {
+  font-size: 21rpx;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.now-row__now {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 2rpx;
+  min-width: 0;
+}
+
+.now-row__ic {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
+}
+
+.now-row__text {
+  font-size: 30rpx;
+  font-weight: 650;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 剩余时间：小字，别抢主信息 */
+.now-row__ttl {
+  font-size: 20rpx;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+  margin-right: 4rpx;
+}
+
+/* ---------- 状态面板 ---------- */
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  background: var(--surface);
+  border-radius: 36rpx 36rpx 0 0;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 26rpx;
+}
+
+.sheet__title {
+  font-size: var(--t-h2);
+  font-weight: 700;
+}
+
+.sheet__close {
+  margin-left: auto;
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet__close-ic {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.stgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16rpx;
+}
+
+.stgrid__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 24rpx 8rpx;
+  border-radius: 22rpx;
+  background: var(--bg);
+  border: 2rpx solid transparent;
+}
+
+.stgrid__item.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.stgrid__ic {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+.stgrid__text {
+  font-size: 24rpx;
+  color: var(--ink-mid);
+}
+
+.stgrid__item.is-on .stgrid__text {
+  color: var(--primary-deep);
+  font-weight: 650;
+}
+
+
+/* ---------- 状态面板：分组 + 可滚动 ---------- */
+/* 33 个状态一屏放不下，所以面板自身滚动，标题固定在上面 */
+.stscroll {
+  max-height: 62vh;
+}
+
+.stgroup {
+  margin-bottom: 6rpx;
+}
+
+.stgroup__title {
+  font-size: 22rpx;
+  color: var(--ink-soft);
+  font-weight: 600;
+  padding: 16rpx 4rpx 10rpx;
+  letter-spacing: 1rpx;
+}
+
+.stgroup:first-child .stgroup__title {
+  padding-top: 4rpx;
+}
+
+/* ---------- 留言入口 ---------- */
+.msgcard {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 22rpx 24rpx;
+  background: var(--surface);
+  border-radius: 26rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 6rpx 24rpx var(--shadow);
+}
+
+.msgcard:active {
+  transform: scale(0.985);
+}
+
+.msgcard__ic-wrap {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 22rpx;
+  background: var(--primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.msgcard__ic {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.msgcard__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.msgcard__title {
+  font-size: 23rpx;
+  color: var(--ink-soft);
+}
+
+.msgcard__text {
+  font-size: 28rpx;
+  color: var(--ink);
+  margin-top: 2rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 有未读时给个小红点（这里用粉，和主题色区分） */
+.msgcard__dot {
+  min-width: 36rpx;
+  height: 36rpx;
+  border-radius: 18rpx;
+  background: var(--pink);
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10rpx;
+  flex-shrink: 0;
+}
+
+/* 状态面板顶部的「记录」入口 */
+.sheet__history {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 10rpx 22rpx;
+  border-radius: 26rpx;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: 24rpx;
+  font-weight: 600;
+  margin-right: 14rpx;
+}
+
+.sheet__history-ic {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+/* 注意：sheet__close 原来靠 margin-left:auto 定位，
+   现在有了 history 按钮，auto 要让给 history */
+.sheet__close {
+  margin-left: 0;
+}

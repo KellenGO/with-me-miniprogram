@@ -1,0 +1,37 @@
+<view class="page">
+  <view class="phead">
+    <view class="phead__badge">
+      <image class="phead__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+    </view>
+    <text class="phead__title">状态记录</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">正在翻记录…</view>
+
+  <block wx:elif="{{groups.length > 0}}">
+    <view wx:for="{{groups}}" wx:for-item="g" wx:key="key" class="daygroup">
+      <view class="daygroup__title">{{g.title}}</view>
+
+      <view class="timeline">
+        <view wx:for="{{g.items}}" wx:for-item="it" wx:key="at" class="hrow">
+          <view class="hrow__time">{{it.timeText}}</view>
+
+          <view class="hrow__dot hrow__dot--{{it.who}}"></view>
+
+          <view class="hrow__body">
+            <view class="hrow__head">
+              <image class="hrow__ic" src="/images/st/{{it.icon}}-{{it.who === 'ta' ? 'pink' : 'accent'}}.png" mode="aspectFit" />
+              <text class="hrow__text">{{it.text}}</text>
+            </view>
+            <view class="hrow__who">{{it.whoName}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:else class="empty">
+    <image class="empty__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+    <text>还没有记下任何状态</text>
+  </view>
+</view>

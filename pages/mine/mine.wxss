@@ -1,0 +1,320 @@
+/* 我的页 */
+
+.hero {
+  background: linear-gradient(140deg, #e3edfc, #fdeef3);
+  border-radius: 32rpx;
+  padding: 44rpx 40rpx;
+  margin-bottom: 24rpx;
+  text-align: center;
+}
+
+.hero__num {
+  font-size: 88rpx;
+  font-weight: 800;
+  color: var(--primary-deep);
+  line-height: 1.1;
+}
+
+.hero__sub {
+  font-size: var(--t-meta);
+  color: var(--ink-mid);
+  margin-top: 6rpx;
+}
+
+/* ---------- 头像 ----------
+   之前反复出问题的原因：把圆形直接画在 <button> 里。
+   微信 button 自带 padding / 背景 / 边框 / 行高 / min-width，
+   在 flex 布局里还会被挤压，结果圆变成了「水滴形」。
+   现在拆成两层：
+     .av-box    只是一个 92×92 的定位容器
+     .av-circle 普通 view，负责画圆（白色描边 + 渐变底）
+     .av-hit    透明 button，铺满整个圆，只接点击
+   ------------------------------------------------------------------ */
+.av-box {
+  position: relative;
+  width: 92rpx;
+  height: 92rpx;
+  flex: 0 0 92rpx;
+  flex-shrink: 0;
+}
+
+.av-circle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.av-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+/* 透明按钮：不画任何东西，只负责可点击 */
+.av-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92rpx;
+  height: 92rpx;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+  background: transparent;
+  border: none;
+}
+
+.av-hit::after {
+  content: none;
+  border: none;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  padding: 18rpx 0;
+}
+
+.who + .who {
+  border-top: 1rpx solid var(--line);
+}
+
+.who__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.who__input {
+  width: 100%;
+  height: 64rpx;
+  font-size: 34rpx;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.who__tip {
+  font-size: 22rpx;
+  color: var(--ink-soft);
+  margin-top: 2rpx;
+}
+
+/* ---------- 日期选择行 ---------- */
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 4rpx 0;
+}
+
+.pick-row__ic {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 22rpx;
+  background: var(--primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pick-row__img {
+  width: 38rpx;
+  height: 38rpx;
+}
+
+.pick-row__label {
+  font-size: 24rpx;
+  color: var(--ink-soft);
+}
+
+.pick-row__value {
+  font-size: var(--t-h2);
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2rpx;
+}
+
+/* ---------- 作息行 ---------- */
+.sc-row {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.sc-row:last-child {
+  border-bottom: none;
+  padding-bottom: 4rpx;
+}
+
+.sc-row__av {
+  width: 68rpx;
+  height: 68rpx;
+  font-size: 26rpx;
+}
+
+.sc-row__name {
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+
+.sc-row__meta {
+  font-size: 24rpx;
+  color: var(--ink-soft);
+  margin-top: 4rpx;
+}
+
+/* ---------- 小圆片按钮（不用 button，避开默认样式） ---------- */
+.pill {
+  padding: 16rpx 32rpx;
+  border-radius: 34rpx;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: var(--t-meta);
+  font-weight: 600;
+}
+
+.pill:active {
+  opacity: 0.7;
+}
+
+/* ---------- 云端状态 ---------- */
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  margin-top: 8rpx;
+  padding: 22rpx 26rpx;
+  border-radius: 20rpx;
+}
+
+.mode--cloud {
+  background: var(--primary-soft);
+}
+
+.mode--local {
+  background: var(--pink-soft);
+}
+
+.mode__ic {
+  width: 40rpx;
+  height: 40rpx;
+  flex-shrink: 0;
+}
+
+.mode__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.mode__title {
+  font-size: 26rpx;
+  font-weight: 650;
+}
+
+.mode--cloud .mode__title {
+  color: var(--primary-deep);
+}
+
+.mode--local .mode__title {
+  color: var(--pink-deep);
+}
+
+.mode__desc {
+  font-size: 22rpx;
+  color: var(--ink-soft);
+  margin-top: 2rpx;
+}
+
+/* ---------- 作息弹层 ---------- */
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  background: var(--surface);
+  border-radius: 36rpx 36rpx 0 0;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 24rpx;
+  flex-shrink: 0;
+}
+
+.sheet__title {
+  font-size: var(--t-h2);
+  font-weight: 700;
+}
+
+.sheet__close {
+  margin-left: auto;
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet__close-ic {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.sheet__scroll {
+  max-height: 52vh;
+  flex: 1;
+}
+
+.pt {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.pt__no {
+  width: 44rpx;
+  font-size: var(--t-meta);
+  font-weight: 700;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.pt__time {
+  padding: 10rpx 22rpx;
+  background: var(--bg);
+  border-radius: 14rpx;
+  font-size: var(--t-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.pt__dash {
+  color: var(--ink-soft);
+}

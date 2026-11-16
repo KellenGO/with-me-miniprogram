@@ -1,0 +1,528 @@
+/**
+ * 预览用的假数据。
+ *
+ * 每个页面写两份：有数据 / 空状态。
+ * 空状态一定要看 —— 新用户第一次打开就是那个样子，
+ * 「还没有记录」写得丑的话第一印象就毁了。
+ */
+
+const periods = require('../utils/periods.js');
+const time = require('../utils/time.js');
+
+// ---------------- 首页 ----------------
+
+const homeFull = {
+  loading: false,
+  errorText: '',
+  daysTogether: 372,
+  startDateText: '2025年11月9日',
+  todayText: '周一 11月16日',
+  weekdayText: '周一',
+  momoName: '木木',
+  taName: '小弦',
+  momoAvatar: '',
+  taAvatar: '',
+  myStatusIcon: 'school',
+  myStatusText: '上课',
+  myStatusRemain: '还剩 3 小时',
+  taStatusIcon: 'heart',
+  taStatusText: '想你',
+  taStatusRemain: '还剩 18 小时',
+  statusSheet: false,
+  lastMessage: { whoName: '小弦', text: '在上课，晚上找你' },
+  unreadCount: 2,
+  nextMilestone: {
+    title: '一起去看海',
+    dateText: '1月20日',
+    weekdayText: '周三',
+    dirText: '还有',
+    mainText: '65',
+    unit: '天',
+    isToday: false,
+    dir: 'forward',
+  },
+  hasRecent: true,
+  recent: [
+    {
+      _id: '1',
+      text: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。',
+      mood: '开心',
+      photo: '',
+      whoName: '木木',
+      whoClass: 'momo',
+      dateText: '今天',
+    },
+    {
+      _id: '2',
+      text: '上课偷偷想他，想得出神被老师点名了。',
+      mood: '想你',
+      photo: '',
+      whoName: '小弦',
+      whoClass: 'ta',
+      dateText: '昨天',
+    },
+  ],
+};
+
+const homeEmpty = Object.assign({}, homeFull, {
+  myStatusIcon: 'sun',
+  myStatusText: '没设状态',
+  myStatusRemain: '',
+  taStatusIcon: 'sun',
+  taStatusText: '没设状态',
+  taStatusRemain: '',
+  statusSheet: false,
+  lastMessage: null,
+  unreadCount: 0,
+  nextMilestone: null,
+  hasRecent: false,
+  recent: [],
+});
+
+// ---------------- 课表 ----------------
+
+/** 生成一个人的网格。plan 是「行 -> 列 -> [课程名, 地点, 占几节]」。 */
+function makeSchedule(name, nowIndex, plan, stateText) {
+  const rows = periods.SCHEDULE_MOMO.map(function (p, idx) {
+    return {
+      index: idx + 1,
+      timeText: periods.rangeText(p),
+      isNow: idx + 1 === nowIndex,
+    };
+  });
+
+  const total = rows.length;
+  const grid = [];
+  for (let p = 0; p < total; p += 1) {
+    const row = [];
+    for (let d = 0; d < 7; d += 1) {
+      const c = plan[p] && plan[p][d];
+      if (!c) {
+        row.push(null);
+        continue;
+      }
+      const span = c[2] || 0;
+      row.push({
+        _id: 'c' + p + '-' + d,
+        name: c[0],
+        room: c[1] || '',
+        day: d,
+        start: p + 1,
+        end: p + 1 + span,
+        isStart: true,
+        isEnd: span === 0,
+        showText: true,
+      });
+    }
+    grid.push(row);
+  }
+
+  return {
+    loading: false,
+    week: ['一', '二', '三', '四', '五', '六', '日'],
+    todayDay: 6,
+    viewWho: 'momo',
+    momoName: '木木',
+    taName: '小弦',
+    rows: rows,
+    grid: grid,
+    nowIndex: nowIndex,
+    stateText: stateText,
+    editing: false,
+    formId: '',
+    formName: '',
+    formRoom: '',
+    formDayIndex: 0,
+    formStartIndex: 0,
+    formEndIndex: 0,
+    weekOptions: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+    startOptions: rows.map(function (r) {
+      return '第' + r.index + '节';
+    }),
+    endOptions: rows.map(function (r) {
+      return '第' + r.index + '节';
+    }),
+    todayCourses: [
+      { _id: 't1', name: '晚课选修', room: '教四201', timeText: '18:30-19:20', start: 9, end: 9, status: 'now' },
+    ],
+  };
+}
+
+// 木木的课：周一满，周三空，周日下午有课
+const momoPlan = [
+  /* 1 */[['高等数学', '教三201'], null, ['英语', '教二108'], null, ['大学物理', '教一302'], null, null],
+  /* 2 */[null, ['线性代数', '教二105', 1], null, ['体育', '西操场'], null, null, null],
+  /* 3 */[['程序设计', '机房 A'], null, null, ['.NET', '机房 B'], null, null, null],
+  /* 4 */[['程序设计', '机房 A'], null, null, ['.NET', '机房 B'], null, null, null],
+  /* 5 */[['马克思', '教一302'], null, null, ['数据库', '教二203'], null, null, null],
+  /* 6 */[null, ['大学物理实验', '理科楼'], null, ['数据库', '教二203'], null, null, null],
+  /* 7 */[],
+  /* 8 */[],
+  /* 9 */[['晚课选修', '教四201'], null, null, null, null, null, null],
+  /* 10 */[],
+  /* 11 */[],
+];
+
+const scheduleFull = makeSchedule('momo', 9, momoPlan, '第 9 节 · 还有 10 分钟');
+
+const scheduleEmpty = makeSchedule(
+  'momo',
+  0,
+  [[], [], [], [], [], [], [], [], [], [], []],
+  '今天的课上完了'
+);
+scheduleEmpty.todayCourses = [];
+
+// ---------------- 时光 ----------------
+
+const MOODS = [
+  { key: 'happy', emoji: '😊', text: '开心' },
+  { key: 'love', emoji: '🥰', text: '想你' },
+  { key: 'calm', emoji: '😌', text: '平静' },
+  { key: 'tired', emoji: '😪', text: '累了' },
+  { key: 'sad', emoji: '🥲', text: '难过' },
+  { key: 'angry', emoji: '😤', text: '生气' },
+];
+
+const timelineFull = {
+  loading: false,
+  groups: [
+    {
+      key: '2026-11',
+      title: '2026年11月',
+      items: [
+        {
+          _id: 'e1',
+          whoClass: 'momo',
+          whoName: '木木',
+          initial: '木',
+          dateHuman: '今天',
+          showDate: true,
+          moodEmoji: '😊',
+          moodText: '开心',
+          text: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。',
+          photoUrl: '',
+          visibility: 'both',
+          isSelfOnly: false,
+          isPending: false,
+          pendingText: '',
+          visibleAtText: '',
+        },
+        {
+          _id: 'e2',
+          whoClass: 'ta',
+          whoName: '小弦',
+          initial: '小',
+          dateHuman: '昨天',
+          showDate: true,
+          moodEmoji: '🥰',
+          moodText: '想你',
+          text: '上课偷偷想他，想得出神被老师点名了，全班都在笑。',
+          photoUrl: '',
+          visibility: 'self',
+          isSelfOnly: true,
+          isPending: false,
+          pendingText: '',
+          visibleAtText: '',
+        },
+        {
+          _id: 'e3',
+          whoClass: 'momo',
+          whoName: '木木',
+          initial: '木',
+          dateHuman: '11月12日',
+          showDate: true,
+          moodEmoji: '😌',
+          moodText: '平静',
+          text: '没什么特别的事，就是很安稳的一天。',
+          photoUrl: '',
+          visibility: 'both',
+          isSelfOnly: false,
+          isPending: true,
+          pendingText: '2026-12-24 才可见',
+          visibleAtText: '2026-12-24',
+        },
+      ],
+    },
+  ],
+  monthKeys: ['2026-11'],
+  monthIndex: 0,
+  monthTitle: '2026年11月',
+  moods: MOODS,
+  composing: false,
+  editId: '',
+  formWho: 'momo',
+  formMood: 'happy',
+  formDate: '2026-11-16',
+  formDateText: '11月16日 周日',
+  formText: '',
+  formPhoto: '',
+  formPreview: '',
+  formVisibility: 'both',
+  formVisibleAt: 0,
+  formVisibleAtText: '',
+  momoName: '木木',
+  taName: '小弦',
+  today: '2026-11-16',
+};
+
+const timelineEmpty = Object.assign({}, timelineFull, {
+  groups: [],
+  monthKeys: [],
+  monthTitle: '',
+});
+
+// ---------------- 相册 ----------------
+
+const albumFull = {
+  loading: false,
+  albums: [
+    { _id: 'a1', name: '旅行', cover: '', count: 24, preview: [] },
+    { _id: 'a2', name: '日常', cover: '', count: 87, preview: [] },
+    { _id: 'a3', name: '他拍的', cover: '', count: 6, preview: [] },
+    { _id: 'a4', name: '吃过的饭', cover: '', count: 31, preview: [] },
+  ],
+  unfiledCount: 3,
+  totalPhotos: 151,
+  naming: false,
+  nameMode: 'create',
+  nameValue: '',
+  renameId: '',
+};
+
+const albumEmpty = {
+  loading: false,
+  albums: [],
+  unfiledCount: 0,
+  totalPhotos: 0,
+  naming: false,
+  nameMode: 'create',
+  nameValue: '',
+  renameId: '',
+};
+
+const albumDetailEmpty = { loading: false, list: [] };
+
+// ---------------- 状态记录 ----------------
+
+const statusHistoryFull = {
+  loading: false,
+  groups: [
+    {
+      key: '2026-11-17',
+      title: '今天 · 周二',
+      items: [
+        { at: 1, who: 'momo', whoName: '木木', initial: '木', icon: 'soup', text: '吃饭', timeText: '12:30' },
+        { at: 2, who: 'ta', whoName: '小弦', initial: '小', icon: 'school', text: '上课', timeText: '10:10' },
+        { at: 3, who: 'momo', whoName: '木木', initial: '木', icon: 'book', text: '学习', timeText: '09:05' },
+      ],
+    },
+    {
+      key: '2026-11-16',
+      title: '昨天 · 周一',
+      items: [
+        { at: 4, who: 'ta', whoName: '小弦', initial: '小', icon: 'heart', text: '想你', timeText: '22:40' },
+        { at: 5, who: 'momo', whoName: '木木', initial: '木', icon: 'zzz', text: '睡觉', timeText: '23:50' },
+      ],
+    },
+  ],
+};
+
+// ---------------- 留言 ----------------
+
+const messageFull = {
+  loading: false,
+  draft: '',
+  sending: false,
+  me: 'momo',
+  momoName: '木木',
+  taName: '小弦',
+  scrollTo: 'm9',
+  today: '2026-11-16',
+  list: [
+    { _id: '1', text: '今天中午吃什么', from: 'momo', mine: true, side: 'right',
+      avatarClass: 'momo', initial: '木', showTime: true, timeText: '11:40' },
+    { _id: '2', text: '楼下那家面？', from: 'ta', mine: false, side: 'left',
+      avatarClass: 'ta', initial: '小', showTime: false, timeText: '11:41' },
+    { _id: '3', text: '好，我下课过去', from: 'momo', mine: true, side: 'right',
+      avatarClass: 'momo', initial: '木', showTime: false, timeText: '11:42' },
+    { _id: '4', text: '我可能会晚五分钟，你先点', from: 'ta', mine: false, side: 'left',
+      avatarClass: 'ta', initial: '小', showTime: false, timeText: '11:44' },
+    { _id: '5', text: '没事，我等你', from: 'momo', mine: true, side: 'right',
+      avatarClass: 'momo', initial: '木', showTime: true, timeText: '17:30' },
+    { _id: '6', text: '在上课，晚上找你', from: 'ta', mine: false, side: 'left',
+      avatarClass: 'ta', initial: '小', showTime: false, timeText: '17:31' },
+  ],
+};
+
+const messageEmpty = Object.assign({}, messageFull, { list: [] });
+
+// ---------------- 日子（纪念日 + 倒数日） ----------------
+
+function day(over) {
+  return Object.assign(
+    {
+      _id: 'd',
+      title: '',
+      date: '2026-11-16',
+      repeat: false,
+      dir: 'forward',
+      note: '',
+      dateText: '',
+      weekdayText: '',
+    },
+    over
+  );
+}
+
+/** 用 time.dayInfo 生成一条，保证预览和真实渲染逻辑一致。 */
+function mkDay(base) {
+  const info = time.dayInfo(base, new Date(2026, 10, 16));
+  return Object.assign({}, base, {
+    info: info,
+    dateText: info.dateText,
+    weekdayText: info.weekdayText,
+  });
+}
+
+const dayItems = [
+  mkDay(day({ _id: 'm1', title: '她的生日', date: '1999-03-14', repeat: true, dir: 'forward', note: '记得提前藏礼物' })),
+  mkDay(day({ _id: 'm2', title: '在一起', date: '2025-11-09', repeat: true, dir: 'backward' })),
+  mkDay(day({ _id: 'm3', title: '一起去看海', date: '2027-01-20', repeat: false, dir: 'forward', note: '机票已买，住三晚' })),
+  mkDay(day({ _id: 'm4', title: '第一次见面', date: '2026-11-16', repeat: true, dir: 'backward' })),
+  mkDay(day({ _id: 'm5', title: '搬进新家', date: '2026-09-01', repeat: false, dir: 'backward' })),
+  mkDay(day({ _id: 'm6', title: '期末考试开始', date: '2026-12-28', repeat: false, dir: 'forward' })),
+];
+
+const calendarFull = {
+  loading: false,
+  all: dayItems,
+  list: dayItems,
+  tab: 'all',
+  tabs: [
+    { key: 'all', text: '全部' },
+    { key: 'backward', text: '纪念' },
+    { key: 'forward', text: '倒数' },
+  ],
+  counts: { all: 6, backward: 3, forward: 3 },
+  editing: false,
+  formId: '',
+  formTitle: '',
+  formDate: '2026-11-16',
+  formRepeat: false,
+  formDir: 'forward',
+  formNote: '',
+  today: '2026-11-16',
+  canPickDir: false,
+};
+
+const calendarEmpty = Object.assign({}, calendarFull, {
+  all: [],
+  list: [],
+  counts: { all: 0, backward: 0, forward: 0 },
+});
+
+/** 只筛「还有」的样子，验证 tab 切换后的排版 */
+const calendarForward = Object.assign({}, calendarFull, {
+  tab: 'forward',
+  list: dayItems.filter(function (d) {
+    return d.info.dir === 'forward';
+  }),
+});
+
+// ---------------- 我的 ----------------
+
+const mineFull = {
+  loading: false,
+  cloudReady: true,
+  daysTogether: 372,
+  startDateText: '2025年11月9日',
+  today: '2026-11-16',
+  momoName: '木木',
+  taName: '小弦',
+  momoAvatar: '',
+  taAvatar: '',
+  draftMomoName: '木木',
+  draftTaName: '小弦',
+  draftStartDate: '2025-11-09',
+  momoMeta: '8:00 起 · 每节 50 分钟',
+  taMeta: '8:10 起 · 每节 45 分钟',
+  editingSchedule: '',
+  scheduleRows: [],
+};
+
+const mineLocal = Object.assign({}, mineFull, { cloudReady: false });
+
+// ======================================================================
+
+module.exports = {
+  LIST: {
+    home: { page: 'home', data: homeFull },
+    'home-empty': { page: 'home', data: homeEmpty },
+    'home-status': {
+      page: 'home',
+      data: Object.assign({}, homeFull, {
+        statusSheet: true,
+        statusGroups: require('../utils/status.js').STATUS_GROUPS,
+        statusRipples: [],
+        myStatusIcon: 'school',
+        myStatusText: '上课',
+      }),
+    },
+    schedule: { page: 'schedule', data: scheduleFull },
+    'schedule-ta': {
+      page: 'schedule',
+      data: Object.assign({}, scheduleFull, {
+        viewWho: 'ta',
+        taName: '小弦',
+        stateText: '晚饭 · 25 分钟后上课',
+      }),
+    },
+    'schedule-empty': { page: 'schedule', data: scheduleEmpty },
+    timeline: { page: 'timeline', data: timelineFull },
+    'timeline-empty': { page: 'timeline', data: timelineEmpty },
+    'timeline-edit-self': {
+      page: 'timeline',
+      data: Object.assign({}, timelineFull, {
+        composing: true,
+        editId: 'e1',
+        formText: '只想自己知道',
+        formVisibility: 'self',
+        formVisibleAt: 0,
+        formVisibleAtText: '',
+      }),
+    },
+    'timeline-edit': {
+      page: 'timeline',
+      data: Object.assign({}, timelineFull, {
+        composing: true,
+        editId: 'e1',
+        formText: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。',
+        formVisibility: 'both',
+        formVisibleAt: 0,
+        formVisibleAtText: '',
+      }),
+    },
+    album: { page: 'album', data: albumFull },
+    'album-empty': { page: 'album', data: albumEmpty },
+    'album-detail': { page: 'album-detail', data: albumDetailEmpty },
+    'status-history': { page: 'status-history', data: statusHistoryFull },
+    message: { page: 'message', data: messageFull },
+    'message-empty': { page: 'message', data: messageEmpty },
+    calendar: { page: 'calendar', data: calendarFull },
+    'calendar-forward': { page: 'calendar', data: calendarForward },
+    'calendar-editing': {
+      page: 'calendar',
+      data: Object.assign({}, calendarFull, {
+        editing: true,
+        formId: '',
+        formTitle: '一起去看海',
+        formRepeat: true,
+        canPickDir: true,
+      }),
+    },
+    'calendar-empty': { page: 'calendar', data: calendarEmpty },
+    mine: { page: 'mine', data: mineFull },
+    'mine-local': { page: 'mine', data: mineLocal },
+  },
+};

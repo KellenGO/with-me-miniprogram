@@ -1,0 +1,61 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/calendar/calendar",
+    "pages/timeline/timeline",
+    "pages/album/album",
+    "pages/album-detail/album-detail",
+    "pages/message/message",
+    "pages/schedule/schedule",
+    "pages/status-history/status-history",
+    "pages/mine/mine"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#F8FAFF",
+    "navigationBarTitleText": "With ME",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F8FAFF"
+  },
+  "tabBar": {
+    "color": "#99A3B8",
+    "selectedColor": "#5B8FD9",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/home",
+        "text": "首页",
+        "iconPath": "images/tab/home-grey.png",
+        "selectedIconPath": "images/tab/home-on.png"
+      },
+      {
+        "pagePath": "pages/calendar/calendar",
+        "text": "日子",
+        "iconPath": "images/tab/calendar-grey.png",
+        "selectedIconPath": "images/tab/calendar-on.png"
+      },
+      {
+        "pagePath": "pages/timeline/timeline",
+        "text": "时光",
+        "iconPath": "images/tab/timeline-grey.png",
+        "selectedIconPath": "images/tab/timeline-on.png"
+      },
+      {
+        "pagePath": "pages/album/album",
+        "text": "相册",
+        "iconPath": "images/tab/album-grey.png",
+        "selectedIconPath": "images/tab/album-on.png"
+      },
+      {
+        "pagePath": "pages/schedule/schedule",
+        "text": "课表",
+        "iconPath": "images/tab/schedule-grey.png",
+        "selectedIconPath": "images/tab/schedule-on.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

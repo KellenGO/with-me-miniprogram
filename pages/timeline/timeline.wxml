@@ -1,0 +1,162 @@
+<view class="page">
+  <!-- ============ 页头 ============ -->
+  <view class="phead">
+    <view class="phead__badge">
+      <image class="phead__ic" src="/images/ic/tab-timeline-accent.png" mode="aspectFit" />
+    </view>
+    <text class="phead__title">时光</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">正在翻旧账…</view>
+
+  <block wx:else>
+    <!-- ============ 月份切换 ============ -->
+    <view wx:if="{{groups.length > 0}}" class="months">
+      <view class="months__btn press-icon {{monthIndex >= groups.length - 1 ? 'is-off' : ''}}" bindtap="prevMonth">
+        <image class="months__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <text class="months__title">{{monthTitle}}</text>
+      <view class="months__btn press-icon {{monthIndex <= 0 ? 'is-off' : ''}}" bindtap="nextMonth">
+        <image class="months__ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+      </view>
+    </view>
+
+    <!-- ============ 当月记录 ============ -->
+    <block wx:if="{{groups.length > 0}}">
+      <view wx:for="{{groups}}" wx:for-item="g" wx:for-index="gi" wx:key="key">
+        <block wx:if="{{gi === monthIndex}}">
+          <view wx:for="{{g.items}}" wx:for-item="item" wx:key="_id" class="entry">
+            <view wx:if="{{item.showDate}}" class="entry__date">
+              <text class="entry__day">{{item.dateHuman}}</text>
+              <view class="entry__line"></view>
+            </view>
+
+            <view class="entry__card press-soft" data-id="{{item._id}}" bindtap="openEdit" bindlongpress="removeById">
+              <view class="entry__head">
+                <view class="avatar avatar--{{item.whoClass}} entry__av">{{item.initial}}</view>
+                <text class="entry__who">{{item.whoName}}</text>
+
+                <text wx:if="{{item.moodEmoji}}" class="entry__mood">{{item.moodEmoji}} {{item.moodText}}</text>
+              </view>
+
+              <!-- 私密 / 待揭晓的标记 -->
+              <view wx:if="{{item.isSelfOnly}}" class="tag tag--self">
+                <image class="tag__ic" src="/images/ic/eye-off-ink.png" mode="aspectFit" />
+                <text>只有我能看到</text>
+              </view>
+              <view wx:elif="{{item.isPending}}" class="tag tag--pending">
+                <image class="tag__ic" src="/images/ic/hourglass-accent.png" mode="aspectFit" />
+                <text>{{item.pendingText}}</text>
+              </view>
+
+              <view class="entry__text">{{item.text}}</view>
+
+              <image wx:if="{{item.photoUrl}}" class="entry__photo" src="{{item.photoUrl}}" mode="widthFix"
+                data-url="{{item.photoUrl}}" catchtap="previewPhoto" lazy-load />
+            </view>
+          </view>
+        </block>
+      </view>
+    </block>
+
+    <!-- ============ 空状态 ============ -->
+    <view wx:else class="empty">
+      <image class="empty__ic" src="/images/ic/tab-timeline-accent.png" mode="aspectFit" />
+      <text>这里还空着</text>
+      <button class="btn btn--small" bindtap="openCompose">写第一句</button>
+    </view>
+  </block>
+
+  <!-- ============ 写一条：悬浮按钮 ============ -->
+  <view wx:if="{{!loading && !composing}}" class="fab" bindtap="openCompose">
+    <image class="fab__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+  </view>
+
+  <!-- ============ 写作 / 编辑弹层 ============ -->
+  <block wx:if="{{composing}}">
+    <view class="mask" bindtap="closeCompose"></view>
+    <view class="sheet">
+      <view class="sheet__head">
+        <text class="sheet__title">{{editId ? '改一改' : '写点什么'}}</text>
+        <view class="sheet__close" bindtap="closeCompose">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <!-- 谁写的 -->
+      <view class="who">
+        <view class="who__item {{formWho === 'momo' ? 'is-on' : ''}}" data-who="momo" bindtap="pickWho">
+          {{momoName}}
+        </view>
+        <view class="who__item {{formWho === 'ta' ? 'is-on' : ''}}" data-who="ta" bindtap="pickWho">
+          {{taName}}
+        </view>
+      </view>
+
+      <!-- 正文 -->
+      <textarea class="ta-body" value="{{formText}}" maxlength="800" auto-height
+        placeholder="今天……" bindinput="onTextInput" />
+
+      <!-- 心情 -->
+      <view class="moods">
+        <view wx:for="{{moods}}" wx:key="key" class="moods__item {{formMood === item.key ? 'is-on' : ''}}"
+          data-mood="{{item.key}}" bindtap="pickMood">
+          <text class="moods__emoji">{{item.emoji}}</text>
+          <text class="moods__text">{{item.text}}</text>
+        </view>
+      </view>
+
+      <!-- 仅我可见：一个开关，不做成两个大块 -->
+      <view class="switch-row">
+        <image class="switch-row__ic" src="/images/ic/eye-off-ink.png" mode="aspectFit" />
+        <view class="switch-row__main">
+          <view class="switch-row__title">仅我可见</view>
+          <view class="switch-row__desc">{{formVisibility === 'self' ? taName + '看不到这条' : '两个人可见'}}</view>
+        </view>
+        <!-- 自己画的开关：原生 switch 的动画改不了，
+             这里要的是"拇指拉长再弹回"的弹性手感 -->
+        <view class="spring-switch {{formVisibility === 'self' ? 'is-on' : ''}}"
+          bindtap="toggleVisibility">
+          <view class="spring-switch__thumb"></view>
+        </view>
+      </view>
+
+      <!-- 定时揭晓：只在「两个人可见」时出现 -->
+      <view wx:if="{{formVisibility === 'both'}}" class="timer">
+        <block wx:if="{{formVisibleAt}}">
+          <image class="timer__ic" src="/images/ic/hourglass-accent.png" mode="aspectFit" />
+          <text class="timer__text">{{formVisibleAtText}} 才让 Ta 看到</text>
+          <text class="timer__clear" catchtap="clearVisibleAt">取消</text>
+        </block>
+        <picker wx:else mode="date" start="{{today}}" bindchange="onVisibleAtChange">
+          <view class="timer__add">
+            <image class="timer__ic" src="/images/ic/hourglass-accent.png" mode="aspectFit" />
+            <text>选个日子再给对方看</text>
+          </view>
+        </picker>
+      </view>
+
+      <!-- 日期 + 配图 -->
+      <view class="compose__bar">
+        <picker mode="date" value="{{formDate}}" bindchange="onDateChange">
+          <view class="compose__date">
+            <image class="compose__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+            <text>{{formDateText}}</text>
+          </view>
+        </picker>
+
+        <view class="compose__tools">
+          <view wx:if="{{!formPhoto}}" class="compose__tool" bindtap="choosePhoto">
+            <image class="compose__ic" src="/images/ic/camera-ink.png" mode="aspectFit" />
+          </view>
+          <view wx:else class="compose__thumb" bindtap="previewForm">
+            <image class="compose__thumb-img" src="{{formPreview}}" mode="aspectFill" />
+            <view class="compose__thumb-x" catchtap="clearPhoto">×</view>
+          </view>
+        </view>
+      </view>
+
+      <button class="btn btn--block" bindtap="submit">{{editId ? '保存改动' : '记下来'}}</button>
+    </view>
+  </block>
+</view>

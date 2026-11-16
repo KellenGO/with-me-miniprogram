@@ -1,0 +1,415 @@
+/**
+ * 时光页：两个人的日记本。
+ *
+ * 核心手感参考常见日记 App，只保留必要功能：按月分组、翻月份、
+ * 一条 = 日期 + 心情 + 正文 + 最多一张图。
+ *
+ * 这一版加了三件事：
+ *
+ * 1. **可见性**。每条可以设成「两个人可见」或「只有自己可见」。
+ *    默认两个人可见 —— 日记本本来就是给对方看的，
+ *    要私密才需要多按一下。
+ *
+ * 2. **定时可见**。可以指定「到某个时刻再让对方看到」，
+ *    比如写了话想等到纪念日当天给他看。时间到了自动出现，不用手动改。
+ *    原理：对方的客户端读数据时按 visibleAt 过滤，不是靠推送。
+ *
+ * 3. **编辑**。自己写的可以再改（改文字、改心情、改可见性、换图）。
+ *    之前只有删除，写错一个字就得整条重写，不合理。
+ *
+ * 数据：timeline 集合
+ *   who / text / mood / date / photoUrl
+ *   visibility  'both' | 'self'   默认 both
+ *   visibleAt   数字（毫秒时间戳），0 表示立即可见
+ */
+
+const store = require('../../utils/store.js');
+const time = require('../../utils/time.js');
+const haptic = require('../../utils/haptic.js');
+
+const MOODS = [
+  { key: 'happy', emoji: '😊', text: '开心' },
+  { key: 'love', emoji: '🥰', text: '想你' },
+  { key: 'calm', emoji: '😌', text: '平静' },
+  { key: 'tired', emoji: '😪', text: '累了' },
+  { key: 'sad', emoji: '🥲', text: '难过' },
+  { key: 'angry', emoji: '😤', text: '生气' },
+];
+
+Page({
+  data: {
+    loading: true,
+    list: [],
+    /** 按月分组：[{key, title, items:[]}] */
+    groups: [],
+    monthIndex: 0,
+    monthTitle: '',
+
+    moods: MOODS,
+    composing: false,
+    /** 正在编辑的那条 id，空表示新写 */
+    editId: '',
+
+    formText: '',
+    formWho: 'momo',
+    formMood: 'happy',
+    formDate: '',
+    formDateText: '',
+    formPhoto: '',
+    formPreview: '',
+    /** 'both' 两个人可见 / 'self' 只有自己可见 */
+    formVisibility: 'both',
+    /** 定时可见：0 表示立即 */
+    formVisibleAt: 0,
+    formVisibleAtText: '',
+
+    momoName: '我',
+    taName: 'Ta',
+    today: '',
+  },
+
+  onLoad: function () {
+    this.setData({ today: time.formatDate(new Date()) });
+    this.refresh();
+  },
+
+  onShow: function () {
+    if (!this.data.loading) this.refresh();
+  },
+
+  onPullDownRefresh: function () {
+    this.refresh().then(function () {
+      wx.stopPullDownRefresh();
+    });
+  },
+
+  async refresh() {
+    try {
+      const results = await Promise.all([
+        store.fetchAll('timeline'),
+        store.loadProfile(),
+      ]);
+      const raw = results[0];
+      const profile = results[1];
+
+      this.setData({
+        momoName: profile.momoName || '我',
+        taName: profile.taName || 'Ta',
+      });
+
+      const list = raw.map((item) => this.decorate(item));
+
+      const groups = [];
+      const index = {};
+      list
+        .slice()
+        .sort(function (a, b) {
+          const da = String(a.date || '');
+          const db2 = String(b.date || '');
+          if (da !== db2) return da < db2 ? 1 : -1;
+          return (b._createdAt || 0) - (a._createdAt || 0);
+        })
+        .forEach(function (item) {
+          const d = time.parseDate(item.date) || new Date();
+          const key = d.getFullYear() + '-' + (d.getMonth() + 1);
+          if (index[key] === undefined) {
+            index[key] = groups.length;
+            groups.push({
+              key: key,
+              title: d.getFullYear() + '年' + (d.getMonth() + 1) + '月',
+              items: [],
+            });
+          }
+          groups[index[key]].items.push(item);
+        });
+
+      // 组内相邻同一天时，只在第一条上显示日期
+      groups.forEach(function (g) {
+        g.items.forEach(function (item, i, arr) {
+          item.showDate = i === 0 || arr[i - 1].date !== item.date;
+        });
+      });
+
+      this.setData({
+        loading: false,
+        list: list,
+        groups: groups,
+        monthIndex: 0,
+        monthTitle: groups.length > 0 ? groups[0].title : '',
+      });
+    } catch (error) {
+      console.error('[timeline] 加载失败', error);
+      this.setData({ loading: false });
+      wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });
+    }
+  },
+
+  /** 给一条记录补上展示用的字段。 */
+  decorate(item) {
+    const who = item.who === 'ta' ? 'ta' : 'momo';
+    const name = who === 'ta' ? this.data.taName : this.data.momoName;
+    const mood = MOODS.filter(function (m) {
+      return m.text === item.mood || m.key === item.mood;
+    })[0];
+
+    // 可见性：老数据没有这个字段，按「两个人可见」处理
+    const visibility = item.visibility === 'self' ? 'self' : 'both';
+    const visibleAt = Number(item.visibleAt) || 0;
+    const pending = visibleAt > 0 && Date.now() < visibleAt;
+
+    return Object.assign({}, item, {
+      whoClass: who,
+      whoName: name,
+      initial: name.slice(0, 1),
+      dateHuman: time.relativeDayText(item.date, new Date()),
+      moodEmoji: mood ? mood.emoji : '',
+      moodText: mood ? mood.text : item.mood || '',
+      visibility: visibility,
+      isSelfOnly: visibility === 'self',
+      isPending: pending,
+      pendingText: pending ? time.formatDate(new Date(visibleAt)) + ' 才可见' : '',
+      visibleAtText: visibleAt > 0 ? time.formatDate(new Date(visibleAt)) : '',
+    });
+  },
+
+  // ---------------- 翻月份 ----------------
+
+  prevMonth: function () {
+    if (this.data.monthIndex >= this.data.groups.length - 1) return;
+    this.jumpMonth(this.data.monthIndex + 1);
+  },
+
+  nextMonth: function () {
+    if (this.data.monthIndex <= 0) return;
+    this.jumpMonth(this.data.monthIndex - 1);
+  },
+
+  jumpMonth(i) {
+    const g = this.data.groups[i];
+    if (!g) return;
+    this.setData({ monthIndex: i, monthTitle: g.title });
+  },
+
+  // ---------------- 写一条 / 改一条 ----------------
+
+  /** 新写一条，默认就是今天。 */
+  openCompose: function () {
+    this.setData({
+      composing: true,
+      editId: '',
+      formText: '',
+      formWho: 'momo',
+      formMood: 'happy',
+      formDate: this.data.today,
+      formDateText: time.monthDayText(this.data.today) + ' ' + time.weekdayText(new Date()),
+      formPhoto: '',
+      formPreview: '',
+      formVisibility: 'both',
+      formVisibleAt: 0,
+      formVisibleAtText: '',
+    });
+  },
+
+  /** 编辑已有的一条。 */
+  openEdit: function (e) {
+    const id = e.currentTarget.dataset.id;
+    const item = this.data.list.filter(function (x) {
+      return x._id === id;
+    })[0];
+    if (!item) return;
+
+    if (item.isSelfOnly || item.isPending) {
+      // 自己写的都能改；但别人的、以及还在等待中的要提示一下
+    }
+
+    const d = time.parseDate(item.date);
+    this.setData({
+      composing: true,
+      editId: id,
+      formText: item.text || '',
+      formWho: item.whoClass,
+      formMood: (MOODS.filter(function (m) {
+        return m.text === item.moodText;
+      })[0] || MOODS[0]).key,
+      formDate: item.date,
+      formDateText: d
+        ? time.monthDayText(item.date) + ' ' + time.weekdayText(d)
+        : item.date,
+      formPhoto: item.photoUrl || '',
+      formPreview: item.photoUrl || '',
+      formVisibility: item.visibility,
+      formVisibleAt: Number(item.visibleAt) || 0,
+      formVisibleAtText: item.visibleAtText,
+    });
+  },
+
+  closeCompose: function () {
+    this.setData({ composing: false });
+  },
+
+  onTextInput: function (e) {
+    this.setData({ formText: e.detail.value });
+  },
+
+  onDateChange: function (e) {
+    const v = e.detail.value;
+    const d = time.parseDate(v);
+    this.setData({
+      formDate: v,
+      formDateText: d ? time.monthDayText(v) + ' ' + time.weekdayText(d) : v,
+    });
+  },
+
+  pickWho: function (e) {
+    this.setData({ formWho: e.currentTarget.dataset.who });
+  },
+
+  pickMood: function (e) {
+    this.setData({ formMood: e.currentTarget.dataset.mood });
+  },
+
+  /** 「仅我可见」开关。点一下切换一次。 */
+  toggleVisibility: function () {
+    haptic.light();
+    const selfOnly = this.data.formVisibility !== 'self';
+    this.setData({
+      formVisibility: selfOnly ? 'self' : 'both',
+      // 打开「仅我可见」时把定时的日子清掉，避免留下没意义的设置
+      formVisibleAt: selfOnly ? 0 : this.data.formVisibleAt,
+      formVisibleAtText: selfOnly ? '' : this.data.formVisibleAtText,
+    });
+  },
+
+  /** 设一个「什么时候才给对方看」。 */
+  onVisibleAtChange: function (e) {
+    const v = e.detail.value; // YYYY-MM-DD
+    const d = time.parseDate(v);
+    if (!d) return;
+    // 那天零点可见，够用了；要精确到点的话以后再加时间选择
+    this.setData({
+      formVisibleAt: d.getTime(),
+      formVisibleAtText: time.monthDayText(v),
+    });
+  },
+
+  clearVisibleAt: function () {
+    this.setData({ formVisibleAt: 0, formVisibleAtText: '' });
+  },
+
+  /** 选图后立刻上传，失败则清空，不留半成品引用。 */
+  choosePhoto: async function () {
+    try {
+      const res = await wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sizeType: ['compressed'],
+      });
+      const file = res.tempFiles && res.tempFiles[0];
+      if (!file) return;
+
+      wx.showLoading({ title: '上传中', mask: true });
+      const ext = this.extOf(file.tempFilePath);
+      const cloudPath = 'timeline/' + Date.now() + '-' + store.newId() + ext;
+      const uploaded = await wx.cloud.uploadFile({
+        cloudPath: cloudPath,
+        filePath: file.tempFilePath,
+      });
+      wx.hideLoading();
+      this.setData({
+        formPhoto: uploaded.fileID,
+        formPreview: file.tempFilePath,
+      });
+    } catch (error) {
+      wx.hideLoading();
+      if (error && error.errMsg && error.errMsg.indexOf('cancel') >= 0) return;
+      console.error('[timeline] 上传失败', error);
+      wx.showToast({ title: '图片没传上去', icon: 'none' });
+      this.setData({ formPhoto: '', formPreview: '' });
+    }
+  },
+
+  clearPhoto: function () {
+    this.setData({ formPhoto: '', formPreview: '' });
+  },
+
+  previewForm: function () {
+    if (this.data.formPreview) wx.previewImage({ urls: [this.data.formPreview] });
+  },
+
+  previewPhoto: function (e) {
+    const url = e.currentTarget.dataset.url;
+    if (url) wx.previewImage({ urls: [url] });
+  },
+
+  extOf: function (path) {
+    const m = /\.([a-zA-Z0-9]+)$/.exec(String(path || ''));
+    return m ? '.' + m[1].toLowerCase() : '.jpg';
+  },
+
+  async submit() {
+    const text = String(this.data.formText || '').trim();
+    if (text === '') return this.toast('写点什么吧');
+    if (!time.parseDate(this.data.formDate)) return this.toast('日期不对');
+
+    const mood = MOODS.filter((m) => m.key === this.data.formMood)[0];
+
+    const payload = {
+      who: this.data.formWho,
+      text: text,
+      mood: mood ? mood.text : '',
+      date: this.data.formDate,
+      photoUrl: this.data.formPhoto || '',
+      visibility: this.data.formVisibility,
+      // 只有「给对方看」才有定时意义；仅自己可见时清掉，避免留脏数据
+      visibleAt:
+        this.data.formVisibility === 'both' ? Number(this.data.formVisibleAt) || 0 : 0,
+    };
+
+    wx.showLoading({ title: this.data.editId ? '改好了' : '记下了', mask: true });
+    try {
+      if (this.data.editId) {
+        await store.updateItem('timeline', this.data.editId, payload);
+      } else {
+        await store.addItem('timeline', payload);
+      }
+      wx.hideLoading();
+      this.setData({ composing: false, editId: '', formPhoto: '', formPreview: '' });
+      this.refresh();
+    } catch (error) {
+      wx.hideLoading();
+      console.error('[timeline] 保存失败', error);
+      this.toast('没存上');
+    }
+  },
+
+  /** 长按删除。 */
+  removeById: function (e) {
+    const id = e.currentTarget.dataset.id;
+    const item = this.data.list.filter(function (x) {
+      return x._id === id;
+    })[0];
+    if (!item) return;
+
+    const self = this;
+    wx.showModal({
+      title: '删掉这条？',
+      content: item.text.slice(0, 20) + (item.text.length > 20 ? '…' : ''),
+      confirmText: '删除',
+      confirmColor: '#c25e7e',
+      success: async function (res) {
+        if (!res.confirm) return;
+        try {
+          await store.removeItem('timeline', id);
+          self.refresh();
+        } catch (error) {
+          console.error('[timeline] 删除失败', error);
+          self.toast('删除失败');
+        }
+      },
+    });
+  },
+
+  toast(text) {
+    wx.showToast({ title: text, icon: 'none' });
+  },
+});

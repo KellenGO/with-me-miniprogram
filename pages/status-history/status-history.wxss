@@ -1,0 +1,107 @@
+/* 状态记录页：一条竖线串起来，像时间轴 */
+
+.daygroup {
+  margin-bottom: 32rpx;
+}
+
+.daygroup__title {
+  font-size: var(--t-meta);
+  font-weight: 650;
+  color: var(--accent);
+  color: var(--primary-deep);
+  margin-bottom: 18rpx;
+  padding-left: 4rpx;
+}
+
+.timeline {
+  position: relative;
+  padding-left: 4rpx;
+}
+
+.hrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  padding-bottom: 26rpx;
+  position: relative;
+}
+
+.hrow:last-child {
+  padding-bottom: 0;
+}
+
+.hrow__time {
+  width: 92rpx;
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  padding-top: 6rpx;
+}
+
+/* 圆点 + 竖线 */
+.hrow__dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 14rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.hrow__dot--momo {
+  background: var(--primary);
+}
+
+.hrow__dot--ta {
+  background: var(--pink);
+}
+
+/* 除了最后一个，都给一条连到下一个点的竖线 */
+.hrow:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: calc(92rpx + 16rpx + 7rpx);
+  top: 24rpx;
+  bottom: 0;
+  width: 2rpx;
+  background: var(--line);
+}
+
+.hrow__body {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  border-radius: 20rpx;
+  padding: 18rpx 22rpx;
+  box-shadow: 0 4rpx 16rpx var(--shadow);
+}
+
+.hrow__head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.hrow__ic {
+  width: 34rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+}
+
+.hrow__text {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hrow__who {
+  font-size: 21rpx;
+  color: var(--ink-soft);
+  margin-top: 4rpx;
+  padding-left: 44rpx;
+}

@@ -1,0 +1,673 @@
+/**
+ * 逻辑自测：不需要微信环境，直接跑纯函数和小程序之外的部分。
+ *
+ * 覆盖三件容易出错的事：
+ *   1. 两套作息时间是否和用户给的完全一致
+ *   2. 状态判断（上课/课间/午休/下课）在一天各时刻是否正确
+ *   3. 日期计算（在一起多少天、纪念日倒计时）
+ *
+ * 用法：node tools/test.js
+ */
+
+const assert = require('assert');
+const periods = require('../utils/periods.js');
+const time = require('../utils/time.js');
+
+let passed = 0;
+let failed = 0;
+/** 收集异步用例，最后统一 await —— 不这么做的话 async 用例会「假通过」。 */
+const asyncCases = [];
+
+function ok(name, fn) {
+  if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') {
+    asyncCases.push({ name: name, fn: fn });
+    return;
+  }
+  try {
+    fn();
+    passed += 1;
+    console.log('  ✔ ' + name);
+  } catch (e) {
+    failed += 1;
+    console.log('  ✘ ' + name + '\n      ' + e.message);
+  }
+}
+
+async function runAsyncCases() {
+  for (const c of asyncCases) {
+    try {
+      await c.fn();
+      passed += 1;
+      console.log('  ✔ ' + c.name);
+    } catch (e) {
+      failed += 1;
+      console.log('  ✘ ' + c.name + '\n      ' + e.message);
+    }
+  }
+}
+
+function eq(actual, expected, msg) {
+  assert.strictEqual(actual, expected, (msg || '') + ' 实际=' + actual + ' 期望=' + expected);
+}
+
+function deepEq(actual, expected, msg) {
+  assert.deepStrictEqual(actual, expected, msg);
+}
+
+// ======================================================================
+console.log('\n【作息】');
+// ======================================================================
+
+ok('我的作息共 11 节', function () {
+  eq(periods.SCHEDULE_MOMO.length, 11);
+});
+
+ok('Ta 的作息共 10 节', function () {
+  eq(periods.SCHEDULE_TA.length, 10);
+});
+
+ok('我的上午 8:00-12:00 四节', function () {
+  const m = periods.SCHEDULE_MOMO;
+  eq(periods.hhmm(m[0].start), '08:00');
+  eq(periods.hhmm(m[3].end), '12:00');
+});
+
+ok('我的下午 14:00-18:00 四节', function () {
+  const m = periods.SCHEDULE_MOMO;
+  eq(periods.hhmm(m[4].start), '14:00');
+  eq(periods.hhmm(m[7].end), '18:00');
+});
+
+ok('我的晚上 18:30-21:20 三节', function () {
+  const m = periods.SCHEDULE_MOMO;
+  eq(periods.hhmm(m[8].start), '18:30');
+  eq(periods.hhmm(m[10].end), '21:20');
+});
+
+ok('我每节都是 50 分钟', function () {
+  periods.SCHEDULE_MOMO.forEach(function (p, i) {
+    eq(p.end - p.start, 50, '第' + (i + 1) + '节');
+  });
+});
+
+ok('Ta 的上午 8:10-11:50 四节', function () {
+  const t = periods.SCHEDULE_TA;
+  eq(periods.hhmm(t[0].start), '08:10');
+  eq(periods.hhmm(t[3].end), '11:50');
+});
+
+ok('Ta 的下午 14:00-17:40 四节', function () {
+  const t = periods.SCHEDULE_TA;
+  eq(periods.hhmm(t[4].start), '14:00');
+  eq(periods.hhmm(t[7].end), '17:40');
+});
+
+ok('Ta 的晚上 19:00-20:40 两节', function () {
+  const t = periods.SCHEDULE_TA;
+  eq(periods.hhmm(t[8].start), '19:00');
+  eq(periods.hhmm(t[9].end), '20:40');
+});
+
+ok('Ta 每节都是 45 分钟', function () {
+  periods.SCHEDULE_TA.forEach(function (p, i) {
+    eq(p.end - p.start, 45, '第' + (i + 1) + '节');
+  });
+});
+
+ok('大课间是 20 分钟（第2、3节之间）', function () {
+  const m = periods.SCHEDULE_MOMO;
+  eq(m[2].start - m[1].end, 20);
+  eq(m[6].start - m[5].end, 20);
+});
+
+ok('作息前后不重叠、按时间递增', function () {
+  [periods.SCHEDULE_MOMO, periods.SCHEDULE_TA].forEach(function (list) {
+    for (let i = 1; i < list.length; i += 1) {
+      assert.ok(
+        list[i].start >= list[i - 1].end,
+        '第' + i + '节和前一节重叠了'
+      );
+    }
+  });
+});
+
+ok('默认作息是深拷贝，改一份不影响另一份', function () {
+  const a = periods.defaultSchedule('momo');
+  a[0].start = 999;
+  const b = periods.defaultSchedule('momo');
+  eq(b[0].start, 480);
+});
+
+// ======================================================================
+console.log('\n【此刻状态】');
+// ======================================================================
+
+function at(h, m) {
+  return new Date(2026, 10, 16, h, m);
+}
+
+ok('07:30 还没上课', function () {
+  const s = periods.periodState(periods.SCHEDULE_MOMO, at(7, 30));
+  eq(s.state, 'before');
+  eq(s.left, 30);
+});
+
+ok('08:20 第 1 节，还有 30 分钟', function () {
+  const s = periods.periodState(periods.SCHEDULE_MOMO, at(8, 20));
+  eq(s.state, 'class');
+  eq(s.index, 1);
+  eq(s.left, 30);
+});
+
+ok('09:55 课间（10 分钟），不是午休', function () {
+  const s = periods.periodState(periods.SCHEDULE_MOMO, at(9, 55));
+  eq(s.state, 'break');
+});
+
+ok('10:05 大课间里，还有 5 分钟上课', function () {
+  const s = periods.periodState(periods.SCHEDULE_MOMO, at(10, 5));
+  eq(s.state, 'break');
+  eq(s.left, 5);
+});
+
+ok('12:10 午休，不是课间', function () {
+  const s = periods.periodState(periods.SCHEDULE_MOMO, at(12, 10));
+  eq(s.state, 'rest');
+  eq(periods.stateText(s).indexOf('午休'), 0);
+});
+
+ok('Ta 在 18:00 是晚饭，不是午休', function () {
+  const s = periods.periodState(periods.SCHEDULE_TA, at(18, 0));
+  eq(s.state, 'rest');
+  eq(periods.stateText(s).indexOf('晚饭'), 0);
+});
+
+ok('21:00 我还在第 11 节，Ta 已经下课', function () {
+  eq(periods.periodState(periods.SCHEDULE_MOMO, at(21, 0)).state, 'class');
+  eq(periods.periodState(periods.SCHEDULE_TA, at(21, 0)).state, 'after');
+});
+
+ok('22:30 两个人都下课了', function () {
+  eq(periods.periodState(periods.SCHEDULE_MOMO, at(22, 30)).state, 'after');
+  eq(periods.periodState(periods.SCHEDULE_TA, at(22, 30)).state, 'after');
+});
+
+ok('空作息返回 off，不抛错', function () {
+  eq(periods.periodState([], at(10, 0)).state, 'off');
+});
+
+ok('currentIndex 只在课上返回节次', function () {
+  eq(periods.currentIndex(periods.SCHEDULE_MOMO, at(8, 20)), 1);
+  eq(periods.currentIndex(periods.SCHEDULE_MOMO, at(9, 55)), 0);
+});
+
+// ======================================================================
+console.log('\n【课程查找】');
+// ======================================================================
+
+const courses = [
+  { _id: 'c1', who: 'momo', name: '高等数学', room: '教三201', day: 0, start: 1, end: 2 },
+  { _id: 'c2', who: 'ta', name: '英语', room: '', day: 0, start: 1, end: 1 },
+];
+
+ok('周一第 1 节找到高等数学', function () {
+  // 2026-11-16 是周一
+  const c = periods.courseNow(courses, 'momo', periods.SCHEDULE_MOMO, at(8, 20));
+  assert.ok(c, '应该找到课');
+  eq(c.name, '高等数学');
+});
+
+ok('跨节的课在第 2 节也找得到', function () {
+  const c = periods.courseNow(courses, 'momo', periods.SCHEDULE_MOMO, at(9, 20));
+  assert.ok(c, '第 2 节应该还在这门课里');
+  eq(c.name, '高等数学');
+});
+
+ok('没课时返回 undefined', function () {
+  eq(periods.courseNow(courses, 'momo', periods.SCHEDULE_MOMO, at(14, 30)), undefined);
+});
+
+ok('dayList 按节次排序并标状态', function () {
+  const list = periods.dayList(courses, 'momo', periods.SCHEDULE_MOMO, at(8, 20), 0);
+  eq(list.length, 1);
+  eq(list[0].status, 'now');
+  eq(list[0].timeText, '08:00-09:50');
+});
+
+ok('dayList 把上完的课标成 done', function () {
+  const list = periods.dayList(courses, 'momo', periods.SCHEDULE_MOMO, at(13, 0), 0);
+  eq(list[0].status, 'done');
+});
+
+// ======================================================================
+console.log('\n【作息数据清洗】');
+// ======================================================================
+
+ok('脏数据退回默认作息', function () {
+  eq(periods.normalize(null, 'momo').length, 11);
+  eq(periods.normalize([], 'ta').length, 10);
+  eq(periods.normalize([{ start: 100, end: 50 }], 'momo').length, 11) // end < start 视为脏;
+});
+
+ok('合法数据原样保留', function () {
+  const raw = [{ start: 480, end: 530 }];
+  deepEq(periods.normalize(raw, 'momo'), raw);
+});
+
+// ======================================================================
+console.log('\n【日期】');
+// ======================================================================
+
+ok('daysTogether 开始当天算第 1 天', function () {
+  eq(time.daysTogether('2026-11-16', new Date(2026, 10, 16)), 1);
+  eq(time.daysTogether('2026-11-16', new Date(2026, 10, 17)), 2);
+  eq(time.daysTogether('2025-11-16', new Date(2026, 10, 16)), 366);
+});
+
+ok('parseDate 不会被时区坑', function () {
+  const d = time.parseDate('2026-11-16');
+  eq(d.getDate(), 16);
+  eq(d.getMonth(), 10);
+});
+
+ok('nextOccurrence 每年重复的滚到今年', function () {
+  const occ = time.nextOccurrence({ date: '2020-11-20', repeat: true }, new Date(2026, 10, 16));
+  eq(occ.days, 4);
+});
+
+ok('nextOccurrence 当年的日子已过就滚到明年', function () {
+  const occ = time.nextOccurrence({ date: '2020-11-01', repeat: true }, new Date(2026, 10, 16));
+  eq(occ.days, 350);
+});
+
+ok('humanDays 说人话', function () {
+  eq(time.humanDays(0), '今天');
+  eq(time.humanDays(1), '明天');
+  eq(time.humanDays(2), '后天');
+  eq(time.humanDays(5), '5 天后');
+});
+
+ok('weekdayIndex 周一为 0', function () {
+  eq(time.weekdayIndex(new Date(2026, 10, 16)), 0); // 周一
+  eq(time.weekdayIndex(new Date(2026, 10, 22)), 6); // 周日
+});
+
+ok('relativeDayText 说今天/昨天', function () {
+  const now = new Date(2026, 10, 16);
+  eq(time.relativeDayText('2026-11-16', now), '今天');
+  eq(time.relativeDayText('2026-11-15', now), '昨天');
+  eq(time.relativeDayText('2026-11-14', now), '前天');
+  eq(time.relativeDayText('2026-11-01', now), '11月1日');
+});
+
+ok('monthDayText', function () {
+  eq(time.monthDayText('2026-11-09'), '11月9日');
+});
+
+ok('fullDateText', function () {
+  eq(time.fullDateText('2026-11-09'), '2026年11月9日');
+});
+
+// ======================================================================
+console.log('\n【日子：纪念日 + 倒数日】');
+// ======================================================================
+
+var TODAY = new Date(2026, 10, 16); // 2026-11-16 周一
+
+function info(item) {
+  return time.dayInfo(item, TODAY);
+}
+
+/** 拼成 "还有4天" 这种，方便断言。 */
+function brief(item) {
+  const d = info(item);
+  return d.dirText + d.mainText + d.unit;
+}
+
+ok('不重复·未来 → 还有', function () {
+  eq(brief({ date: '2026-11-20', repeat: false }), '还有4天');
+});
+
+ok('不重复·过去 → 已经', function () {
+  eq(brief({ date: '2026-11-01', repeat: false }), '已经15天');
+});
+
+ok('不重复·当天 → 就是今天', function () {
+  eq(brief({ date: '2026-11-16' }), '就是今天');
+});
+
+ok('数字永远是正数（不说「-1 天」）', function () {
+  eq(info({ date: '2026-11-15', repeat: false }).mainText, '1');
+  eq(info({ date: '2026-11-15', repeat: false }).dir, 'backward');
+});
+
+ok('每年·倒数型 → 还有下一个', function () {
+  eq(brief({ date: '1999-03-14', repeat: true, dir: 'forward' }), '还有118天');
+});
+
+ok('每年·纪念型 → 已经多少天', function () {
+  const d = info({ date: '2025-11-09', repeat: true, dir: 'backward' });
+  eq(d.dir, 'backward');
+  eq(d.mainText, '372');
+});
+
+ok('每年·纪念型 副标题给下次还有多久', function () {
+  const d = info({ date: '2025-11-09', repeat: true, dir: 'backward' });
+  eq(d.subText, '下次还有 358 天');
+});
+
+ok('每年·倒数型 副标题给已经多少天', function () {
+  const d = info({ date: '2025-11-09', repeat: true, dir: 'forward' });
+  eq(d.dir, 'forward');
+  eq(d.subText, '已经 372 天');
+});
+
+ok('生日起点超过十年时，不显示「已经一万天」', function () {
+  const d = info({ date: '1999-03-14', repeat: true, dir: 'backward' });
+  eq(d.dir, 'forward');
+  eq(d.mainText, '118');
+  eq(d.dirText, '还有');
+  eq(d.subText, '');
+});
+
+ok('日期在未来时，「已经」自动退回「还有」', function () {
+  const d = info({ date: '2027-03-14', repeat: true, dir: 'backward' });
+  eq(d.dir, 'forward');
+});
+
+ok('每年·当天 → 就是今天', function () {
+  const d = info({ date: '2020-11-16', repeat: true, dir: 'forward' });
+  eq(d.isToday, true);
+  eq(d.mainText, '今天');
+  eq(d.dirText, '就是');
+});
+
+ok('repeat 的日子显示「11月9日」，不重复显示完整年份', function () {
+  eq(info({ date: '2025-11-09', repeat: true }).dateText, '11月9日');
+  eq(info({ date: '2025-11-09', repeat: false }).dateText, '2025年11月9日');
+});
+
+ok('日期非法返回 undefined，页面能跳过', function () {
+  eq(info({ date: 'abc' }), undefined);
+  eq(info({ date: '' }), undefined);
+});
+
+ok('周几算对', function () {
+  eq(info({ date: '2026-11-16', repeat: false }).weekdayText, '周一');
+  eq(info({ date: '2026-11-22', repeat: false }).weekdayText, '周日');
+});
+
+
+// ======================================================================
+console.log('\n【数据层】');
+// ======================================================================
+
+// store 需要 wx，这里造一个最小替身来测 normalizeProfile
+global.wx = {
+  getStorageSync: function () {
+    return null;
+  },
+  setStorageSync: function () {},
+  cloud: null,
+};
+
+const store = require('../utils/store.js');
+
+ok('normalizeProfile 补齐两个人作息', function () {
+  const p = store.normalizeProfile(null);
+  eq(p.scheduleMomo.length, 11);
+  eq(p.scheduleTa.length, 10);
+});
+
+ok('normalizeProfile 清掉老的 periods 字段', function () {
+  const p = store.normalizeProfile({ periods: [480, 535] });
+  eq(p.periods, undefined);
+  eq(p.scheduleMomo.length, 11);
+});
+
+ok('normalizeProfile 保留用户自定义作息', function () {
+  const custom = [{ start: 500, end: 550 }];
+  const p = store.normalizeProfile({ scheduleMomo: custom });
+  eq(p.scheduleMomo.length, 1);
+  eq(p.scheduleMomo[0].start, 500);
+});
+
+// 改资料是用户最常做的事，必须能存进去再读回来
+ok('改在一起的日子能存住并读回', async function () {
+  let storage = {};
+  const savedWx = global.wx;
+  global.wx = {
+    getStorageSync: function (k) {
+      return storage[k] || null;
+    },
+    setStorageSync: function (k, v) {
+      storage[k] = JSON.parse(JSON.stringify(v));
+    },
+    cloud: null,
+  };
+
+  // 重新加载一份干净的 store（它内部有模块级状态）
+  delete require.cache[require.resolve('../utils/store.js')];
+  const s2 = require('../utils/store.js');
+
+  const p = await s2.loadProfile();
+  p.startDate = '2024-05-20';
+  p.momoName = '木木';
+  await s2.saveProfile(p);
+
+  const back = await s2.loadProfile();
+  eq(back.startDate, '2024-05-20', '日期');
+  eq(back.momoName, '木木', '昵称');
+  // 存完之后两个人作息不能被弄丢
+  eq(back.scheduleMomo.length, 11, '我的作息');
+  eq(back.scheduleTa.length, 10, 'Ta 的作息');
+
+  global.wx = savedWx;
+  delete require.cache[require.resolve('../utils/store.js')];
+});
+
+
+// 云不可用时必须退回本地，否则页面每次保存都会失败
+ok('云不可用时 ensureMode 返回 false', async function () {
+  const savedWx = global.wx;
+  let storage = {};
+  global.wx = {
+    getStorageSync: function (k) {
+      return storage[k] === undefined ? '' : storage[k];
+    },
+    setStorageSync: function (k, v) {
+      storage[k] = JSON.parse(JSON.stringify(v));
+    },
+    cloud: {
+      init: function () {},
+      database: function () {
+        return {
+          collection: function () {
+            return {
+              doc: function () {
+                return {
+                  get: async function () {
+                    throw { errMsg: 'cloud init error: env not found' };
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+    },
+  };
+  delete require.cache[require.resolve('../utils/store.js')];
+  const s3 = require('../utils/store.js');
+  s3.initCloud();
+  eq(await s3.ensureMode(), false, '云不可用');
+
+  // 而且数据要能存住
+  const p = await s3.loadProfile();
+  p.startDate = '2024-05-20';
+  await s3.saveProfile(p);
+  const back = await s3.loadProfile();
+  eq(back.startDate, '2024-05-20', '退回本地后仍能保存');
+
+  global.wx = savedWx;
+  delete require.cache[require.resolve('../utils/store.js')];
+});
+
+ok('云正常时 ensureMode 返回 true（文档不存在也算通）', async function () {
+  const savedWx = global.wx;
+  let storage = {};
+  global.wx = {
+    getStorageSync: function (k) {
+      return storage[k] === undefined ? '' : storage[k];
+    },
+    setStorageSync: function (k, v) {
+      storage[k] = JSON.parse(JSON.stringify(v));
+    },
+    cloud: {
+      init: function () {},
+      database: function () {
+        return {
+          collection: function () {
+            return {
+              doc: function () {
+                return {
+                  get: async function () {
+                    throw { errMsg: 'collection.get:fail cannot find document' };
+                  },
+                  update: async function () {
+                    return { stats: { updated: 1 } };
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+    },
+  };
+  delete require.cache[require.resolve('../utils/store.js')];
+  const s4 = require('../utils/store.js');
+  s4.initCloud();
+  eq(await s4.ensureMode(), true, '云可用');
+
+  global.wx = savedWx;
+  delete require.cache[require.resolve('../utils/store.js')];
+});
+
+
+// ======================================================================
+console.log('\n【状态：24 小时过期 + 历史】');
+// ======================================================================
+
+const statusMod = require('../utils/status.js');
+
+ok('新建状态的过期时间是 24 小时后', function () {
+  const st = statusMod.makeStatus({ kind: 'study' });
+  eq(st.expireAt - st.at, 24 * 3600 * 1000);
+});
+
+ok('新状态存活', function () {
+  const st = statusMod.makeStatus({ kind: 'study' });
+  eq(statusMod.isAlive(st), true);
+});
+
+ok('过了 23 小时还活着', function () {
+  const st = statusMod.makeStatus({ kind: 'study' });
+  eq(statusMod.isAlive(st, st.at + 23 * 3600 * 1000), true);
+});
+
+ok('过了 25 小时就消失了', function () {
+  const st = statusMod.makeStatus({ kind: 'study' });
+  eq(statusMod.isAlive(st, st.at + 25 * 3600 * 1000), false);
+});
+
+ok('老数据（没有 expireAt）也按 24 小时算', function () {
+  const old = { kind: 'study', text: '学习', at: Date.now() - 30 * 3600 * 1000 };
+  eq(statusMod.isAlive(old), false);
+});
+
+ok('idle 不算有效状态', function () {
+  eq(statusMod.isAlive({ kind: 'idle', at: Date.now() }), false);
+  eq(statusMod.isAlive(null), false);
+});
+
+ok('剩余时间的说法', function () {
+  const st = statusMod.makeStatus({ kind: 'study' });
+  eq(statusMod.remainingText(st).indexOf('还剩') === 0, true);
+});
+
+ok('听歌这类能带自定义内容', function () {
+  const st = statusMod.makeStatus({ kind: 'music', text: '晴天' });
+  eq(st.text, '晴天');
+});
+
+ok('没填自定义内容就用状态名', function () {
+  const st = statusMod.makeStatus({ kind: 'study' });
+  eq(st.text, '学习');
+});
+
+ok('历史会追加，最新的在最后', function () {
+  let h = [];
+  h = statusMod.pushHistory(h, { who: 'momo', kind: 'study', text: '学习', icon: 'book' });
+  h = statusMod.pushHistory(h, { who: 'ta', kind: 'eat', text: '吃饭', icon: 'soup' });
+  eq(h.length, 2);
+  eq(h[1].text, '吃饭');
+});
+
+ok('历史超过上限时丢掉最老的', function () {
+  let h = [];
+  for (let i = 0; i < 70; i += 1) {
+    h = statusMod.pushHistory(h, { who: 'momo', kind: 'study', text: 'n' + i });
+  }
+  eq(h.length, statusMod.HISTORY_MAX);
+  eq(h[h.length - 1].text, 'n69', '最新那条还在');
+  eq(h[0].text, 'n10', '最老的被挤掉了');
+});
+
+
+// ======================================================================
+console.log('\n【波纹：跟手定位】');
+// ======================================================================
+
+const ripple = require('../utils/ripple.js');
+
+ok('波纹从触点位置扩散（不是元素中心）', function () {
+  const r = ripple.makeRipple({ touches: [{ offsetX: 60, offsetY: 20 }] }, 200);
+  assert.ok(r, '应该生成波纹');
+  // 圆心在 (60,20)，直径 200 => left = 60-100 = -40
+  eq(r.style.indexOf('left:-40rpx'), 0, '水平位置跟手：' + r.style);
+  assert.ok(r.style.indexOf('top:-80rpx') >= 0, '垂直位置跟手：' + r.style);
+});
+
+ok('不同触点位置产生不同波纹', function () {
+  const a = ripple.makeRipple({ touches: [{ offsetX: 10, offsetY: 10 }] }, 100);
+  const b = ripple.makeRipple({ touches: [{ offsetX: 80, offsetY: 60 }] }, 100);
+  assert.notStrictEqual(a.style, b.style, '两次点的位置不同，波纹位置也该不同');
+});
+
+ok('每次波纹有唯一 key（连点也能重新播放）', function () {
+  const a = ripple.makeRipple({ touches: [{ offsetX: 1, offsetY: 1 }] }, 100);
+  const b = ripple.makeRipple({ touches: [{ offsetX: 1, offsetY: 1 }] }, 100);
+  assert.notStrictEqual(a.key, b.key, 'key 必须不同，否则动画不会重播');
+});
+
+ok('没有触摸信息时返回 null，不崩', function () {
+  eq(ripple.makeRipple({}), null);
+  eq(ripple.makeRipple(null), null);
+});
+
+ok('波纹数量有上限，连点不会堆一堆', function () {
+  let list = [];
+  for (let i = 0; i < 10; i += 1) {
+    list = ripple.pushRipple(list, ripple.makeRipple({ touches: [{ offsetX: i, offsetY: i }] }, 100));
+  }
+  eq(list.length, ripple.MAX_RIPPLES);
+});
+
+// ======================================================================
+
+runAsyncCases().then(function () {
+  console.log('\n' + '='.repeat(50));
+  console.log('通过 ' + passed + ' 项，失败 ' + failed + ' 项');
+  if (failed > 0) process.exitCode = 1;
+});

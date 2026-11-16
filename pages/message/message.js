@@ -1,0 +1,208 @@
+/**
+ * 留言页：像微信聊天一样，两个人留短消息。
+ *
+ * 和「时光」的区别（这是刻意分开的两个东西）：
+ *   时光 = 日记，一天一条、要认真写、有心情和配图、按月翻。
+ *   留言 = 聊天，随手一句、随时发、像微信一样一条条冒出来。
+ *
+ * 为什么不做成真正的 WebSocket 实时聊天：
+ * 小程序要实时必开云函数 + 长连接，成本和复杂度都上一个台阶，
+ * 而两个人用、一天几十条的量，轮询就够了。这里用「进入页面时拉一次
+ * + 每 8 秒静默拉一次」，够用且简单。
+ *
+ * 数据：message 集合
+ *   from  'momo' | 'ta'
+ *   text  内容
+ *   at    发送时间（毫秒）
+ */
+
+const store = require('../../utils/store.js');
+const time = require('../../utils/time.js');
+
+/** 轮询间隔。太快费流量，太慢没有「在聊天」的感觉。 */
+const POLL_MS = 8000;
+
+Page({
+  data: {
+    loading: true,
+    list: [],
+    /** 输入框里的内容 */
+    draft: '',
+    /** 发送中，防连点 */
+    sending: false,
+    /** 我是谁 —— 决定气泡在左还是右 */
+    me: 'momo',
+    momoName: '我',
+    taName: 'Ta',
+    scrollTo: '',
+    today: '',
+  },
+
+  onLoad: function () {
+    this.refresh();
+  },
+
+  onShow: function () {
+    if (!this.data.loading) this.refresh();
+    this.startPolling();
+  },
+
+  onHide: function () {
+    this.stopPolling();
+  },
+
+  onUnload: function () {
+    this.stopPolling();
+  },
+
+  onPullDownRefresh: function () {
+    this.refresh().then(function () {
+      wx.stopPullDownRefresh();
+    });
+  },
+
+  /** 开始静默轮询新消息。 */
+  startPolling() {
+    this.stopPolling();
+    const self = this;
+    this._timer = setInterval(function () {
+      self.refresh(true);
+    }, POLL_MS);
+  },
+
+  stopPolling() {
+    if (this._timer) {
+      clearInterval(this._timer);
+      this._timer = null;
+    }
+  },
+
+  /**
+   * 拉消息。
+   *
+   * @param {boolean} [silent] 轮询调用时静默，不显示 loading、不弹错
+   */
+  async refresh(silent) {
+    try {
+      const results = await Promise.all([
+        store.fetchAll('message'),
+        store.loadProfile(),
+      ]);
+      const raw = results[0];
+      const profile = results[1];
+
+      const next = raw
+        .slice()
+        .sort(function (a, b) {
+          return (Number(a.at) || 0) - (Number(b.at) || 0);
+        })
+        .map((item) => this.decorate(item, profile));
+
+      // 轮询时如果条数没变，就不 setData，省掉无谓的重渲染
+      const changed = next.length !== this.data.list.length;
+      const patch = {
+        loading: false,
+        me: 'momo',
+        momoName: profile.momoName || '我',
+        taName: profile.taName || 'Ta',
+      };
+      if (changed || !silent) {
+        patch.list = next;
+        // 最后一条的 id 交给 scroll-view 滚到底
+        if (next.length > 0) patch.scrollTo = 'm' + next[next.length - 1]._id;
+      }
+      this.setData(patch);
+    } catch (error) {
+      if (!silent) {
+        console.error('[message] 加载失败', error);
+        this.setData({ loading: false });
+        wx.showToast({ title: '加载失败', icon: 'none' });
+      }
+    }
+  },
+
+  /** 补上左右位置、时间分组这些展示用的字段。 */
+  decorate(item, profile) {
+    const from = item.who === 'ta' || item.from === 'ta' ? 'ta' : 'momo';
+    const mine = from === this.data.me;
+
+    const at = new Date(Number(item.at) || 0);
+    const prevGap = this._lastAt ? at.getTime() - this._lastAt : Infinity;
+    this._lastAt = at.getTime();
+
+    // 隔了 5 分钟以上才显示时间，像微信那样
+    const showTime = prevGap > 5 * 60 * 1000;
+
+    return {
+      _id: item._id,
+      text: item.text || '',
+      from: from,
+      mine: mine,
+      // 自己的消息靠右，对方靠左
+      side: mine ? 'right' : 'left',
+      avatarClass: from,
+      initial: (from === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我').slice(0, 1),
+      showTime: showTime,
+      timeText: time.minutesToHHMM(at.getHours() * 60 + at.getMinutes()),
+    };
+  },
+
+  // ---------------- 发送 ----------------
+
+  onInput: function (e) {
+    this.setData({ draft: e.detail.value });
+  },
+
+  async send() {
+    const text = String(this.data.draft || '').trim();
+    if (text === '') return;
+    if (this.data.sending) return;
+
+    this.setData({ sending: true });
+    try {
+      await store.addItem('message', {
+        from: this.data.me,
+        text: text,
+        at: Date.now(),
+      });
+      this.setData({ draft: '', sending: false });
+      this._lastAt = 0; // 重算时间分组
+      await this.refresh();
+    } catch (error) {
+      console.error('[message] 发送失败', error);
+      this.setData({ sending: false });
+      wx.showToast({ title: '没发出去', icon: 'none' });
+    }
+  },
+
+  /** 长按删除自己发的。 */
+  deleteMsg: function (e) {
+    const id = e.currentTarget.dataset.id;
+    const msg = this.data.list.filter(function (m) {
+      return m._id === id;
+    })[0];
+    if (!msg) return;
+    if (!msg.mine) {
+      // 别人的消息不给删，避免误删对方的话
+      return wx.showToast({ title: '这条是小弦发的', icon: 'none' });
+    }
+
+    const self = this;
+    wx.showModal({
+      title: '删掉这条留言？',
+      confirmText: '删除',
+      confirmColor: '#c25e7e',
+      success: async function (res) {
+        if (!res.confirm) return;
+        try {
+          await store.removeItem('message', id);
+          self._lastAt = 0;
+          self.refresh();
+        } catch (error) {
+          console.error('[message] 删除失败', error);
+          wx.showToast({ title: '删除失败', icon: 'none' });
+        }
+      },
+    });
+  },
+});
