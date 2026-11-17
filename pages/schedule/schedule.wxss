@@ -53,15 +53,11 @@
   align-items: center;
   gap: 12rpx;
   padding: 18rpx 24rpx;
-  background: var(--primary-soft);
-  border: 1rpx solid var(--primary-line);
+  background: var(--surface);
+  border: 1rpx solid var(--line);
   border-radius: 22rpx;
   margin-bottom: 18rpx;
-}
-
-.sched-page--ta .nowbar {
-  background: var(--pink-soft);
-  border-color: var(--pink-line);
+  box-shadow: 0 4rpx 16rpx var(--shadow);
 }
 
 .nowbar__ic {
@@ -72,12 +68,8 @@
 
 .nowbar__text {
   font-size: var(--t-meta);
-  color: var(--primary-deep);
-  font-weight: 650;
-}
-
-.sched-page--ta .nowbar__text {
-  color: var(--pink-deep);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* ---------- 网格 ---------- */
@@ -183,21 +175,19 @@
 }
 
 .sched__cell.is-today:not(.has) {
-  background: #edf4fd;
+  background: #f1f5fc;
 }
 
 .sched-page--ta .sched__cell.is-today:not(.has) {
-  background: #fdf2f6;
+  background: #fcf4f7;
 }
 
 .sched__cell.has {
-  background: linear-gradient(160deg, #e7f0fc, #dce8fb);
-  border-left: 4rpx solid var(--primary);
+  background: var(--primary-soft);
 }
 
 .sched--ta .sched__cell.has {
-  background: linear-gradient(160deg, #fdecf1, #fae0e9);
-  border-left-color: var(--pink);
+  background: var(--pink-soft);
 }
 
 .sched--ta .sched__name,

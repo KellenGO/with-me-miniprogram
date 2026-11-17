@@ -32,17 +32,25 @@ Page({
     taAvatar: '',
 
     /** 我的状态 */
+    myStatusKind: 'idle',
     myStatusIcon: 'sun',
     myStatusText: '',
+    myStatusNote: '',
     myStatusRemain: '',
     /** Ta 的状态 */
+    taStatusKind: 'idle',
     taStatusIcon: 'sun',
     taStatusText: '',
+    taStatusNote: '',
     taStatusRemain: '',
 
-    /** 状态面板 */
+    /** 状态面板 & 微信式“说点什么”草稿 */
     statusSheet: false,
     statusTarget: 'momo',
+    statusDraftKind: 'idle',
+    statusDraftIcon: 'sun',
+    statusDraftLabel: '空闲',
+    statusNote: '',
 
     lastMessage: null,
     unreadCount: 0,
@@ -105,11 +113,15 @@ Page({
       taName: profile.taName || 'Ta',
       momoAvatar: profile.momoAvatar || '',
       taAvatar: profile.taAvatar || '',
+      myStatusKind: momo.manualKind,
       myStatusIcon: momo.statusIcon,
       myStatusText: momo.text,
+      myStatusNote: momo.note,
       myStatusRemain: momo.remain,
+      taStatusKind: ta.manualKind,
       taStatusIcon: ta.statusIcon,
       taStatusText: ta.text,
+      taStatusNote: ta.note,
       taStatusRemain: ta.remain,
       lastMessage: this.lastMessage(messages, profile),
       unreadCount: this.unreadCount(messages),
@@ -135,11 +147,12 @@ Page({
 
     let icon = st.icon;
     let text = st.text;
+    let note = st.note;
 
     if (course) {
       icon = 'school';
-      const room = course.room ? ' · ' + course.room : '';
-      text = course.name + room;
+      text = course.name;
+      note = course.room || st.note || '';
     } else if (st.isIdle) {
       if (state.state === 'class') {
         icon = 'school';
@@ -161,9 +174,11 @@ Page({
       name: name,
       initial: name.slice(0, 1),
       avatar: avatar,
+      manualKind: st.kind,
       statusIcon: icon,
       tint: who === 'ta' ? 'pink' : 'accent',
       text: text,
+      note: note,
       remain: st.remain || '',
       busy: Boolean(course) || !st.isIdle,
     };
@@ -171,14 +186,18 @@ Page({
 
   resolveStatus(st) {
     if (!status.isAlive(st)) {
-      return { icon: 'sun', text: '没设状态', isIdle: true, remain: '' };
+      return { kind: 'idle', icon: 'sun', text: '没设状态', note: '', isIdle: true, remain: '' };
     }
     const opt = status.findStatus(st.kind);
     const icon = st.icon || (opt ? opt.icon : 'sun');
-    const text = st.text || (opt ? opt.text : '');
+    const baseText = opt ? opt.text : (st.text || '');
+    const legacyCustom = !st.note && opt && st.text && st.text !== opt.text ? st.text : '';
+    const note = st.note || legacyCustom || '';
     return {
+      kind: st.kind || 'idle',
       icon: icon,
-      text: text,
+      text: baseText,
+      note: note,
       isIdle: false,
       remain: status.remainingText(st),
     };
@@ -305,14 +324,29 @@ Page({
     wx.navigateTo({ url: '/pages/mine/mine' });
   },
 
+  openSheetFor(who) {
+    const target = who === 'ta' ? 'ta' : 'momo';
+    const curKind = target === 'ta' ? this.data.taStatusKind : this.data.myStatusKind;
+    const curNote = target === 'ta' ? this.data.taStatusNote : this.data.myStatusNote;
+    const opt = status.findStatus(curKind) || status.findStatus('idle');
+    this.setData({
+      statusSheet: true,
+      statusTarget: target,
+      statusDraftKind: opt ? opt.kind : 'idle',
+      statusDraftIcon: opt ? opt.icon : 'sun',
+      statusDraftLabel: opt ? opt.text : '空闲',
+      statusNote: curKind && curKind !== 'idle' ? (curNote || '') : '',
+    });
+  },
+
   tapPerson: function (e) {
     const who = (e && e.currentTarget && e.currentTarget.dataset.who) || 'momo';
-    this.setData({ statusSheet: true, statusTarget: who === 'ta' ? 'ta' : 'momo' });
+    this.openSheetFor(who);
   },
 
   openStatusSheet: function (e) {
     const who = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.who) || 'momo';
-    this.setData({ statusSheet: true, statusTarget: who === 'ta' ? 'ta' : 'momo' });
+    this.openSheetFor(who);
   },
 
   closeStatusSheet: function () {
@@ -324,30 +358,45 @@ Page({
     wx.navigateTo({ url: '/pages/status-history/status-history' });
   },
 
-  /** 从面板里选一个状态。 */
+  /** 面板里点选状态格：更新草稿并切换呼吸高亮。 */
+  selectStatus: function (e) {
+    const kind = e.currentTarget.dataset.kind;
+    const opt = status.findStatus(kind);
+    if (!opt) return;
+    this.setData({
+      statusDraftKind: opt.kind,
+      statusDraftIcon: opt.icon,
+      statusDraftLabel: opt.text,
+      statusNote: opt.kind === 'idle' ? '' : this.data.statusNote,
+    });
+  },
+
+  onStatusNoteInput: function (e) {
+    this.setData({ statusNote: e.detail.value });
+  },
+
+  clearStatusNote: function () {
+    this.setData({ statusNote: '' });
+  },
+
+  saveStatus: function () {
+    const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
+    if (!opt) return;
+    const key = this.data.statusTarget === 'ta' ? 'statusTa' : 'statusMomo';
+    const note = opt.kind === 'idle' ? '' : String(this.data.statusNote || '').trim();
+    this.applyStatus(key, opt, note);
+  },
+
+  /** 快捷设状态（亦供脚本测试直接调用）。 */
   pickStatus: function (e) {
     const kind = e.currentTarget.dataset.kind;
     const opt = status.findStatus(kind);
     if (!opt) return;
     const key = this.data.statusTarget === 'ta' ? 'statusTa' : 'statusMomo';
-
-    if (opt.kind === 'music') {
-      const self = this;
-      wx.showModal({
-        title: '歌曲名称',
-        editable: true,
-        placeholderText: '歌曲名称（选填）',
-        success: function (m) {
-          if (!m.confirm) return;
-          self.applyStatus(key, opt, String(m.content || '').trim());
-        },
-      });
-      return;
-    }
     this.applyStatus(key, opt, '');
   },
 
-  async applyStatus(key, opt, detail) {
+  async applyStatus(key, opt, note) {
     let profile;
     try {
       profile = await store.loadProfile();
@@ -355,15 +404,15 @@ Page({
       profile = Object.assign({}, getApp().globalData.profile || {});
     }
 
-    const next = status.makeStatus(opt);
-    if (opt.kind === 'music' && detail) next.text = detail;
-
+    const cleanNote = String(note || '').trim();
+    const next = status.makeStatus({ kind: opt.kind, note: cleanNote });
     profile[key] = next;
 
     profile.statusHistory = status.pushHistory(profile.statusHistory, {
       who: key === 'statusTa' ? 'ta' : 'momo',
       kind: next.kind,
       text: next.text,
+      note: next.note || '',
       icon: next.icon,
       at: next.at,
     });
@@ -374,12 +423,16 @@ Page({
       const isIdle = next.kind === 'idle';
       const patch = { statusSheet: false };
       if (key === 'statusTa') {
+        patch.taStatusKind = next.kind;
         patch.taStatusIcon = next.icon;
         patch.taStatusText = isIdle ? '没设状态' : next.text;
+        patch.taStatusNote = isIdle ? '' : cleanNote;
         patch.taStatusRemain = isIdle ? '' : status.remainingText(next);
       } else {
+        patch.myStatusKind = next.kind;
         patch.myStatusIcon = next.icon;
         patch.myStatusText = isIdle ? '没设状态' : next.text;
+        patch.myStatusNote = isIdle ? '' : cleanNote;
         patch.myStatusRemain = isIdle ? '' : status.remainingText(next);
       }
       this.setData(patch);

@@ -41,10 +41,6 @@
   color: #fff;
 }
 
-.tabs__item--backward.tabs__item--on {
-  background: var(--pink);
-}
-
 .tabs__item--on .tabs__num {
   opacity: 0.92;
 }
@@ -137,8 +133,8 @@
   gap: 5rpx;
   font-size: 20rpx;
   font-weight: 600;
-  color: var(--primary-deep);
-  background: var(--primary-soft);
+  color: var(--ink-mid);
+  background: var(--bg);
   border-radius: 999rpx;
   padding: 2rpx 12rpx 2rpx 10rpx;
 }
@@ -209,17 +205,13 @@
 }
 
 .day--today {
-  background: linear-gradient(135deg, #eaf2fe 0%, #fef0f5 100%);
+  background: var(--surface);
   border-color: var(--pink-line);
 }
 
 .day--today .day__num {
   color: var(--primary-deep);
   font-size: 42rpx;
-}
-
-.day--today .day__note {
-  background: rgba(255, 255, 255, 0.72);
 }
 
 /* ---------- 表单：类型选择器 ---------- */

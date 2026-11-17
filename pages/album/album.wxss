@@ -55,7 +55,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(145deg, #e7f0fd 0%, #fdeef3 100%);
+  background: linear-gradient(145deg, #f1f5fc 0%, #fcf4f7 100%);
 }
 
 .ab__blank-ic {

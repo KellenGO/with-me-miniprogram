@@ -105,13 +105,14 @@ const HISTORY_MAX = 60;
 /**
  * 造一条新状态。
  *
- * @param {{kind:string,text?:string}} opt
- * @returns {{kind:string,text:string,icon:string,at:number,expireAt:number}}
+ * @param {{kind:string,text?:string,note?:string}} opt
+ * @returns {{kind:string,text:string,note?:string,icon:string,at:number,expireAt:number}}
  */
 function makeStatus(opt) {
   const def = findStatus(opt.kind) || {};
   const at = Date.now();
-  return {
+  const note = opt.note !== undefined ? String(opt.note).trim() : '';
+  const out = {
     kind: opt.kind,
     // 听歌这类带自定义内容的用用户填的，其余用状态名
     text: opt.text !== undefined && opt.text !== '' ? opt.text : def.text || '',
@@ -119,6 +120,8 @@ function makeStatus(opt) {
     at: at,
     expireAt: at + TTL_MS,
   };
+  if (note) out.note = note;
+  return out;
 }
 
 /**
@@ -168,13 +171,15 @@ function remainingText(st) {
  */
 function pushHistory(history, entry) {
   const list = (history || []).slice();
-  list.push({
+  const row = {
     who: entry.who,
     kind: entry.kind,
     text: entry.text || '',
     icon: entry.icon || 'sun',
     at: entry.at || Date.now(),
-  });
+  };
+  if (entry.note) row.note = String(entry.note).trim();
+  list.push(row);
   // 只留最近的
   return list.slice(-HISTORY_MAX);
 }

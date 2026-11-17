@@ -13,7 +13,7 @@
     <view class="hero press-soft" bindtap="goMine" hover-class="none" aria-label="设置情侣资料与纪念日">
       <view class="hero__top">
         <text class="hero__pill">从 {{startDateText}}</text>
-        <text class="hero__pill hero__pill--soft">{{todayText}}</text>
+        <text class="hero__pill">{{todayText}}</text>
       </view>
 
       <view class="hero__main">
@@ -44,7 +44,7 @@
 
     <!-- ============ 两个人此刻：双人并排状态卡 ============ -->
     <view class="duo">
-      <view class="duo__card duo__card--me press-soft" data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{momoName}}状态">
+      <view class="duo__card press-soft" data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{momoName}}状态">
         <view class="duo__head">
           <view class="avatar avatar--momo duo__av">
             <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
@@ -61,12 +61,16 @@
           <text class="duo__text">{{myStatusText}}</text>
         </view>
 
+        <view class="duo__note-slot">
+          <text wx:if="{{myStatusNote}}" class="duo__note">{{myStatusNote}}</text>
+        </view>
+
         <view class="duo__foot">
-          <text wx:if="{{myStatusRemain}}" class="duo__ttl duo__ttl--me">{{myStatusRemain}}</text>
+          <text wx:if="{{myStatusRemain}}" class="duo__ttl">{{myStatusRemain}}</text>
         </view>
       </view>
 
-      <view class="duo__card duo__card--ta press-soft" data-who="ta" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{taName}}状态">
+      <view class="duo__card press-soft" data-who="ta" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{taName}}状态">
         <view class="duo__head">
           <view class="avatar avatar--ta duo__av">
             <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
@@ -83,8 +87,12 @@
           <text class="duo__text">{{taStatusText}}</text>
         </view>
 
+        <view class="duo__note-slot">
+          <text wx:if="{{taStatusNote}}" class="duo__note">{{taStatusNote}}</text>
+        </view>
+
         <view class="duo__foot">
-          <text wx:if="{{taStatusRemain}}" class="duo__ttl duo__ttl--ta">{{taStatusRemain}}</text>
+          <text wx:if="{{taStatusRemain}}" class="duo__ttl">{{taStatusRemain}}</text>
         </view>
       </view>
     </view>
@@ -106,8 +114,8 @@
     </view>
 
     <!-- ============ 下一个日子 ============ -->
-    <view class="card ms press-soft {{nextMilestone && nextMilestone.isToday ? 'ms--today' : ''}}" bindtap="goCalendar" hover-class="none" aria-label="日子">
-      <view class="ms__badge {{nextMilestone && nextMilestone.isToday ? 'ms__badge--today' : (nextMilestone && nextMilestone.dir === 'backward' ? 'ms__badge--pink' : 'ms__badge--blue')}}">
+    <view class="card ms press-soft" bindtap="goCalendar" hover-class="none" aria-label="日子">
+      <view class="ms__badge {{nextMilestone && (nextMilestone.isToday || nextMilestone.dir === 'backward') ? 'ms__badge--pink' : 'ms__badge--blue'}}">
         <image wx:if="{{nextMilestone && nextMilestone.isToday}}" class="ms__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
         <image wx:elif="{{nextMilestone && nextMilestone.dir === 'backward'}}" class="ms__ic" src="/images/ic/heart-pink.png" mode="aspectFit" />
         <image wx:else class="ms__ic" src="/images/ic/hourglass-accent.png" mode="aspectFit" />
@@ -167,7 +175,7 @@
     </view>
   </block>
 
-  <!-- ============ 状态面板 ============ -->
+  <!-- ============ 状态面板（含微信式“说点什么”） ============ -->
   <block wx:if="{{statusSheet}}">
     <view class="mask" bindtap="closeStatusSheet"></view>
     <view class="sheet {{statusTarget === 'ta' ? 'sheet--ta' : ''}}">
@@ -188,6 +196,20 @@
         </view>
       </view>
 
+      <!-- 微信式状态预览 + 说点什么 -->
+      <view class="stcompose">
+        <view class="stcompose__tag">
+          <image class="stcompose__ic" src="/images/st/{{statusDraftIcon}}-{{statusTarget === 'ta' ? 'pink' : 'accent'}}.png" mode="aspectFit" />
+          <text class="stcompose__label">{{statusDraftLabel}}</text>
+        </view>
+        <input class="stcompose__input" value="{{statusNote}}" maxlength="24"
+          placeholder="说点什么" confirm-type="done"
+          bindinput="onStatusNoteInput" bindconfirm="saveStatus" />
+        <view wx:if="{{statusNote}}" class="stcompose__clear press-icon" bindtap="clearStatusNote" aria-label="清空">
+          <image class="stcompose__clear-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
       <scroll-view class="stscroll" scroll-y>
         <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stgroup">
           <view class="stgroup__title">
@@ -196,14 +218,18 @@
           </view>
           <view class="stgrid">
             <view wx:for="{{grp.items}}" wx:for-item="it" wx:key="kind"
-              class="stgrid__item {{(statusTarget === 'ta' ? (taStatusIcon === it.icon && taStatusText === it.text) || (taStatusText === '没设状态' && it.kind === 'idle') : (myStatusIcon === it.icon && myStatusText === it.text) || (myStatusText === '没设状态' && it.kind === 'idle')) ? 'is-on' : ''}}"
-              data-kind="{{it.kind}}" bindtap="pickStatus">
+              class="stgrid__item {{statusDraftKind === it.kind ? 'is-on' : ''}}"
+              data-kind="{{it.kind}}" bindtap="selectStatus">
               <image class="stgrid__ic" src="/images/st/{{it.icon}}-{{statusTarget === 'ta' ? 'pink' : 'accent'}}.png" mode="aspectFit" />
               <text class="stgrid__text">{{it.text}}</text>
             </view>
           </view>
         </view>
       </scroll-view>
+
+      <view class="sheet__foot">
+        <button class="btn btn--block" bindtap="saveStatus">保存</button>
+      </view>
     </view>
   </block>
 </view>

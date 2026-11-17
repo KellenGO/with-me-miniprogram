@@ -70,16 +70,16 @@
 .bubble--left {
   background: var(--surface);
   color: var(--ink);
-  border: 1rpx solid var(--pink-line);
+  border: 1rpx solid var(--line);
   border-radius: 24rpx 24rpx 24rpx 8rpx;
   box-shadow: 0 4rpx 14rpx var(--shadow);
 }
 
 .bubble--right {
-  background: linear-gradient(135deg, #6e9ee4, #5b8fd9);
+  background: var(--primary);
   color: #fff;
   border-radius: 24rpx 24rpx 8rpx 24rpx;
-  box-shadow: 0 6rpx 18rpx rgba(91, 143, 217, 0.28);
+  box-shadow: 0 4rpx 14rpx rgba(91, 143, 217, 0.22);
 }
 
 /* ---------- 空状态 ---------- */

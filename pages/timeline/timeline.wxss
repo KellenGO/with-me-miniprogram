@@ -60,23 +60,21 @@
 }
 
 .entry__dot {
-  width: 12rpx;
-  height: 12rpx;
+  width: 10rpx;
+  height: 10rpx;
   border-radius: 50%;
   background: var(--primary);
-  box-shadow: 0 0 0 5rpx var(--primary-soft);
   flex-shrink: 0;
 }
 
 .entry__dot--pin {
   background: var(--pink);
-  box-shadow: 0 0 0 5rpx var(--pink-soft);
 }
 
 .entry__day {
   font-size: var(--t-meta);
   font-weight: 700;
-  color: var(--primary-deep);
+  color: var(--ink-mid);
   flex-shrink: 0;
 }
 
@@ -91,26 +89,11 @@
   position: relative;
   background: var(--surface);
   border: 1rpx solid var(--line);
-  border-radius: 28rpx;
-  padding: 24rpx 28rpx 26rpx 32rpx;
+  border-radius: 26rpx;
+  padding: 24rpx 28rpx;
   margin-bottom: 18rpx;
   box-shadow: 0 6rpx 24rpx var(--shadow);
   overflow: hidden;
-}
-
-.entry__card::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 22rpx;
-  bottom: 22rpx;
-  width: 6rpx;
-  border-radius: 0 6rpx 6rpx 0;
-  background: var(--primary);
-}
-
-.entry__card--ta::before {
-  background: var(--pink);
 }
 
 .entry__head {

@@ -1,4 +1,4 @@
-/* 状态记录页：时间轴 + 双人色彩节点。 */
+/* 状态记录页：时间轴 + 双人状态节点。 */
 
 .daygroup {
   margin-bottom: 30rpx;
@@ -7,7 +7,7 @@
 .daygroup__title {
   font-size: var(--t-meta);
   font-weight: 700;
-  color: var(--primary-deep);
+  color: var(--ink-mid);
   margin-bottom: 18rpx;
   padding-left: 4rpx;
 }
@@ -21,7 +21,7 @@
   display: flex;
   align-items: center;
   gap: 16rpx;
-  margin-bottom: 20rpx;
+  margin-bottom: 18rpx;
   position: relative;
 }
 
@@ -39,8 +39,8 @@
 }
 
 .hrow__dot {
-  width: 14rpx;
-  height: 14rpx;
+  width: 12rpx;
+  height: 12rpx;
   border-radius: 50%;
   flex-shrink: 0;
   position: relative;
@@ -49,20 +49,18 @@
 
 .hrow__dot--momo {
   background: var(--primary);
-  box-shadow: 0 0 0 6rpx var(--primary-soft);
 }
 
 .hrow__dot--ta {
   background: var(--pink);
-  box-shadow: 0 0 0 6rpx var(--pink-soft);
 }
 
 .hrow:not(:last-child)::before {
   content: '';
   position: absolute;
-  left: calc(84rpx + 16rpx + 6rpx);
+  left: calc(84rpx + 16rpx + 5rpx);
   top: 50%;
-  height: calc(100% + 20rpx);
+  height: calc(100% + 18rpx);
   width: 2rpx;
   background: var(--line);
   z-index: 1;
@@ -82,9 +80,9 @@
 }
 
 .hrow__icon-wrap {
-  width: 54rpx;
-  height: 54rpx;
-  border-radius: 16rpx;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 15rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -100,16 +98,30 @@
 }
 
 .hrow__ic {
-  width: 30rpx;
-  height: 30rpx;
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.hrow__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .hrow__text {
-  flex: 1;
-  min-width: 0;
   font-size: 28rpx;
   font-weight: 650;
   color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hrow__note {
+  font-size: 23rpx;
+  color: var(--ink-mid);
+  margin-top: 2rpx;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -121,32 +133,18 @@
   gap: 8rpx;
   padding: 4rpx 14rpx 4rpx 6rpx;
   border-radius: 999rpx;
+  background: var(--bg);
   flex-shrink: 0;
 }
 
-.hrow__pill--momo {
-  background: var(--primary-soft);
-}
-
-.hrow__pill--ta {
-  background: var(--pink-soft);
-}
-
 .hrow__av {
-  width: 32rpx;
-  height: 32rpx;
-  font-size: 16rpx;
+  width: 30rpx;
+  height: 30rpx;
+  font-size: 15rpx;
 }
 
 .hrow__who {
   font-size: 21rpx;
-  font-weight: 650;
-}
-
-.hrow__pill--momo .hrow__who {
-  color: var(--primary-deep);
-}
-
-.hrow__pill--ta .hrow__who {
-  color: var(--pink-deep);
+  font-weight: 600;
+  color: var(--ink-mid);
 }

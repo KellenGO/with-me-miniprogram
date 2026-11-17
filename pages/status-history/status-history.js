@@ -57,6 +57,7 @@ Page({
             initial: (who === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我').slice(0, 1),
             icon: item.icon || 'sun',
             text: item.text || '',
+            note: item.note || '',
             timeText: time.minutesToHHMM(d.getHours() * 60 + d.getMinutes()),
             dayKey: time.formatDate(d),
           };
