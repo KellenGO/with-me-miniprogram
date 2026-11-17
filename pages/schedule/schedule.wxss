@@ -73,11 +73,13 @@
   align-items: center;
   gap: 12rpx;
   padding: 18rpx 24rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 22rpx;
   margin-bottom: 18rpx;
-  box-shadow: 0 4rpx 16rpx var(--shadow);
+  box-shadow: 0 6rpx 22rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
 .nowbar__ic {
@@ -98,11 +100,13 @@
 }
 
 .sched {
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 28rpx;
   padding: 18rpx 14rpx 16rpx;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
 .sched__row {
@@ -298,11 +302,13 @@
 }
 
 .today {
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 28rpx;
   overflow: hidden;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
 .tc {

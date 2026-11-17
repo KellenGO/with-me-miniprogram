@@ -91,12 +91,14 @@
 /* ---------- 一条记录 ---------- */
 .entry__card {
   position: relative;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 26rpx;
   padding: 24rpx 28rpx;
   margin-bottom: 18rpx;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
   overflow: hidden;
 }
 

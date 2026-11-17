@@ -6,9 +6,11 @@
   border-radius: 32rpx;
   padding: 26rpx 28rpx 28rpx;
   margin-bottom: 20rpx;
-  background: linear-gradient(155deg, #f1f5fc 0%, #ffffff 55%, #fcf4f7 100%);
-  border: 1rpx solid var(--line);
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+  background: linear-gradient(155deg, rgba(241, 245, 252, 0.86) 0%, rgba(255, 255, 255, 0.82) 55%, rgba(252, 244, 247, 0.84) 100%);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1rpx solid var(--glass-border);
+  box-shadow: 0 8rpx 28rpx rgba(24, 29, 38, 0.055), var(--glass-inset);
 }
 
 .hero__top {
@@ -143,10 +145,12 @@
   flex-direction: column;
   min-height: 148rpx;
   padding: 22rpx 22rpx 18rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 26rpx;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
   min-width: 0;
 }
 
@@ -287,11 +291,13 @@
   align-items: center;
   gap: 18rpx;
   padding: 22rpx 26rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 26rpx;
   margin-bottom: 18rpx;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
 .msgcard__ic-wrap {
@@ -394,7 +400,10 @@
 }
 
 .ms--has-bg .ms__badge {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  border: 1rpx solid rgba(255, 255, 255, 0.72);
 }
 
 .ms--has-bg .ms__title,
@@ -498,11 +507,13 @@
 }
 
 .recent {
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 26rpx;
   overflow: hidden;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
 .rec {

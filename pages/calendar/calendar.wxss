@@ -83,11 +83,13 @@
   display: flex;
   flex-direction: column;
   padding: 26rpx 28rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 28rpx;
   margin-bottom: 18rpx;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
 .day__bg {
@@ -276,7 +278,10 @@
 }
 
 .day.day--has-bg .day__badge {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  border: 1rpx solid rgba(255, 255, 255, 0.72);
 }
 
 .day.day--has-bg .day__title,
@@ -292,18 +297,26 @@
 }
 
 .day.day--has-bg .day__tag {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  border: 1rpx solid rgba(255, 255, 255, 0.75);
   color: var(--ink);
 }
 
 .day.day--has-bg .pin-mark {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-radius: 8rpx;
   padding: 3rpx;
 }
 
 .day.day--has-bg .day__note {
   background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(16px) saturate(170%);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  border: 1rpx solid rgba(255, 255, 255, 0.28);
   color: #fff;
 }
 

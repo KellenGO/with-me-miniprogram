@@ -72,11 +72,13 @@
   display: flex;
   align-items: center;
   gap: 14rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
   border-radius: 22rpx;
   padding: 16rpx 18rpx;
-  box-shadow: 0 4rpx 16rpx var(--shadow);
+  box-shadow: 0 6rpx 20rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
 .hrow__icon-wrap {
