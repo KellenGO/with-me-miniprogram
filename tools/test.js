@@ -138,6 +138,42 @@ ok('默认作息是深拷贝，改一份不影响另一份', function () {
   eq(b[0].start, 480);
 });
 
+ok('generateSchedule 复现预设并支持自定义节数与时长', function () {
+  const p11 = periods.generateSchedule(periods.SCHEDULE_PRESETS[0]);
+  deepEq(p11, periods.SCHEDULE_MOMO, '11节·50分 预设');
+  const p10 = periods.generateSchedule(periods.SCHEDULE_PRESETS[1]);
+  deepEq(p10, periods.SCHEDULE_TA, '10节·45分 预设');
+  const custom = periods.generateSchedule({
+    morningCount: 3,
+    morningStart: '08:20',
+    afternoonCount: 2,
+    afternoonStart: '14:30',
+    eveningCount: 0,
+    lessonMinutes: 40,
+    breakMinutes: 10,
+    bigBreakMinutes: 20,
+  });
+  eq(custom.length, 5);
+  eq(periods.hhmm(custom[0].start), '08:20');
+  eq(periods.hhmm(custom[0].end), '09:00');
+  eq(periods.hhmm(custom[3].start), '14:30');
+});
+
+ok('validateSchedule 拦截无效与重叠时间', function () {
+  eq(periods.validateSchedule([]).ok, false);
+  eq(periods.validateSchedule([{ start: 500, end: 480 }]).ok, false);
+  eq(periods.validateSchedule([{ start: 480, end: 530 }, { start: 520, end: 570 }]).ok, false);
+  eq(periods.validateSchedule([{ start: 480, end: 530 }, { start: 540, end: 590 }]).ok, true);
+});
+
+ok('inferBuilderDefaults 反推现有作息参数', function () {
+  const d = periods.inferBuilderDefaults(periods.SCHEDULE_TA);
+  eq(d.morningCount, 4);
+  eq(d.afternoonCount, 4);
+  eq(d.eveningCount, 2);
+  eq(d.lessonMinutes, 45);
+});
+
 // ======================================================================
 console.log('\n【此刻状态】');
 // ======================================================================
@@ -433,6 +469,34 @@ ok('normalizeProfile 保留用户自定义作息', function () {
   const p = store.normalizeProfile({ scheduleMomo: custom });
   eq(p.scheduleMomo.length, 1);
   eq(p.scheduleMomo[0].start, 500);
+});
+
+ok('normalizeProfile 在 B 视角下不把 A 的默认课表当成自己的蓝方课表', function () {
+  const pB = store.normalizeProfile({ myRole: 'B', scheduleMomo: null, scheduleTa: null });
+  eq(pB.scheduleMomo.length, 10, 'B 自己的课表默认按 B 的作息');
+  eq(pB.scheduleTa.length, 11, 'B 看到的 Ta 课表默认按 A 的作息');
+  eq(pB.momoTheme, 'pink', 'B 未设性别和主题色时默认为粉');
+  eq(pB.taTheme, 'blue', 'B 看到的 A 默认为蓝');
+});
+
+ok('theme 模块：性别默认色、自定义色、CSS 变量输出', function () {
+  const themeMod = require('../utils/theme.js');
+  eq(themeMod.THEME_LIST.length, 8);
+  eq(themeMod.defaultThemeForGender('male', 'pink'), 'blue');
+  eq(themeMod.defaultThemeForGender('female', 'blue'), 'pink');
+  eq(themeMod.resolveTheme('lavender', 'male', 'blue'), 'lavender');
+  eq(themeMod.resolveTheme('', 'female', 'blue'), 'pink');
+  const applied = themeMod.applyFromProfile({
+    myRole: 'A',
+    momoGender: 'female',
+    momoTheme: 'mint',
+    taGender: 'male',
+    taTheme: 'amber',
+  });
+  eq(applied.myTint, 'mint');
+  eq(applied.taTint, 'amber');
+  assert.ok(applied.themeStyle.indexOf('--primary:#4eb393') >= 0);
+  assert.ok(applied.themeStyle.indexOf('--ta:#d89b3c') >= 0);
 });
 
 // 改资料是用户最常做的事，必须能存进去再读回来

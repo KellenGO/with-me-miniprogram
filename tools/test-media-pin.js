@@ -3,13 +3,18 @@ const assert = require('assert');
 let passed = 0;
 
 function runtime(cloud) {
+  const fs = require('fs');
+  const path = require('path');
   const storage = {};
   const files = new Set();
   const toasts = [];
   let pageConfig;
+  let compConfig;
   const app = { globalData: {} };
   global.getApp = function () { return app; };
-  global.Page = function (config) { pageConfig = config; };
+  global.Behavior = function (config) { return config; };
+  global.Page = function (config) { pageConfig = config; compConfig = null; };
+  global.Component = function (config) { compConfig = config; pageConfig = null; };
   global.wx = {
     cloud: cloud || null,
     getStorageSync: function (key) { return storage[key] || ''; },
@@ -33,18 +38,40 @@ function runtime(cloud) {
       };
     },
   };
-  ['../utils/store.js', '../utils/images.js'].forEach(function (name) {
+  ['../utils/store.js', '../utils/images.js', '../utils/tab-behavior.js'].forEach(function (name) {
     delete require.cache[require.resolve(name)];
   });
   const store = require('../utils/store.js');
   const images = require('../utils/images.js');
   function page(name) {
-    const modulePath = '../pages/' + name + '/' + name + '.js';
+    const compFile = path.join(__dirname, '../components/tab-' + name + '/tab-' + name + '.js');
+    const pageFile = path.join(__dirname, '../pages/' + name + '/' + name + '.js');
+    const modulePath = fs.existsSync(compFile) ? compFile : pageFile;
     delete require.cache[require.resolve(modulePath)];
     require(modulePath);
+    if (compConfig) {
+      const mergedData = {};
+      const instance = {};
+      (compConfig.behaviors || []).forEach(function (b) {
+        Object.assign(mergedData, JSON.parse(JSON.stringify(b.data || {})));
+        Object.assign(instance, b.methods || {});
+      });
+      Object.assign(mergedData, JSON.parse(JSON.stringify(compConfig.data || {})));
+      Object.assign(instance, compConfig.methods || {});
+      instance.data = mergedData;
+      instance.setData = function (patch, cb) {
+        Object.assign(instance.data, patch);
+        if (typeof cb === 'function') cb();
+      };
+      instance.triggerEvent = function () {};
+      return instance;
+    }
     const instance = Object.assign({}, pageConfig);
     instance.data = JSON.parse(JSON.stringify(pageConfig.data));
-    instance.setData = function (patch) { Object.assign(instance.data, patch); };
+    instance.setData = function (patch, cb) {
+      Object.assign(instance.data, patch);
+      if (typeof cb === 'function') cb();
+    };
     return instance;
   }
   return { store: store, images: images, files: files, toasts: toasts, page: page };
@@ -352,7 +379,7 @@ async function main() {
     timeline.toggleVisibility();
     assert.strictEqual(timeline.data.formVisibility, 'both');
     assert.strictEqual(vibrations, 0);
-    const markup = fs.readFileSync(path.join(__dirname, '../pages/timeline/timeline.wxml'), 'utf8');
+    const markup = fs.readFileSync(path.join(__dirname, '../components/tab-timeline/tab-timeline.wxml'), 'utf8');
     assert.ok(/<view class="timer \{\{/.test(markup));
     assert.ok(!/<view[^>]*wx:if="\{\{formVisibility === 'both'\}\}"[^>]*class="timer"/.test(markup));
   });

@@ -1,4 +1,4 @@
-<view class="page msg-page">
+<view class="page msg-page" style="{{themeStyle}}">
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
@@ -21,7 +21,7 @@
 
       <view wx:else class="chat-empty">
         <view class="empty__halo">
-          <image class="empty__ic" src="/images/ic/message-accent.png" mode="aspectFit" />
+          <image class="empty__ic" src="/images/ic/message-{{myTint}}.png" mode="aspectFit" />
         </view>
         <text>暂无留言</text>
       </view>

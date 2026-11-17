@@ -356,19 +356,28 @@ function convertCss(css) {
 // 四、预览数据
 // ======================================================================
 
+const theme = require('../utils/theme.js');
 const FIXTURES = require('./fixtures.js');
 
 // ======================================================================
 // 五、输出
 // ======================================================================
 
+const TAB_COMPONENTS = {
+  home: true,
+  calendar: true,
+  timeline: true,
+  album: true,
+  schedule: true,
+};
+
 const PAGE_CSS = {
-  home: 'pages/home/home.wxss',
-  schedule: 'pages/schedule/schedule.wxss',
-  timeline: 'pages/timeline/timeline.wxss',
-  album: 'pages/album/album.wxss',
+  home: 'components/tab-home/tab-home.wxss',
+  schedule: 'components/tab-schedule/tab-schedule.wxss',
+  timeline: 'components/tab-timeline/tab-timeline.wxss',
+  album: 'components/tab-album/tab-album.wxss',
   'album-detail': 'pages/album-detail/album-detail.wxss',
-  calendar: 'pages/calendar/calendar.wxss',
+  calendar: 'components/tab-calendar/tab-calendar.wxss',
   mine: 'pages/mine/mine.wxss',
   message: 'pages/message/message.wxss',
   'status-history': 'pages/status-history/status-history.wxss',
@@ -376,18 +385,31 @@ const PAGE_CSS = {
 
 const TAB_INDEX = { home: 0, calendar: 1, timeline: 2, album: 3, schedule: 4 };
 const TAB_LIST = [
-  { pagePath: '/pages/home/home', text: '首页', iconPath: '/images/tab/home-grey.png', selectedIconPath: '/images/tab/home-on.png' },
-  { pagePath: '/pages/calendar/calendar', text: '日子', iconPath: '/images/tab/calendar-grey.png', selectedIconPath: '/images/tab/calendar-on.png' },
-  { pagePath: '/pages/timeline/timeline', text: '时光', iconPath: '/images/tab/timeline-grey.png', selectedIconPath: '/images/tab/timeline-on.png' },
-  { pagePath: '/pages/album/album', text: '相册', iconPath: '/images/tab/album-grey.png', selectedIconPath: '/images/tab/album-on.png' },
-  { pagePath: '/pages/schedule/schedule', text: '课表', iconPath: '/images/tab/schedule-grey.png', selectedIconPath: '/images/tab/schedule-on.png' },
+  { key: 'home', text: '首页' },
+  { key: 'calendar', text: '日子' },
+  { key: 'timeline', text: '时光' },
+  { key: 'album', text: '相册' },
+  { key: 'schedule', text: '课表' },
 ];
 
 function build(name, fixture) {
   const page = fixture.page;
-  const wxml = fs.readFileSync(path.join(ROOT, 'pages', page, page + '.wxml'), 'utf8');
+  const wxmlPath = TAB_COMPONENTS[page]
+    ? path.join(ROOT, 'components', 'tab-' + page, 'tab-' + page + '.wxml')
+    : path.join(ROOT, 'pages', page, page + '.wxml');
+  const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const tree = parseWxml(wxml);
-  let body = renderChildren(tree.children, fixture.data);
+
+  const ctx = Object.assign(
+    {
+      myTint: 'accent',
+      taTint: 'pink',
+      themeStyle: theme.buildThemeStyle('blue', 'pink'),
+    },
+    fixture.data
+  );
+
+  let body = renderChildren(tree.children, ctx);
 
   let css = fs.readFileSync(path.join(ROOT, 'app.wxss'), 'utf8');
   const pageCss = PAGE_CSS[page];
@@ -396,16 +418,27 @@ function build(name, fixture) {
   }
 
   if (TAB_INDEX[page] !== undefined) {
-    const d = fixture.data || {};
-    const hidden = Boolean(d.statusSheet || d.editing || d.composing || d.viewing || d.naming);
-    const tabWxml = fs.readFileSync(path.join(ROOT, 'custom-tab-bar', 'index.wxml'), 'utf8');
-    const tabTree = parseWxml(tabWxml);
-    body += renderChildren(tabTree.children, {
-      selected: TAB_INDEX[page],
-      hidden: hidden,
-      list: TAB_LIST,
-    });
-    css += '\n' + fs.readFileSync(path.join(ROOT, 'custom-tab-bar', 'index.wxss'), 'utf8');
+    const d = ctx;
+    const hidden = Boolean(d.statusSheet || d.editing || d.editingSchedule || d.composing || d.viewing || d.naming);
+    const activeTab = TAB_INDEX[page];
+    const itemsHtml = TAB_LIST.map(function (it, idx) {
+      const on = idx === activeTab;
+      const icPath = '../images/tab/' + it.key + '-' + (on ? d.myTint : 'grey') + '.png';
+      return (
+        '<div class="tabbar__item ' + (on ? 'is-on' : '') + '">' +
+        '<img class="tabbar__ic" src="' + icPath + '" />' +
+        '<span class="tabbar__text">' + it.text + '</span>' +
+        '</div>'
+      );
+    }).join('');
+    body +=
+      '<div class="tabbar-wrap ' + (hidden ? 'is-hidden' : '') + '">' +
+      '<div class="tabbar">' +
+      '<div class="tabbar__lens" style="transform: translate3d(' + (activeTab * 100) + '%, 0, 0);"></div>' +
+      itemsHtml +
+      '</div></div>';
+    css += '\n' + fs.readFileSync(path.join(ROOT, 'pages', 'main', 'main.wxss'), 'utf8');
+    css += '\nhtml,body,.tab-pane,.tab-scroll{height:auto!important;overflow:visible!important;}';
   }
 
   const html =

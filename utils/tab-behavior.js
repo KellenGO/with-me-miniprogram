@@ -1,0 +1,47 @@
+/**
+ * 五个主标签组件的公共 Behavior：
+ * - 统一的 themeStyle / myTint / taTint / active 属性
+ * - 统一的弹窗通知（隐藏底部导航并锁住外层 swiper）
+ * - 统一的下拉刷新与点击当前标签回顶
+ */
+
+module.exports = Behavior({
+  properties: {
+    active: { type: Boolean, value: false },
+    themeStyle: { type: String, value: '' },
+    myTint: { type: String, value: 'accent' },
+    taTint: { type: String, value: 'pink' },
+  },
+
+  data: {
+    refreshing: false,
+    scrollTop: 0,
+  },
+
+  methods: {
+    noop: function () {},
+
+    syncTabBar: function (hidden) {
+      if (typeof this.triggerEvent === 'function') {
+        this.triggerEvent('modalchange', { open: Boolean(hidden) });
+      }
+    },
+
+    scrollToTop: function () {
+      const self = this;
+      this.setData({ scrollTop: 1 }, function () {
+        self.setData({ scrollTop: 0 });
+      });
+    },
+
+    onPullRefresh: function () {
+      const self = this;
+      this.setData({ refreshing: true });
+      Promise.resolve(typeof this.refresh === 'function' ? this.refresh() : null)
+        .catch(function () {})
+        .then(function () {
+          self.setData({ refreshing: false });
+        });
+    },
+  },
+});

@@ -15,6 +15,7 @@ const PAIR_ENTERED_PREFIX = 'pair_entered_';
 
 const periods = require('./periods.js');
 const status = require('./status.js');
+const theme = require('./theme.js');
 
 /** @type {any} 懒加载 db 实例 */
 let _db = null;
@@ -267,6 +268,10 @@ const DEFAULT_PROFILE = {
   taAvatar: '',
   momoBio: '',
   taBio: '',
+  momoGender: '',
+  taGender: '',
+  momoTheme: 'blue',
+  taTheme: 'pink',
   statusMomo: { kind: 'idle', text: '', at: 0 },
   statusTa: { kind: 'idle', text: '', at: 0 },
   statusAutoMomo: status.defaultAutoConfig(),
@@ -283,11 +288,16 @@ const DEFAULT_PROFILE = {
 function normalizeProfile(raw) {
   const base = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
   const src = raw || {};
+  const isRoleB = src.myRole === 'B';
   const out = Object.assign(base, src);
   out.momoName = src.momoName ? String(src.momoName) : '我';
   out.taName = src.taName ? String(src.taName) : 'Ta';
-  out.scheduleMomo = periods.normalize(src.scheduleMomo, 'momo');
-  out.scheduleTa = periods.normalize(src.scheduleTa, 'ta');
+  out.momoGender = theme.normalizeGender(src.momoGender);
+  out.taGender = theme.normalizeGender(src.taGender);
+  out.momoTheme = theme.resolveTheme(src.momoTheme, out.momoGender, isRoleB ? 'pink' : 'blue');
+  out.taTheme = theme.resolveTheme(src.taTheme, out.taGender, isRoleB ? 'blue' : 'pink');
+  out.scheduleMomo = periods.normalize(src.scheduleMomo, isRoleB ? 'ta' : 'momo');
+  out.scheduleTa = periods.normalize(src.scheduleTa, isRoleB ? 'momo' : 'ta');
   out.statusAutoMomo = status.normalizeAutoConfig(src.statusAutoMomo);
   out.statusAutoTa = status.normalizeAutoConfig(src.statusAutoTa);
   out.momoBio = src.momoBio !== undefined ? String(src.momoBio).trim().slice(0, 32) : '';

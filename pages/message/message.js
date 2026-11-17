@@ -18,6 +18,7 @@
 
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
+const theme = require('../../utils/theme.js');
 
 /** 轮询间隔。太快费流量，太慢没有「在聊天」的感觉。 */
 const POLL_MS = 8000;
@@ -37,6 +38,8 @@ Page({
     scrollTo: '',
     keyboardHeight: 0,
     today: '',
+    themeStyle: theme.buildThemeStyle('blue', 'pink'),
+    myTint: 'accent',
   },
 
   onLoad: function () {
@@ -102,11 +105,14 @@ Page({
 
       // 轮询时如果条数没变，就不 setData，省掉无谓的重渲染
       const changed = next.length !== this.data.list.length;
+      const t = theme.applyFromProfile(profile);
       const patch = {
         loading: false,
         me: 'momo',
         momoName: profile.momoName || '我',
         taName: profile.taName || 'Ta',
+        themeStyle: t.themeStyle,
+        myTint: t.myTint,
       };
       if (changed || !silent) {
         patch.list = next;

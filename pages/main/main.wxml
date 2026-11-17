@@ -1,0 +1,102 @@
+<wxs src="./tabbar.wxs" module="tabAnim" />
+<view class="main-shell" style="{{themeStyle}}" tapSignal="{{tapSignal}}" change:tapSignal="{{tabAnim.onProgrammaticSwitch}}">
+  <swiper
+    class="main-swiper"
+    current="{{swiperCurrent}}"
+    duration="{{260}}"
+    easing-function="easeOutCubic"
+    disable-touch="{{modalOpen}}"
+    data-current="{{activeTab}}"
+    data-width="{{winWidth}}"
+    bindtouchstart="{{tabAnim.onTouchStart}}"
+    bindtransition="{{tabAnim.onTransition}}"
+    bindtouchend="{{tabAnim.onTouchEnd}}"
+    bindtouchcancel="{{tabAnim.onTouchEnd}}"
+    bindchange="onSwiperChange"
+    bindanimationfinish="{{tabAnim.onAnimationFinish}}"
+  >
+    <swiper-item class="main-slide">
+      <tab-home
+        id="tab-0"
+        active="{{activeTab === 0}}"
+        theme-style="{{themeStyle}}"
+        my-tint="{{myTint}}"
+        ta-tint="{{taTint}}"
+        bindswitchtab="onChildSwitchTab"
+        bindmodalchange="onModalChange"
+        bindprofilechange="onProfileChange"
+      />
+    </swiper-item>
+
+    <swiper-item class="main-slide">
+      <tab-calendar
+        wx:if="{{mounted[1]}}"
+        id="tab-1"
+        active="{{activeTab === 1}}"
+        theme-style="{{themeStyle}}"
+        my-tint="{{myTint}}"
+        ta-tint="{{taTint}}"
+        bindmodalchange="onModalChange"
+      />
+    </swiper-item>
+
+    <swiper-item class="main-slide">
+      <tab-timeline
+        wx:if="{{mounted[2]}}"
+        id="tab-2"
+        active="{{activeTab === 2}}"
+        theme-style="{{themeStyle}}"
+        my-tint="{{myTint}}"
+        ta-tint="{{taTint}}"
+        bindmodalchange="onModalChange"
+      />
+    </swiper-item>
+
+    <swiper-item class="main-slide">
+      <tab-album
+        wx:if="{{mounted[3]}}"
+        id="tab-3"
+        active="{{activeTab === 3}}"
+        theme-style="{{themeStyle}}"
+        my-tint="{{myTint}}"
+        ta-tint="{{taTint}}"
+        bindmodalchange="onModalChange"
+      />
+    </swiper-item>
+
+    <swiper-item class="main-slide">
+      <tab-schedule
+        wx:if="{{mounted[4]}}"
+        id="tab-4"
+        active="{{activeTab === 4}}"
+        theme-style="{{themeStyle}}"
+        my-tint="{{myTint}}"
+        ta-tint="{{taTint}}"
+        bindmodalchange="onModalChange"
+        bindprofilechange="onProfileChange"
+      />
+    </swiper-item>
+  </swiper>
+
+  <view class="tabbar-wrap {{tabBarHidden ? 'is-hidden' : ''}}">
+    <view class="tabbar">
+      <view class="tabbar__lens" style="transform: translate3d({{activeTab * 100}}%, 0, 0);"></view>
+      <view
+        wx:for="{{tabs}}"
+        wx:key="key"
+        class="tabbar__item {{activeTab === index ? 'is-on' : ''}}"
+        data-index="{{index}}"
+        data-current="{{activeTab}}"
+        bindtap="{{tabAnim.onTapTab}}"
+        aria-label="{{item.text}}"
+      >
+        <image
+          class="tabbar__ic"
+          src="/images/tab/{{item.key}}-{{activeTab === index ? myTint : 'grey'}}.png"
+          mode="aspectFit"
+        />
+        <text class="tabbar__text">{{item.text}}</text>
+      </view>
+    </view>
+  </view>
+</view>

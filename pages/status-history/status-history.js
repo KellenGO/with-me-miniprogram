@@ -13,12 +13,16 @@
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const status = require('../../utils/status.js');
+const theme = require('../../utils/theme.js');
 
 Page({
   data: {
     loading: true,
     /** 按天分组：[{ key, title, items: [] }] */
     groups: [],
+    themeStyle: theme.buildThemeStyle('blue', 'pink'),
+    myTint: 'accent',
+    taTint: 'pink',
   },
 
   onLoad: function () {
@@ -79,7 +83,14 @@ Page({
         groups[index[item.dayKey]].items.push(item);
       });
 
-      this.setData({ loading: false, groups: groups });
+      const t = theme.applyFromProfile(profile);
+      this.setData({
+        loading: false,
+        groups: groups,
+        themeStyle: t.themeStyle,
+        myTint: t.myTint,
+        taTint: t.taTint,
+      });
     } catch (error) {
       console.error('[status-history] 加载失败', error);
       this.setData({ loading: false });

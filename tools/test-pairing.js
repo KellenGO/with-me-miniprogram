@@ -367,6 +367,60 @@ async function main() {
     assert.strictEqual(cloudEnv.deletedFiles.length, 1);
   });
 
+  await check('性别、自定义主题色与双方独立课表在 A / B 视角双向正确映射', async function () {
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    const profB0 = await clientB.store.loadProfile();
+    // 未自定义课表前，B 自己的课表(蓝方/momo)不能误用 A 的 11 节预设
+    assert.strictEqual(profB0.scheduleMomo.length, 10);
+    assert.strictEqual(profB0.scheduleTa.length, 11);
+
+    // A 设女生 + 香芋紫 + 自定义 8 节课
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    const profA1 = await clientA.store.loadProfile();
+    profA1.momoGender = 'female';
+    profA1.momoTheme = 'lavender';
+    profA1.scheduleMomo = [
+      { start: 480, end: 525 },
+      { start: 535, end: 580 },
+      { start: 600, end: 645 },
+      { start: 655, end: 700 },
+      { start: 840, end: 885 },
+      { start: 895, end: 940 },
+      { start: 960, end: 1005 },
+      { start: 1015, end: 1060 },
+    ];
+    await clientA.store.saveProfile(profA1);
+
+    // B 设男生 + 薄荷绿 + 自定义 6 节课
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    const profB1 = await clientB.store.loadProfile();
+    assert.strictEqual(profB1.taGender, 'female');
+    assert.strictEqual(profB1.taTheme, 'lavender');
+    assert.strictEqual(profB1.scheduleTa.length, 8);
+
+    profB1.momoGender = 'male';
+    profB1.momoTheme = 'mint';
+    profB1.scheduleMomo = [
+      { start: 500, end: 545 },
+      { start: 555, end: 600 },
+      { start: 840, end: 885 },
+      { start: 895, end: 940 },
+      { start: 1140, end: 1185 },
+      { start: 1195, end: 1240 },
+    ];
+    await clientB.store.saveProfile(profB1);
+
+    // A 刷新后看到 B 的男生/薄荷绿/6 节课，自己的香芋紫与 8 节课不受影响
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    const profA2 = await clientA.store.loadProfile();
+    assert.strictEqual(profA2.momoGender, 'female');
+    assert.strictEqual(profA2.momoTheme, 'lavender');
+    assert.strictEqual(profA2.scheduleMomo.length, 8);
+    assert.strictEqual(profA2.taGender, 'male');
+    assert.strictEqual(profA2.taTheme, 'mint');
+    assert.strictEqual(profA2.scheduleTa.length, 6);
+  });
+
   await check('解除配对后保留对方数据，自己可重新加入新空间', async function () {
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
     await clientB.store.ensureSession();

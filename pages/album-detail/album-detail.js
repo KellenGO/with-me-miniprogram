@@ -9,6 +9,7 @@
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const images = require('../../utils/images.js');
+const theme = require('../../utils/theme.js');
 
 const UNFILED = '__unfiled__';
 
@@ -20,6 +21,8 @@ Page({
     list: [],
     urls: [],
     uploading: false,
+    themeStyle: theme.buildThemeStyle('blue', 'pink'),
+    myTint: 'accent',
   },
 
   onLoad: function (query) {
@@ -45,6 +48,8 @@ Page({
 
   async refresh() {
     try {
+      const prof = (getApp() && getApp().globalData && getApp().globalData.profile) || null;
+      const t = theme.applyFromProfile(prof);
       const photos = await store.fetchAll('photo');
       const albumId = this.data.albumId;
 
@@ -69,6 +74,8 @@ Page({
         urls: list.map(function (p) {
           return p.fileID;
         }),
+        themeStyle: t.themeStyle,
+        myTint: t.myTint,
       });
     } catch (error) {
       console.error('[album-detail] 加载失败', error);

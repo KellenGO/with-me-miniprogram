@@ -1,0 +1,465 @@
+const store = require('../../utils/store.js');
+const time = require('../../utils/time.js');
+const periods = require('../../utils/periods.js');
+const scheduleEditor = require('../../utils/schedule-editor.js');
+const tabBehavior = require('../../utils/tab-behavior.js');
+
+const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
+
+Component({
+  behaviors: [tabBehavior],
+
+  data: {
+    loading: true,
+    week: WEEK,
+    todayDay: 0,
+
+    viewWho: 'momo',
+    momoName: '我',
+    taName: 'Ta',
+    momoAvatar: '',
+    taAvatar: '',
+
+    schedule: [],
+    grid: [],
+    rows: [],
+    nowIndex: 0,
+    stateText: '',
+    todayCourses: [],
+
+    // 课程表单
+    editing: false,
+    formId: '',
+    formName: '',
+    formRoom: '',
+    formDayIndex: 0,
+    formStartIndex: 0,
+    formEndIndex: 0,
+    startOptions: [],
+    endOptions: [],
+    weekOptions: WEEK.map(function (d) {
+      return '周' + d;
+    }),
+
+    // 作息自定义弹层
+    editingSchedule: false,
+    scheduleRows: [],
+    schedPresets: periods.SCHEDULE_PRESETS,
+    schedBuilderOpen: false,
+    schedBuilder: {
+      morningCount: 4,
+      morningStart: '08:00',
+      afternoonCount: 4,
+      afternoonStart: '14:00',
+      eveningCount: 3,
+      eveningStart: '18:30',
+      lessonMinutes: 50,
+      breakMinutes: 10,
+      bigBreakMinutes: 20,
+    },
+  },
+
+  lifetimes: {
+    attached: function () {
+      this.setData({ todayDay: time.weekdayIndex(new Date()) });
+      this.refresh();
+    },
+  },
+
+  methods: {
+    async refresh() {
+      try {
+        const results = await Promise.all([
+          store.loadProfile(),
+          store.fetchAll('course'),
+        ]);
+        const profile = results[0];
+        const courses = results[1];
+
+        this._profile = profile;
+        this._courses = courses;
+
+        this.setData({
+          loading: false,
+          momoName: profile.momoName || '我',
+          taName: profile.taName || 'Ta',
+          momoAvatar: profile.momoAvatar || '',
+          taAvatar: profile.taAvatar || '',
+        });
+        this.applyWho(this.data.viewWho);
+      } catch (error) {
+        console.error('[schedule] 加载失败', error);
+        this.setData({ loading: false });
+        wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });
+      }
+    },
+
+    applyWho(who) {
+      const profile = this._profile || store.DEFAULT_PROFILE;
+      const courses = this._courses || [];
+      const schedule =
+        who === 'ta' ? profile.scheduleTa : profile.scheduleMomo;
+      const now = new Date();
+
+      const state = periods.periodState(schedule, now);
+      const nowIndex = state.state === 'class' ? state.index : 0;
+
+      this.setData({
+        viewWho: who,
+        schedule: schedule,
+        rows: schedule.map(function (p, i) {
+          return {
+            index: i + 1,
+            startTime: periods.hhmm(p.start),
+            endTime: periods.hhmm(p.end),
+            timeText: periods.rangeText(p),
+            gapBefore: i > 0 && p.start - schedule[i - 1].end >= 60,
+            isNow: i + 1 === nowIndex,
+          };
+        }),
+        grid: this.buildGrid(courses, who, schedule.length, schedule),
+        nowIndex: nowIndex,
+        stateText: periods.stateText(state),
+        todayCourses: periods.dayList(
+          courses,
+          who,
+          schedule,
+          now,
+          time.weekdayIndex(now)
+        ),
+        startOptions: schedule.map(function (p, i) {
+          return '第' + (i + 1) + '节 ' + periods.hhmm(p.start);
+        }),
+      });
+
+      if (this.data.editing) this.setData({ endOptions: this.endOptionsFor(this.data.formStartIndex) });
+    },
+
+    switchWho: function (e) {
+      const who = e.currentTarget.dataset.who;
+      if (who === this.data.viewWho) return;
+      this.applyWho(who);
+    },
+
+    buildGrid(courses, who, total, schedule) {
+      const mine = (courses || []).filter(function (c) {
+        return c.who === who;
+      });
+      const sched = schedule || [];
+
+      const grid = [];
+      for (let p = 1; p <= total; p += 1) {
+        const row = [];
+        for (let d = 0; d < 7; d += 1) {
+          const c = mine.filter(function (x) {
+            const start = Number(x.start) || 1;
+            const end = Number(x.end || x.start) || start;
+            return Number(x.day) === d && p >= start && p <= end;
+          })[0];
+
+          if (!c) {
+            row.push(null);
+            continue;
+          }
+          const start = Number(c.start) || 1;
+          const end = Math.min(total, Math.max(start, Number(c.end || c.start) || start));
+          const span = end - start + 1;
+          let extraGaps = 0;
+          if (p === start && span > 1) {
+            for (let k = start; k < end; k += 1) {
+              if (sched[k] && sched[k - 1] && sched[k].start - sched[k - 1].end >= 60) {
+                extraGaps += 1;
+              }
+            }
+          }
+          row.push({
+            _id: c._id,
+            name: periods.shortName(c.name || '', 14),
+            room: c.room || '',
+            day: d,
+            start: start,
+            end: end,
+            isStart: p === start,
+            isEnd: p === end,
+            showText: p === start,
+            span: span,
+            blockHeight: span * 88 + (span - 1) * 4 + extraGaps * 18,
+          });
+        }
+        grid.push(row);
+      }
+      return grid;
+    },
+
+    // ---------------- 课程表单 ----------------
+
+    openAdd: function (e) {
+      if (this.data.viewWho !== 'momo') return;
+      const day =
+        e && e.currentTarget.dataset.day !== undefined
+          ? Number(e.currentTarget.dataset.day)
+          : this.data.todayDay;
+      this.syncTabBar(true);
+      this.setData({
+        editing: true,
+        formId: '',
+        formName: '',
+        formRoom: '',
+        formDayIndex: day,
+        formStartIndex: 0,
+        formEndIndex: 0,
+        endOptions: this.endOptionsFor(0),
+      });
+    },
+
+    openEdit: function (e) {
+      if (this.data.viewWho !== 'momo') return;
+      const day = Number(e.currentTarget.dataset.day);
+      const period = Number(e.currentTarget.dataset.period);
+      const cell = (this.data.grid[period] || [])[day];
+
+      if (!cell) {
+        this.syncTabBar(true);
+        this.setData({
+          editing: true,
+          formId: '',
+          formName: '',
+          formRoom: '',
+          formDayIndex: day,
+          formStartIndex: period,
+          formEndIndex: period,
+          endOptions: this.endOptionsFor(period),
+        });
+        return;
+      }
+
+      this.syncTabBar(true);
+      this.setData({
+        editing: true,
+        formId: cell._id,
+        formName: cell.name,
+        formRoom: cell.room,
+        formDayIndex: cell.day,
+        formStartIndex: cell.start - 1,
+        formEndIndex: Math.min(this.data.schedule.length - 1, cell.end - 1),
+        endOptions: this.endOptionsFor(cell.start - 1),
+      });
+    },
+
+    endOptionsFor(startIndex) {
+      return this.data.schedule.map(function (p, i) {
+        return i >= startIndex ? '第' + (i + 1) + '节 ' + periods.hhmm(p.end) : '';
+      });
+    },
+
+    closeForm: function () {
+      this.syncTabBar(false);
+      this.setData({ editing: false });
+    },
+
+    onNameInput: function (e) {
+      this.setData({ formName: e.detail.value });
+    },
+
+    onRoomInput: function (e) {
+      this.setData({ formRoom: e.detail.value });
+    },
+
+    onDayChange: function (e) {
+      this.setData({ formDayIndex: Number(e.detail.value) });
+    },
+
+    onStartChange: function (e) {
+      const start = Number(e.detail.value);
+      this.setData({
+        formStartIndex: start,
+        formEndIndex: Math.max(start, this.data.formEndIndex),
+        endOptions: this.endOptionsFor(start),
+      });
+    },
+
+    onEndChange: function (e) {
+      this.setData({ formEndIndex: Number(e.detail.value) });
+    },
+
+    async save() {
+      const name = String(this.data.formName || '').trim();
+      if (name === '') return this.toast('请输入课程名称');
+      if (this.data.formEndIndex < this.data.formStartIndex)
+        return this.toast('结束节次不能早于开始节次');
+
+      const payload = {
+        who: this.data.viewWho,
+        name: name,
+        room: String(this.data.formRoom || '').trim(),
+        day: this.data.formDayIndex,
+        start: this.data.formStartIndex + 1,
+        end: this.data.formEndIndex + 1,
+      };
+
+      wx.showLoading({ title: '保存中', mask: true });
+      try {
+        if (this.data.formId) {
+          await store.updateItem('course', this.data.formId, payload);
+        } else {
+          await store.addItem('course', payload);
+        }
+        wx.hideLoading();
+        this.syncTabBar(false);
+        this.setData({ editing: false });
+        this.refresh();
+      } catch (error) {
+        wx.hideLoading();
+        console.error('[schedule] 保存失败', error);
+        this.toast('保存失败');
+      }
+    },
+
+    removeById: function () {
+      const id = this.data.formId;
+      if (!id) return;
+      const self = this;
+      wx.showModal({
+        title: '删除课程？',
+        confirmText: '删除',
+        confirmColor: '#c25e7e',
+        success: async function (res) {
+          if (!res.confirm) return;
+          try {
+            await store.removeItem('course', id);
+            self.syncTabBar(false);
+            self.setData({ editing: false });
+            self.refresh();
+          } catch (error) {
+            console.error('[schedule] 删除失败', error);
+            self.toast('删除失败');
+          }
+        },
+      });
+    },
+
+    // ---------------- 作息自定义 ----------------
+
+    openScheduleEditor: function () {
+      if (this.data.viewWho !== 'momo') return;
+      const profile = this._profile || store.DEFAULT_PROFILE;
+      const state = scheduleEditor.buildEditorState(profile.scheduleMomo);
+      this.syncTabBar(true);
+      this.setData(Object.assign({ editingSchedule: true }, state));
+    },
+
+    closeScheduleEditor: function () {
+      this.syncTabBar(false);
+      this.setData({ editingSchedule: false });
+    },
+
+    toggleSchedBuilder: function () {
+      this.setData({ schedBuilderOpen: !this.data.schedBuilderOpen });
+    },
+
+    pickSchedPreset: function (e) {
+      const key = e.currentTarget.dataset.key;
+      const res = scheduleEditor.applyPreset(key);
+      if (res) this.setData(res);
+    },
+
+    onBuilderTime: function (e) {
+      const field = e.currentTarget.dataset.field;
+      const key = 'schedBuilder.' + field;
+      this.setData({ [key]: e.detail.value });
+    },
+
+    stepBuilderVal: function (e) {
+      const field = e.currentTarget.dataset.field;
+      const delta = Number(e.currentTarget.dataset.delta) || 0;
+      const min = Number(e.currentTarget.dataset.min);
+      const max = Number(e.currentTarget.dataset.max);
+      const cur = Number(this.data.schedBuilder[field]) || 0;
+      const next = Math.max(min, Math.min(max, cur + delta));
+      const key = 'schedBuilder.' + field;
+      this.setData({ [key]: next });
+    },
+
+    applyScheduleBuilder: function () {
+      const res = scheduleEditor.applyBuilder(this.data.schedBuilder);
+      this.setData(Object.assign({ schedBuilderOpen: false }, res));
+      this.toast('已生成 ' + res.scheduleRows.length + ' 节');
+    },
+
+    onPeriodStart: function (e) {
+      const i = Number(e.currentTarget.dataset.i);
+      this.setData({
+        scheduleRows: scheduleEditor.updatePeriodStart(this.data.scheduleRows, i, e.detail.value),
+      });
+    },
+
+    onPeriodEnd: function (e) {
+      const i = Number(e.currentTarget.dataset.i);
+      this.setData({
+        scheduleRows: scheduleEditor.updatePeriodEnd(this.data.scheduleRows, i, e.detail.value),
+      });
+    },
+
+    addPeriodRow: function () {
+      const res = scheduleEditor.addPeriod(this.data.scheduleRows);
+      if (res.error) return this.toast(res.error);
+      this.setData({ scheduleRows: res.rows });
+    },
+
+    removePeriodRow: function (e) {
+      const i = Number(e.currentTarget.dataset.i);
+      const res = scheduleEditor.removePeriod(this.data.scheduleRows, i);
+      if (res.error) return this.toast(res.error);
+      this.setData({ scheduleRows: res.rows });
+    },
+
+    resetSchedule: function () {
+      const self = this;
+      const profile = this._profile || {};
+      const defaultKey = profile.myRole === 'B' ? 'ta' : 'momo';
+      wx.showModal({
+        title: '恢复默认作息？',
+        content: '恢复默认时间，保存后生效',
+        confirmText: '恢复',
+        success: function (res) {
+          if (!res.confirm) return;
+          const def = periods.defaultSchedule(defaultKey);
+          const state = scheduleEditor.buildEditorState(def);
+          self.setData(state);
+        },
+      });
+    },
+
+    async saveSchedule() {
+      const check = scheduleEditor.extractAndValidate(this.data.scheduleRows);
+      if (!check.ok) {
+        return this.toast(check.message);
+      }
+
+      wx.showLoading({ title: '保存中', mask: true });
+      try {
+        const profile = this._profile || (await store.loadProfile());
+        profile.scheduleMomo = check.schedule;
+        const saved = await store.saveProfile(profile);
+        const latest = saved || profile;
+        this._profile = latest;
+        if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+        wx.hideLoading();
+        this.syncTabBar(false);
+        this.setData({ editingSchedule: false });
+        this.refresh();
+        if (typeof this.triggerEvent === 'function') {
+          this.triggerEvent('profilechange', { source: 'schedule', profile: latest });
+        }
+      } catch (error) {
+        wx.hideLoading();
+        console.error('[schedule] 保存作息失败', error);
+        this.toast('保存失败');
+      }
+    },
+
+    toast(text) {
+      wx.showToast({ title: text, icon: 'none' });
+    },
+  },
+});

@@ -1,0 +1,112 @@
+var MAX_TAB = 4;
+
+function clamp(v, lo, hi) {
+  if (v < lo) return lo;
+  if (v > hi) return hi;
+  return v;
+}
+
+function getSt(ownerInstance) {
+  var st = ownerInstance.getState();
+  if (st.settled === undefined) {
+    st.settled = 0;
+    st.mode = 'idle';
+    st.width = 375;
+    st.tapSeq = -1;
+  }
+  return st;
+}
+
+function setLens(ownerInstance, pos, animate) {
+  var lens = ownerInstance.selectComponent('.tabbar__lens');
+  if (!lens) return;
+  var p = clamp(pos, 0, MAX_TAB);
+  var tx = (p * 100).toFixed(3) + '%';
+  if (animate) {
+    lens.setStyle({
+      transition: 'transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1)',
+      transform: 'translate3d(' + tx + ', 0, 0)',
+    });
+  } else {
+    lens.setStyle({
+      transition: 'none',
+      transform: 'translate3d(' + tx + ', 0, 0)',
+    });
+  }
+}
+
+function onTouchStart(e, ownerInstance) {
+  var st = getSt(ownerInstance);
+  var ds = (e.currentTarget && e.currentTarget.dataset) || {};
+  var w = Number(ds.width);
+  if (w > 0) st.width = w;
+  var cur = Number(ds.current);
+  if (!isNaN(cur)) st.settled = clamp(cur, 0, MAX_TAB);
+  st.mode = 'touch';
+}
+
+function onTransition(e, ownerInstance) {
+  var st = getSt(ownerInstance);
+  if (st.mode !== 'touch' && st.mode !== 'settling') return;
+  var detail = e.detail || {};
+  var dx = Number(detail.dx) || 0;
+  var width = st.width || 375;
+  var pos = st.settled + dx / width;
+  setLens(ownerInstance, pos, false);
+}
+
+function onTouchEnd(e, ownerInstance) {
+  var st = getSt(ownerInstance);
+  if (st.mode === 'touch') {
+    st.mode = 'settling';
+  }
+}
+
+function onAnimationFinish(e, ownerInstance) {
+  var st = getSt(ownerInstance);
+  var detail = e.detail || {};
+  var cur = Number(detail.current);
+  if (isNaN(cur)) cur = st.settled;
+  cur = clamp(cur, 0, MAX_TAB);
+  st.settled = cur;
+  st.mode = 'idle';
+  setLens(ownerInstance, cur, false);
+  ownerInstance.callMethod('onSwiperSettled', { current: cur });
+}
+
+function onTapTab(e, ownerInstance) {
+  var st = getSt(ownerInstance);
+  var ds = (e.currentTarget && e.currentTarget.dataset) || {};
+  var target = Number(ds.index);
+  if (isNaN(target)) return;
+  target = clamp(target, 0, MAX_TAB);
+  var cur = Number(ds.current);
+  if (target === cur && st.mode === 'idle') {
+    ownerInstance.callMethod('onTapActiveTab', { index: target });
+    return;
+  }
+  st.mode = 'tap';
+  st.settled = target;
+  setLens(ownerInstance, target, true);
+  ownerInstance.callMethod('switchToTab', { index: target });
+}
+
+function onProgrammaticSwitch(newVal, oldVal, ownerInstance) {
+  if (!newVal || typeof newVal !== 'object') return;
+  var st = getSt(ownerInstance);
+  if (newVal.seq === st.tapSeq) return;
+  st.tapSeq = newVal.seq;
+  var target = clamp(Number(newVal.index) || 0, 0, MAX_TAB);
+  st.mode = 'tap';
+  st.settled = target;
+  setLens(ownerInstance, target, true);
+}
+
+module.exports = {
+  onTouchStart: onTouchStart,
+  onTransition: onTransition,
+  onTouchEnd: onTouchEnd,
+  onAnimationFinish: onAnimationFinish,
+  onTapTab: onTapTab,
+  onProgrammaticSwitch: onProgrammaticSwitch,
+};

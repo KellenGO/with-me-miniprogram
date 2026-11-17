@@ -38,11 +38,11 @@
   gap: 8rpx;
   padding: 12rpx 24rpx;
   border-radius: 999rpx;
-  background: rgba(238, 243, 251, 0.82);
+  background: var(--primary-soft);
   backdrop-filter: blur(18px) saturate(175%);
   -webkit-backdrop-filter: blur(18px) saturate(175%);
   border: 1rpx solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4rpx 14rpx rgba(91, 143, 217, 0.12), var(--glass-inset);
+  box-shadow: 0 4rpx 14rpx var(--primary-shadow), var(--glass-inset);
   color: var(--primary-deep);
   font-size: 24rpx;
   font-weight: 650;

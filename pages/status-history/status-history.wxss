@@ -52,7 +52,7 @@
 }
 
 .hrow__dot--ta {
-  background: var(--pink);
+  background: var(--ta);
 }
 
 .hrow:not(:last-child)::before {
@@ -96,7 +96,7 @@
 }
 
 .hrow__icon-wrap--ta {
-  background: var(--pink-soft);
+  background: var(--ta-soft);
 }
 
 .hrow__ic {

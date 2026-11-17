@@ -74,19 +74,10 @@
           <button class="pair-btn pair-btn--ghost press" bindtap="copyCode">
             <text>复制</text>
           </button>
-          <button
-            wx:if="{{!partnerJoined}}"
-            class="pair-btn pair-btn--primary press"
-            open-type="share"
-          >
-            <image class="pair-btn__ic" src="/images/ic/send-white.png" mode="aspectFit" />
-            <text>分享配对</text>
+          <button class="pair-btn pair-btn--primary press" bindtap="enterHome">
+            <text>进入小屋</text>
           </button>
         </view>
-
-        <button class="pair-btn pair-btn--enter press" bindtap="enterHome">
-          <text>进入小屋</text>
-        </button>
 
         <view wx:if="{{!partnerJoined}}" class="pair-leave">
           <text class="pair-leave__btn press" bindtap="leaveSpace">退出空间</text>

@@ -300,9 +300,212 @@ function shortName(name, max) {
   return text.length > limit ? text.slice(0, limit - 1) + '…' : text;
 }
 
+/** 常见学校作息预设，供自定义起点参考。 */
+var SCHEDULE_PRESETS = [
+  {
+    key: '11-50',
+    label: '11节 · 50分',
+    morningCount: 4,
+    morningStart: '08:00',
+    afternoonCount: 4,
+    afternoonStart: '14:00',
+    eveningCount: 3,
+    eveningStart: '18:30',
+    lessonMinutes: 50,
+    breakMinutes: 10,
+    bigBreakMinutes: 20,
+  },
+  {
+    key: '10-45',
+    label: '10节 · 45分',
+    morningCount: 4,
+    morningStart: '08:10',
+    afternoonCount: 4,
+    afternoonStart: '14:00',
+    eveningCount: 2,
+    eveningStart: '19:00',
+    lessonMinutes: 45,
+    breakMinutes: 10,
+    bigBreakMinutes: 20,
+  },
+  {
+    key: '8-45',
+    label: '8节 · 45分',
+    morningCount: 4,
+    morningStart: '08:00',
+    afternoonCount: 4,
+    afternoonStart: '14:00',
+    eveningCount: 0,
+    eveningStart: '19:00',
+    lessonMinutes: 45,
+    breakMinutes: 10,
+    bigBreakMinutes: 20,
+  },
+  {
+    key: '12-45',
+    label: '12节 · 45分',
+    morningCount: 4,
+    morningStart: '08:00',
+    afternoonCount: 4,
+    afternoonStart: '14:00',
+    eveningCount: 4,
+    eveningStart: '19:00',
+    lessonMinutes: 45,
+    breakMinutes: 10,
+    bigBreakMinutes: 20,
+  },
+];
+
+function parseTimeMinutes(val) {
+  if (typeof val === 'number' && isFinite(val)) {
+    return Math.max(0, Math.min(24 * 60 - 1, Math.round(val)));
+  }
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(val || '').trim());
+  if (!m) return -1;
+  var h = Number(m[1]);
+  var mm = Number(m[2]);
+  if (h < 0 || h > 23 || mm < 0 || mm > 59) return -1;
+  return h * 60 + mm;
+}
+
+function clampInt(val, min, max, fallback) {
+  var n = Math.round(Number(val));
+  if (!isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function makeBreaks(count, shortGap, bigGap, useBig) {
+  var breaks = [];
+  for (var i = 0; i < count - 1; i += 1) {
+    breaks.push(useBig && count >= 3 && i === 1 ? bigGap : shortGap);
+  }
+  return breaks;
+}
+
+/**
+ * 按「上午 / 下午 / 晚上节数 + 每节时长 + 课间」生成作息表。
+ *
+ * @param {object} opts
+ * @returns {Array<{start:number,end:number}>}
+ */
+function generateSchedule(opts) {
+  var o = opts || {};
+  var lesson = clampInt(o.lessonMinutes, 15, 180, 45);
+  var shortGap = clampInt(o.breakMinutes, 0, 60, SHORT_BREAK);
+  var bigGap = clampInt(o.bigBreakMinutes, shortGap, 60, LONG_BREAK);
+
+  var mCount = clampInt(o.morningCount, 0, 8, 4);
+  var aCount = clampInt(o.afternoonCount, 0, 8, 4);
+  var eCount = clampInt(o.eveningCount, 0, 6, 2);
+
+  var mStart = parseTimeMinutes(o.morningStart);
+  if (mStart < 0) mStart = 8 * 60;
+  var aStart = parseTimeMinutes(o.afternoonStart);
+  if (aStart < 0) aStart = 14 * 60;
+  var eStart = parseTimeMinutes(o.eveningStart);
+  if (eStart < 0) eStart = 19 * 60;
+
+  var blocks = [];
+  if (mCount > 0) {
+    blocks.push({
+      start: mStart,
+      count: mCount,
+      lesson: lesson,
+      breaks: makeBreaks(mCount, shortGap, bigGap, true),
+    });
+  }
+  if (aCount > 0) {
+    blocks.push({
+      start: aStart,
+      count: aCount,
+      lesson: lesson,
+      breaks: makeBreaks(aCount, shortGap, bigGap, true),
+    });
+  }
+  if (eCount > 0) {
+    blocks.push({
+      start: eStart,
+      count: eCount,
+      lesson: lesson,
+      breaks: makeBreaks(eCount, shortGap, shortGap, false),
+    });
+  }
+
+  if (blocks.length === 0) {
+    blocks.push({ start: mStart, count: 1, lesson: lesson, breaks: [] });
+  }
+
+  var raw = build(blocks);
+  var out = [];
+  for (var i = 0; i < raw.length; i += 1) {
+    var s = raw[i].start;
+    var e = Math.min(24 * 60 - 1, raw[i].end);
+    if (s >= 24 * 60 - 1 || e <= s) break;
+    if (out.length > 0 && s < out[out.length - 1].end) {
+      s = out[out.length - 1].end;
+      e = Math.min(24 * 60 - 1, s + lesson);
+      if (e <= s) break;
+    }
+    out.push({ start: s, end: e });
+  }
+  return out;
+}
+
+/** 从现有作息反推快捷生成器的初始参数。 */
+function inferBuilderDefaults(schedule) {
+  var list = Array.isArray(schedule) && schedule.length > 0 ? schedule : SCHEDULE_MOMO;
+  var morning = [];
+  var afternoon = [];
+  var evening = [];
+  for (var i = 0; i < list.length; i += 1) {
+    var p = list[i];
+    if (p.start < 12 * 60 + 30) morning.push(p);
+    else if (p.start < 18 * 60) afternoon.push(p);
+    else evening.push(p);
+  }
+  var first = list[0];
+  var lesson = first ? clampInt(first.end - first.start, 15, 180, 45) : 45;
+  var shortGap = list.length >= 2 && list[1].start - list[0].end >= 0
+    ? clampInt(list[1].start - list[0].end, 0, 60, 10)
+    : 10;
+  var bigGap = list.length >= 3 && list[2].start - list[1].end > shortGap && list[2].start - list[1].end < 60
+    ? clampInt(list[2].start - list[1].end, shortGap, 60, 20)
+    : Math.max(shortGap, 20);
+
+  return {
+    morningCount: morning.length,
+    morningStart: morning.length > 0 ? hhmm(morning[0].start) : '08:00',
+    afternoonCount: afternoon.length,
+    afternoonStart: afternoon.length > 0 ? hhmm(afternoon[0].start) : '14:00',
+    eveningCount: evening.length,
+    eveningStart: evening.length > 0 ? hhmm(evening[0].start) : '19:00',
+    lessonMinutes: lesson,
+    breakMinutes: shortGap,
+    bigBreakMinutes: bigGap,
+  };
+}
+
+/** 校验作息数组：至少 1 节，结束晚于开始且时间递增不重叠。 */
+function validateSchedule(schedule) {
+  if (!Array.isArray(schedule) || schedule.length === 0) {
+    return { ok: false, index: 0, message: '至少保留 1 节课' };
+  }
+  for (var i = 0; i < schedule.length; i += 1) {
+    var p = schedule[i] || {};
+    if (!isFinite(p.start) || !isFinite(p.end) || p.end <= p.start) {
+      return { ok: false, index: i, message: '第 ' + (i + 1) + ' 节时间无效' };
+    }
+    if (i > 0 && p.start < schedule[i - 1].end) {
+      return { ok: false, index: i, message: '第 ' + (i + 1) + ' 节与上一节重叠' };
+    }
+  }
+  return { ok: true, index: -1, message: '' };
+}
+
 module.exports = {
   SCHEDULE_MOMO: SCHEDULE_MOMO,
   SCHEDULE_TA: SCHEDULE_TA,
+  SCHEDULE_PRESETS: SCHEDULE_PRESETS,
   defaultSchedule: defaultSchedule,
   normalize: normalize,
   hhmm: hhmm,
@@ -313,4 +516,8 @@ module.exports = {
   courseNow: courseNow,
   dayList: dayList,
   shortName: shortName,
+  parseTimeMinutes: parseTimeMinutes,
+  generateSchedule: generateSchedule,
+  inferBuilderDefaults: inferBuilderDefaults,
+  validateSchedule: validateSchedule,
 };

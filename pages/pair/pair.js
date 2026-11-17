@@ -43,7 +43,7 @@ Page({
         const entered = store.hasSpaceEntered(session.coupleId);
         // 若另一半刚加入或自己此前已点过进入小屋，且并非带着新匹配码点开分享卡片，直接进首页
         if (session.partnerJoined || (entered && !this._incomingCode)) {
-          wx.switchTab({ url: '/pages/home/home' });
+          wx.reLaunch({ url: '/pages/main/main' });
           return;
         }
       }
@@ -113,7 +113,7 @@ Page({
       this.setData({ busy: false });
       wx.showToast({ title: '配对成功', icon: 'success' });
       setTimeout(function () {
-        wx.switchTab({ url: '/pages/home/home' });
+        wx.reLaunch({ url: '/pages/main/main' });
       }, 350);
     } catch (error) {
       wx.hideLoading();
@@ -144,7 +144,7 @@ Page({
   enterHome: function () {
     const coupleId = store.getCoupleId();
     if (coupleId) store.markSpaceEntered(coupleId);
-    wx.switchTab({ url: '/pages/home/home' });
+    wx.reLaunch({ url: '/pages/main/main' });
   },
 
   leaveSpace: function () {
@@ -179,14 +179,6 @@ Page({
 
   enterLocal: function () {
     store.setLocalBypass(true);
-    wx.switchTab({ url: '/pages/home/home' });
-  },
-
-  onShareAppMessage: function () {
-    const code = this.data.inviteCode || store.getInviteCode();
-    return {
-      title: code ? '邀请你加入 With ME（匹配码：' + code + '）' : 'With ME · 情侣空间',
-      path: code ? '/pages/pair/pair?inviteCode=' + encodeURIComponent(code) : '/pages/pair/pair',
-    };
+    wx.reLaunch({ url: '/pages/main/main' });
   },
 });

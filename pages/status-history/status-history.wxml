@@ -1,7 +1,7 @@
-<view class="page">
+<view class="page" style="{{themeStyle}}">
   <view class="phead">
     <view class="phead__badge">
-      <image class="phead__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+      <image class="phead__ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
     </view>
     <text class="phead__title">状态记录</text>
   </view>
@@ -20,7 +20,7 @@
 
           <view class="hrow__body">
             <view class="hrow__icon-wrap hrow__icon-wrap--{{it.who}}">
-              <image class="hrow__ic" src="/images/st/{{it.icon}}-{{it.who === 'ta' ? 'pink' : 'accent'}}.png" mode="aspectFit" />
+              <image class="hrow__ic" src="/images/st/{{it.icon}}-{{it.who === 'ta' ? taTint : myTint}}.png" mode="aspectFit" />
             </view>
             <view class="hrow__main">
               <text class="hrow__text">{{it.text}}</text>
@@ -41,7 +41,7 @@
 
   <view wx:else class="empty">
     <view class="empty__halo">
-      <image class="empty__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+      <image class="empty__ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
     </view>
     <text>暂无状态记录</text>
   </view>

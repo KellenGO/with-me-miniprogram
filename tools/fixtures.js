@@ -497,6 +497,12 @@ const mineFull = {
   taAvatar: '',
   momoBio: '今天也要好好生活',
   taBio: '晚风很温柔，记得早点睡',
+  momoGender: 'male',
+  taGender: 'female',
+  myTheme: 'blue',
+  taTheme: 'pink',
+  taThemeColor: require('../utils/theme.js').THEMES.pink.primary,
+  themeList: require('../utils/theme.js').THEME_LIST,
   draftMomoName: '木木',
   draftTaName: '小弦',
   draftMomoBio: '今天也要好好生活',
@@ -505,6 +511,9 @@ const mineFull = {
   taMeta: '8:10 起 · 每节 45 分钟',
   editingSchedule: '',
   scheduleRows: [],
+  schedPresets: periods.SCHEDULE_PRESETS,
+  schedBuilderOpen: false,
+  schedBuilder: periods.inferBuilderDefaults(periods.SCHEDULE_MOMO),
 };
 
 const mineLocal = Object.assign({}, mineFull, { cloudReady: false });

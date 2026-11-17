@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "With ME",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "tab-home": "/components/tab-home/tab-home",
+    "tab-calendar": "/components/tab-calendar/tab-calendar",
+    "tab-timeline": "/components/tab-timeline/tab-timeline",
+    "tab-album": "/components/tab-album/tab-album",
+    "tab-schedule": "/components/tab-schedule/tab-schedule"
+  }
+}

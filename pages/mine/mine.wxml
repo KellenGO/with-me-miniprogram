@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page" style="{{themeStyle}}">
   <!-- ============ 页头 ============ -->
   <view class="phead">
     <text class="phead__title">我的</text>
@@ -34,7 +34,7 @@
     <!-- ============ 我们俩（我可编辑，对方只读展示） ============ -->
     <view class="card">
       <view class="sect">
-        <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
+        <image class="sect__ic" src="/images/ic/users-{{myTint}}.png" mode="aspectFit" />
         <text class="sect__title">我们俩</text>
       </view>
 
@@ -64,7 +64,46 @@
         </view>
       </view>
 
-      <view class="who">
+      <!-- 我的性别与主题色 -->
+      <view class="pref-block">
+        <view class="pref-row">
+          <text class="pref-row__label">性别</text>
+          <view class="gender-pills">
+            <view class="gender-pill press {{momoGender === 'male' ? 'is-on' : ''}}"
+              data-gender="male" bindtap="pickGender" aria-label="男生">
+              <image class="gender-pill__ic" src="/images/ic/mars-{{momoGender === 'male' ? 'white' : 'ink'}}.png" mode="aspectFit" />
+              <text>男</text>
+            </view>
+            <view class="gender-pill press {{momoGender === 'female' ? 'is-on' : ''}}"
+              data-gender="female" bindtap="pickGender" aria-label="女生">
+              <image class="gender-pill__ic" src="/images/ic/venus-{{momoGender === 'female' ? 'white' : 'ink'}}.png" mode="aspectFit" />
+              <text>女</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="pref-row pref-row--theme">
+          <view class="pref-row__head">
+            <image class="pref-row__ic" src="/images/ic/palette-{{myTint}}.png" mode="aspectFit" />
+            <text class="pref-row__label">主题色</text>
+          </view>
+          <view class="swatches">
+            <view
+              wx:for="{{themeList}}"
+              wx:key="key"
+              class="swatch press-icon {{myTheme === item.key ? 'is-on' : ''}}"
+              style="background: {{item.primary}}; box-shadow: 0 4rpx 12rpx rgba({{item.rgb}}, 0.34);"
+              data-key="{{item.key}}"
+              bindtap="pickTheme"
+              aria-label="{{item.name}}"
+            >
+              <image wx:if="{{myTheme === item.key}}" class="swatch__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="who who--ta">
         <view class="av-box">
           <view class="av-circle avatar--ta">
             <image wx:if="{{taAvatar}}" class="av-img" src="{{taAvatar}}" mode="aspectFill" />
@@ -73,7 +112,13 @@
         </view>
 
         <view class="who__main">
-          <view class="who__static">{{taName}}</view>
+          <view class="who__static-row">
+            <text class="who__static">{{taName}}</text>
+            <view wx:if="{{taGender}}" class="ta-badge">
+              <image class="ta-badge__ic" src="/images/ic/{{taGender === 'female' ? 'venus' : 'mars'}}-{{taTint}}.png" mode="aspectFit" />
+            </view>
+            <view class="ta-color-dot" style="background: {{taThemeColor}};" aria-label="对方主题色"></view>
+          </view>
           <view wx:if="{{taBio}}" class="who__bio-static">{{taBio}}</view>
         </view>
       </view>
@@ -98,7 +143,7 @@
     <!-- ============ 作息（仅可调整自己的课表，Ta 的只读展示） ============ -->
     <view class="card">
       <view class="sect">
-        <image class="sect__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+        <image class="sect__ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
         <text class="sect__title">作息</text>
       </view>
 
@@ -129,12 +174,12 @@
     <!-- ============ 状态（仅清除自己的状态） ============ -->
     <view class="card">
       <view class="sect">
-        <image class="sect__ic" src="/images/ic/mood-accent.png" mode="aspectFit" />
+        <image class="sect__ic" src="/images/ic/mood-{{myTint}}.png" mode="aspectFit" />
         <text class="sect__title">状态</text>
       </view>
       <view class="pill-row">
         <view class="pill pill--momo press" data-who="momo" bindtap="clearStatus">
-          <image class="pill__ic" src="/images/ic/eraser-accent.png" mode="aspectFit" />
+          <image class="pill__ic" src="/images/ic/eraser-{{myTint}}.png" mode="aspectFit" />
           <text>清除{{momoName}}状态</text>
         </view>
       </view>
@@ -143,7 +188,7 @@
     <!-- ============ 配对空间 ============ -->
     <view wx:if="{{cloudReady}}" class="card">
       <view class="sect">
-        <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
+        <image class="sect__ic" src="/images/ic/users-{{myTint}}.png" mode="aspectFit" />
         <text class="sect__title">配对空间</text>
         <view class="pair-badge {{partnerJoined ? 'pair-badge--ok' : 'pair-badge--wait'}}">{{partnerJoined ? '已配对' : '等待加入'}}</view>
       </view>
@@ -155,10 +200,6 @@
       </view>
 
       <view class="pair-ops">
-        <button wx:if="{{!partnerJoined}}" class="pair-share press" open-type="share">
-          <image class="pair-share__ic" src="/images/ic/send-white.png" mode="aspectFit" />
-          <text>分享配对</text>
-        </button>
         <view class="pill pill--pink press" bindtap="leaveSpace">
           <image class="pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
           <text>解除配对</text>
@@ -168,7 +209,7 @@
 
     <!-- 云端状态 -->
     <view class="mode mode--{{cloudReady ? 'cloud' : 'local'}}">
-      <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/cloud-check-accent.png" mode="aspectFit" />
+      <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/cloud-check-{{myTint}}.png" mode="aspectFit" />
       <image wx:else class="mode__ic" src="/images/ic/cloud-off-pink.png" mode="aspectFit" />
       <view class="mode__body">
         <view class="mode__title">{{cloudReady ? '云端同步' : '仅本机 · 不同步'}}</view>
@@ -189,7 +230,75 @@
         </view>
       </view>
 
-      <scroll-view class="sheet__scroll" scroll-y>
+      <view class="sched-presets">
+        <view wx:for="{{schedPresets}}" wx:key="key" class="sched-preset press"
+          data-key="{{item.key}}" bindtap="pickSchedPreset">{{item.label}}</view>
+      </view>
+
+      <view class="sched-builder">
+        <view class="sched-builder__toggle press" bindtap="toggleSchedBuilder">
+          <image class="sched-builder__ic" src="/images/ic/sliders-{{myTint}}.png" mode="aspectFit" />
+          <text>按节数与时长生成</text>
+          <image class="chev" style="margin-left:auto;" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+        </view>
+
+        <view wx:if="{{schedBuilderOpen}}" class="sched-builder__grid">
+          <view class="sched-builder__row">
+            <text class="sched-builder__lbl">上午</text>
+            <picker mode="time" value="{{schedBuilder.morningStart}}" data-field="morningStart" bindchange="onBuilderTime">
+              <view class="sched-builder__time">{{schedBuilder.morningStart}}</view>
+            </picker>
+            <view class="sched-stepper">
+              <view class="sched-stepper__btn" data-field="morningCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.morningCount}}节</text>
+              <view class="sched-stepper__btn" data-field="morningCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal">+</view>
+            </view>
+          </view>
+
+          <view class="sched-builder__row">
+            <text class="sched-builder__lbl">下午</text>
+            <picker mode="time" value="{{schedBuilder.afternoonStart}}" data-field="afternoonStart" bindchange="onBuilderTime">
+              <view class="sched-builder__time">{{schedBuilder.afternoonStart}}</view>
+            </picker>
+            <view class="sched-stepper">
+              <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.afternoonCount}}节</text>
+              <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal">+</view>
+            </view>
+          </view>
+
+          <view class="sched-builder__row">
+            <text class="sched-builder__lbl">晚上</text>
+            <picker mode="time" value="{{schedBuilder.eveningStart}}" data-field="eveningStart" bindchange="onBuilderTime">
+              <view class="sched-builder__time">{{schedBuilder.eveningStart}}</view>
+            </picker>
+            <view class="sched-stepper">
+              <view class="sched-stepper__btn" data-field="eveningCount" data-delta="-1" data-min="0" data-max="6" bindtap="stepBuilderVal">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.eveningCount}}节</text>
+              <view class="sched-stepper__btn" data-field="eveningCount" data-delta="1" data-min="0" data-max="6" bindtap="stepBuilderVal">+</view>
+            </view>
+          </view>
+
+          <view class="sched-builder__row">
+            <text class="sched-builder__lbl">每节</text>
+            <view class="sched-stepper" style="margin-left:0;">
+              <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="-5" data-min="20" data-max="120" bindtap="stepBuilderVal">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.lessonMinutes}}分</text>
+              <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="5" data-min="20" data-max="120" bindtap="stepBuilderVal">+</view>
+            </view>
+            <text class="sched-builder__lbl" style="width:62rpx;margin-left:8rpx;">课间</text>
+            <view class="sched-stepper" style="margin-left:0;">
+              <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="-5" data-min="0" data-max="30" bindtap="stepBuilderVal">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.breakMinutes}}分</text>
+              <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="5" data-min="0" data-max="30" bindtap="stepBuilderVal">+</view>
+            </view>
+          </view>
+
+          <button class="btn btn--small btn--block" bindtap="applyScheduleBuilder">生成作息</button>
+        </view>
+      </view>
+
+      <scroll-view class="sched-sheet__scroll" scroll-y>
         <view wx:for="{{scheduleRows}}" wx:key="index" class="pt">
           <text class="pt__no">{{item.index}}</text>
           <picker mode="time" value="{{item.startText}}" data-i="{{index}}" bindchange="onPeriodStart">
@@ -199,13 +308,21 @@
           <picker mode="time" value="{{item.endText}}" data-i="{{index}}" bindchange="onPeriodEnd">
             <view class="pt__time">{{item.endText}}</view>
           </picker>
+          <view wx:if="{{scheduleRows.length > 1}}" class="pt__del press-icon" data-i="{{index}}" bindtap="removePeriodRow" aria-label="删除节次">
+            <image class="pt__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+
+        <view class="sched-add-row press" bindtap="addPeriodRow">
+          <image class="sched-add-row__ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
+          <text>添加一节</text>
         </view>
       </scroll-view>
 
       <view class="btn-row" style="margin-top: 24rpx;">
         <button class="btn grow" bindtap="saveSchedule">保存</button>
         <button class="btn btn--ghost" bindtap="resetSchedule">
-          <image class="btn__ic" src="/images/ic/restore-accent.png" mode="aspectFit" />
+          <image class="btn__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
           <text>恢复默认</text>
         </button>
       </view>

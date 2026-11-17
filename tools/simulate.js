@@ -42,37 +42,79 @@ function createWx() {
     getFileSystemManager: function () {
       return {
         saveFile: function (o) {
-          if (o.success) o.success({ savedFilePath: 'fs://' + o.filePath });
+          const fp = o.tempFilePath || o.filePath;
+          if (o.success) o.success({ savedFilePath: 'saved://' + fp });
         },
       };
     },
     cloud: null,
     navigateTo: function () {},
     switchTab: function () {},
+    reLaunch: function () {},
     stopPullDownRefresh: function () {},
   };
 }
 
-// Page() 在这里只是把配置对象交出来
 let captured = null;
+let capturedComp = null;
+global.Behavior = function (config) {
+  return config;
+};
 global.Page = function (config) {
   captured = config;
+  capturedComp = null;
+};
+global.Component = function (config) {
+  capturedComp = config;
+  captured = null;
 };
 global.getApp = function () {
   return { globalData: { profile: null, cloudReady: false } };
 };
 
-/**
- * 造一个能跑页面方法的实例。
- * 模拟 setData 的同步语义（真机是异步的，但这里要方便断言）。
- */
+function applySetData(data, patch, cb) {
+  Object.keys(patch).forEach(function (k) {
+    if (k.indexOf('.') >= 0 || k.indexOf('[') >= 0) {
+      const parts = k.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean);
+      let target = data;
+      for (let i = 0; i < parts.length - 1; i += 1) {
+        target = target[parts[i]];
+      }
+      target[parts[parts.length - 1]] = patch[k];
+    } else {
+      data[k] = patch[k];
+    }
+  });
+  if (typeof cb === 'function') cb();
+}
+
 function instantiate(config) {
+  if (capturedComp) {
+    const cfg = capturedComp;
+    const mergedData = {};
+    const inst = {};
+    (cfg.behaviors || []).forEach(function (b) {
+      Object.assign(mergedData, JSON.parse(JSON.stringify(b.data || {})));
+      Object.assign(inst, b.methods || {});
+    });
+    Object.assign(mergedData, JSON.parse(JSON.stringify(cfg.data || {})));
+    Object.assign(inst, cfg.methods || {});
+    inst.data = mergedData;
+    inst.setData = function (patch, cb) {
+      applySetData(inst.data, patch, cb);
+    };
+    inst.triggerEvent = function () {};
+    inst.onLoad = function () {
+      if (cfg.lifetimes && typeof cfg.lifetimes.attached === 'function') {
+        cfg.lifetimes.attached.call(inst);
+      }
+    };
+    return inst;
+  }
   const page = Object.assign({}, config);
   page.data = JSON.parse(JSON.stringify(config.data || {}));
-  page.setData = function (patch) {
-    Object.keys(patch).forEach(function (k) {
-      page.data[k] = patch[k];
-    });
+  page.setData = function (patch, cb) {
+    applySetData(page.data, patch, cb);
   };
   return page;
 }
@@ -205,7 +247,7 @@ async function main() {
   check('打开作息弹层', mine2.data.editingSchedule, 'momo');
   check('列出 11 节', mine2.data.scheduleRows.length, 11);
 
-  // 把第 1 节改成 08:30 开始
+  // 把第 1 节改成 08:30 开始（自动保持 50 分钟到 09:20，与第 2 节 09:00 重叠会被校验拦截）
   mine2.onPeriodStart(ev({ i: 0 }, { value: '08:30' }));
   check('第 1 节开始时间改了', mine2.data.scheduleRows[0].startText, '08:30');
   check(
@@ -213,14 +255,19 @@ async function main() {
     mine2.data.scheduleRows[0].endText,
     '09:20'
   );
+  await mine2.saveSchedule();
+  await tick();
+  check('重叠时间不会被保存并保持弹层打开', mine2.data.editingSchedule, 'momo');
 
+  // 改成不与第 2 节重叠的 08:10 开始（08:10-09:00）就能正常保存
+  mine2.onPeriodStart(ev({ i: 0 }, { value: '08:10' }));
   await mine2.saveSchedule();
   await tick();
   const afterSchedule = global.wx.getStorageSync('couple_local_state');
   check(
     '改完的作息存住了',
     afterSchedule.profile.scheduleMomo[0].start,
-    8 * 60 + 30
+    8 * 60 + 10
   );
   check('弹层关掉了', mine2.data.editingSchedule, '');
 
@@ -228,7 +275,7 @@ async function main() {
   check(
     '作息摘要跟着更新',
     mine2.data.momoMeta,
-    '08:30 起 · 每节 50 分钟'
+    '08:10 起 · 每节 50 分钟'
   );
 
   // ---------- 9. 清状态 ----------
@@ -236,6 +283,29 @@ async function main() {
   await tick();
   const afterClear = global.wx.getStorageSync('couple_local_state');
   check('状态被清成空闲', afterClear.profile.statusMomo.kind, 'idle');
+
+  // ---------- 10. 性别与主题色 ----------
+  await mine2.pickGender(ev({ gender: 'female' }));
+  await tick();
+  const afterFemale = global.wx.getStorageSync('couple_local_state');
+  check('选女生后保存性别', afterFemale.profile.momoGender, 'female');
+  check('选女生后默认主题变为粉色', afterFemale.profile.momoTheme, 'pink');
+  check('页面 myTheme 变为 pink', mine2.data.myTheme, 'pink');
+
+  await mine2.pickTheme(ev({ key: 'lavender' }));
+  await tick();
+  const afterLavender = global.wx.getStorageSync('couple_local_state');
+  check('自定义主题色写入存储', afterLavender.profile.momoTheme, 'lavender');
+  check('页面 myTint 切换成 lavender', mine2.data.myTint, 'lavender');
+
+  // ---------- 11. 我的页增删节次自定义 ----------
+  mine2.editSchedule(ev({ who: 'momo' }));
+  mine2.addPeriodRow();
+  check('增加一节后变成 12 节', mine2.data.scheduleRows.length, 12);
+  mine2.removePeriodRow(ev({ i: 11 }));
+  check('删除第 12 节后变回 11 节', mine2.data.scheduleRows.length, 11);
+  await mine2.saveSchedule();
+  await tick();
 
   
 // ======================================================================
@@ -252,8 +322,8 @@ async function runTimeline() {
   global.wx.previewImage = function () {};
 
   delete require.cache[require.resolve('../utils/store.js')];
-  delete require.cache[require.resolve('../pages/timeline/timeline.js')];
-  require('../pages/timeline/timeline.js');
+  delete require.cache[require.resolve('../components/tab-timeline/tab-timeline.js')];
+  require('../components/tab-timeline/tab-timeline.js');
   const tl = instantiate(captured);
 
   tl.onLoad();
@@ -450,8 +520,8 @@ async function runHomeStatus() {
   global.wx = createWx();
 
   delete require.cache[require.resolve('../utils/store.js')];
-  delete require.cache[require.resolve('../pages/home/home.js')];
-  require('../pages/home/home.js');
+  delete require.cache[require.resolve('../components/tab-home/tab-home.js')];
+  require('../components/tab-home/tab-home.js');
   const home = instantiate(captured);
 
   home.onLoad();
@@ -531,10 +601,10 @@ async function runHomeStatus() {
 }
 
 async function runSchedule() {
-  console.log('\n【课表页：连排多节合并展示与回填】');
+  console.log('\n【课表页：连排多节合并展示与自定义作息】');
   global.wx.setStorageSync('couple_local_state', null);
-  delete require.cache[require.resolve('../pages/schedule/schedule.js')];
-  require('../pages/schedule/schedule.js');
+  delete require.cache[require.resolve('../components/tab-schedule/tab-schedule.js')];
+  require('../components/tab-schedule/tab-schedule.js');
   const sched = instantiate(captured);
   sched.onLoad();
   await tick();
@@ -559,12 +629,115 @@ async function runSchedule() {
   check('点末尾格也能打开编辑', sched.data.editing, true);
   check('开始节次回填第 2 节', sched.data.formStartIndex, 1);
   check('结束节次回填第 4 节', sched.data.formEndIndex, 3);
+  sched.closeForm();
+
+  // 课表页直接自定义作息（选 8 节预设并加一节 -> 保存后网格同步变为 9 行）
+  sched.openScheduleEditor();
+  check('打开作息自定义弹层', sched.data.editingSchedule, true);
+  sched.pickSchedPreset(ev({ key: '8-45' }));
+  check('选 8 节预设后变为 8 行', sched.data.scheduleRows.length, 8);
+  sched.addPeriodRow();
+  check('再添 1 节变成 9 行', sched.data.scheduleRows.length, 9);
+  await sched.saveSchedule();
+  await tick();
+  check('保存后课表网格变为 9 节', sched.data.rows.length, 9);
+  check('本地存储保留自定义作息', global.wx.getStorageSync('couple_local_state').profile.scheduleMomo.length, 9);
+}
+
+async function runMainShell() {
+  console.log('\n【主壳页：单页 swiper 与 WXS 底栏联动】');
+  const fs = require('fs');
+  const vm = require('vm');
+  const wxsPath = path.join(__dirname, '..', 'pages/main/tabbar.wxs');
+  const wxsSrc = fs.readFileSync(wxsPath, 'utf8');
+  const mod = { exports: {} };
+  vm.runInNewContext(wxsSrc, { module: mod, exports: mod.exports });
+  const wxs = mod.exports;
+  check('tabbar.wxs 语法与导出完整', [
+    typeof wxs.onTouchStart,
+    typeof wxs.onTransition,
+    typeof wxs.onTouchEnd,
+    typeof wxs.onAnimationFinish,
+    typeof wxs.onTapTab,
+    typeof wxs.onProgrammaticSwitch,
+  ], ['function', 'function', 'function', 'function', 'function', 'function']);
+
+  // 验证 WXS 跟手滑块平移计算与点击跳转逻辑
+  const lensStyles = [];
+  const calledMethods = [];
+  const stateObj = {};
+  const fakeOwner = {
+    getState: function () { return stateObj; },
+    selectComponent: function () {
+      return { setStyle: function (s) { lensStyles.push(s); } };
+    },
+    callMethod: function (name, arg) { calledMethods.push([name, arg]); },
+  };
+  wxs.onTouchStart(ev({ width: 400, current: 0 }), fakeOwner);
+  wxs.onTransition(ev({}, { dx: 200 }), fakeOwner);
+  check('手指滑动半屏时透镜平滑跟到 50%', lensStyles[lensStyles.length - 1].transform, 'translate3d(50.000%, 0, 0)');
+  wxs.onAnimationFinish(ev({}, { current: 1 }), fakeOwner);
+  check('落定第 2 页时回调 onSwiperSettled', calledMethods[calledMethods.length - 1], ['onSwiperSettled', { current: 1 }]);
+  wxs.onTapTab(ev({ index: 4, current: 1 }), fakeOwner);
+  check('点击第 5 个标签时透镜过渡到 400%', [
+    lensStyles[lensStyles.length - 1].transform,
+    lensStyles[lensStyles.length - 1].transition.indexOf('transform') === 0,
+  ], ['translate3d(400.000%, 0, 0)', true]);
+
+  // 运行 pages/main/main.js
+  storage = {};
+  global.wx = createWx();
+  global.wx.getWindowInfo = function () { return { windowWidth: 414 }; };
+  let navTitle = '';
+  global.wx.setNavigationBarTitle = function (o) { navTitle = o && o.title; };
+  delete require.cache[require.resolve('../utils/store.js')];
+  delete require.cache[require.resolve('../pages/main/main.js')];
+  require('../pages/main/main.js');
+  const shell = instantiate(captured);
+  const refreshed = [];
+  const scrolled = [];
+  shell.selectComponent = function (sel) {
+    return {
+      refresh: function () { refreshed.push(sel); },
+      scrollToTop: function () { scrolled.push(sel); },
+    };
+  };
+  shell.onLoad({});
+  await tick();
+  check('main 读取窗口宽度', shell.data.winWidth, 414);
+  check('main 默认第 0 页已挂载', shell.data.mounted[0], true);
+
+  shell.onReady();
+  await new Promise(function (r) { setTimeout(r, 150); });
+  check('onReady 后其余标签静默预挂载完成', shell.data.mounted, [true, true, true, true, true]);
+
+  shell.onSwiperChange(ev({}, { source: 'touch', current: 2 }));
+  check('手势切到时光页更新 activeTab 与标题', [shell.data.activeTab, navTitle], [2, '时光']);
+  shell.onSwiperSettled({ current: 2 });
+  check('落定同步 swiperCurrent', shell.data.swiperCurrent, 2);
+
+  shell.onChildSwitchTab(ev({}, { index: 4 }));
+  check('子组件触发跳转课表页', [shell.data.activeTab, shell.data.swiperCurrent, shell.data.tapSignal.index], [4, 4, 4]);
+  shell.onTapActiveTab({ index: 4 });
+  check('再次点击当前标签触发回到顶部', scrolled[scrolled.length - 1], '#tab-4');
+
+  shell.onModalChange(ev({}, { open: true }));
+  check('弹窗打开时锁住滑动并隐藏底栏', [shell.data.modalOpen, shell.data.tabBarHidden], [true, true]);
+  shell.onModalChange(ev({}, { open: false }));
+  check('弹窗关闭时恢复滑动与底栏', [shell.data.modalOpen, shell.data.tabBarHidden], [false, false]);
+
+  shell.onProfileChange(ev({}, {
+    source: 'mine',
+    profile: { myRole: 'A', momoTheme: 'lavender', taTheme: 'mint' },
+  }));
+  check('资料变更后即时更新主壳主题色', [shell.data.myTint, shell.data.taTint], ['lavender', 'mint']);
 }
 
   await runHomeStatus();
   await runTimeline();
   await runMessage();
   await runSchedule();
+  await runMainShell();
 
   // ==================================================================
   console.log('\n' + '='.repeat(52));

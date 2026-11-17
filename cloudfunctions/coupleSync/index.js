@@ -16,6 +16,16 @@ const DATA_COLS = {
 };
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const HISTORY_MAX = 60;
+const VALID_THEMES = {
+  blue: true,
+  pink: true,
+  mint: true,
+  lavender: true,
+  peach: true,
+  teal: true,
+  amber: true,
+  berry: true,
+};
 
 function errRes(code, message) {
   return { ok: false, code: code, message: message };
@@ -96,6 +106,10 @@ function translateProfile(doc, role) {
     taAvatar: doc[taPrefix + 'Avatar'] || '',
     momoBio: doc[myPrefix + 'Bio'] || '',
     taBio: doc[taPrefix + 'Bio'] || '',
+    momoGender: doc[myPrefix + 'Gender'] || '',
+    taGender: doc[taPrefix + 'Gender'] || '',
+    momoTheme: doc[myPrefix + 'Theme'] || '',
+    taTheme: doc[taPrefix + 'Theme'] || '',
     statusMomo: doc['status' + myCap] || { kind: 'idle', text: '', at: 0 },
     statusTa: doc['status' + taCap] || { kind: 'idle', text: '', at: 0 },
     statusAutoMomo: doc['statusAuto' + myCap] || null,
@@ -205,6 +219,10 @@ async function handleCreateSpace(openid, event) {
     taAvatar: '',
     momoBio: '',
     taBio: '',
+    momoGender: '',
+    taGender: '',
+    momoTheme: '',
+    taTheme: '',
     statusMomo: { kind: 'idle', text: '', at: 0 },
     statusTa: { kind: 'idle', text: '', at: 0 },
     statusHistory: [],
@@ -331,6 +349,18 @@ async function handleSaveProfile(openid, event) {
   }
   if (incoming.momoBio !== undefined) {
     patch[myPrefix + 'Bio'] = String(incoming.momoBio || '').trim().slice(0, 32);
+  }
+  if (incoming.momoGender !== undefined) {
+    const g = String(incoming.momoGender || '');
+    if (g === 'male' || g === 'female' || g === '') {
+      patch[myPrefix + 'Gender'] = g;
+    }
+  }
+  if (incoming.momoTheme !== undefined) {
+    const t = String(incoming.momoTheme || '').trim();
+    if (!t || VALID_THEMES[t]) {
+      patch[myPrefix + 'Theme'] = t;
+    }
   }
   if (incoming.statusMomo !== undefined) {
     patch['status' + myCap] = incoming.statusMomo;
