@@ -12,6 +12,7 @@
 
   <!-- ============ 筛选 ============ -->
   <view wx:if="{{counts.all > 0}}" class="tabs">
+    <view class="tabs__thumb tabs__thumb--{{tab}}"></view>
     <view wx:for="{{tabs}}" wx:key="key"
       class="tabs__item tabs__item--{{item.key}} {{tab === item.key ? 'tabs__item--on' : ''}}"
       data-tab="{{item.key}}" bindtap="switchTab">

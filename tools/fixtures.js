@@ -145,6 +145,7 @@ function makeSchedule(name, nowIndex, plan, stateText) {
         continue;
       }
       const span = c[2] || 0;
+      const totalSpan = span + 1;
       row.push({
         _id: 'c' + p + '-' + d,
         name: c[0],
@@ -155,6 +156,8 @@ function makeSchedule(name, nowIndex, plan, stateText) {
         isStart: true,
         isEnd: span === 0,
         showText: true,
+        span: totalSpan,
+        blockHeight: totalSpan * 88 + (totalSpan - 1) * 4,
       });
     }
     grid.push(row);
@@ -194,7 +197,7 @@ function makeSchedule(name, nowIndex, plan, stateText) {
 // 木木的课：周一满，周三空，周日下午有课
 const momoPlan = [
   /* 1 */[['高等数学', '教三201'], null, ['英语', '教二108'], null, ['大学物理', '教一302'], null, null],
-  /* 2 */[null, ['线性代数', '教二105', 1], null, ['体育', '西操场'], null, null, null],
+  /* 2 */[null, ['机械设计基础', '教三102', 2], null, ['体育', '西操场'], null, null, null],
   /* 3 */[['程序设计', '机房 A'], null, null, ['.NET', '机房 B'], null, null, null],
   /* 4 */[['程序设计', '机房 A'], null, null, ['.NET', '机房 B'], null, null, null],
   /* 5 */[['马克思', '教一302'], null, null, ['数据库', '教二203'], null, null, null],

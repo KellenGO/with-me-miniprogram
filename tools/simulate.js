@@ -530,9 +530,41 @@ async function runHomeStatus() {
   check('主动状态不被自动规则顶掉', home.data.myStatusText, '吃饭');
 }
 
+async function runSchedule() {
+  console.log('\n【课表页：连排多节合并展示与回填】');
+  global.wx.setStorageSync('couple_local_state', null);
+  delete require.cache[require.resolve('../pages/schedule/schedule.js')];
+  require('../pages/schedule/schedule.js');
+  const sched = instantiate(captured);
+  sched.onLoad();
+  await tick();
+
+  sched.openAdd();
+  sched.onNameInput(ev({}, { value: '机械设计基础' }));
+  sched.onDayChange(ev({}, { value: 1 }));
+  sched.onStartChange(ev({}, { value: 1 }));
+  sched.onEndChange(ev({}, { value: 3 }));
+  await sched.save();
+  await tick();
+
+  const g = sched.data.grid;
+  check('第 2 节为起始格', Boolean(g[1][1] && g[1][1].isStart && g[1][1].showText), true);
+  check('第 3 节也被占满', Boolean(g[2][1] && !g[2][1].isStart && !g[2][1].isEnd), true);
+  check('第 4 节为结束格', Boolean(g[3][1] && g[3][1].isEnd), true);
+  check('连续 3 节 span 为 3', g[1][1] && g[1][1].span, 3);
+  check('跨 3 节合并高度为 272rpx', g[1][1] && g[1][1].blockHeight, 272);
+
+  // 点击第 4 节也能打开编辑并回填 2-4 节
+  sched.openEdit(ev({ day: 1, period: 3 }));
+  check('点末尾格也能打开编辑', sched.data.editing, true);
+  check('开始节次回填第 2 节', sched.data.formStartIndex, 1);
+  check('结束节次回填第 4 节', sched.data.formEndIndex, 3);
+}
+
   await runHomeStatus();
   await runTimeline();
   await runMessage();
+  await runSchedule();
 
   // ==================================================================
   console.log('\n' + '='.repeat(52));

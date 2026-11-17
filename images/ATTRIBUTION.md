@@ -1,10 +1,18 @@
 # 图标来源
 
-项目图标来自 [Tabler Icons](https://github.com/tabler/tabler-icons)。
+项目导航栏与主界面图标主要来自 [Lucide Icons](https://lucide.dev)（`lucide-icons/lucide`），其余状态与补充图标来自 [Tabler Icons](https://github.com/tabler/tabler-icons)。
 
-`images/ic/` 与 `images/tab/`、`images/st/` 均由 `tools/fetch_icons.js` 从官方 `icons/outline/` 与 `icons/filled/` 源 SVG 按项目蓝粉主题色导出为 PNG，可直接通过 `node tools/fetch_icons.js` 重新生成。
+`images/ic/` 与 `images/tab/`、`images/st/` 均由 `tools/fetch_icons.js` 从官方源 SVG 按项目蓝粉主题色导出为 PNG，可直接通过 `node tools/fetch_icons.js` 重新生成。
 
-## Tabler Icons license
+## Lucide Icons license (ISC License)
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2023 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2025.
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Tabler Icons license (MIT License)
 
 MIT License
 

@@ -1,9 +1,6 @@
 <view class="page">
   <!-- ============ 页头 ============ -->
   <view class="phead">
-    <view class="phead__badge">
-      <image class="phead__ic" src="/images/ic/settings-ink.png" mode="aspectFit" />
-    </view>
     <text class="phead__title">我的</text>
   </view>
 

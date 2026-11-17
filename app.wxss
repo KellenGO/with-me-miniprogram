@@ -414,6 +414,18 @@ button::after {
   max-height: 88vh;
   overflow-y: auto;
   box-shadow: 0 -12rpx 40rpx rgba(36, 43, 58, 0.12);
+  animation: sheet-up 200ms var(--ease-out) both;
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(32rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .sheet__grab {
@@ -587,6 +599,16 @@ button::after {
   bottom: 0;
   background: rgba(36, 43, 58, 0.38);
   z-index: 90;
+  animation: mask-in 180ms var(--ease-out) both;
+}
+
+@keyframes mask-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* ---------- 底部浮起的操作按钮 ---------- */
@@ -676,7 +698,11 @@ button::after {
   .spring-switch__thumb,
   .stgrid__item,
   .stgrid__ic,
-  .sheet__av {
+  .sheet__av,
+  .sheet,
+  .mask,
+  .seg__thumb,
+  .tabs__thumb {
     animation: none !important;
     transition: none !important;
   }

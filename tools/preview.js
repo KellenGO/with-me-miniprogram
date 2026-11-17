@@ -248,7 +248,9 @@ function renderElement(node, ctx) {
   });
 
   const cls = (attrs.class || '').trim();
-  const style = attrs.style || '';
+  const style = String(attrs.style || '').replace(/([\d.]+)rpx/g, function (_, n) {
+    return (parseFloat(n) * 0.52).toFixed(2) + 'px';
+  });
 
   if (tag === 'image') {
     let src = attrs.src || '';

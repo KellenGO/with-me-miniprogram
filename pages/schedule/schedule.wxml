@@ -14,7 +14,8 @@
 
   <block wx:else>
     <!-- ============ 切换：我 / Ta ============ -->
-    <view class="seg">
+    <view class="seg" bindtouchstart="onSegTouchStart" bindtouchend="onSegTouchEnd">
+      <view class="seg__thumb {{viewWho === 'ta' ? 'seg__thumb--ta' : ''}}"></view>
       <view class="seg__item seg__item--momo {{viewWho === 'momo' ? 'seg__item--on' : ''}}" data-who="momo" bindtap="switchWho">
         <view class="avatar avatar--momo seg__av">
           <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
@@ -58,10 +59,12 @@
             <view wx:for="{{row}}" wx:for-item="cell" wx:for-index="di" wx:key="di"
               class="sched__cell {{cell ? 'has' : ''}} {{cell && cell.isStart ? 'is-start' : ''}} {{cell && cell.isEnd ? 'is-end' : ''}} {{di === todayDay ? 'is-today' : ''}}"
               data-day="{{di}}" data-period="{{pi}}" bindtap="openEdit">
-              <block wx:if="{{cell && cell.showText}}">
+              <view wx:if="{{cell && cell.showText}}"
+                class="sched__block {{cell.span > 1 ? 'sched__block--multi' : ''}}"
+                style="height: {{cell.blockHeight || 88}}rpx;">
                 <text class="sched__name">{{cell.name}}</text>
                 <text wx:if="{{cell.room}}" class="sched__room">{{cell.room}}</text>
-              </block>
+              </view>
             </view>
           </view>
         </block>

@@ -2,8 +2,8 @@
 
 /* ---------- 分段切换 ---------- */
 .seg {
+  position: relative;
   display: flex;
-  gap: 6rpx;
   padding: 6rpx;
   background: var(--surface);
   border: 1rpx solid var(--line);
@@ -12,7 +12,28 @@
   box-shadow: 0 4rpx 16rpx var(--shadow);
 }
 
+.seg__thumb {
+  position: absolute;
+  left: 6rpx;
+  top: 6rpx;
+  bottom: 6rpx;
+  width: calc(50% - 6rpx);
+  border-radius: 36rpx;
+  background: var(--primary);
+  transform: translateX(0);
+  transition: transform 240ms var(--ease-out), background-color 240ms var(--ease-out);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.seg__thumb--ta {
+  transform: translateX(100%);
+  background: var(--pink);
+}
+
 .seg__item {
+  position: relative;
+  z-index: 1;
   flex: 1;
   height: 70rpx;
   display: flex;
@@ -23,20 +44,15 @@
   font-size: 28rpx;
   font-weight: 650;
   color: var(--ink-mid);
-  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+  transition: color 200ms var(--ease-out), opacity 160ms var(--ease-out);
 }
 
 .seg__item:active {
   opacity: 0.78;
 }
 
-.seg__item--momo.seg__item--on {
-  background: var(--primary);
-  color: #fff;
-}
-
+.seg__item--momo.seg__item--on,
 .seg__item--ta.seg__item--on {
-  background: var(--pink);
   color: #fff;
 }
 
@@ -161,33 +177,63 @@
 }
 
 .sched__cell {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
-  min-height: 86rpx;
+  height: 88rpx;
+  box-sizing: border-box;
   border-radius: 6rpx;
   background: #f7f9fe;
+}
+
+.sched__cell.is-today:not(.has) {
+  background: #eff4fd;
+}
+
+.sched-page--ta .sched__cell.is-today:not(.has) {
+  background: #fdf2f6;
+}
+
+.sched__cell.has {
+  background: #dfeafa;
+}
+
+.sched--ta .sched__cell.has {
+  background: #fbe2ec;
+}
+
+.sched__cell.has.is-start {
+  z-index: 3;
+  overflow: visible;
+  background: transparent;
+}
+
+.sched__block {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  border-radius: 10rpx;
+  background: #dfeafa;
+  border: 1.5rpx solid rgba(91, 143, 217, 0.36);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 4rpx 4rpx;
+  padding: 6rpx 5rpx;
   overflow: hidden;
 }
 
-.sched__cell.is-today:not(.has) {
-  background: #f1f5fc;
+.sched--ta .sched__block {
+  background: #fbe2ec;
+  border-color: rgba(238, 138, 166, 0.44);
 }
 
-.sched-page--ta .sched__cell.is-today:not(.has) {
-  background: #fcf4f7;
-}
-
-.sched__cell.has {
-  background: var(--primary-soft);
-}
-
-.sched--ta .sched__cell.has {
-  background: var(--pink-soft);
+.sched__block--multi .sched__name {
+  -webkit-line-clamp: 4;
 }
 
 .sched--ta .sched__name,

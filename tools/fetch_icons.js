@@ -18,7 +18,8 @@ const https = require('https');
 const sharp = require('sharp');
 
 const ROOT = path.resolve(__dirname, '..');
-const BASE = 'https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/';
+const BASE_TABLER = 'https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/';
+const BASE_LUCIDE = 'https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/';
 
 // 配色和 app.wxss 里的变量一一对应，改配色时两处一起改
 const GREY = '#99a3b8'; // tabBar 未选中：--ink-soft
@@ -30,17 +31,17 @@ const MUTED = '#99a3b8'; // 弱化色：--ink-soft
 const WHITE = '#ffffff';
 
 /**
- * 每个板块只用一个图形符号。
+ * 每个板块只用一个图形符号（统一选用 Lucide 图标）。
  *
  * 规则：tabBar 和页面标题**共用同一个图标名**，只是尺寸和颜色不同。
  * tools/check.js 会检查两者是否一致，防止再出现「底部是照片、标题是活页夹」。
  */
 const TABS = [
-  { key: 'home', icon: 'home-heart', svg: 'home-heart' },
-  { key: 'calendar', icon: 'calendar-heart', svg: 'calendar-heart' },
-  { key: 'timeline', icon: 'notebook', svg: 'notebook' },
-  { key: 'album', icon: 'photo', svg: 'photo' },
-  { key: 'schedule', icon: 'layout-grid', svg: 'layout-grid' },
+  { key: 'home', icon: 'house-heart', svg: 'house-heart', source: 'lucide' },
+  { key: 'calendar', icon: 'calendar-heart', svg: 'calendar-heart', source: 'lucide' },
+  { key: 'timeline', icon: 'notebook-pen', svg: 'notebook-pen', source: 'lucide' },
+  { key: 'album', icon: 'images', svg: 'images', source: 'lucide' },
+  { key: 'schedule', icon: 'layout-grid', svg: 'layout-grid', source: 'lucide' },
 ];
 
 /** tabBar（81px 两态）+ 页头（64px 主题色，首页没有页头）。 */
@@ -48,6 +49,7 @@ const tabJobs = [];
 TABS.forEach(function (t) {
   tabJobs.push({
     name: t.svg,
+    source: t.source || 'tabler',
     out: 'tab/' + t.key,
     sizes: [
       [81, 'grey', GREY],
@@ -57,6 +59,7 @@ TABS.forEach(function (t) {
   if (t.key !== 'home') {
     tabJobs.push({
       name: t.svg,
+      source: t.source || 'tabler',
       out: 'ic/tab-' + t.key,
       sizes: [[64, 'accent', ACCENT]],
     });
@@ -90,39 +93,38 @@ const statusJobs = STATUS_ICONS.map(function (name) {
   };
 });
 
-/** 页面内零散图标。 */
+/** 页面内零散图标（优先 Lucide，与导航栏风格一致）。 */
 const ICON_JOBS = [
-  { name: 'plus', out: 'ic/plus', sizes: [[64, 'white', WHITE]] },
-  { name: 'chevron-right', out: 'ic/chevron', sizes: [[64, 'ink', INK]] },
-  { name: 'chevron-left', out: 'ic/chevron-left', sizes: [[64, 'ink', INK]] },
-  { name: 'x', out: 'ic/close', sizes: [[64, 'ink', INK]] },
-  { name: 'calendar-event', out: 'ic/calendar', sizes: [[64, 'ink', INK]] },
-  { name: 'camera', out: 'ic/camera', sizes: [[64, 'ink', INK]] },
-  { name: 'photo', out: 'ic/photo', sizes: [[64, 'ink', INK]] },
-  { name: 'photo-plus', out: 'ic/photo-plus', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'clock', out: 'ic/clock', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
-  { name: 'layout-list', out: 'ic/list', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
-  { name: 'users', out: 'ic/users', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'settings', out: 'ic/settings', sizes: [[64, 'ink', INK]] },
+  { name: 'plus', source: 'lucide', out: 'ic/plus', sizes: [[64, 'white', WHITE]] },
+  { name: 'chevron-right', source: 'lucide', out: 'ic/chevron', sizes: [[64, 'ink', INK]] },
+  { name: 'chevron-left', source: 'lucide', out: 'ic/chevron-left', sizes: [[64, 'ink', INK]] },
+  { name: 'x', source: 'lucide', out: 'ic/close', sizes: [[64, 'ink', INK]] },
+  { name: 'calendar-days', source: 'lucide', out: 'ic/calendar', sizes: [[64, 'ink', INK]] },
+  { name: 'camera', source: 'lucide', out: 'ic/camera', sizes: [[64, 'ink', INK]] },
+  { name: 'image', source: 'lucide', out: 'ic/photo', sizes: [[64, 'ink', INK]] },
+  { name: 'image-plus', source: 'lucide', out: 'ic/photo-plus', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'clock', source: 'lucide', out: 'ic/clock', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
+  { name: 'list', source: 'lucide', out: 'ic/list', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
+  { name: 'users', source: 'lucide', out: 'ic/users', sizes: [[64, 'accent', ACCENT]] },
   { name: 'alert-circle', out: 'ic/alert', sizes: [[64, 'accent', ACCENT]] },
   { name: 'mood-smile', out: 'ic/mood', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'eye-off', out: 'ic/eye-off', sizes: [[64, 'ink', INK], [64, 'pink', PINK_DEEP]] },
-  { name: 'pin', style: 'filled', out: 'ic/pin', sizes: [[64, 'accent', ACCENT], [64, 'ink', INK]] },
-  { name: 'hourglass', out: 'ic/hourglass', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK_DEEP]] },
-  { name: 'heart', out: 'ic/heart', sizes: [[64, 'pink', PINK]] },
-  { name: 'heart', style: 'filled', out: 'ic/heart-filled', sizes: [[64, 'pink', PINK]] },
-  { name: 'repeat', out: 'ic/repeat', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'sparkles', out: 'ic/sparkles', sizes: [[64, 'pink', PINK]] },
-  { name: 'trash', out: 'ic/trash', sizes: [[64, 'pink', PINK_DEEP]] },
-  { name: 'pencil', out: 'ic/pencil', sizes: [[64, 'muted', MUTED]] },
-  { name: 'eraser', out: 'ic/eraser', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'restore', out: 'ic/restore', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'wand', out: 'ic/wand', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'cloud-check', out: 'ic/cloud-check', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'cloud-off', out: 'ic/cloud-off', sizes: [[64, 'pink', PINK_DEEP]] },
+  { name: 'eye-off', source: 'lucide', out: 'ic/eye-off', sizes: [[64, 'ink', INK], [64, 'pink', PINK_DEEP]] },
+  { name: 'pin', source: 'lucide', style: 'filled', out: 'ic/pin', sizes: [[64, 'accent', ACCENT], [64, 'ink', INK]] },
+  { name: 'hourglass', source: 'lucide', out: 'ic/hourglass', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK_DEEP]] },
+  { name: 'heart', source: 'lucide', out: 'ic/heart', sizes: [[64, 'pink', PINK]] },
+  { name: 'heart', source: 'lucide', style: 'filled', out: 'ic/heart-filled', sizes: [[64, 'pink', PINK]] },
+  { name: 'repeat', source: 'lucide', out: 'ic/repeat', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'sparkles', source: 'lucide', out: 'ic/sparkles', sizes: [[64, 'pink', PINK]] },
+  { name: 'trash', source: 'lucide', out: 'ic/trash', sizes: [[64, 'pink', PINK_DEEP]] },
+  { name: 'pencil', source: 'lucide', out: 'ic/pencil', sizes: [[64, 'muted', MUTED]] },
+  { name: 'eraser', source: 'lucide', out: 'ic/eraser', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'rotate-ccw', source: 'lucide', out: 'ic/restore', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'wand-sparkles', source: 'lucide', out: 'ic/wand', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'cloud-check', source: 'lucide', out: 'ic/cloud-check', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'cloud-off', source: 'lucide', out: 'ic/cloud-off', sizes: [[64, 'pink', PINK_DEEP]] },
   // 留言用
-  { name: 'message-2', out: 'ic/message', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
-  { name: 'send', out: 'ic/send', sizes: [[64, 'white', WHITE]] },
+  { name: 'message-circle-heart', source: 'lucide', out: 'ic/message', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
+  { name: 'send', source: 'lucide', out: 'ic/send', sizes: [[64, 'white', WHITE]] },
 ];
 
 const JOBS = [...tabJobs, ...ICON_JOBS, ...statusJobs];
@@ -151,12 +153,18 @@ function get(url) {
   });
 }
 
-/** Tabler 用 currentColor，这里换成具体颜色，并把描边调细一点。 */
-function recolor(svg, color) {
+/** 换成具体颜色；Lucide 保持 2px 匀称圆润描边，Tabler 适当调细，filled 填充主色。 */
+function recolor(svg, color, job) {
   let out = svg.replace(/<!--[\s\S]*?-->/g, '');
   out = out.replace(/currentColor/g, color);
   out = out.replace(/(<svg[^>]*?)\s*width="24"/, '$1');
   out = out.replace(/(<svg[^>]*?)\s*height="24"/, '$1');
+  if (job && job.source === 'lucide') {
+    if (job.style === 'filled') {
+      out = out.replace(/fill="none"/, 'fill="' + color + '"');
+    }
+    return out;
+  }
   out = out.replace(/(<svg[^>]*?)>/, function (m, head) {
     if (/stroke-width=/.test(head)) return m;
     return head + ' stroke-width="1.6">';
@@ -173,7 +181,8 @@ function recolor(svg, color) {
   let fail = 0;
 
   for (const job of JOBS) {
-    const cacheKey = job.style ? job.style + '-' + job.name : job.name;
+    const srcTag = job.source === 'lucide' ? 'lucide-' : '';
+    const cacheKey = srcTag + (job.style ? job.style + '-' + job.name : job.name);
     let svg = cache[cacheKey];
     if (!svg) {
       const file = path.join(cacheDir, cacheKey + '.svg');
@@ -181,7 +190,12 @@ function recolor(svg, color) {
         svg = fs.readFileSync(file, 'utf8');
       } else {
         try {
-          const base = job.style === 'filled' ? BASE.replace('/outline/', '/filled/') : BASE;
+          const base =
+            job.source === 'lucide'
+              ? BASE_LUCIDE
+              : job.style === 'filled'
+                ? BASE_TABLER.replace('/outline/', '/filled/')
+                : BASE_TABLER;
           svg = await get(base + job.name + '.svg');
           fs.writeFileSync(file, svg);
         } catch (e) {
@@ -200,7 +214,7 @@ function recolor(svg, color) {
       const outPath = path.join(ROOT, 'images', job.out + '-' + suffix + '.png');
       const dir = path.dirname(outPath);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      await sharp(Buffer.from(recolor(svg, color)))
+      await sharp(Buffer.from(recolor(svg, color, job)))
         .resize(size, size, {
           fit: 'contain',
           background: { r: 0, g: 0, b: 0, alpha: 0 },

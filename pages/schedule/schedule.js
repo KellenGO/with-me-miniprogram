@@ -121,7 +121,7 @@ Page({
           isNow: i + 1 === nowIndex,
         };
       }),
-      grid: this.buildGrid(courses, who, schedule.length),
+      grid: this.buildGrid(courses, who, schedule.length, schedule),
       nowIndex: nowIndex,
       stateText: periods.stateText(state),
       todayCourses: periods.dayList(
@@ -145,14 +145,30 @@ Page({
     this.applyWho(who);
   },
 
+  onSegTouchStart: function (e) {
+    const t = e && e.changedTouches && e.changedTouches[0];
+    this._segTouchX = t ? t.clientX : 0;
+  },
+
+  onSegTouchEnd: function (e) {
+    const t = e && e.changedTouches && e.changedTouches[0];
+    if (!t || !this._segTouchX) return;
+    const dx = t.clientX - this._segTouchX;
+    this._segTouchX = 0;
+    if (dx > 24 && this.data.viewWho !== 'ta') this.applyWho('ta');
+    else if (dx < -24 && this.data.viewWho !== 'momo') this.applyWho('momo');
+  },
+
   /**
    * 生成网格：行 = 节次，列 = 周一到周日。
-   * 跨节的课在每一格都放同一门课，靠 isStart / isEnd 决定圆角和文字。
+   * 跨节的课在每一格都放同一门课，并算出起始格的跨行高度 blockHeight（rpx），
+   * 让连排课直观合成为一整块，点击任意覆盖节次都能打开编辑。
    */
-  buildGrid(courses, who, total) {
+  buildGrid(courses, who, total, schedule) {
     const mine = (courses || []).filter(function (c) {
       return c.who === who;
     });
+    const sched = schedule || [];
 
     const grid = [];
     for (let p = 1; p <= total; p += 1) {
@@ -169,7 +185,16 @@ Page({
           continue;
         }
         const start = Number(c.start) || 1;
-        const end = Number(c.end || c.start) || start;
+        const end = Math.min(total, Math.max(start, Number(c.end || c.start) || start));
+        const span = end - start + 1;
+        let extraGaps = 0;
+        if (p === start && span > 1) {
+          for (let k = start; k < end; k += 1) {
+            if (sched[k] && sched[k - 1] && sched[k].start - sched[k - 1].end >= 60) {
+              extraGaps += 1;
+            }
+          }
+        }
         row.push({
           _id: c._id,
           name: periods.shortName(c.name || '', 14),
@@ -179,9 +204,10 @@ Page({
           end: end,
           isStart: p === start,
           isEnd: p === end,
-          // 一门课占多节时，后面几节不需要重复写字
+          // 一门课占多节时，起始格渲染跨行整块
           showText: p === start,
-          span: end - start + 1,
+          span: span,
+          blockHeight: span * 88 + (span - 1) * 4 + extraGaps * 18,
         });
       }
       grid.push(row);
