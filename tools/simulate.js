@@ -651,7 +651,16 @@ async function runMainShell() {
   const wxsPath = path.join(__dirname, '..', 'pages/main/tabbar.wxs');
   const wxsSrc = fs.readFileSync(wxsPath, 'utf8');
   const mod = { exports: {} };
-  vm.runInNewContext(wxsSrc, { module: mod, exports: mod.exports });
+  vm.runInNewContext(wxsSrc, {
+    module: mod,
+    exports: mod.exports,
+    parseFloat: parseFloat,
+    parseInt: parseInt,
+    isNaN: isNaN,
+    Number: undefined,
+    String: undefined,
+    Boolean: undefined,
+  });
   const wxs = mod.exports;
   check('tabbar.wxs 语法与导出完整', [
     typeof wxs.onTouchStart,
@@ -662,7 +671,7 @@ async function runMainShell() {
     typeof wxs.onProgrammaticSwitch,
   ], ['function', 'function', 'function', 'function', 'function', 'function']);
 
-  // 验证 WXS 跟手滑块平移计算与点击跳转逻辑
+  // 验证 WXS 跟手滑块平移计算与点击跳转逻辑（含字符串 dataset 与禁掉 Number 构造函数的沙箱）
   const lensStyles = [];
   const calledMethods = [];
   const stateObj = {};
@@ -673,16 +682,18 @@ async function runMainShell() {
     },
     callMethod: function (name, arg) { calledMethods.push([name, arg]); },
   };
-  wxs.onTouchStart(ev({ width: 400, current: 0 }), fakeOwner);
+  wxs.onTouchStart(ev({ width: '400', current: '0' }), fakeOwner);
   wxs.onTransition(ev({}, { dx: 200 }), fakeOwner);
   check('手指滑动半屏时透镜平滑跟到 50%', lensStyles[lensStyles.length - 1].transform, 'translate3d(50.000%, 0, 0)');
   wxs.onAnimationFinish(ev({}, { current: 1 }), fakeOwner);
   check('落定第 2 页时回调 onSwiperSettled', calledMethods[calledMethods.length - 1], ['onSwiperSettled', { current: 1 }]);
-  wxs.onTapTab(ev({ index: 4, current: 1 }), fakeOwner);
+  wxs.onTapTab(ev({ index: '4', current: '1' }), fakeOwner);
   check('点击第 5 个标签时透镜过渡到 400%', [
     lensStyles[lensStyles.length - 1].transform,
     lensStyles[lensStyles.length - 1].transition.indexOf('transform') === 0,
   ], ['translate3d(400.000%, 0, 0)', true]);
+  wxs.onProgrammaticSwitch({ index: 2, seq: 1 }, null, fakeOwner);
+  check('程序化切换属性监听生效', lensStyles[lensStyles.length - 1].transform, 'translate3d(200.000%, 0, 0)');
 
   // 运行 pages/main/main.js
   storage = {};

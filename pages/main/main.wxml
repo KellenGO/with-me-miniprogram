@@ -1,5 +1,5 @@
 <wxs src="./tabbar.wxs" module="tabAnim" />
-<view class="main-shell" style="{{themeStyle}}" tapSignal="{{tapSignal}}" change:tapSignal="{{tabAnim.onProgrammaticSwitch}}">
+<view class="main-shell" style="{{themeStyle}}" tapsignal="{{tapSignal}}" change:tapsignal="{{tabAnim.onProgrammaticSwitch}}">
   <swiper
     class="main-swiper"
     current="{{swiperCurrent}}"
