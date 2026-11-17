@@ -115,7 +115,7 @@ const ICON_JOBS = [
   { name: 'sparkles', out: 'ic/sparkles', sizes: [[64, 'pink', PINK]] },
   { name: 'trash', out: 'ic/trash', sizes: [[64, 'pink', PINK_DEEP]] },
   { name: 'pencil', out: 'ic/pencil', sizes: [[64, 'muted', MUTED]] },
-  { name: 'eraser', out: 'ic/eraser', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK_DEEP]] },
+  { name: 'eraser', out: 'ic/eraser', sizes: [[64, 'accent', ACCENT]] },
   { name: 'restore', out: 'ic/restore', sizes: [[64, 'accent', ACCENT]] },
   { name: 'cloud-check', out: 'ic/cloud-check', sizes: [[64, 'accent', ACCENT]] },
   { name: 'cloud-off', out: 'ic/cloud-off', sizes: [[64, 'pink', PINK_DEEP]] },

@@ -34,7 +34,7 @@
       </view>
     </view>
 
-    <!-- ============ 我们俩 ============ -->
+    <!-- ============ 我们俩（我可编辑，对方只读展示） ============ -->
     <view class="card">
       <view class="sect">
         <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
@@ -67,22 +67,15 @@
             <image wx:if="{{taAvatar}}" class="av-img" src="{{taAvatar}}" mode="aspectFill" />
             <text wx:else>{{taName[0]}}</text>
           </view>
-          <view class="av-edit"><image class="av-edit__ic" src="/images/ic/camera-ink.png" mode="aspectFit" /></view>
-          <button class="av-hit" open-type="chooseAvatar" data-who="ta" aria-label="更换对方头像"
-            bindchooseavatar="onChooseAvatar"></button>
         </view>
 
         <view class="who__main">
-          <view class="who__box">
-            <input class="who__input" type="nickname" value="{{draftTaName}}" maxlength="12"
-              placeholder="Ta 的昵称" bindinput="onTaNameInput" bindblur="saveName" />
-            <image class="who__edit" src="/images/ic/pencil-muted.png" mode="aspectFit" />
-          </view>
+          <view class="who__static">{{taName}}</view>
         </view>
       </view>
     </view>
 
-    <!-- ============ 在一起的第一天 ============ -->
+    <!-- ============ 在一起的第一天（共同空间） ============ -->
     <view class="card">
       <picker mode="date" value="{{draftStartDate}}" end="{{today}}" bindchange="onStartDateChange">
         <view class="pick-row press">
@@ -98,7 +91,7 @@
       </picker>
     </view>
 
-    <!-- ============ 作息 ============ -->
+    <!-- ============ 作息（仅可调整自己的课表，Ta 的只读展示） ============ -->
     <view class="card">
       <view class="sect">
         <image class="sect__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
@@ -117,7 +110,7 @@
         <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
       </view>
 
-      <view class="sc-row press" data-who="ta" bindtap="editSchedule" hover-class="none">
+      <view class="sc-row">
         <view class="sc-row__av avatar avatar--ta">
           <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
           <text wx:else>{{taName[0]}}</text>
@@ -126,11 +119,10 @@
           <view class="sc-row__name">{{taName}}的课表</view>
           <view class="sc-row__meta">{{taMeta}}</view>
         </view>
-        <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
       </view>
     </view>
 
-    <!-- ============ 状态 ============ -->
+    <!-- ============ 状态（仅清除自己的状态） ============ -->
     <view class="card">
       <view class="sect">
         <image class="sect__ic" src="/images/ic/mood-accent.png" mode="aspectFit" />
@@ -140,10 +132,6 @@
         <view class="pill pill--momo press" data-who="momo" bindtap="clearStatus">
           <image class="pill__ic" src="/images/ic/eraser-accent.png" mode="aspectFit" />
           <text>清除{{momoName}}状态</text>
-        </view>
-        <view class="pill pill--ta press" data-who="ta" bindtap="clearStatus">
-          <image class="pill__ic" src="/images/ic/eraser-pink.png" mode="aspectFit" />
-          <text>清除{{taName}}状态</text>
         </view>
       </view>
     </view>
@@ -164,7 +152,7 @@
     <view class="sheet">
       <view class="sheet__grab"></view>
       <view class="sheet__head">
-        <text class="sheet__title">{{editingSchedule === 'ta' ? taName : momoName}}的作息</text>
+        <text class="sheet__title">{{momoName}}的作息</text>
         <view class="sheet__close press-icon" bindtap="closeSchedule" aria-label="关闭">
           <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
         </view>

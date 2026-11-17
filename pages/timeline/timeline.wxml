@@ -78,31 +78,48 @@
   </block>
 
   <!-- ============ 写一条：悬浮按钮 ============ -->
-  <view wx:if="{{!loading && !composing}}" class="fab" bindtap="openCompose" aria-label="新增记录">
+  <view wx:if="{{!loading && !composing && !viewing}}" class="fab" bindtap="openCompose" aria-label="新增记录">
     <image class="fab__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
   </view>
 
-  <!-- ============ 写作 / 编辑弹层 ============ -->
+  <!-- ============ Ta 的记录只读查看弹层 ============ -->
+  <block wx:if="{{viewing && viewItem}}">
+    <view class="mask" bindtap="closeView"></view>
+    <view class="sheet">
+      <view class="sheet__grab"></view>
+      <view class="sheet__head">
+        <view class="avatar avatar--{{viewItem.whoClass}} view-head__av">
+          <image wx:if="{{viewItem.whoAvatar}}" class="avatar__img" src="{{viewItem.whoAvatar}}" mode="aspectFill" />
+          <text wx:else>{{viewItem.initial}}</text>
+        </view>
+        <view class="view-head__info">
+          <text class="view-head__name">{{viewItem.whoName}}</text>
+          <text class="view-head__date">{{viewItem.dateFormatted || viewItem.dateHuman}}</text>
+        </view>
+        <text wx:if="{{viewItem.moodEmoji}}" class="entry__mood">{{viewItem.moodEmoji}} {{viewItem.moodText}}</text>
+        <view class="sheet__close press-icon" bindtap="closeView" aria-label="关闭">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <scroll-view class="view-body" scroll-y>
+        <view wx:if="{{viewItem.title}}" class="view-body__title">{{viewItem.title}}</view>
+        <view class="view-body__text">{{viewItem.text}}</view>
+        <image wx:if="{{viewItem.photoUrl}}" class="view-body__photo" src="{{viewItem.photoUrl}}" mode="widthFix"
+          data-url="{{viewItem.photoUrl}}" bindtap="previewPhoto" />
+      </scroll-view>
+    </view>
+  </block>
+
+  <!-- ============ 写作 / 编辑弹层（仅写/改自己的记录） ============ -->
   <block wx:if="{{composing}}">
     <view class="mask" bindtap="closeCompose"></view>
-    <view class="sheet {{formWho === 'ta' ? 'sheet--ta' : ''}}">
+    <view class="sheet">
       <view class="sheet__grab"></view>
       <view class="sheet__head">
         <text class="sheet__title">{{editId ? '编辑记录' : '新增记录'}}</text>
         <view class="sheet__close press-icon" bindtap="closeCompose" aria-label="关闭">
           <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
-        </view>
-      </view>
-
-      <!-- 谁写的：直接分段切换（无滑动越界抖动） -->
-      <view class="who-seg">
-        <view class="who-seg__item who-seg__item--momo {{formWho === 'momo' ? 'is-on' : ''}}" data-who="momo" bindtap="pickWho">
-          <view class="who-seg__dot who-seg__dot--momo"></view>
-          <text>{{momoName}}</text>
-        </view>
-        <view class="who-seg__item who-seg__item--ta {{formWho === 'ta' ? 'is-on' : ''}}" data-who="ta" bindtap="pickWho">
-          <view class="who-seg__dot who-seg__dot--ta"></view>
-          <text>{{taName}}</text>
         </view>
       </view>
 

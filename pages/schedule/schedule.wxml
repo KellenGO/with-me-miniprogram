@@ -5,7 +5,7 @@
       <image class="phead__ic" src="/images/ic/tab-schedule-accent.png" mode="aspectFit" />
     </view>
     <text class="phead__title">课表</text>
-    <view class="phead__action press-icon" bindtap="openAdd" aria-label="新增课程">
+    <view wx:if="{{viewWho === 'momo'}}" class="phead__action press-icon" bindtap="openAdd" aria-label="新增课程">
       <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
     </view>
   </view>

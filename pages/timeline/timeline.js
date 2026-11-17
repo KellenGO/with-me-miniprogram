@@ -48,6 +48,8 @@ Page({
 
     moods: MOODS,
     composing: false,
+    viewing: false,
+    viewItem: null,
     /** 正在编辑的那条 id，空表示新写 */
     editId: '',
 
@@ -106,7 +108,14 @@ Page({
         taAvatar: profile.taAvatar || '',
       });
 
-      const list = raw.map((item) => this.decorate(item, profile));
+      const nowMs = Date.now();
+      const visible = raw.filter(function (item) {
+        if (item.who !== 'ta') return true;
+        if (item.visibility === 'self') return false;
+        const visibleAt = Number(item.visibleAt) || 0;
+        return visibleAt <= 0 || nowMs >= visibleAt;
+      });
+      const list = visible.map((item) => this.decorate(item, profile));
       const pinned = list.filter(function (item) { return Boolean(item.pinnedAt); })
         .sort(function (a, b) { return b.pinnedAt - a.pinnedAt; });
 
@@ -240,7 +249,7 @@ Page({
     });
   },
 
-  /** 编辑已有的一条。 */
+  /** 编辑自己已有的一条；点对方的记录则只读打开全文。 */
   openEdit: function (e) {
     const id = e.currentTarget.dataset.id;
     const item = this.data.list.filter(function (x) {
@@ -248,17 +257,20 @@ Page({
     })[0];
     if (!item) return;
 
-    if (item.isSelfOnly || item.isPending) {
-      // 自己写的都能改；但别人的、以及还在等待中的要提示一下
+    if (item.whoClass === 'ta' || item.who === 'ta') {
+      this.setData({ viewing: true, viewItem: item });
+      return;
     }
 
     const d = time.parseDate(item.date);
     this.setData({
       composing: true,
+      viewing: false,
+      viewItem: null,
       editId: id,
       formTitle: item.title || '',
       formText: item.text || '',
-      formWho: item.whoClass,
+      formWho: 'momo',
       formMood: (MOODS.filter(function (m) {
         return m.text === item.moodText;
       })[0] || MOODS[0]).key,
@@ -274,6 +286,10 @@ Page({
       formVisibleAt: Number(item.visibleAt) || 0,
       formVisibleAtText: item.visibleAtText,
     });
+  },
+
+  closeView: function () {
+    this.setData({ viewing: false, viewItem: null });
   },
 
   closeCompose: function () {
@@ -295,10 +311,6 @@ Page({
       formDate: v,
       formDateText: d ? time.monthDayText(v) + ' ' + time.weekdayText(d) : v,
     });
-  },
-
-  pickWho: function (e) {
-    this.setData({ formWho: e.currentTarget.dataset.who });
   },
 
   pickMood: function (e) {
@@ -391,7 +403,7 @@ Page({
     const mood = MOODS.filter((m) => m.key === this.data.formMood)[0];
 
     const payload = {
-      who: this.data.formWho,
+      who: 'momo',
       pinnedAt: this.data.formPinned ? this.data.formPinnedAt || Date.now() : 0,
       title: String(this.data.formTitle || '').trim(),
       text: text,
@@ -421,7 +433,7 @@ Page({
     }
   },
 
-  /** 长按或编辑弹层删除。 */
+  /** 长按或编辑弹层删除（仅限自己的记录）。 */
   removeById: function (e) {
     const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
     const id = ds.id || this.data.editId;
@@ -429,6 +441,9 @@ Page({
       return x._id === id;
     })[0];
     if (!item) return;
+    if (item.whoClass === 'ta' || item.who === 'ta') {
+      return this.toast('只能删除自己的记录');
+    }
 
     const self = this;
     wx.showModal({

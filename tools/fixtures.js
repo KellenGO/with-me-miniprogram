@@ -272,6 +272,8 @@ const timelineFull = {
   monthTitle: '2026年11月',
   moods: MOODS,
   composing: false,
+  viewing: false,
+  viewItem: null,
   editId: '',
   formTitle: '',
   formWho: 'momo',
@@ -539,6 +541,17 @@ module.exports = {
         formVisibility: 'both',
         formVisibleAt: 0,
         formVisibleAtText: '',
+      }),
+    },
+    'timeline-read': {
+      page: 'timeline',
+      data: Object.assign({}, timelineFull, {
+        viewing: true,
+        viewItem: Object.assign({}, timelineFull.groups[0].items[1], {
+          title: '今天上课走神啦',
+          text: '上课偷偷想他，想得出神被老师点名了，全班都在笑。\n\n下课赶紧买杯奶茶压压惊。',
+          dateFormatted: '11月15日',
+        }),
       }),
     },
     album: { page: 'album', data: albumFull },

@@ -267,7 +267,14 @@ Page({
   },
 
   recentList(timeline, profile) {
+    const nowMs = Date.now();
     return (timeline || [])
+      .filter(function (item) {
+        if (item.who !== 'ta') return true;
+        if (item.visibility === 'self') return false;
+        const visibleAt = Number(item.visibleAt) || 0;
+        return visibleAt <= 0 || nowMs >= visibleAt;
+      })
       .slice()
       .sort(function (a, b) {
         const da = String(a.date || '');
@@ -324,14 +331,13 @@ Page({
     wx.navigateTo({ url: '/pages/mine/mine' });
   },
 
-  openSheetFor(who) {
-    const target = who === 'ta' ? 'ta' : 'momo';
-    const curKind = target === 'ta' ? this.data.taStatusKind : this.data.myStatusKind;
-    const curNote = target === 'ta' ? this.data.taStatusNote : this.data.myStatusNote;
+  openSheetFor() {
+    const curKind = this.data.myStatusKind;
+    const curNote = this.data.myStatusNote;
     const opt = status.findStatus(curKind) || status.findStatus('idle');
     this.setData({
       statusSheet: true,
-      statusTarget: target,
+      statusTarget: 'momo',
       statusDraftKind: opt ? opt.kind : 'idle',
       statusDraftIcon: opt ? opt.icon : 'sun',
       statusDraftLabel: opt ? opt.text : '空闲',
@@ -341,12 +347,14 @@ Page({
 
   tapPerson: function (e) {
     const who = (e && e.currentTarget && e.currentTarget.dataset.who) || 'momo';
-    this.openSheetFor(who);
+    if (who !== 'momo') return;
+    this.openSheetFor();
   },
 
   openStatusSheet: function (e) {
     const who = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.who) || 'momo';
-    this.openSheetFor(who);
+    if (who !== 'momo') return;
+    this.openSheetFor();
   },
 
   closeStatusSheet: function () {
@@ -382,9 +390,8 @@ Page({
   saveStatus: function () {
     const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
     if (!opt) return;
-    const key = this.data.statusTarget === 'ta' ? 'statusTa' : 'statusMomo';
     const note = opt.kind === 'idle' ? '' : String(this.data.statusNote || '').trim();
-    this.applyStatus(key, opt, note);
+    this.applyStatus('statusMomo', opt, note);
   },
 
   /** 快捷设状态（亦供脚本测试直接调用）。 */
@@ -392,8 +399,7 @@ Page({
     const kind = e.currentTarget.dataset.kind;
     const opt = status.findStatus(kind);
     if (!opt) return;
-    const key = this.data.statusTarget === 'ta' ? 'statusTa' : 'statusMomo';
-    this.applyStatus(key, opt, '');
+    this.applyStatus('statusMomo', opt, '');
   },
 
   async applyStatus(key, opt, note) {

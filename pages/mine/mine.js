@@ -185,6 +185,7 @@ Page({
 
   async onChooseAvatar(e) {
     const who = e.currentTarget.dataset.who;
+    if (who !== 'momo') return;
     const tempPath = e.detail.avatarUrl;
     if (!tempPath) return;
 
@@ -255,8 +256,9 @@ Page({
   // ---------------- 状态 ----------------
 
   async clearStatus(e) {
-    const who = e.currentTarget.dataset.who;
-    const key = who === 'ta' ? 'statusTa' : 'statusMomo';
+    const who = (e && e.currentTarget && e.currentTarget.dataset.who) || 'momo';
+    if (who !== 'momo') return;
+    const key = 'statusMomo';
     try {
       const profile = this._profile || (await store.loadProfile());
       profile[key] = { kind: 'idle', text: '', at: 0 };
@@ -273,8 +275,9 @@ Page({
 
   editSchedule: function (e) {
     const who = e.currentTarget.dataset.who;
+    if (who !== 'momo') return;
     const profile = this._profile || store.DEFAULT_PROFILE;
-    const schedule = who === 'ta' ? profile.scheduleTa : profile.scheduleMomo;
+    const schedule = profile.scheduleMomo;
 
     this.setData({
       editingSchedule: who,

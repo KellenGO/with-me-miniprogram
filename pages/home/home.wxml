@@ -70,14 +70,13 @@
         </view>
       </view>
 
-      <view class="duo__card press-soft" data-who="ta" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{taName}}状态">
+      <view class="duo__card">
         <view class="duo__head">
           <view class="avatar avatar--ta duo__av">
             <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
             <text wx:else>{{taName[0]}}</text>
           </view>
           <text class="duo__name">{{taName}}</text>
-          <image class="duo__chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
 
         <view class="duo__state">
@@ -175,16 +174,15 @@
     </view>
   </block>
 
-  <!-- ============ 状态面板（含微信式“说点什么”） ============ -->
+  <!-- ============ 状态面板（仅修改自己的状态） ============ -->
   <block wx:if="{{statusSheet}}">
     <view class="mask" bindtap="closeStatusSheet"></view>
-    <view class="sheet {{statusTarget === 'ta' ? 'sheet--ta' : ''}}">
+    <view class="sheet">
       <view class="sheet__grab"></view>
       <view class="sheet__head">
-        <view class="avatar avatar--{{statusTarget === 'ta' ? 'ta' : 'momo'}} sheet__av">
-          <image wx:if="{{statusTarget === 'ta' ? taAvatar : momoAvatar}}" class="avatar__img"
-            src="{{statusTarget === 'ta' ? taAvatar : momoAvatar}}" mode="aspectFill" />
-          <text wx:else>{{statusTarget === 'ta' ? taName[0] : momoName[0]}}</text>
+        <view class="avatar avatar--momo sheet__av">
+          <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+          <text wx:else>{{momoName[0]}}</text>
         </view>
         <text class="sheet__title">当前状态</text>
         <view class="sheet__history press" bindtap="goStatusHistory" aria-label="状态记录">
@@ -199,7 +197,7 @@
       <!-- 微信式状态预览 + 说点什么 -->
       <view class="stcompose">
         <view class="stcompose__tag">
-          <image class="stcompose__ic" src="/images/st/{{statusDraftIcon}}-{{statusTarget === 'ta' ? 'pink' : 'accent'}}.png" mode="aspectFit" />
+          <image class="stcompose__ic" src="/images/st/{{statusDraftIcon}}-accent.png" mode="aspectFit" />
           <text class="stcompose__label">{{statusDraftLabel}}</text>
         </view>
         <input class="stcompose__input" value="{{statusNote}}" maxlength="24"
@@ -220,7 +218,7 @@
             <view wx:for="{{grp.items}}" wx:for-item="it" wx:key="kind"
               class="stgrid__item {{statusDraftKind === it.kind ? 'is-on' : ''}}"
               data-kind="{{it.kind}}" bindtap="selectStatus">
-              <image class="stgrid__ic" src="/images/st/{{it.icon}}-{{statusTarget === 'ta' ? 'pink' : 'accent'}}.png" mode="aspectFit" />
+              <image class="stgrid__ic" src="/images/st/{{it.icon}}-accent.png" mode="aspectFit" />
               <text class="stgrid__text">{{it.text}}</text>
             </view>
           </view>

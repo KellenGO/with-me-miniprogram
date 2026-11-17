@@ -200,57 +200,59 @@
   padding: 5rpx 14rpx 5rpx 10rpx;
 }
 
-/* ---------- 写作弹层：作者分段切换（无越界回弹） ---------- */
-.who-seg {
-  display: flex;
-  gap: 6rpx;
-  padding: 6rpx;
-  background: var(--bg);
-  border: 1rpx solid var(--line);
-  border-radius: 999rpx;
-  margin-bottom: 18rpx;
+/* ---------- 只读查看 Ta 的记录弹层 ---------- */
+.view-head__av {
+  width: 56rpx;
+  height: 56rpx;
+  font-size: 22rpx;
 }
 
-.who-seg__item {
+.view-head__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   flex: 1;
-  height: 64rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  border-radius: 999rpx;
-  font-size: 27rpx;
-  font-weight: 650;
-  color: var(--ink-mid);
-  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
 }
 
-.who-seg__item--momo.is-on {
-  background: var(--primary);
-  color: #fff;
+.view-head__name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
 }
 
-.who-seg__item--ta.is-on {
-  background: var(--pink);
-  color: #fff;
+.view-head__date {
+  font-size: 22rpx;
+  color: var(--ink-soft);
+  margin-top: 2rpx;
 }
 
-.who-seg__dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
+.view-body {
+  max-height: 60vh;
+  padding-bottom: 12rpx;
 }
 
-.who-seg__dot--momo {
-  background: var(--primary);
+.view-body__title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+  margin-bottom: 14rpx;
 }
 
-.who-seg__dot--ta {
-  background: var(--pink);
+.view-body__text {
+  font-size: 30rpx;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
-.who-seg__item.is-on .who-seg__dot {
-  background: #fff;
+.view-body__photo {
+  width: 100%;
+  border-radius: 20rpx;
+  margin-top: 22rpx;
+  display: block;
 }
 
 /* ---------- 标题与正文输入区 ---------- */

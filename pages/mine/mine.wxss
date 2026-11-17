@@ -207,6 +207,13 @@
   opacity: 0.75;
 }
 
+.who__static {
+  padding: 0 8rpx;
+  font-size: 32rpx;
+  font-weight: 650;
+  color: var(--ink);
+}
+
 /* ---------- 日期选择行 ---------- */
 .pick-row {
   display: flex;

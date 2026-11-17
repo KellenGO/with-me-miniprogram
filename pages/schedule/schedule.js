@@ -192,6 +192,7 @@ Page({
   // ---------------- 表单 ----------------
 
   openAdd: function (e) {
+    if (this.data.viewWho !== 'momo') return;
     const day =
       e && e.currentTarget.dataset.day !== undefined
         ? Number(e.currentTarget.dataset.day)
@@ -210,6 +211,7 @@ Page({
 
   /** 点格子新增或编辑。 */
   openEdit: function (e) {
+    if (this.data.viewWho !== 'momo') return;
     const day = Number(e.currentTarget.dataset.day);
     const period = Number(e.currentTarget.dataset.period);
     const cell = (this.data.grid[period] || [])[day];
