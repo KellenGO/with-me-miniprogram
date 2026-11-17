@@ -61,7 +61,14 @@ Page({
   },
 
   onShow: function () {
+    this.syncTabBar(this.data.editing);
     if (!this.data.loading) this.refresh();
+  },
+
+  syncTabBar(hidden) {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 4, hidden: Boolean(hidden) });
+    }
   },
 
   onPullDownRefresh: function () {
@@ -223,6 +230,7 @@ Page({
       e && e.currentTarget.dataset.day !== undefined
         ? Number(e.currentTarget.dataset.day)
         : this.data.todayDay;
+    this.syncTabBar(true);
     this.setData({
       editing: true,
       formId: '',
@@ -243,6 +251,7 @@ Page({
     const cell = (this.data.grid[period] || [])[day];
 
     if (!cell) {
+      this.syncTabBar(true);
       this.setData({
         editing: true,
         formId: '',
@@ -256,6 +265,7 @@ Page({
       return;
     }
 
+    this.syncTabBar(true);
     this.setData({
       editing: true,
       formId: cell._id,
@@ -276,6 +286,7 @@ Page({
   },
 
   closeForm: function () {
+    this.syncTabBar(false);
     this.setData({ editing: false });
   },
 
@@ -327,6 +338,7 @@ Page({
         await store.addItem('course', payload);
       }
       wx.hideLoading();
+      this.syncTabBar(false);
       this.setData({ editing: false });
       this.refresh();
     } catch (error) {
@@ -348,6 +360,7 @@ Page({
         if (!res.confirm) return;
         try {
           await store.removeItem('course', id);
+          self.syncTabBar(false);
           self.setData({ editing: false });
           self.refresh();
         } catch (error) {

@@ -83,7 +83,14 @@ Page({
   },
 
   onShow: function () {
+    this.syncTabBar(this.data.composing || this.data.viewing);
     if (!this.data.loading) this.refresh();
+  },
+
+  syncTabBar(hidden) {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 2, hidden: Boolean(hidden) });
+    }
   },
 
   onPullDownRefresh: function () {
@@ -230,6 +237,7 @@ Page({
 
   /** 新写一条，默认就是今天。 */
   openCompose: function () {
+    this.syncTabBar(true);
     this.setData({
       composing: true,
       editId: '',
@@ -258,11 +266,13 @@ Page({
     if (!item) return;
 
     if (item.whoClass === 'ta' || item.who === 'ta') {
+      this.syncTabBar(true);
       this.setData({ viewing: true, viewItem: item });
       return;
     }
 
     const d = time.parseDate(item.date);
+    this.syncTabBar(true);
     this.setData({
       composing: true,
       viewing: false,
@@ -289,10 +299,12 @@ Page({
   },
 
   closeView: function () {
+    this.syncTabBar(false);
     this.setData({ viewing: false, viewItem: null });
   },
 
   closeCompose: function () {
+    this.syncTabBar(false);
     this.setData({ composing: false });
   },
 
@@ -424,6 +436,7 @@ Page({
         await store.addItem('timeline', payload);
       }
       wx.hideLoading();
+      this.syncTabBar(false);
       this.setData({ composing: false, editId: '', formPhoto: '', formPreview: '' });
       this.refresh();
     } catch (error) {
@@ -455,6 +468,7 @@ Page({
         if (!res.confirm) return;
         try {
           await store.removeItem('timeline', id);
+          self.syncTabBar(false);
           self.setData({ composing: false, editId: '' });
           self.refresh();
         } catch (error) {

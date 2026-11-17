@@ -1,15 +1,19 @@
 /* 课表页：我（蓝）与 Ta（粉）主题联动，网格分段、节次不溢出。 */
 
-/* ---------- 分段切换 ---------- */
+/* ---------- 分段切换（Liquid Glass） ---------- */
 .seg {
   position: relative;
   display: flex;
   padding: 6rpx;
-  background: var(--surface);
-  border: 1rpx solid var(--line);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1rpx solid rgba(255, 255, 255, 0.92);
   border-radius: 44rpx;
   margin-bottom: 18rpx;
-  box-shadow: 0 4rpx 16rpx var(--shadow);
+  box-shadow:
+    0 6rpx 22rpx rgba(24, 29, 38, 0.06),
+    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.96);
 }
 
 .seg__thumb {

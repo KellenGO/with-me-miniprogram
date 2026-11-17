@@ -86,7 +86,14 @@ Page({
   },
 
   onShow: function () {
+    this.syncTabBar(this.data.statusSheet);
     if (!this.data.loading) this.refresh();
+  },
+
+  syncTabBar(hidden) {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 0, hidden: Boolean(hidden) });
+    }
   },
 
   onPullDownRefresh: function () {
@@ -374,6 +381,7 @@ Page({
     const opt = status.findStatus(curKind) || status.findStatus('idle');
     const prof = (getApp().globalData && getApp().globalData.profile) || {};
     const autoMomo = status.normalizeAutoConfig(prof.statusAutoMomo);
+    this.syncTabBar(true);
     this.setData({
       statusSheet: true,
       statusMode: 'manual',
@@ -401,6 +409,7 @@ Page({
   },
 
   closeStatusSheet: function () {
+    this.syncTabBar(false);
     this.setData({ statusSheet: false, rulePickingKind: false });
   },
 
@@ -412,6 +421,7 @@ Page({
   },
 
   goStatusHistory: function () {
+    this.syncTabBar(false);
     this.setData({ statusSheet: false });
     wx.navigateTo({ url: '/pages/status-history/status-history' });
   },
@@ -602,6 +612,7 @@ Page({
         patch.myStatusRemain = isIdle ? '' : status.remainingText(next);
         patch.myStatusAutoTag = '';
       }
+      this.syncTabBar(false);
       this.setData(patch);
       this.refresh();
     } catch (error) {

@@ -22,7 +22,7 @@ const BASE_TABLER = 'https://raw.githubusercontent.com/tabler/tabler-icons/main/
 const BASE_LUCIDE = 'https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/';
 
 // 配色和 app.wxss 里的变量一一对应，改配色时两处一起改
-const GREY = '#99a3b8'; // tabBar 未选中：--ink-soft
+const GREY = '#181d26'; // tabBar 未选中：纯黑高对比（适配 Liquid Glass 亮面）
 const ACCENT = '#5b8fd9'; // 主色：--primary
 const PINK = '#ee8aa6'; // 情感色：--pink
 const PINK_DEEP = '#c25e7e'; // 深粉：--pink-deep
@@ -153,13 +153,15 @@ function get(url) {
   });
 }
 
-/** 换成具体颜色；Lucide 保持 2px 匀称圆润描边，Tabler 适当调细，filled 填充主色。 */
+/** 换成具体颜色；Lucide 调整为轻盈细腻描边（导航 1.35 / 界面 1.5），Tabler 设为 1.4，filled 填充主色。 */
 function recolor(svg, color, job) {
   let out = svg.replace(/<!--[\s\S]*?-->/g, '');
   out = out.replace(/currentColor/g, color);
   out = out.replace(/(<svg[^>]*?)\s*width="24"/, '$1');
   out = out.replace(/(<svg[^>]*?)\s*height="24"/, '$1');
   if (job && job.source === 'lucide') {
+    const sw = job.out && job.out.indexOf('tab/') === 0 ? '1.35' : '1.5';
+    out = out.replace(/stroke-width="[^"]*"/, 'stroke-width="' + sw + '"');
     if (job.style === 'filled') {
       out = out.replace(/fill="none"/, 'fill="' + color + '"');
     }
@@ -167,7 +169,7 @@ function recolor(svg, color, job) {
   }
   out = out.replace(/(<svg[^>]*?)>/, function (m, head) {
     if (/stroke-width=/.test(head)) return m;
-    return head + ' stroke-width="1.6">';
+    return head + ' stroke-width="1.4">';
   });
   return out;
 }

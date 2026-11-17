@@ -40,7 +40,14 @@ Page({
   },
 
   onShow: function () {
+    this.syncTabBar(this.data.naming);
     if (!this.data.loading) this.refresh();
+  },
+
+  syncTabBar(hidden) {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 3, hidden: Boolean(hidden) });
+    }
   },
 
   onPullDownRefresh: function () {
@@ -128,6 +135,7 @@ Page({
 
   /** 打开命名弹层：新建和重命名共用一个。 */
   openCreate: function () {
+    this.syncTabBar(true);
     this.setData({
       naming: true,
       nameMode: 'create',
@@ -142,6 +150,7 @@ Page({
       return a._id === id;
     })[0];
     if (!album) return;
+    this.syncTabBar(true);
     this.setData({
       naming: true,
       nameMode: 'rename',
@@ -151,6 +160,7 @@ Page({
   },
 
   closeNaming: function () {
+    this.syncTabBar(false);
     this.setData({ naming: false });
   },
 
@@ -173,6 +183,7 @@ Page({
         });
       }
       wx.hideLoading();
+      this.syncTabBar(false);
       this.setData({ naming: false });
       this.refresh();
     } catch (error) {

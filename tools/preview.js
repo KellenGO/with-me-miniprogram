@@ -374,16 +374,38 @@ const PAGE_CSS = {
   'status-history': 'pages/status-history/status-history.wxss',
 };
 
+const TAB_INDEX = { home: 0, calendar: 1, timeline: 2, album: 3, schedule: 4 };
+const TAB_LIST = [
+  { pagePath: '/pages/home/home', text: '首页', iconPath: '/images/tab/home-grey.png', selectedIconPath: '/images/tab/home-on.png' },
+  { pagePath: '/pages/calendar/calendar', text: '日子', iconPath: '/images/tab/calendar-grey.png', selectedIconPath: '/images/tab/calendar-on.png' },
+  { pagePath: '/pages/timeline/timeline', text: '时光', iconPath: '/images/tab/timeline-grey.png', selectedIconPath: '/images/tab/timeline-on.png' },
+  { pagePath: '/pages/album/album', text: '相册', iconPath: '/images/tab/album-grey.png', selectedIconPath: '/images/tab/album-on.png' },
+  { pagePath: '/pages/schedule/schedule', text: '课表', iconPath: '/images/tab/schedule-grey.png', selectedIconPath: '/images/tab/schedule-on.png' },
+];
+
 function build(name, fixture) {
   const page = fixture.page;
   const wxml = fs.readFileSync(path.join(ROOT, 'pages', page, page + '.wxml'), 'utf8');
   const tree = parseWxml(wxml);
-  const body = renderChildren(tree.children, fixture.data);
+  let body = renderChildren(tree.children, fixture.data);
 
   let css = fs.readFileSync(path.join(ROOT, 'app.wxss'), 'utf8');
   const pageCss = PAGE_CSS[page];
   if (pageCss && fs.existsSync(path.join(ROOT, pageCss))) {
     css += '\n' + fs.readFileSync(path.join(ROOT, pageCss), 'utf8');
+  }
+
+  if (TAB_INDEX[page] !== undefined) {
+    const d = fixture.data || {};
+    const hidden = Boolean(d.statusSheet || d.editing || d.composing || d.viewing || d.naming);
+    const tabWxml = fs.readFileSync(path.join(ROOT, 'custom-tab-bar', 'index.wxml'), 'utf8');
+    const tabTree = parseWxml(tabWxml);
+    body += renderChildren(tabTree.children, {
+      selected: TAB_INDEX[page],
+      hidden: hidden,
+      list: TAB_LIST,
+    });
+    css += '\n' + fs.readFileSync(path.join(ROOT, 'custom-tab-bar', 'index.wxss'), 'utf8');
   }
 
   const html =

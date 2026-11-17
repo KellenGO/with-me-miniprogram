@@ -94,15 +94,19 @@
   font-size: var(--t-body);
 }
 
-/* ---------- 输入栏 ---------- */
+/* ---------- 输入栏（Liquid Glass） ---------- */
 .composer {
   display: flex;
   align-items: center;
   gap: 14rpx;
   padding: 16rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-top: 1rpx solid var(--line);
-  box-shadow: 0 -4rpx 16rpx var(--shadow);
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border-top: 1rpx solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 -6rpx 22rpx rgba(24, 29, 38, 0.06),
+    inset 0 1rpx 2rpx rgba(255, 255, 255, 0.95);
   flex-shrink: 0;
 }
 

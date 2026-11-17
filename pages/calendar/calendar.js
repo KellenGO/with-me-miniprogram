@@ -66,7 +66,14 @@ Page({
   },
 
   onShow: function () {
+    this.syncTabBar(this.data.editing);
     if (!this.data.loading) this.refresh();
+  },
+
+  syncTabBar(hidden) {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ selected: 1, hidden: Boolean(hidden) });
+    }
   },
 
   onPullDownRefresh: function () {
@@ -162,6 +169,7 @@ Page({
 
   openAdd: function () {
     this._dirTouched = false;
+    this.syncTabBar(true);
     this.setData({
       editing: true,
       formId: '',
@@ -187,6 +195,7 @@ Page({
       ? (item.dir || 'backward')
       : (item.info ? item.info.dir : (item.dir || 'backward'));
     this._dirTouched = true;
+    this.syncTabBar(true);
     this.setData({
       editing: true,
       formId: item._id,
@@ -204,6 +213,7 @@ Page({
   },
 
   closeForm: function () {
+    this.syncTabBar(false);
     this.setData({ editing: false });
   },
 
@@ -319,6 +329,7 @@ Page({
         await store.addItem('milestone', payload);
       }
       wx.hideLoading();
+      this.syncTabBar(false);
       this.setData({ editing: false });
       this.refresh();
     } catch (error) {
@@ -350,6 +361,7 @@ Page({
         try {
           await store.removeItem('milestone', item._id);
           if (item.bgImage) images.remove(item.bgImage).catch(function () {});
+          self.syncTabBar(false);
           self.setData({ editing: false });
           self.refresh();
         } catch (error) {

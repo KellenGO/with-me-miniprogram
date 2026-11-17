@@ -89,7 +89,7 @@ button::after {
 /* ---------- 页面容器 ---------- */
 .page {
   min-height: 100vh;
-  padding: 12rpx 32rpx calc(64rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(176rpx + env(safe-area-inset-bottom));
 }
 
 /* ---------- 页头：图标 + 标题 + 主操作 ---------- */
@@ -129,12 +129,17 @@ button::after {
   width: 68rpx;
   height: 68rpx;
   border-radius: 50%;
-  background: var(--primary);
+  background: linear-gradient(145deg, rgba(108, 158, 228, 0.94), rgba(91, 143, 217, 0.86));
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1rpx solid rgba(255, 255, 255, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 6rpx 16rpx rgba(91, 143, 217, 0.24);
+  box-shadow:
+    0 8rpx 20rpx rgba(91, 143, 217, 0.28),
+    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.48);
 }
 
 .phead__action .phead__ic {
@@ -401,19 +406,24 @@ button::after {
   color: var(--ink);
 }
 
-/* ---------- 统一底部弹层 ---------- */
+/* ---------- 统一底部弹层（Liquid Glass） ---------- */
 .sheet {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 100;
-  background: var(--surface);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(250, 251, 255, 0.84) 100%);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border-top: 1rpx solid rgba(255, 255, 255, 0.96);
   border-radius: 38rpx 38rpx 0 0;
   padding: 16rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
   max-height: 88vh;
   overflow-y: auto;
-  box-shadow: 0 -12rpx 40rpx rgba(36, 43, 58, 0.12);
+  box-shadow:
+    0 -14rpx 44rpx rgba(24, 29, 38, 0.12),
+    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.98);
   animation: sheet-up 200ms var(--ease-out) both;
 }
 
@@ -611,16 +621,21 @@ button::after {
   }
 }
 
-/* ---------- 底部浮起的操作按钮 ---------- */
+/* ---------- 底部浮起的操作按钮（Liquid Glass，避让底部胶囊导航） ---------- */
 .fab {
   position: fixed;
   right: 36rpx;
-  bottom: calc(44rpx + env(safe-area-inset-bottom));
+  bottom: calc(156rpx + env(safe-area-inset-bottom));
   width: 104rpx;
   height: 104rpx;
   border-radius: 50%;
-  background: var(--primary);
-  box-shadow: 0 8rpx 24rpx rgba(91, 143, 217, 0.3);
+  background: linear-gradient(145deg, rgba(108, 158, 228, 0.92), rgba(91, 143, 217, 0.85));
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1rpx solid rgba(255, 255, 255, 0.56);
+  box-shadow:
+    0 12rpx 30rpx rgba(91, 143, 217, 0.34),
+    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.54);
   display: flex;
   align-items: center;
   justify-content: center;
