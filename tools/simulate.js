@@ -490,6 +490,36 @@ async function runHomeStatus() {
   await home.refresh();
   await tick();
   check('过期后状态不再显示', home.data.myStatusText, '没设状态');
+  check('未开自动规则时不显示假状态', home.data.myStatusHas, false);
+
+  // 开启自定义时段规则：未设手动状态时自动显示，但不能顶掉主动设置
+  const now = new Date();
+  const sMin = now.getHours() * 60 + now.getMinutes();
+  const hh = function (m) {
+    const mm = ((m % 1440) + 1440) % 1440;
+    const h = Math.floor(mm / 60);
+    const n = mm % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (n < 10 ? '0' : '') + n;
+  };
+  saved = global.wx.getStorageSync('couple_local_state');
+  saved.profile.statusAutoMomo = {
+    classEnabled: false,
+    rules: [{ id: 'r1', start: hh(sMin), end: hh(sMin + 60), kind: 'sleep', note: '小憩', enabled: true }],
+  };
+  global.wx.setStorageSync('couple_local_state', saved);
+  await home.refresh();
+  await tick();
+  check('空窗期命中自动规则显示状态', home.data.myStatusHas, true);
+  check('空窗期显示规则状态名', home.data.myStatusText, '睡觉');
+  check('空窗期带出规则备注', home.data.myStatusNote, '小憩');
+
+  // 主动设状态后，不能被自动规则顶掉
+  home.pickStatus(ev({ kind: 'eat' }));
+  await tick();
+  await tick();
+  await home.refresh();
+  await tick();
+  check('主动状态不被自动规则顶掉', home.data.myStatusText, '吃饭');
 }
 
   await runHomeStatus();

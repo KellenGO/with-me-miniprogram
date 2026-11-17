@@ -161,6 +161,8 @@ function remainingText(st) {
   return '还剩 ' + mins + ' 分钟';
 }
 
+const periods = require('./periods.js');
+
 /**
  * 往历史里追加一条，只保留最近 HISTORY_MAX 条。
  *
@@ -184,6 +186,129 @@ function pushHistory(history, entry) {
   return list.slice(-HISTORY_MAX);
 }
 
+/** HH:MM -> 分钟数，格式不对返回 -1。 */
+function parseHHMM(str) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(str || '').trim());
+  if (!m) return -1;
+  const h = Number(m[1]);
+  const mm = Number(m[2]);
+  if (h < 0 || h > 23 || mm < 0 || mm > 59) return -1;
+  return h * 60 + mm;
+}
+
+/** 格式化为两位 HH:MM。 */
+function formatHHMM(str) {
+  const mins = parseHHMM(str);
+  if (mins < 0) return '';
+  return periods.hhmm(mins);
+}
+
+/** 分钟数是否落入 [start, end)（支持跨午夜，如 23:00-07:30）。 */
+function inTimeRange(nowMinutes, startStr, endStr) {
+  const s = parseHHMM(startStr);
+  const e = parseHHMM(endStr);
+  if (s < 0 || e < 0 || s === e) return false;
+  if (s < e) return nowMinutes >= s && nowMinutes < e;
+  return nowMinutes >= s || nowMinutes < e;
+}
+
+function defaultAutoConfig() {
+  return {
+    classEnabled: false,
+    rules: [],
+  };
+}
+
+/** 清洗自动状态配置。 */
+function normalizeAutoConfig(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const rules = Array.isArray(src.rules) ? src.rules : [];
+  const cleanRules = [];
+  for (let i = 0; i < rules.length; i += 1) {
+    const r = rules[i];
+    if (!r || typeof r !== 'object') continue;
+    const start = formatHHMM(r.start);
+    const end = formatHHMM(r.end);
+    if (!start || !end || start === end) continue;
+    const def = findStatus(r.kind);
+    if (!def) continue;
+    const note = r.note !== undefined ? String(r.note).trim().slice(0, 30) : '';
+    cleanRules.push({
+      id: r.id ? String(r.id) : 'rule_' + i + '_' + start + '_' + end,
+      start: start,
+      end: end,
+      kind: def.kind,
+      text: r.text ? String(r.text).trim() : def.text,
+      note: note,
+      enabled: r.enabled !== false,
+    });
+  }
+  return {
+    classEnabled: Boolean(src.classEnabled),
+    rules: cleanRules,
+  };
+}
+
+/**
+ * 在没有主动设置（或已过期）时，解析用户的自动状态规则。
+ * 优先级：已录入课表的当前课程 > 开启的自定义时段规则 > 未录课表时的作息上课时段。
+ *
+ * @returns {{kind:string,icon:string,text:string,note:string,source:'class'|'rule',rangeText?:string}|null}
+ */
+function resolveAutoStatus(autoCfg, courses, who, schedule, now) {
+  const cfg = normalizeAutoConfig(autoCfg);
+  const date = now || new Date();
+  const mins = date.getHours() * 60 + date.getMinutes();
+
+  const userCourses = (courses || []).filter(function (c) {
+    return c.who === who;
+  });
+
+  if (cfg.classEnabled) {
+    const course = periods.courseNow(courses, who, schedule, date);
+    if (course) {
+      return {
+        kind: 'class',
+        icon: 'school',
+        text: course.name,
+        note: course.room || '',
+        source: 'class',
+      };
+    }
+  }
+
+  for (let i = 0; i < cfg.rules.length; i += 1) {
+    const r = cfg.rules[i];
+    if (!r.enabled) continue;
+    if (inTimeRange(mins, r.start, r.end)) {
+      const def = findStatus(r.kind) || {};
+      return {
+        kind: r.kind,
+        icon: def.icon || 'sun',
+        text: r.text || def.text || '',
+        note: r.note || '',
+        source: 'rule',
+        rangeText: r.start + '-' + r.end,
+      };
+    }
+  }
+
+  if (cfg.classEnabled && userCourses.length === 0) {
+    const state = periods.periodState(schedule, date);
+    if (state.state === 'class') {
+      return {
+        kind: 'class',
+        icon: 'school',
+        text: '上课',
+        note: '第 ' + state.index + ' 节',
+        source: 'class',
+      };
+    }
+  }
+
+  return null;
+}
+
 module.exports = {
   STATUS_GROUPS: STATUS_GROUPS,
   STATUS_OPTIONS: STATUS_OPTIONS,
@@ -195,4 +320,9 @@ module.exports = {
   remaining: remaining,
   remainingText: remainingText,
   pushHistory: pushHistory,
+  parseHHMM: parseHHMM,
+  inTimeRange: inTimeRange,
+  defaultAutoConfig: defaultAutoConfig,
+  normalizeAutoConfig: normalizeAutoConfig,
+  resolveAutoStatus: resolveAutoStatus,
 };

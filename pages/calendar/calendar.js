@@ -22,6 +22,7 @@
 
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
+const images = require('../../utils/images.js');
 
 /** 排序：先看还没到的（按距离近的在前），再看已经过去的（按距今天近的在前）。 */
 const TAB_ALL = 'all';
@@ -53,6 +54,9 @@ Page({
     formPinnedAt: 0,
     formDir: 'forward',
     formNote: '',
+    formBgImage: '',
+    formBgPreview: '',
+    bgUploading: false,
     today: '',
   },
 
@@ -168,6 +172,9 @@ Page({
       formPinnedAt: 0,
       formDir: 'forward',
       formNote: '',
+      formBgImage: '',
+      formBgPreview: '',
+      bgUploading: false,
     });
   },
 
@@ -190,6 +197,9 @@ Page({
       formPinnedAt: Number(item.pinnedAt) || 0,
       formDir: dir,
       formNote: item.note || '',
+      formBgImage: item.bgImage || '',
+      formBgPreview: item.bgImage || '',
+      bgUploading: false,
     });
   },
 
@@ -228,7 +238,50 @@ Page({
     this.setData({ formDir: e.currentTarget.dataset.dir });
   },
 
+  chooseBgImage: async function () {
+    if (this.data.bgUploading) return;
+    this.setData({ bgUploading: true });
+    try {
+      const res = await wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sizeType: ['compressed'],
+      });
+      const file = res.tempFiles && res.tempFiles[0];
+      if (!file) return;
+
+      wx.showLoading({ title: '上传中', mask: true });
+      const ext = this.extOf(file.tempFilePath);
+      const cloudPath = 'milestone/' + Date.now() + '-' + store.newId() + ext;
+      const fileID = await images.save(file.tempFilePath, cloudPath);
+      wx.hideLoading();
+      this.setData({
+        formBgImage: fileID,
+        formBgPreview: fileID.indexOf('cloud://') === 0 ? file.tempFilePath : fileID,
+      });
+    } catch (error) {
+      wx.hideLoading();
+      if (error && error.errMsg && error.errMsg.indexOf('cancel') >= 0) return;
+      console.error('[calendar] 背景图上传失败', error);
+      wx.showToast({ title: images.errorTitle(error), icon: 'none' });
+    } finally {
+      this.setData({ bgUploading: false });
+    }
+  },
+
+  clearBgImage: function () {
+    this.setData({ formBgImage: '', formBgPreview: '' });
+  },
+
+  extOf: function (path) {
+    const m = /\.([a-zA-Z0-9]+)$/.exec(String(path || ''));
+    return m ? '.' + m[1].toLowerCase() : '.jpg';
+  },
+
   async save() {
+    if (this.data.bgUploading) {
+      return wx.showToast({ title: '图片处理中', icon: 'none' });
+    }
     const title = String(this.data.formTitle || '').trim();
     if (title === '') {
       return wx.showToast({ title: '请输入名称', icon: 'none' });
@@ -255,6 +308,7 @@ Page({
       repeat: Boolean(this.data.formRepeat),
       dir: this.data.formDir,
       note: String(this.data.formNote || '').trim(),
+      bgImage: this.data.formBgImage || '',
     };
 
     wx.showLoading({ title: '保存中', mask: true });
@@ -295,6 +349,7 @@ Page({
         if (!res.confirm) return;
         try {
           await store.removeItem('milestone', item._id);
+          if (item.bgImage) images.remove(item.bgImage).catch(function () {});
           self.setData({ editing: false });
           self.refresh();
         } catch (error) {

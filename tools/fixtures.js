@@ -22,22 +22,39 @@ const homeFull = {
   taName: '小弦',
   momoAvatar: '',
   taAvatar: '',
+  myStatusHas: true,
   myStatusKind: 'school',
   myStatusIcon: 'school',
   myStatusText: '上课',
   myStatusNote: '高数 · 教三201',
   myStatusRemain: '还剩 3 小时',
+  myStatusAutoTag: '',
+  taStatusHas: true,
   taStatusKind: 'heart',
   taStatusIcon: 'heart',
   taStatusText: '想你',
   taStatusNote: '晚上一起吃面',
   taStatusRemain: '还剩 18 小时',
+  taStatusAutoTag: '',
   statusSheet: false,
+  statusMode: 'manual',
   statusTarget: 'momo',
   statusDraftKind: 'school',
   statusDraftIcon: 'school',
   statusDraftLabel: '上课',
   statusNote: '',
+  autoClassEnabled: true,
+  autoRules: [
+    { id: 'r1', start: '23:00', end: '07:30', kind: 'sleep', icon: 'zzz', label: '睡觉', note: '晚安啦', enabled: true },
+  ],
+  autoStatusChoices: require('../utils/status.js').STATUS_OPTIONS.filter(function (o) { return o.kind !== 'idle'; }),
+  ruleStart: '12:30',
+  ruleEnd: '14:00',
+  ruleKind: 'coffee',
+  ruleIcon: 'coffee',
+  ruleLabel: '喝东西',
+  ruleNote: '',
+  rulePickingKind: false,
   lastMessage: { whoName: '小弦', who: 'ta', text: '在上课，晚上找你' },
   unreadCount: 2,
   nextMilestone: {
@@ -78,16 +95,20 @@ const homeFull = {
 };
 
 const homeEmpty = Object.assign({}, homeFull, {
+  myStatusHas: false,
   myStatusKind: 'idle',
   myStatusIcon: 'sun',
   myStatusText: '没设状态',
   myStatusNote: '',
   myStatusRemain: '',
+  myStatusAutoTag: '',
+  taStatusHas: false,
   taStatusKind: 'idle',
   taStatusIcon: 'sun',
   taStatusText: '没设状态',
   taStatusNote: '',
   taStatusRemain: '',
+  taStatusAutoTag: '',
   statusSheet: false,
   lastMessage: null,
   unreadCount: 0,
@@ -482,6 +503,19 @@ const mineLocal = Object.assign({}, mineFull, { cloudReady: false });
 
 // ======================================================================
 
+const SAMPLE_BG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="#1e3c72"/><stop offset="55%" stop-color="#4568dc"/><stop offset="100%" stop-color="#b06ab3"/>' +
+      '</linearGradient></defs>' +
+      '<rect width="800" height="360" fill="url(#g)"/>' +
+      '<circle cx="620" cy="90" r="95" fill="#ffffff" fill-opacity="0.14"/>' +
+      '<circle cx="170" cy="280" r="140" fill="#ffffff" fill-opacity="0.08"/>' +
+    '</svg>'
+  );
+
 module.exports = {
   LIST: {
     home: { page: 'home', data: homeFull },
@@ -490,6 +524,7 @@ module.exports = {
       page: 'home',
       data: Object.assign({}, homeFull, {
         statusSheet: true,
+        statusMode: 'manual',
         statusGroups: require('../utils/status.js').STATUS_GROUPS,
         statusDraftKind: 'school',
         statusDraftIcon: 'school',
@@ -497,6 +532,14 @@ module.exports = {
         statusNote: '教三 201 占了前排',
         myStatusIcon: 'school',
         myStatusText: '上课',
+      }),
+    },
+    'home-status-auto': {
+      page: 'home',
+      data: Object.assign({}, homeFull, {
+        statusSheet: true,
+        statusMode: 'auto',
+        statusGroups: require('../utils/status.js').STATUS_GROUPS,
       }),
     },
     schedule: { page: 'schedule', data: scheduleFull },
@@ -561,6 +604,14 @@ module.exports = {
     message: { page: 'message', data: messageFull },
     'message-empty': { page: 'message', data: messageEmpty },
     calendar: { page: 'calendar', data: calendarFull },
+    'calendar-bg': {
+      page: 'calendar',
+      data: Object.assign({}, calendarFull, {
+        list: calendarFull.list.map(function (item, index) {
+          return index === 0 ? Object.assign({}, item, { bgImage: SAMPLE_BG, pinnedAt: 1 }) : item;
+        }),
+      }),
+    },
     'calendar-pinned': {
       page: 'calendar',
       data: Object.assign({}, calendarFull, {
@@ -574,9 +625,11 @@ module.exports = {
       page: 'calendar',
       data: Object.assign({}, calendarFull, {
         editing: true,
-        formId: '',
+        formId: '1',
         formTitle: '一起去看海',
         formRepeat: true,
+        formBgImage: SAMPLE_BG,
+        formBgPreview: SAMPLE_BG,
       }),
     },
     'calendar-empty': { page: 'calendar', data: calendarEmpty },

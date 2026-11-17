@@ -32,25 +32,44 @@ Page({
     taAvatar: '',
 
     /** 我的状态 */
+    myStatusHas: false,
     myStatusKind: 'idle',
     myStatusIcon: 'sun',
     myStatusText: '',
     myStatusNote: '',
     myStatusRemain: '',
+    myStatusAutoTag: '',
     /** Ta 的状态 */
+    taStatusHas: false,
     taStatusKind: 'idle',
     taStatusIcon: 'sun',
     taStatusText: '',
     taStatusNote: '',
     taStatusRemain: '',
+    taStatusAutoTag: '',
 
     /** 状态面板 & 微信式“说点什么”草稿 */
     statusSheet: false,
+    statusMode: 'manual',
     statusTarget: 'momo',
     statusDraftKind: 'idle',
     statusDraftIcon: 'sun',
     statusDraftLabel: '空闲',
     statusNote: '',
+
+    /** 我的自动状态规则（仅自己可编辑） */
+    autoClassEnabled: false,
+    autoRules: [],
+    autoStatusChoices: status.STATUS_OPTIONS.filter(function (o) {
+      return o.kind !== 'idle';
+    }),
+    ruleStart: '23:00',
+    ruleEnd: '07:30',
+    ruleKind: 'sleep',
+    ruleIcon: 'zzz',
+    ruleLabel: '睡觉',
+    ruleNote: '',
+    rulePickingKind: false,
 
     lastMessage: null,
     unreadCount: 0,
@@ -100,6 +119,7 @@ Page({
 
     const momo = this.buildPerson(profile, courses, 'momo', now);
     const ta = this.buildPerson(profile, courses, 'ta', now);
+    const autoMomo = status.normalizeAutoConfig(profile.statusAutoMomo);
     const recent = this.recentList(timeline, profile);
 
     this.setData({
@@ -113,21 +133,37 @@ Page({
       taName: profile.taName || 'Ta',
       momoAvatar: profile.momoAvatar || '',
       taAvatar: profile.taAvatar || '',
+      myStatusHas: momo.hasStatus,
       myStatusKind: momo.manualKind,
       myStatusIcon: momo.statusIcon,
       myStatusText: momo.text,
       myStatusNote: momo.note,
       myStatusRemain: momo.remain,
+      myStatusAutoTag: momo.autoTag,
+      taStatusHas: ta.hasStatus,
       taStatusKind: ta.manualKind,
       taStatusIcon: ta.statusIcon,
       taStatusText: ta.text,
       taStatusNote: ta.note,
       taStatusRemain: ta.remain,
+      taStatusAutoTag: ta.autoTag,
+      autoClassEnabled: autoMomo.classEnabled,
+      autoRules: this.decorAutoRules(autoMomo.rules),
       lastMessage: this.lastMessage(messages, profile),
       unreadCount: this.unreadCount(messages),
       nextMilestone: this.findNext(milestones, now),
       recent: recent,
       hasRecent: recent.length > 0,
+    });
+  },
+
+  decorAutoRules(rules) {
+    return (rules || []).map(function (r) {
+      const def = status.findStatus(r.kind) || {};
+      return Object.assign({}, r, {
+        icon: def.icon || 'sun',
+        label: r.text || def.text || '',
+      });
     });
   },
 
@@ -140,32 +176,25 @@ Page({
     const avatar = (who === 'ta' ? profile.taAvatar : profile.momoAvatar) || '';
     const schedule = who === 'ta' ? profile.scheduleTa : profile.scheduleMomo;
     const rawStatus = (who === 'ta' ? profile.statusTa : profile.statusMomo) || {};
+    const autoCfg = who === 'ta' ? profile.statusAutoTa : profile.statusAutoMomo;
 
     const st = this.resolveStatus(rawStatus);
-    const state = periods.periodState(schedule, now);
-    const course = periods.courseNow(courses, who, schedule, now);
-
+    let hasStatus = !st.isIdle;
     let icon = st.icon;
     let text = st.text;
     let note = st.note;
+    let remain = st.remain || '';
+    let autoTag = '';
 
-    if (course) {
-      icon = 'school';
-      text = course.name;
-      note = course.room || st.note || '';
-    } else if (st.isIdle) {
-      if (state.state === 'class') {
-        icon = 'school';
-        text = '第 ' + state.index + ' 节';
-      } else if (state.state === 'break') {
-        icon = 'sun';
-        text = '课间';
-      } else if (state.state === 'rest') {
-        icon = 'coffee';
-        text = '午休';
-      } else if (state.state === 'after') {
-        icon = 'sun';
-        text = '今天的课上完了';
+    // 主动设置的状态优先；仅当未设置或已过期时，才按个人规则匹配自动状态
+    if (st.isIdle) {
+      const auto = status.resolveAutoStatus(autoCfg, courses, who, schedule, now);
+      if (auto) {
+        hasStatus = true;
+        icon = auto.icon;
+        text = auto.text;
+        note = auto.note || '';
+        autoTag = auto.source === 'class' ? '课表' : (auto.rangeText || '自动');
       }
     }
 
@@ -175,12 +204,14 @@ Page({
       initial: name.slice(0, 1),
       avatar: avatar,
       manualKind: st.kind,
+      hasStatus: hasStatus,
       statusIcon: icon,
       tint: who === 'ta' ? 'pink' : 'accent',
       text: text,
       note: note,
-      remain: st.remain || '',
-      busy: Boolean(course) || !st.isIdle,
+      remain: remain,
+      autoTag: autoTag,
+      busy: hasStatus,
     };
   },
 
@@ -263,6 +294,7 @@ Page({
       unit: best.info.unit,
       isToday: best.info.isToday,
       dir: best.info.dir,
+      bgImage: best.m.bgImage || '',
     };
   },
 
@@ -335,13 +367,19 @@ Page({
     const curKind = this.data.myStatusKind;
     const curNote = this.data.myStatusNote;
     const opt = status.findStatus(curKind) || status.findStatus('idle');
+    const prof = (getApp().globalData && getApp().globalData.profile) || {};
+    const autoMomo = status.normalizeAutoConfig(prof.statusAutoMomo);
     this.setData({
       statusSheet: true,
+      statusMode: 'manual',
       statusTarget: 'momo',
       statusDraftKind: opt ? opt.kind : 'idle',
       statusDraftIcon: opt ? opt.icon : 'sun',
       statusDraftLabel: opt ? opt.text : '空闲',
       statusNote: curKind && curKind !== 'idle' ? (curNote || '') : '',
+      autoClassEnabled: autoMomo.classEnabled,
+      autoRules: this.decorAutoRules(autoMomo.rules),
+      rulePickingKind: false,
     });
   },
 
@@ -358,7 +396,14 @@ Page({
   },
 
   closeStatusSheet: function () {
-    this.setData({ statusSheet: false });
+    this.setData({ statusSheet: false, rulePickingKind: false });
+  },
+
+  toggleAutoMode: function () {
+    this.setData({
+      statusMode: this.data.statusMode === 'auto' ? 'manual' : 'auto',
+      rulePickingKind: false,
+    });
   },
 
   goStatusHistory: function () {
@@ -392,6 +437,113 @@ Page({
     if (!opt) return;
     const note = opt.kind === 'idle' ? '' : String(this.data.statusNote || '').trim();
     this.applyStatus('statusMomo', opt, note);
+  },
+
+  // ---------------- 自动状态规则（仅修改自己的） ----------------
+
+  async saveAutoConfig(nextCfg) {
+    let profile;
+    try {
+      profile = await store.loadProfile();
+    } catch (error) {
+      profile = Object.assign({}, getApp().globalData.profile || {});
+    }
+    const clean = status.normalizeAutoConfig(nextCfg);
+    profile.statusAutoMomo = clean;
+    try {
+      await store.saveProfile(profile);
+      getApp().globalData.profile = profile;
+      this.setData({
+        autoClassEnabled: clean.classEnabled,
+        autoRules: this.decorAutoRules(clean.rules),
+      });
+      this.refresh();
+    } catch (error) {
+      console.error('[home] 保存自动状态失败', error);
+      wx.showToast({ title: '保存失败', icon: 'none' });
+    }
+  },
+
+  toggleAutoClass: function () {
+    this.saveAutoConfig({
+      classEnabled: !this.data.autoClassEnabled,
+      rules: this.data.autoRules,
+    });
+  },
+
+  toggleAutoRule: function (e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    const rules = (this.data.autoRules || []).slice();
+    if (!rules[idx]) return;
+    rules[idx] = Object.assign({}, rules[idx], { enabled: !rules[idx].enabled });
+    this.saveAutoConfig({
+      classEnabled: this.data.autoClassEnabled,
+      rules: rules,
+    });
+  },
+
+  removeAutoRule: function (e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    const rules = (this.data.autoRules || []).filter(function (_, i) {
+      return i !== idx;
+    });
+    this.saveAutoConfig({
+      classEnabled: this.data.autoClassEnabled,
+      rules: rules,
+    });
+  },
+
+  onRuleStartChange: function (e) {
+    this.setData({ ruleStart: e.detail.value });
+  },
+
+  onRuleEndChange: function (e) {
+    this.setData({ ruleEnd: e.detail.value });
+  },
+
+  toggleRuleKindPicker: function () {
+    this.setData({ rulePickingKind: !this.data.rulePickingKind });
+  },
+
+  pickRuleKind: function (e) {
+    const kind = e.currentTarget.dataset.kind;
+    const opt = status.findStatus(kind);
+    if (!opt) return;
+    this.setData({
+      ruleKind: opt.kind,
+      ruleIcon: opt.icon,
+      ruleLabel: opt.text,
+      rulePickingKind: false,
+    });
+  },
+
+  onRuleNoteInput: function (e) {
+    this.setData({ ruleNote: e.detail.value });
+  },
+
+  addAutoRule: function () {
+    const start = this.data.ruleStart;
+    const end = this.data.ruleEnd;
+    if (!start || !end || start === end) {
+      return wx.showToast({ title: '起止时间不能相同', icon: 'none' });
+    }
+    const opt = status.findStatus(this.data.ruleKind) || status.findStatus('sleep');
+    if (!opt) return;
+    const rules = (this.data.autoRules || []).slice();
+    rules.push({
+      id: 'rule_' + Date.now(),
+      start: start,
+      end: end,
+      kind: opt.kind,
+      text: opt.text,
+      note: String(this.data.ruleNote || '').trim(),
+      enabled: true,
+    });
+    this.setData({ ruleNote: '', rulePickingKind: false });
+    this.saveAutoConfig({
+      classEnabled: this.data.autoClassEnabled,
+      rules: rules,
+    });
   },
 
   /** 快捷设状态（亦供脚本测试直接调用）。 */
@@ -429,17 +581,21 @@ Page({
       const isIdle = next.kind === 'idle';
       const patch = { statusSheet: false };
       if (key === 'statusTa') {
+        patch.taStatusHas = !isIdle;
         patch.taStatusKind = next.kind;
         patch.taStatusIcon = next.icon;
         patch.taStatusText = isIdle ? '没设状态' : next.text;
         patch.taStatusNote = isIdle ? '' : cleanNote;
         patch.taStatusRemain = isIdle ? '' : status.remainingText(next);
+        patch.taStatusAutoTag = '';
       } else {
+        patch.myStatusHas = !isIdle;
         patch.myStatusKind = next.kind;
         patch.myStatusIcon = next.icon;
         patch.myStatusText = isIdle ? '没设状态' : next.text;
         patch.myStatusNote = isIdle ? '' : cleanNote;
         patch.myStatusRemain = isIdle ? '' : status.remainingText(next);
+        patch.myStatusAutoTag = '';
       }
       this.setData(patch);
       this.refresh();

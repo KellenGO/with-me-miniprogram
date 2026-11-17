@@ -627,6 +627,49 @@ ok('历史超过上限时丢掉最老的', function () {
   eq(h[0].text, 'n10', '最老的被挤掉了');
 });
 
+ok('自动状态：默认关闭且不产生假状态', function () {
+  const cfg = statusMod.defaultAutoConfig();
+  eq(cfg.classEnabled, false);
+  eq(cfg.rules.length, 0);
+  const res = statusMod.resolveAutoStatus(cfg, [], 'momo', periods.defaultSchedule('momo'), new Date(2026, 3, 13, 10, 5));
+  eq(res, null);
+});
+
+ok('自动状态：同日区间与跨午夜区间匹配', function () {
+  eq(statusMod.inTimeRange(12 * 60 + 30, '12:00', '14:00'), true);
+  eq(statusMod.inTimeRange(14 * 60, '12:00', '14:00'), false, '结束时刻半开区间不包含');
+  eq(statusMod.inTimeRange(23 * 60 + 30, '23:00', '07:30'), true, '跨午夜夜间命中');
+  eq(statusMod.inTimeRange(6 * 60 + 45, '23:00', '07:30'), true, '跨午夜凌晨命中');
+  eq(statusMod.inTimeRange(8 * 60, '23:00', '07:30'), false, '跨午夜白天不命中');
+});
+
+ok('自动状态：自定义时段规则匹配与关闭过滤', function () {
+  const cfg = {
+    classEnabled: false,
+    rules: [
+      { id: 'r1', start: '23:00', end: '07:30', kind: 'sleep', note: '晚安', enabled: true },
+      { id: 'r2', start: '09:00', end: '11:00', kind: 'work', enabled: false },
+    ],
+  };
+  const night = statusMod.resolveAutoStatus(cfg, [], 'momo', periods.defaultSchedule('momo'), new Date(2026, 3, 13, 23, 15));
+  eq(night.kind, 'sleep');
+  eq(night.note, '晚安');
+  const offRule = statusMod.resolveAutoStatus(cfg, [], 'momo', periods.defaultSchedule('momo'), new Date(2026, 3, 13, 9, 30));
+  eq(offRule, null, '关闭的规则不应生效');
+});
+
+ok('自动状态：上课时段开关按课表匹配', function () {
+  // 2026-04-13 是周一 (day=0)，10:15 处于 momo 第 3 节 (10:10-11:00)
+  const monMorning = new Date(2026, 3, 13, 10, 15);
+  const courses = [{ who: 'momo', day: 0, start: 3, end: 4, name: '高数', room: 'A201' }];
+  const sched = periods.defaultSchedule('momo');
+  eq(statusMod.resolveAutoStatus({ classEnabled: false, rules: [] }, courses, 'momo', sched, monMorning), null);
+  const active = statusMod.resolveAutoStatus({ classEnabled: true, rules: [] }, courses, 'momo', sched, monMorning);
+  eq(active.kind, 'class');
+  eq(active.text, '高数');
+  eq(active.note, 'A201');
+});
+
 
 // ======================================================================
 console.log('\n【波纹：跟手定位】');

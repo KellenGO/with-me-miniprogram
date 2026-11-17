@@ -24,6 +24,7 @@ const APP_ID = 'main'; // 单对情侣，固定值
 const LOCAL_KEY = 'couple_local_state';
 
 const periods = require('./periods.js');
+const status = require('./status.js');
 
 /** @type {any} 懒加载 db 实例 */
 let _db = null;
@@ -127,6 +128,8 @@ const DEFAULT_PROFILE = {
   taAvatar: '',
   statusMomo: { kind: 'idle', text: '', at: 0 },
   statusTa: { kind: 'idle', text: '', at: 0 },
+  statusAutoMomo: status.defaultAutoConfig(),
+  statusAutoTa: status.defaultAutoConfig(),
   /**
    * 两个人的作息是分开的：节数、每节时长都不一样。
    * 每项是 { start, end }，单位是从 0 点算起的分钟数。
@@ -148,6 +151,8 @@ function normalizeProfile(raw) {
   const out = Object.assign(base, src);
   out.scheduleMomo = periods.normalize(src.scheduleMomo, 'momo');
   out.scheduleTa = periods.normalize(src.scheduleTa, 'ta');
+  out.statusAutoMomo = status.normalizeAutoConfig(src.statusAutoMomo);
+  out.statusAutoTa = status.normalizeAutoConfig(src.statusAutoTa);
   delete out.periods; // 老字段
   return out;
 }

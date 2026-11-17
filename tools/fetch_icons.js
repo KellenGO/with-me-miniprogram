@@ -117,6 +117,7 @@ const ICON_JOBS = [
   { name: 'pencil', out: 'ic/pencil', sizes: [[64, 'muted', MUTED]] },
   { name: 'eraser', out: 'ic/eraser', sizes: [[64, 'accent', ACCENT]] },
   { name: 'restore', out: 'ic/restore', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'wand', out: 'ic/wand', sizes: [[64, 'accent', ACCENT]] },
   { name: 'cloud-check', out: 'ic/cloud-check', sizes: [[64, 'accent', ACCENT]] },
   { name: 'cloud-off', out: 'ic/cloud-off', sizes: [[64, 'pink', PINK_DEEP]] },
   // 留言用
