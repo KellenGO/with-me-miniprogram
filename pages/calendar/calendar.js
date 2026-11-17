@@ -11,14 +11,13 @@
  *    「已经 367 天」和「下次还有 4 天」。主数字由 item.dir 决定 ——
  *    生日看还剩多久，在一起纪念日看过了多久。另一个放在副标题里。
  *
- * 3. **不重复的日子方向是自动的**。填的日期在今天就自动是「已经」，
- *    在未来就是「还有」，不需要用户选。
+ * 3. **类型独立选择**。新建和编辑时都可以直接选择「纪念日」或「倒数日」，
+ *    不依赖「每年重复」开关。
  *
  * 数据存在 milestone 集合：
  *   title / date(YYYY-MM-DD) / repeat(boolean) / dir('forward'|'backward') / note
  *
- * dir 只对 repeat = true 有意义，老数据没有这个字段时按 backward 处理
- * （都是纪念日）。
+ * 老数据没有 dir 字段时按 backward 处理（都是纪念日）。
  */
 
 const store = require('../../utils/store.js');
@@ -51,12 +50,11 @@ Page({
     formTitle: '',
     formDate: '',
     formRepeat: false,
+    formPinned: false,
+    formPinnedAt: 0,
     formDir: 'forward',
     formNote: '',
     today: '',
-
-    /** 表单里勾了「每年重复」时才显示方向选择 */
-    canPickDir: false,
   },
 
   onLoad: function () {
@@ -100,8 +98,10 @@ Page({
           return m.info !== null;
         });
 
-      // 排序规则：今天最前；然后「还有」按天数升序；最后「已经」按天数升序（最近发生的在前）
+      // 置顶优先，其余按今天、未来、过去的顺序排列。
       all.sort(function (a, b) {
+        const pinDiff = (Number(b.pinnedAt) || 0) - (Number(a.pinnedAt) || 0);
+        if (pinDiff) return pinDiff;
         const ai = a.info;
         const bi = b.info;
         if (ai.isToday !== bi.isToday) return ai.isToday ? -1 : 1;
@@ -152,18 +152,24 @@ Page({
     this.applyTab(tab);
   },
 
+  toggleFormPin: function () {
+    this.setData({ formPinned: !this.data.formPinned });
+  },
+
   // ---------------- 表单 ----------------
 
   openAdd: function () {
+    this._dirTouched = false;
     this.setData({
       editing: true,
       formId: '',
       formTitle: '',
       formDate: this.data.today,
       formRepeat: false,
+      formPinned: false,
+      formPinnedAt: 0,
       formDir: 'forward',
       formNote: '',
-      canPickDir: false,
     });
   },
 
@@ -172,15 +178,20 @@ Page({
     const item = this.data.list[index];
     if (!item) return;
     const repeat = Boolean(item.repeat);
+    const dir = repeat
+      ? (item.dir || 'backward')
+      : (item.info ? item.info.dir : (item.dir || 'backward'));
+    this._dirTouched = true;
     this.setData({
       editing: true,
       formId: item._id,
       formTitle: item.title || '',
       formDate: item.date || this.data.today,
       formRepeat: repeat,
-      formDir: item.dir || 'backward',
+      formPinned: Boolean(item.pinnedAt),
+      formPinnedAt: Number(item.pinnedAt) || 0,
+      formDir: dir,
       formNote: item.note || '',
-      canPickDir: repeat,
     });
   },
 
@@ -198,36 +209,50 @@ Page({
 
   onDateChange: function (e) {
     const v = e.detail.value;
-    // 用户改了日期，方向跟着合理默认走：未来 = 还有，过去 = 已经
     const d = time.parseDate(v);
-    const past = d !== undefined && time.daysBetween(d, new Date()) > 0;
-    this.setData({
-      formDate: v,
-      formDir: past ? 'backward' : 'forward',
-    });
+    const ref = time.parseDate(this.data.today) || new Date();
+    const patch = { formDate: v };
+    // 没手动选过类型时，按日期默认走：过去 = 纪念日，今天/未来 = 倒数日
+    if (!this._dirTouched && d !== undefined) {
+      patch.formDir = time.daysBetween(d, ref) > 0 ? 'backward' : 'forward';
+    }
+    this.setData(patch);
   },
 
   onRepeatChange: function (e) {
-    const on = e.detail.value;
-    this.setData({ formRepeat: on, canPickDir: on });
+    const on = e.detail.value.indexOf('repeat') !== -1;
+    this.setData({ formRepeat: on });
   },
 
   /** 「纪念日」数着已经过了多久，「倒数日」数着还有多久。 */
   pickDir: function (e) {
+    this._dirTouched = true;
     this.setData({ formDir: e.currentTarget.dataset.dir });
   },
 
   async save() {
     const title = String(this.data.formTitle || '').trim();
     if (title === '') {
-      return wx.showToast({ title: '给它起个名字', icon: 'none' });
+      return wx.showToast({ title: '请输入名称', icon: 'none' });
     }
-    if (!time.parseDate(this.data.formDate)) {
-      return wx.showToast({ title: '选个日子', icon: 'none' });
+    const d = time.parseDate(this.data.formDate);
+    if (!d) {
+      return wx.showToast({ title: '请选择日期', icon: 'none' });
+    }
+    const ref = time.parseDate(this.data.today) || new Date();
+    const diff = time.daysBetween(d, ref);
+    if (!this.data.formRepeat) {
+      if (this.data.formDir === 'forward' && diff > 0) {
+        return wx.showToast({ title: '过去日期选倒数日请开启每年重复', icon: 'none' });
+      }
+      if (this.data.formDir === 'backward' && diff < 0) {
+        return wx.showToast({ title: '纪念日请选择今天或之前的日期', icon: 'none' });
+      }
     }
 
     const payload = {
       title: title,
+      pinnedAt: this.data.formPinned ? this.data.formPinnedAt || Date.now() : 0,
       date: this.data.formDate,
       repeat: Boolean(this.data.formRepeat),
       dir: this.data.formDir,
@@ -247,7 +272,7 @@ Page({
     } catch (error) {
       wx.hideLoading();
       console.error('[calendar] 保存失败', error);
-      wx.showToast({ title: '没存上', icon: 'none' });
+      wx.showToast({ title: '保存失败', icon: 'none' });
     }
   },
 
@@ -257,7 +282,7 @@ Page({
     if (!item) return;
     const self = this;
     wx.showModal({
-      title: '删掉「' + item.title + '」？',
+      title: '删除「' + item.title + '」？',
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {

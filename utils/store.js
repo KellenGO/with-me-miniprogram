@@ -33,6 +33,13 @@ let _db = null;
  */
 let _cloudOk = null;
 
+/** 仅文档缺失可视为云可用，不能把环境或集合缺失误判为成功。 */
+function isMissingDocument(error) {
+  const msg = String(error && (error.errMsg || error.message) || '').replace(/^[\w.]+:fail\s*/i, '');
+  if (/collection|environment|\benv\b/i.test(msg)) return false;
+  return /document.*(?:not exist|does not exist|not found)|cannot find document/i.test(msg);
+}
+
 /** 取数据库实例；没初始化云开发时给出明确报错。 */
 function db() {
   if (_db === null) {
@@ -86,11 +93,7 @@ async function ensureMode() {
   } catch (error) {
     const msg = String((error && (error.errMsg || error.message)) || '');
     // 「文档不存在」是正常的：云是通的，只是还没有这条记录
-    const docMissing =
-      msg.indexOf('not exist') >= 0 ||
-      msg.indexOf('does not exist') >= 0 ||
-      msg.indexOf('-1') >= 0 ||
-      msg.indexOf('cannot find document') >= 0;
+    const docMissing = isMissingDocument(error);
 
     if (docMissing) {
       _cloudOk = true;
@@ -314,15 +317,9 @@ async function addItem(name, data) {
     const res = await db().collection(name).add({ data: payload });
     return Object.assign({ _id: res._id }, payload);
   } catch (error) {
-    // 云端写不进去时退回本地，至少不丢这条
-    console.warn('[store] 云端写入失败，改存本地：', error && (error.errMsg || error.message));
-    const local = localRead();
-    const list = local[name] || [];
-    const item = Object.assign({ _id: newId() }, payload);
-    list.push(item);
-    local[name] = list;
-    localWrite(local);
-    return item;
+    // 已在云模式时不可假装保存成功：本地记录不会出现在云端列表中。
+    console.warn('[store] 云端写入失败：', error && (error.errMsg || error.message));
+    throw error;
   }
 }
 
@@ -354,6 +351,7 @@ async function updateItem(name, id, data) {
     await db().collection(name).doc(id).update({ data: payload });
   } catch (error) {
     console.warn('[store] 云端更新失败：', error && (error.errMsg || error.message));
+    throw error;
   }
 }
 

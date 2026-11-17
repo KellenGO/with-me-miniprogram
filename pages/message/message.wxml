@@ -1,5 +1,5 @@
 <view class="page msg-page">
-  <view wx:if="{{loading}}" class="loading">正在打开留言…</view>
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
     <scroll-view class="chat" scroll-y scroll-into-view="{{scrollTo}}" scroll-with-animation>
@@ -19,13 +19,12 @@
 
       <view wx:else class="chat-empty">
         <image class="chat-empty__ic" src="/images/ic/message-accent.png" mode="aspectFit" />
-        <text>还没说过话</text>
-        <text class="chat-empty__hint">第一句从你开始</text>
+        <text>暂无留言</text>
       </view>
     </scroll-view>
 
     <view class="composer">
-      <input class="composer__input" value="{{draft}}" placeholder="说点什么…" maxlength="200"
+      <input class="composer__input" value="{{draft}}" placeholder="输入留言" maxlength="200"
         confirm-type="send" bindinput="onInput" bindconfirm="send" />
       <view class="composer__send press-icon {{draft ? 'is-on' : ''}}" bindtap="send">
         <image class="composer__ic" src="/images/ic/send-white.png" mode="aspectFit" />

@@ -155,10 +155,14 @@ function dayInfo(item, now) {
     : passed === 0;
 
   // 主数字往哪边算。
-  // 不重复：已经过去就是「已经」，还没到就是「还有」。
+  // 不重复：已经过去就是「已经」，还没到就是「还有」，当天按用户选择的 dir。
   // 重复：听用户的，但如果日期本身还没到，「已经」就没意义，退回「还有」。
-  let backward = repeat ? wantBackward : passed > 0;
-  if (backward && passed <= 0) backward = false;
+  let backward = repeat
+    ? wantBackward
+    : passed === 0
+      ? wantBackward
+      : passed > 0;
+  if (backward && passed < 0) backward = false;
 
   const forwardDays = repeat ? daysBetween(today, next) : -passed;
   const mainDays = Math.abs(backward ? passed : forwardDays);

@@ -332,8 +332,11 @@ ok('不重复·过去 → 已经', function () {
   eq(brief({ date: '2026-11-01', repeat: false }), '已经15天');
 });
 
-ok('不重复·当天 → 就是今天', function () {
+ok('不重复·当天 → 就是今天，保留纪念日/倒数日归属', function () {
   eq(brief({ date: '2026-11-16' }), '就是今天');
+  eq(info({ date: '2026-11-16', repeat: false, dir: 'backward' }).dir, 'backward');
+  eq(info({ date: '2026-11-16', repeat: false, dir: 'forward' }).dir, 'forward');
+  eq(info({ date: '2026-11-16', repeat: true, dir: 'backward' }).dir, 'backward');
 });
 
 ok('数字永远是正数（不说「-1 天」）', function () {

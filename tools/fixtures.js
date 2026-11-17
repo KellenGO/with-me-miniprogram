@@ -266,8 +266,11 @@ const timelineFull = {
   today: '2026-11-16',
 };
 
+timelineFull.displayGroups = timelineFull.groups;
+
 const timelineEmpty = Object.assign({}, timelineFull, {
   groups: [],
+  displayGroups: [],
   monthKeys: [],
   monthTitle: '',
 });
@@ -413,7 +416,6 @@ const calendarFull = {
   formDir: 'forward',
   formNote: '',
   today: '2026-11-16',
-  canPickDir: false,
 };
 
 const calendarEmpty = Object.assign({}, calendarFull, {
@@ -480,6 +482,15 @@ module.exports = {
     },
     'schedule-empty': { page: 'schedule', data: scheduleEmpty },
     timeline: { page: 'timeline', data: timelineFull },
+    'timeline-pinned': {
+      page: 'timeline',
+      data: Object.assign({}, timelineFull, {
+        displayGroups: [
+          { key: 'pinned', isPinned: true, items: [Object.assign({}, timelineFull.groups[0].items[0], { pinnedAt: 1, date: '2026-11-16' })] },
+          Object.assign({}, timelineFull.groups[0], { items: timelineFull.groups[0].items.slice(1) }),
+        ],
+      }),
+    },
     'timeline-empty': { page: 'timeline', data: timelineEmpty },
     'timeline-edit-self': {
       page: 'timeline',
@@ -510,6 +521,14 @@ module.exports = {
     message: { page: 'message', data: messageFull },
     'message-empty': { page: 'message', data: messageEmpty },
     calendar: { page: 'calendar', data: calendarFull },
+    'calendar-pinned': {
+      page: 'calendar',
+      data: Object.assign({}, calendarFull, {
+        list: calendarFull.list.map(function (item, index) {
+          return index === 0 ? Object.assign({}, item, { pinnedAt: 1 }) : item;
+        }),
+      }),
+    },
     'calendar-forward': { page: 'calendar', data: calendarForward },
     'calendar-editing': {
       page: 'calendar',
@@ -518,7 +537,6 @@ module.exports = {
         formId: '',
         formTitle: '一起去看海',
         formRepeat: true,
-        canPickDir: true,
       }),
     },
     'calendar-empty': { page: 'calendar', data: calendarEmpty },

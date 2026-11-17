@@ -10,7 +10,7 @@
     </view>
   </view>
 
-  <view wx:if="{{loading}}" class="loading">正在打开相册…</view>
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
     <!-- ============ 相册卡片 ============ -->
@@ -50,8 +50,8 @@
     <!-- ============ 空状态 ============ -->
     <view wx:if="{{albums.length === 0 && totalPhotos === 0}}" class="empty">
       <image class="empty__ic" src="/images/ic/tab-album-accent.png" mode="aspectFit" />
-      <text>还没有相册</text>
-      <button class="btn btn--small" bindtap="openCreate">建一个</button>
+      <text>暂无相册</text>
+      <button class="btn btn--small" bindtap="openCreate">新建相册</button>
     </view>
   </block>
 
@@ -59,12 +59,12 @@
   <block wx:if="{{naming}}">
     <view class="mask" bindtap="closeNaming"></view>
     <view class="dialog">
-      <view class="dialog__title">{{nameMode === 'rename' ? '改个名字' : '新相册'}}</view>
+      <view class="dialog__title">{{nameMode === 'rename' ? '重命名相册' : '新建相册'}}</view>
       <input class="input dialog__input" value="{{nameValue}}" maxlength="16"
-        placeholder="比如：旅行、日常、他拍的" focus bindinput="onNameInput" bindconfirm="saveName" />
+        placeholder="相册名称" focus bindinput="onNameInput" bindconfirm="saveName" />
       <view class="btn-row">
         <button class="btn btn--quiet grow" bindtap="closeNaming">取消</button>
-        <button class="btn grow" bindtap="saveName">好了</button>
+        <button class="btn grow" bindtap="saveName">保存</button>
       </view>
     </view>
   </block>

@@ -1,5 +1,5 @@
 <view class="page">
-  <view wx:if="{{loading}}" class="loading">正在打开…</view>
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
     <view wx:if="{{list.length > 0}}" class="grid">
@@ -12,7 +12,7 @@
 
     <view wx:else class="empty">
       <image class="empty__ic" src="/images/ic/tab-album-accent.png" mode="aspectFit" />
-      <text>这个相册还空着</text>
+      <text>暂无照片</text>
     </view>
   </block>
 

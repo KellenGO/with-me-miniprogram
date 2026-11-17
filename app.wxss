@@ -580,38 +580,54 @@ button::after {
   }
 }
 
-/* ---------- 入场：卡片依次浮现 ----------
-   只给"一次进来看得到"的内容用（首屏卡片），列表项不要用 ——
-   滚动时大量元素同时动画会卡，反而显得廉价。 */
-.enter {
-  animation: enter-up 420ms var(--ease-out) both;
+/* 列表只标记已置顶；置顶设置放在编辑表单。 */
+.pin-mark {
+  width: 30rpx;
+  height: 30rpx;
+  flex-shrink: 0;
 }
 
-.enter-d1 { animation-delay: 40ms; }
-.enter-d2 { animation-delay: 80ms; }
-.enter-d3 { animation-delay: 120ms; }
-.enter-d4 { animation-delay: 160ms; }
+.pin-option {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 20rpx;
+  background: var(--bg);
+}
 
-@keyframes enter-up {
-  0% {
-    opacity: 0;
-    transform: translateY(16rpx);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.pin-option__ic {
+  width: 34rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+}
+
+.pin-option__label {
+  flex: 1;
+  font-size: 26rpx;
+  font-weight: 650;
+}
+
+.pin-option__check {
+  flex-shrink: 0;
 }
 
 /* 尊重系统的"减少动态效果"偏好：
    有些用户开了这个开关，说明动效会让他们不适。 */
 @media (prefers-reduced-motion: reduce) {
-  .enter,
   .press,
   .press-soft,
   .press-icon,
   .ripple,
-  .chip--on {
+  .chip,
+  .chip--on,
+  .btn,
+  .fab,
+  .press-row,
+  .spring-switch,
+  .spring-switch__thumb,
+  .seg__thumb,
+  .tabs__thumb {
     animation: none !important;
     transition: none !important;
   }

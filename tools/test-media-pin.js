@@ -1,0 +1,364 @@
+/** 图片持久化及置顶的页面回归。运行：node tools/test-media-pin.js */
+const assert = require('assert');
+let passed = 0;
+
+function runtime(cloud) {
+  const storage = {};
+  const files = new Set();
+  const toasts = [];
+  let pageConfig;
+  const app = { globalData: {} };
+  global.getApp = function () { return app; };
+  global.Page = function (config) { pageConfig = config; };
+  global.wx = {
+    cloud: cloud || null,
+    getStorageSync: function (key) { return storage[key] || ''; },
+    setStorageSync: function (key, value) { storage[key] = JSON.parse(JSON.stringify(value)); },
+    showLoading: function () {},
+    hideLoading: function () {},
+    showToast: function (options) { toasts.push(options.title); },
+    showModal: function (options) { options.success({ confirm: true }); },
+    chooseMedia: async function () { return { tempFiles: [{ tempFilePath: 'tmp/photo.jpg' }] }; },
+    getFileSystemManager: function () {
+      return {
+        saveFile: function (options) {
+          const savedFilePath = 'saved/' + options.tempFilePath;
+          files.add(savedFilePath);
+          options.success({ savedFilePath: savedFilePath });
+        },
+        removeSavedFile: function (options) {
+          files.delete(options.filePath);
+          options.success({});
+        },
+      };
+    },
+  };
+  ['../utils/store.js', '../utils/images.js'].forEach(function (name) {
+    delete require.cache[require.resolve(name)];
+  });
+  const store = require('../utils/store.js');
+  const images = require('../utils/images.js');
+  function page(name) {
+    const modulePath = '../pages/' + name + '/' + name + '.js';
+    delete require.cache[require.resolve(modulePath)];
+    require(modulePath);
+    const instance = Object.assign({}, pageConfig);
+    instance.data = JSON.parse(JSON.stringify(pageConfig.data));
+    instance.setData = function (patch) { Object.assign(instance.data, patch); };
+    return instance;
+  }
+  return { store: store, images: images, files: files, toasts: toasts, page: page };
+}
+
+function cloudWith(get) {
+  return {
+    database: function () {
+      return { collection: function () {
+        return { doc: function () { return { get: get }; } };
+      } };
+    },
+  };
+}
+
+async function check(name, fn) {
+  await fn();
+  passed += 1;
+  console.log('  ✔ ' + name);
+}
+
+async function saveCalendarPin(page, id, pinned) {
+  const index = page.data.list.findIndex(function (item) { return item._id === id; });
+  page.openEdit({ currentTarget: { dataset: { index: index } } });
+  if (page.data.formPinned !== pinned) page.toggleFormPin();
+  await page.save();
+  await page.refresh();
+}
+
+async function saveTimelinePin(page, id, pinned) {
+  page.openEdit({ currentTarget: { dataset: { id: id } } });
+  page.onPinChange({ detail: { value: pinned ? ['pinned'] : [] } });
+  await page.submit();
+  await page.refresh();
+}
+
+async function main() {
+  await check('本地图片保存为持久路径，删除时不调用云端', async function () {
+    const r = runtime();
+    const path = await r.images.save('tmp/a.jpg', 'cloud/a.jpg');
+    assert.strictEqual(path, 'saved/tmp/a.jpg');
+    assert.ok(r.files.has(path));
+    await r.images.remove(path);
+    assert.ok(!r.files.has(path));
+  });
+
+  await check('云端上传保存返回的 fileID', async function () {
+    const cloud = cloudWith(async function () { return { data: {} }; });
+    cloud.uploadFile = async function (options) {
+      assert.strictEqual(options.filePath, 'tmp/a.jpg');
+      assert.strictEqual(options.cloudPath, 'timeline/a.jpg');
+      return { fileID: 'cloud://a.jpg' };
+    };
+    const r = runtime(cloud);
+    assert.strictEqual(await r.images.save('tmp/a.jpg', 'timeline/a.jpg'), 'cloud://a.jpg');
+    assert.strictEqual(r.files.size, 0);
+  });
+
+  await check('云端无权限时报告失败，不假装保存到本地', async function () {
+    const error = { errMsg: 'STORAGE_EXCEED_AUTHORITY permission denied' };
+    const cloud = cloudWith(async function () { return { data: {} }; });
+    cloud.uploadFile = async function () { throw error; };
+    const r = runtime(cloud);
+    await assert.rejects(r.images.save('tmp/a.jpg', 'timeline/a.jpg'), function (e) { return e === error; });
+    assert.strictEqual(r.images.errorTitle(error), '图片存储无权限');
+    assert.strictEqual(r.files.size, 0);
+  });
+
+  await check('环境、集合和其他错误不能被误判成文档缺失', async function () {
+    for (const msg of ['environment does not exist', 'collection not exist', 'request failed -1']) {
+      const r = runtime(cloudWith(async function () { throw { errMsg: msg }; }));
+      assert.strictEqual(await r.store.ensureMode(), false, msg);
+    }
+    const r = runtime(cloudWith(async function () { throw { errMsg: 'document does not exist' }; }));
+    assert.strictEqual(await r.store.ensureMode(), true);
+  });
+
+  await check('本地空间不足时不保存会失效的临时路径', async function () {
+    const r = runtime();
+    wx.getFileSystemManager = function () {
+      return { saveFile: function (options) { options.fail({ errMsg: 'storage quota exceeded' }); } };
+    };
+    await assert.rejects(r.images.save('tmp/a.jpg', 'a.jpg'));
+    assert.strictEqual(r.images.errorTitle({ errMsg: 'storage quota exceeded' }), '图片存储空间不足');
+  });
+
+  await check('时光本地配图：选择、预览、保存、重新进入后仍可读取', async function () {
+    const r = runtime();
+    const timeline = r.page('timeline');
+    timeline.setData({ today: '2026-11-17' });
+    timeline.openCompose();
+    await timeline.choosePhoto();
+    assert.strictEqual(timeline.data.formPhoto, 'saved/tmp/photo.jpg');
+    assert.strictEqual(timeline.data.formPreview, timeline.data.formPhoto);
+    assert.strictEqual(timeline.data.photoUploading, false);
+    timeline.setData({ formText: '配图测试' });
+    await timeline.submit();
+    const again = r.page('timeline');
+    await again.refresh();
+    assert.strictEqual(again.data.list[0].photoUrl, 'saved/tmp/photo.jpg');
+    assert.ok(r.files.has(again.data.list[0].photoUrl));
+  });
+
+  await check('相册本地批量图片：刷新后显示，删除后移除文件及记录', async function () {
+    const r = runtime();
+    const album = r.page('album-detail');
+    album.setData({ albumId: 'album-1' });
+    await album.upload([{ tempFilePath: 'tmp/a.jpg' }, { tempFilePath: 'tmp/b.jpg' }]);
+    await album.refresh();
+    assert.strictEqual(album.data.list.length, 2);
+    assert.ok(album.data.urls.every(function (path) { return r.files.has(path); }));
+    const id = album.data.list[0]._id;
+    album.removeById(id);
+    await new Promise(function (resolve) { setImmediate(resolve); });
+    await album.refresh();
+    assert.strictEqual(album.data.list.length, 1);
+    assert.strictEqual(r.files.size, 1);
+  });
+
+  await check('取消选图时保留原配图，并释放处理中状态', async function () {
+    const r = runtime();
+    const timeline = r.page('timeline');
+    timeline.setData({ formPhoto: 'saved/old.jpg', formPreview: 'saved/old.jpg' });
+    wx.chooseMedia = async function () { throw { errMsg: 'chooseMedia:fail cancel' }; };
+    await timeline.choosePhoto();
+    assert.strictEqual(timeline.data.formPhoto, 'saved/old.jpg');
+    assert.strictEqual(timeline.data.photoUploading, false);
+    assert.strictEqual(r.toasts.length, 0);
+  });
+
+  await check('云端图片记录写入失败必须向页面报错', async function () {
+    const cloud = cloudWith(async function () { return { data: {} }; });
+    const collection = cloud.database().collection;
+    cloud.database = function () {
+      return { collection: function (name) {
+        if (name === 'couple') return collection(name);
+        return { add: async function () { throw new Error('permission denied'); } };
+      } };
+    };
+    const r = runtime(cloud);
+    await assert.rejects(r.store.addItem('photo', { fileID: 'cloud://a.jpg' }), /permission denied/);
+  });
+
+  await check('日子置顶跨刷新持久化，取消后恢复日期排序，筛选仍有效', async function () {
+    const r = runtime();
+    const older = await r.store.addItem('milestone', { title: '过去', date: '2020-01-01' });
+    const future = await r.store.addItem('milestone', { title: '未来', date: '2030-01-01' });
+    const calendar = r.page('calendar');
+    await calendar.refresh();
+    assert.strictEqual(calendar.data.list[0]._id, future._id);
+    await saveCalendarPin(calendar, older._id, true);
+    assert.strictEqual(calendar.data.list[0]._id, older._id);
+    const again = r.page('calendar');
+    await again.refresh();
+    assert.strictEqual(again.data.list[0]._id, older._id);
+    again.applyTab('forward');
+    assert.deepStrictEqual(again.data.list.map(function (m) { return m._id; }), [future._id]);
+    again.applyTab('all');
+    await saveCalendarPin(again, older._id, false);
+    assert.strictEqual(again.data.list[0]._id, future._id);
+    assert.strictEqual((await r.store.fetchAll('milestone')).find(function (m) { return m._id === older._id; }).pinnedAt, 0);
+  });
+
+  await check('时光置顶跨月份显示，不重复进入月列表，取消后恢复归属月份', async function () {
+    const r = runtime();
+    const old = await r.store.addItem('timeline', {
+      date: '2025-01-02', text: '旧记录', who: 'momo', visibility: 'self', photoUrl: 'saved/photo.jpg',
+    });
+    const recent = await r.store.addItem('timeline', { date: '2026-11-17', text: '新记录', who: 'momo' });
+    const timeline = r.page('timeline');
+    await timeline.refresh();
+    timeline.jumpMonth(1);
+    await saveTimelinePin(timeline, recent._id, true);
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, '2025-1');
+    await saveTimelinePin(timeline, old._id, true);
+    const again = r.page('timeline');
+    await again.refresh();
+    assert.strictEqual(again.data.groups.length, 0);
+    assert.strictEqual(again.data.displayGroups.length, 1);
+    assert.strictEqual(again.data.displayGroups[0].isPinned, true);
+    assert.strictEqual(again.data.displayGroups[0].items.length, 2);
+    const pinned = again.data.list.find(function (entry) { return entry._id === old._id; });
+    assert.strictEqual(pinned.visibility, 'self');
+    assert.strictEqual(pinned.photoUrl, 'saved/photo.jpg');
+    await saveTimelinePin(again, old._id, false);
+    assert.strictEqual(again.data.groups[0].key, '2025-1');
+    assert.strictEqual(again.data.groups[0].items[0]._id, old._id);
+    assert.strictEqual(again.data.displayGroups[0].items.length, 1);
+    const saved = (await r.store.fetchAll('timeline')).find(function (entry) { return entry._id === old._id; });
+    assert.strictEqual(saved.pinnedAt, 0);
+  });
+
+  await check('复选框值转换为布尔值，类型选择独立于每年重复并保持保存与回填', async function () {
+    const r = runtime();
+    const calendar = r.page('calendar');
+    calendar.setData({ today: '2026-11-17' });
+    calendar.openAdd();
+    calendar.setData({ formTitle: '今日纪念' });
+    // 不开启每年重复也可以直接切换为纪念日并保存
+    calendar.pickDir({ currentTarget: { dataset: { dir: 'backward' } } });
+    assert.strictEqual(calendar.data.formDir, 'backward');
+    assert.strictEqual(calendar.data.formRepeat, false);
+    await calendar.save();
+    await calendar.refresh();
+    assert.strictEqual(calendar.data.list[0].info.dir, 'backward');
+
+    calendar.openEdit({ currentTarget: { dataset: { index: 0 } } });
+    assert.strictEqual(calendar.data.formDir, 'backward');
+    calendar.onRepeatChange({ detail: { value: ['repeat'] } });
+    assert.strictEqual(calendar.data.formRepeat, true);
+    await calendar.save();
+    await calendar.refresh();
+    calendar.openEdit({ currentTarget: { dataset: { index: 0 } } });
+    assert.strictEqual(calendar.data.formRepeat, true);
+    calendar.onRepeatChange({ detail: { value: [] } });
+    assert.strictEqual(calendar.data.formRepeat, false);
+    await calendar.save();
+    assert.strictEqual((await r.store.fetchAll('milestone'))[0].repeat, false);
+
+    // 手动选好倒数日后再改过去的日期，不会被覆盖成纪念日；若未开每年重复则提示校验
+    calendar.openAdd();
+    calendar.setData({ formTitle: '生日' });
+    calendar.pickDir({ currentTarget: { dataset: { dir: 'forward' } } });
+    calendar.onDateChange({ detail: { value: '1999-03-14' } });
+    assert.strictEqual(calendar.data.formDir, 'forward');
+    await calendar.save();
+    assert.strictEqual(r.toasts[r.toasts.length - 1], '过去日期选倒数日请开启每年重复');
+    calendar.onRepeatChange({ detail: { value: ['repeat'] } });
+    await calendar.save();
+    const all = await r.store.fetchAll('milestone');
+    assert.strictEqual(all[1].dir, 'forward');
+    assert.strictEqual(all[1].repeat, true);
+  });
+
+  await check('云端置顶保存失败时保留编辑草稿，列表原状态不变', async function () {
+    const cloud = cloudWith(async function () { return { data: {} }; });
+    const collection = cloud.database().collection;
+    cloud.database = function () {
+      return { collection: function (name) {
+        if (name === 'couple') return collection(name);
+        return { doc: function () { return { update: async function () { throw new Error('permission denied'); } }; } };
+      } };
+    };
+    const r = runtime(cloud);
+    const calendar = r.page('calendar');
+    calendar.setData({
+      all: [{ _id: 'day-1', pinnedAt: 0 }], editing: true,
+      formId: 'day-1', formTitle: '日子', formDate: '2026-11-17', formPinned: true,
+    });
+    await calendar.save();
+    assert.strictEqual(calendar.data.all[0].pinnedAt, 0);
+    assert.strictEqual(calendar.data.editing, true);
+    assert.strictEqual(calendar.data.formPinned, true);
+    assert.deepStrictEqual(r.toasts, ['保存失败']);
+  });
+
+  await check('置顶只随表单保存生效，取消编辑不落库，编辑已有置顶不改变时间', async function () {
+    const r = runtime();
+    const item = await r.store.addItem('milestone', { title: '纪念日', date: '2026-11-17', pinnedAt: 12345 });
+    const calendar = r.page('calendar');
+    await calendar.refresh();
+    calendar.openEdit({ currentTarget: { dataset: { index: 0 } } });
+    assert.strictEqual(calendar.data.formPinned, true);
+    calendar.toggleFormPin();
+    calendar.closeForm();
+    assert.strictEqual((await r.store.fetchAll('milestone'))[0].pinnedAt, 12345);
+    calendar.openEdit({ currentTarget: { dataset: { index: 0 } } });
+    calendar.setData({ formTitle: '新标题' });
+    await calendar.save();
+    const saved = (await r.store.fetchAll('milestone'))[0];
+    assert.strictEqual(saved._id, item._id);
+    assert.strictEqual(saved.pinnedAt, 12345);
+    calendar.openAdd();
+    assert.strictEqual(calendar.data.formPinned, false);
+    assert.strictEqual(calendar.data.formPinnedAt, 0);
+
+    const entry = await r.store.addItem('timeline', { text: '记录', date: '2026-11-17', who: 'momo', pinnedAt: 54321 });
+    const timeline = r.page('timeline');
+    await timeline.refresh();
+    timeline.openEdit({ currentTarget: { dataset: { id: entry._id } } });
+    timeline.onPinChange({ detail: { value: [] } });
+    timeline.closeCompose();
+    assert.strictEqual((await r.store.fetchAll('timeline'))[0].pinnedAt, 54321);
+    timeline.openEdit({ currentTarget: { dataset: { id: entry._id } } });
+    await timeline.submit();
+    assert.strictEqual((await r.store.fetchAll('timeline'))[0].pinnedAt, 54321);
+    timeline.openCompose();
+    assert.strictEqual(timeline.data.formPinned, false);
+    assert.strictEqual(timeline.data.formPinnedAt, 0);
+  });
+
+  await check('私密开关切换清除定时，不再触发振动；公开日期行持续占位', async function () {
+    const fs = require('fs');
+    const path = require('path');
+    const r = runtime();
+    let vibrations = 0;
+    wx.vibrateShort = function () { vibrations += 1; };
+    const timeline = r.page('timeline');
+    timeline.setData({ formVisibleAt: 1, formVisibleAtText: '11月17日' });
+    timeline.toggleVisibility();
+    assert.strictEqual(timeline.data.formVisibility, 'self');
+    assert.strictEqual(timeline.data.formVisibleAt, 0);
+    timeline.toggleVisibility();
+    assert.strictEqual(timeline.data.formVisibility, 'both');
+    assert.strictEqual(vibrations, 0);
+    const markup = fs.readFileSync(path.join(__dirname, '../pages/timeline/timeline.wxml'), 'utf8');
+    assert.ok(/<view class="timer \{\{/.test(markup));
+    assert.ok(!/<view[^>]*wx:if="\{\{formVisibility === 'both'\}\}"[^>]*class="timer"/.test(markup));
+  });
+
+  console.log('\n通过 ' + passed + ' 项');
+}
+
+main().catch(function (error) {
+  console.error(error);
+  process.exitCode = 1;
+});

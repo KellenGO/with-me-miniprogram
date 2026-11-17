@@ -7,7 +7,7 @@
     <text class="phead__title">我的</text>
   </view>
 
-  <view wx:if="{{loading}}" class="loading">正在打开抽屉…</view>
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
     <!-- ============ 天数 ============ -->
@@ -34,14 +34,14 @@
             <image wx:if="{{momoAvatar}}" class="av-img" src="{{momoAvatar}}" mode="aspectFill" />
             <text wx:else>{{momoName[0]}}</text>
           </view>
-          <button class="av-hit" open-type="chooseAvatar" data-who="momo"
+          <view class="av-edit"><image class="av-edit__ic" src="/images/ic/camera-ink.png" mode="aspectFit" /></view>
+          <button class="av-hit" open-type="chooseAvatar" data-who="momo" aria-label="更换我的头像"
             bindchooseavatar="onChooseAvatar"></button>
         </view>
 
         <view class="who__main">
           <input class="who__input" type="nickname" value="{{draftMomoName}}" maxlength="12"
             placeholder="我的昵称" bindinput="onMomoNameInput" bindblur="saveName" />
-          <view class="who__tip">点头像可以换</view>
         </view>
       </view>
 
@@ -51,14 +51,14 @@
             <image wx:if="{{taAvatar}}" class="av-img" src="{{taAvatar}}" mode="aspectFill" />
             <text wx:else>{{taName[0]}}</text>
           </view>
-          <button class="av-hit" open-type="chooseAvatar" data-who="ta"
+          <view class="av-edit"><image class="av-edit__ic" src="/images/ic/camera-ink.png" mode="aspectFit" /></view>
+          <button class="av-hit" open-type="chooseAvatar" data-who="ta" aria-label="更换对方头像"
             bindchooseavatar="onChooseAvatar"></button>
         </view>
 
         <view class="who__main">
           <input class="who__input" type="nickname" value="{{draftTaName}}" maxlength="12"
             placeholder="Ta 的昵称" bindinput="onTaNameInput" bindblur="saveName" />
-          <view class="who__tip">点头像可以换</view>
         </view>
       </view>
     </view>
@@ -72,7 +72,7 @@
           </view>
           <view class="grow">
             <view class="pick-row__label">在一起的第一天</view>
-            <view class="pick-row__value">{{startDateText || '还没设置'}}</view>
+            <view class="pick-row__value">{{startDateText || '未设置'}}</view>
           </view>
           <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
@@ -112,8 +112,8 @@
         <text class="sect__title">状态</text>
       </view>
       <view class="btn-row">
-        <view class="pill press" data-who="momo" bindtap="clearStatus">清掉{{momoName}}的</view>
-        <view class="pill press" data-who="ta" bindtap="clearStatus">清掉{{taName}}的</view>
+        <view class="pill press" data-who="momo" bindtap="clearStatus">清除{{momoName}}状态</view>
+        <view class="pill press" data-who="ta" bindtap="clearStatus">清除{{taName}}状态</view>
       </view>
     </view>
 
@@ -122,8 +122,7 @@
       <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/tab-calendar-accent.png" mode="aspectFit" />
       <image wx:else class="mode__ic" src="/images/ic/alert-accent.png" mode="aspectFit" />
       <view class="mode__body">
-        <view class="mode__title">{{cloudReady ? '已接上云' : '只存在这台手机上'}}</view>
-        <view class="mode__desc">{{cloudReady ? '你们看到的是同一份数据' : '数据能存住，但两个人各看各的'}}</view>
+        <view class="mode__title">{{cloudReady ? '云端同步' : '仅本机 · 不同步'}}</view>
       </view>
     </view>
   </block>

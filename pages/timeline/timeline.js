@@ -25,7 +25,7 @@
 
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
-const haptic = require('../../utils/haptic.js');
+const images = require('../../utils/images.js');
 
 const MOODS = [
   { key: 'happy', emoji: '😊', text: '开心' },
@@ -42,6 +42,7 @@ Page({
     list: [],
     /** 按月分组：[{key, title, items:[]}] */
     groups: [],
+    displayGroups: [],
     monthIndex: 0,
     monthTitle: '',
 
@@ -57,8 +58,11 @@ Page({
     formDateText: '',
     formPhoto: '',
     formPreview: '',
+    photoUploading: false,
     /** 'both' 两个人可见 / 'self' 只有自己可见 */
     formVisibility: 'both',
+    formPinned: false,
+    formPinnedAt: 0,
     /** 定时可见：0 表示立即 */
     formVisibleAt: 0,
     formVisibleAtText: '',
@@ -98,10 +102,13 @@ Page({
       });
 
       const list = raw.map((item) => this.decorate(item));
+      const pinned = list.filter(function (item) { return Boolean(item.pinnedAt); })
+        .sort(function (a, b) { return b.pinnedAt - a.pinnedAt; });
 
       const groups = [];
       const index = {};
       list
+        .filter(function (item) { return !item.pinnedAt; })
         .slice()
         .sort(function (a, b) {
           const da = String(a.date || '');
@@ -130,12 +137,18 @@ Page({
         });
       });
 
+      pinned.forEach(function (item) { item.showDate = true; });
+      const current = this.data.groups[this.data.monthIndex];
+      const currentIndex = current ? groups.findIndex(function (g) { return g.key === current.key; }) : 0;
+      const monthIndex = Math.max(0, currentIndex);
+
       this.setData({
         loading: false,
         list: list,
         groups: groups,
-        monthIndex: 0,
-        monthTitle: groups.length > 0 ? groups[0].title : '',
+        displayGroups: (pinned.length ? [{ key: 'pinned', isPinned: true, items: pinned }] : []).concat(groups),
+        monthIndex: monthIndex,
+        monthTitle: groups.length > 0 ? groups[monthIndex].title : '',
       });
     } catch (error) {
       console.error('[timeline] 加载失败', error);
@@ -190,6 +203,10 @@ Page({
     this.setData({ monthIndex: i, monthTitle: g.title });
   },
 
+  onPinChange: function (e) {
+    this.setData({ formPinned: e.detail.value.indexOf('pinned') !== -1 });
+  },
+
   // ---------------- 写一条 / 改一条 ----------------
 
   /** 新写一条，默认就是今天。 */
@@ -205,6 +222,8 @@ Page({
       formPhoto: '',
       formPreview: '',
       formVisibility: 'both',
+      formPinned: false,
+      formPinnedAt: 0,
       formVisibleAt: 0,
       formVisibleAtText: '',
     });
@@ -238,6 +257,8 @@ Page({
       formPhoto: item.photoUrl || '',
       formPreview: item.photoUrl || '',
       formVisibility: item.visibility,
+      formPinned: Boolean(item.pinnedAt),
+      formPinnedAt: Number(item.pinnedAt) || 0,
       formVisibleAt: Number(item.visibleAt) || 0,
       formVisibleAtText: item.visibleAtText,
     });
@@ -270,7 +291,6 @@ Page({
 
   /** 「仅我可见」开关。点一下切换一次。 */
   toggleVisibility: function () {
-    haptic.light();
     const selfOnly = this.data.formVisibility !== 'self';
     this.setData({
       formVisibility: selfOnly ? 'self' : 'both',
@@ -296,8 +316,10 @@ Page({
     this.setData({ formVisibleAt: 0, formVisibleAtText: '' });
   },
 
-  /** 选图后立刻上传，失败则清空，不留半成品引用。 */
+  /** 选图后按当前模式保存；失败或取消时保留原配图。 */
   choosePhoto: async function () {
+    if (this.data.photoUploading) return;
+    this.setData({ photoUploading: true });
     try {
       const res = await wx.chooseMedia({
         count: 1,
@@ -310,21 +332,19 @@ Page({
       wx.showLoading({ title: '上传中', mask: true });
       const ext = this.extOf(file.tempFilePath);
       const cloudPath = 'timeline/' + Date.now() + '-' + store.newId() + ext;
-      const uploaded = await wx.cloud.uploadFile({
-        cloudPath: cloudPath,
-        filePath: file.tempFilePath,
-      });
+      const fileID = await images.save(file.tempFilePath, cloudPath);
       wx.hideLoading();
       this.setData({
-        formPhoto: uploaded.fileID,
-        formPreview: file.tempFilePath,
+        formPhoto: fileID,
+        formPreview: fileID.indexOf('cloud://') === 0 ? file.tempFilePath : fileID,
       });
     } catch (error) {
       wx.hideLoading();
       if (error && error.errMsg && error.errMsg.indexOf('cancel') >= 0) return;
       console.error('[timeline] 上传失败', error);
-      wx.showToast({ title: '图片没传上去', icon: 'none' });
-      this.setData({ formPhoto: '', formPreview: '' });
+      wx.showToast({ title: images.errorTitle(error), icon: 'none' });
+    } finally {
+      this.setData({ photoUploading: false });
     }
   },
 
@@ -347,14 +367,16 @@ Page({
   },
 
   async submit() {
+    if (this.data.photoUploading) return this.toast('图片处理中');
     const text = String(this.data.formText || '').trim();
-    if (text === '') return this.toast('写点什么吧');
-    if (!time.parseDate(this.data.formDate)) return this.toast('日期不对');
+    if (text === '') return this.toast('请输入记录内容');
+    if (!time.parseDate(this.data.formDate)) return this.toast('请选择有效日期');
 
     const mood = MOODS.filter((m) => m.key === this.data.formMood)[0];
 
     const payload = {
       who: this.data.formWho,
+      pinnedAt: this.data.formPinned ? this.data.formPinnedAt || Date.now() : 0,
       text: text,
       mood: mood ? mood.text : '',
       date: this.data.formDate,
@@ -365,7 +387,7 @@ Page({
         this.data.formVisibility === 'both' ? Number(this.data.formVisibleAt) || 0 : 0,
     };
 
-    wx.showLoading({ title: this.data.editId ? '改好了' : '记下了', mask: true });
+    wx.showLoading({ title: '保存中', mask: true });
     try {
       if (this.data.editId) {
         await store.updateItem('timeline', this.data.editId, payload);
@@ -378,7 +400,7 @@ Page({
     } catch (error) {
       wx.hideLoading();
       console.error('[timeline] 保存失败', error);
-      this.toast('没存上');
+      this.toast('保存失败');
     }
   },
 
@@ -392,7 +414,7 @@ Page({
 
     const self = this;
     wx.showModal({
-      title: '删掉这条？',
+      title: '删除记录？',
       content: item.text.slice(0, 20) + (item.text.length > 20 ? '…' : ''),
       confirmText: '删除',
       confirmColor: '#c25e7e',

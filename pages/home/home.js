@@ -371,9 +371,9 @@ Page({
     if (opt.kind === 'music') {
       const self = this;
       wx.showModal({
-        title: '在听什么',
+        title: '歌曲名称',
         editable: true,
-        placeholderText: '歌名（可不填）',
+        placeholderText: '歌曲名称（选填）',
         success: function (m) {
           if (!m.confirm) return;
           self.applyStatus('statusMomo', opt, String(m.content || '').trim());
@@ -395,9 +395,9 @@ Page({
         if (!opt) return;
         if (opt.kind === 'music') {
           wx.showModal({
-            title: '在听什么',
+            title: '歌曲名称',
             editable: true,
-            placeholderText: '歌名',
+            placeholderText: '歌曲名称（选填）',
             success: function (m) {
               if (!m.confirm) return;
               self.applyStatus(key, opt, String(m.content || '').trim());
@@ -447,7 +447,7 @@ Page({
       this.refresh();
     } catch (error) {
       console.error('[home] 保存状态失败', error);
-      wx.showToast({ title: '没保存上', icon: 'none' });
+      wx.showToast({ title: '保存失败', icon: 'none' });
     }
   },
 });

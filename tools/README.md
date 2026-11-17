@@ -8,6 +8,7 @@
 | `check.js` | 查图标引用是否存在、WXML 绑的方法是否实现、有没有闲置图片 | 无 |
 | `test.js` | 作息时间、状态判断、日期计算的逻辑自测 | 无 |
 | `simulate.js` | 把页面跑起来，模拟用户点按，验证「改数据能存住」 | 无 |
+| `test-media-pin.js` | 图片本地持久化、云端失败处理、日子与时光置顶回归 | 无 |
 | `preview.js` | 把 WXML 按 wx:if / wx:for / {{}} 渲染成 HTML | `fixtures.js` |
 | `shot.js` | 给 preview 出来的页面截图 | `npm i playwright` + Chromium |
 

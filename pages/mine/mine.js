@@ -96,7 +96,7 @@ Page({
   /** 作息摘要：「8:00 起 · 每节 50 分钟」 */
   metaOf(schedule) {
     const list = schedule || [];
-    if (list.length === 0) return '还没设置';
+    if (list.length === 0) return '未设置';
     const first = list[0];
     const lesson = first.end - first.start;
     return periods.hhmm(first.start) + ' 起 · 每节 ' + lesson + ' 分钟';
@@ -133,7 +133,7 @@ Page({
       this.setData({ momoName: momoName, taName: taName });
     } catch (error) {
       console.error('[mine] 存昵称失败', error);
-      wx.showToast({ title: '没存上', icon: 'none' });
+      wx.showToast({ title: '保存失败', icon: 'none' });
     }
   },
 
@@ -174,10 +174,10 @@ Page({
         startDateText: time.fullDateText(value),
         daysTogether: time.daysTogether(value, new Date()),
       });
-      wx.showToast({ title: '已改好', icon: 'none' });
+      wx.showToast({ title: '已保存', icon: 'none' });
     } catch (error) {
       console.error('[mine] 存日期失败', error);
-      wx.showToast({ title: '没存上', icon: 'none' });
+      wx.showToast({ title: '保存失败', icon: 'none' });
     }
   },
 
@@ -195,7 +195,7 @@ Page({
     // 这样头像至少能留住，不会换完下次打开又变回去。
     const cloudOk = await store.ensureMode();
     if (!cloudOk) {
-      wx.showLoading({ title: '换头像中', mask: true });
+      wx.showLoading({ title: '上传中', mask: true });
       try {
         const saved = await this.persistLocal(tempPath);
         profile[who === 'ta' ? 'taAvatar' : 'momoAvatar'] = saved;
@@ -209,12 +209,12 @@ Page({
       } catch (error) {
         wx.hideLoading();
         console.error('[mine] 存头像失败', error);
-        wx.showToast({ title: '没存上', icon: 'none' });
+        wx.showToast({ title: '保存失败', icon: 'none' });
       }
       return;
     }
 
-    wx.showLoading({ title: '换头像中', mask: true });
+    wx.showLoading({ title: '上传中', mask: true });
     try {
       const cloudPath = 'avatars/' + who + '-' + store.newId() + '.jpg';
       const uploaded = await wx.cloud.uploadFile({
@@ -230,7 +230,7 @@ Page({
     } catch (error) {
       wx.hideLoading();
       console.error('[mine] 头像上传失败', error);
-      wx.showToast({ title: '头像没换成功', icon: 'none' });
+      wx.showToast({ title: '头像上传失败', icon: 'none' });
     }
   },
 
@@ -263,7 +263,7 @@ Page({
       await store.saveProfile(profile);
       this._profile = profile;
       getApp().globalData.profile = profile;
-      wx.showToast({ title: '已清掉', icon: 'none' });
+      wx.showToast({ title: '已清除', icon: 'none' });
     } catch (error) {
       console.error('[mine] 重置状态失败', error);
     }
@@ -336,7 +336,7 @@ Page({
     const self = this;
     wx.showModal({
       title: '恢复默认作息？',
-      content: '按最初填的时间重新设置，没保存前不生效',
+      content: '恢复默认时间，保存后生效',
       confirmText: '恢复',
       success: function (res) {
         if (!res.confirm) return;
@@ -367,7 +367,7 @@ Page({
     for (let i = 0; i < schedule.length; i += 1) {
       if (schedule[i].end <= schedule[i].start) {
         return wx.showToast({
-          title: '第 ' + (i + 1) + ' 节时间不对',
+          title: '第 ' + (i + 1) + ' 节时间无效',
           icon: 'none',
         });
       }
@@ -386,7 +386,7 @@ Page({
     } catch (error) {
       wx.hideLoading();
       console.error('[mine] 保存作息失败', error);
-      wx.showToast({ title: '没存上', icon: 'none' });
+      wx.showToast({ title: '保存失败', icon: 'none' });
     }
   },
 });

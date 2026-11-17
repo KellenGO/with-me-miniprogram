@@ -160,7 +160,7 @@ Page({
 
   async saveName() {
     const name = String(this.data.nameValue || '').trim();
-    if (name === '') return this.toast('起个名字');
+    if (name === '') return this.toast('请输入相册名称');
 
     wx.showLoading({ title: '保存中', mask: true });
     try {
@@ -178,7 +178,7 @@ Page({
     } catch (error) {
       wx.hideLoading();
       console.error('[album] 保存相册失败', error);
-      this.toast('没存上');
+      this.toast('保存失败');
     }
   },
 
@@ -192,11 +192,11 @@ Page({
 
     const self = this;
     wx.showModal({
-      title: '删掉相册「' + album.name + '」？',
+      title: '删除相册「' + album.name + '」？',
       content:
         album.count > 0
-          ? '里面的 ' + album.count + ' 张照片会移到「未分类」，不会丢'
-          : '相册是空的',
+          ? '里面的 ' + album.count + ' 张照片将移至「未分类」'
+          : '相册内暂无照片',
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {

@@ -104,6 +104,7 @@ const ICON_JOBS = [
   { name: 'alert-circle', out: 'ic/alert', sizes: [[64, 'accent', ACCENT]] },
   { name: 'mood-smile', out: 'ic/mood', sizes: [[64, 'accent', ACCENT]] },
   { name: 'eye-off', out: 'ic/eye-off', sizes: [[64, 'ink', INK]] },
+  { name: 'pin', style: 'filled', out: 'ic/pin', sizes: [[64, 'accent', ACCENT], [64, 'ink', INK]] },
   { name: 'hourglass', out: 'ic/hourglass', sizes: [[64, 'accent', ACCENT]] },
   // 留言用
   { name: 'message-2', out: 'ic/message', sizes: [[64, 'accent', ACCENT]] },
@@ -158,14 +159,16 @@ function recolor(svg, color) {
   let fail = 0;
 
   for (const job of JOBS) {
-    let svg = cache[job.name];
+    const cacheKey = job.style ? job.style + '-' + job.name : job.name;
+    let svg = cache[cacheKey];
     if (!svg) {
-      const file = path.join(cacheDir, job.name + '.svg');
+      const file = path.join(cacheDir, cacheKey + '.svg');
       if (fs.existsSync(file)) {
         svg = fs.readFileSync(file, 'utf8');
       } else {
         try {
-          svg = await get(BASE + job.name + '.svg');
+          const base = job.style === 'filled' ? BASE.replace('/outline/', '/filled/') : BASE;
+          svg = await get(base + job.name + '.svg');
           fs.writeFileSync(file, svg);
         } catch (e) {
           console.error('下载失败 ' + job.name + ': ' + e.message);
@@ -173,7 +176,7 @@ function recolor(svg, color) {
           continue;
         }
       }
-      cache[job.name] = svg;
+      cache[cacheKey] = svg;
     }
 
     for (const spec of job.sizes) {

@@ -171,7 +171,7 @@ Page({
     } catch (error) {
       console.error('[message] 发送失败', error);
       this.setData({ sending: false });
-      wx.showToast({ title: '没发出去', icon: 'none' });
+      wx.showToast({ title: '发送失败', icon: 'none' });
     }
   },
 
@@ -189,7 +189,7 @@ Page({
 
     const self = this;
     wx.showModal({
-      title: '删掉这条留言？',
+      title: '删除留言？',
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {

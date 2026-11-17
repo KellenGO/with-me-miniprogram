@@ -95,6 +95,15 @@
   border-radius: 14rpx;
 }
 
+.entry__head .pin-mark {
+  margin-left: auto;
+}
+
+.compose__pin {
+  display: block;
+  margin-bottom: 16rpx;
+}
+
 .entry__text {
   font-size: var(--t-body);
   line-height: 1.75;
@@ -353,19 +362,31 @@
 
 /* ---------- 定时揭晓 ---------- */
 .timer {
+  height: 68rpx;
   margin-bottom: 16rpx;
 }
 
+.timer--hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .timer__add,
-.timer__text {
+.timer__scheduled {
   display: flex;
   align-items: center;
   gap: 8rpx;
+  height: 68rpx;
   font-size: 24rpx;
   color: var(--pink-deep);
   background: var(--pink-soft);
   padding: 14rpx 20rpx;
   border-radius: 16rpx;
+}
+
+.timer__text {
+  flex: 1;
+  min-width: 0;
 }
 
 .timer__ic {
@@ -376,10 +397,17 @@
 
 .timer__clear {
   margin-left: auto;
-  font-size: 22rpx;
-  color: var(--ink-soft);
-  text-decoration: underline;
-  text-underline-offset: 4rpx;
+  width: 40rpx;
+  height: 40rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.timer__clear-ic {
+  width: 24rpx;
+  height: 24rpx;
 }
 
 /* ---------- 弹性开关 ----------

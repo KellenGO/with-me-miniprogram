@@ -273,9 +273,9 @@ Page({
 
   async save() {
     const name = String(this.data.formName || '').trim();
-    if (name === '') return this.toast('课名叫什么？');
+    if (name === '') return this.toast('请输入课程名称');
     if (this.data.formEndIndex < this.data.formStartIndex)
-      return this.toast('结束不能早于开始');
+      return this.toast('结束节次不能早于开始节次');
 
     const payload = {
       who: this.data.viewWho,
@@ -308,7 +308,7 @@ Page({
     if (!id) return;
     const self = this;
     wx.showModal({
-      title: '删掉这节课？',
+      title: '删除课程？',
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {

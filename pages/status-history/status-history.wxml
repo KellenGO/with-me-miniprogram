@@ -6,7 +6,7 @@
     <text class="phead__title">状态记录</text>
   </view>
 
-  <view wx:if="{{loading}}" class="loading">正在翻记录…</view>
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:elif="{{groups.length > 0}}">
     <view wx:for="{{groups}}" wx:for-item="g" wx:key="key" class="daygroup">
@@ -32,6 +32,6 @@
 
   <view wx:else class="empty">
     <image class="empty__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
-    <text>还没有记下任何状态</text>
+    <text>暂无状态记录</text>
   </view>
 </view>

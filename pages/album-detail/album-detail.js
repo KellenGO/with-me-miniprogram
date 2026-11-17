@@ -8,6 +8,7 @@
 
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
+const images = require('../../utils/images.js');
 
 const UNFILED = '__unfiled__';
 
@@ -89,7 +90,11 @@ Page({
       success: function (res) {
         self.upload(res.tempFiles || []);
       },
-      fail: function () {},
+      fail: function (error) {
+        if (error && /cancel/i.test(error.errMsg || '')) return;
+        console.error('[album-detail] 选图失败', error);
+        wx.showToast({ title: '图片选择失败', icon: 'none' });
+      },
     });
   },
 
@@ -101,6 +106,7 @@ Page({
     const albumId = this.data.albumId === UNFILED ? '' : this.data.albumId;
     let done = 0;
     let failed = 0;
+    let lastError = null;
 
     for (let i = 0; i < files.length; i += 1) {
       wx.showLoading({
@@ -111,12 +117,9 @@ Page({
         const ext = this.extOf(files[i].tempFilePath);
         const cloudPath =
           'couple-photos/' + today + '/' + store.newId() + ext;
-        const uploaded = await wx.cloud.uploadFile({
-          cloudPath: cloudPath,
-          filePath: files[i].tempFilePath,
-        });
+        const fileID = await images.save(files[i].tempFilePath, cloudPath);
         await store.addItem('photo', {
-          fileID: uploaded.fileID,
+          fileID: fileID,
           caption: '',
           date: today,
           who: 'momo',
@@ -125,6 +128,7 @@ Page({
         done += 1;
       } catch (error) {
         failed += 1;
+        lastError = error;
         console.error('[album-detail] 单张上传失败', error);
       }
     }
@@ -135,9 +139,9 @@ Page({
       title:
         failed > 0
           ? done > 0
-            ? failed + ' 张没传上去'
-            : '没传上去'
-          : '收好了',
+            ? failed + ' 张上传失败'
+            : images.errorTitle(lastError)
+          : '已保存',
       icon: 'none',
     });
     this.refresh();
@@ -167,9 +171,9 @@ Page({
     if (!item) return;
     const self = this;
     wx.showModal({
-      title: '一句话',
+      title: '照片说明',
       editable: true,
-      placeholderText: '写一句',
+      placeholderText: '照片说明（选填）',
       content: item.caption || '',
       success: async function (res) {
         if (!res.confirm) return;
@@ -180,7 +184,7 @@ Page({
           self.refresh();
         } catch (error) {
           console.error('[album-detail] 改说明失败', error);
-          wx.showToast({ title: '没改上', icon: 'none' });
+          wx.showToast({ title: '保存失败', icon: 'none' });
         }
       },
     });
@@ -192,7 +196,7 @@ Page({
     const self = this;
     const inAlbum = this.data.albumId !== UNFILED;
 
-    const items = inAlbum ? ['移出这个相册', '删除照片'] : ['删除照片'];
+    const items = inAlbum ? ['移出相册', '删除照片'] : ['删除照片'];
 
     wx.showActionSheet({
       itemList: items,
@@ -213,7 +217,7 @@ Page({
       this.refresh();
     } catch (error) {
       console.error('[album-detail] 移出失败', error);
-      wx.showToast({ title: '没移成', icon: 'none' });
+      wx.showToast({ title: '移出失败', icon: 'none' });
     }
   },
 
@@ -225,17 +229,15 @@ Page({
     const self = this;
 
     wx.showModal({
-      title: '删掉这张？',
-      content: '云端的原图也会一起删掉',
+      title: '删除照片？',
+      content: item.fileID && item.fileID.indexOf('cloud://') === 0 ? '同时删除云端原图' : '',
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {
         if (!res.confirm) return;
         wx.showLoading({ title: '删除中', mask: true });
         try {
-          if (item.fileID) {
-            await wx.cloud.deleteFile({ fileList: [item.fileID] });
-          }
+          await images.remove(item.fileID);
           await store.removeItem('photo', item._id);
           wx.hideLoading();
           self.refresh();

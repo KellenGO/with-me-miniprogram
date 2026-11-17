@@ -1,5 +1,5 @@
 <view class="page">
-  <view wx:if="{{loading}}" class="loading">正在回到小屋…</view>
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <view wx:elif="{{errorText}}" class="empty">
     <image class="empty__ic" src="/images/ic/alert-accent.png" mode="aspectFit" />
@@ -8,7 +8,7 @@
 
   <block wx:else>
     <!-- ============ 顶部：在一起的天数 ============ -->
-    <view class="hero press-soft enter" bindtap="goMine" hover-class="none">
+    <view class="hero press-soft" bindtap="goMine" hover-class="none">
       <view class="hero__date">
         <text>从 {{startDateText}} 起</text>
         <text class="hero__today">今天是 {{todayText}}</text>
@@ -21,7 +21,6 @@
 
       <view class="hero__foot">
         <text class="hero__label">{{momoName}} · {{taName}}</text>
-        <text class="hero__hint">点头像和这里都能改资料</text>
       </view>
 
       <view class="hero__corner">
@@ -37,7 +36,7 @@
          结构完全一致：头像 + 名字 + 「图标+状态」+ 箭头。
          不再用「改」这种字 —— 箭头已经表达了「点进去」，
          具体做什么到了下一页再说。 -->
-    <view class="now-row now-row--me press-soft enter enter-d1" bindtap="openStatusSheet" hover-class="none">
+    <view class="now-row now-row--me press-soft" bindtap="openStatusSheet" hover-class="none">
       <view class="now-row__av avatar avatar--momo">
         <image wx:if="{{momoAvatar}}" class="now-row__av-img" src="{{momoAvatar}}" mode="aspectFill" />
         <text wx:else>{{momoName[0]}}</text>
@@ -55,7 +54,7 @@
       <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
     </view>
 
-    <view class="now-row now-row--ta press-soft enter enter-d2" bindtap="tapPerson" data-who="ta" hover-class="none">
+    <view class="now-row now-row--ta press-soft" bindtap="tapPerson" data-who="ta" hover-class="none">
       <view class="now-row__av avatar avatar--ta">
         <image wx:if="{{taAvatar}}" class="now-row__av-img" src="{{taAvatar}}" mode="aspectFill" />
         <text wx:else>{{taName[0]}}</text>
@@ -74,14 +73,14 @@
     </view>
 
     <!-- ============ 留言入口 ============ -->
-    <view class="msgcard press-soft enter enter-d3" bindtap="goMessage" hover-class="none">
+    <view class="msgcard press-soft" bindtap="goMessage" hover-class="none">
       <view class="msgcard__ic-wrap">
         <image class="msgcard__ic" src="/images/ic/message-accent.png" mode="aspectFit" />
       </view>
 
       <view class="msgcard__body">
         <view class="msgcard__title">{{lastMessage ? lastMessage.whoName : '留言'}}</view>
-        <view class="msgcard__text">{{lastMessage ? lastMessage.text : '还没说过话，先说一句'}}</view>
+        <view class="msgcard__text">{{lastMessage ? lastMessage.text : '暂无留言'}}</view>
       </view>
 
       <view wx:if="{{unreadCount > 0}}" class="msgcard__dot">{{unreadCount}}</view>
@@ -91,7 +90,7 @@
     <!-- ============ 下一个日子 ============ -->
     <view class="card ms press-soft" bindtap="goCalendar" hover-class="none">
       <view class="ms__left">
-        <view class="ms__title">{{nextMilestone ? nextMilestone.title : '还没有日子'}}</view>
+        <view class="ms__title">{{nextMilestone ? nextMilestone.title : '暂无日子'}}</view>
         <view wx:if="{{nextMilestone}}" class="ms__sub">
           {{nextMilestone.dateText}} · {{nextMilestone.weekdayText}}
         </view>
@@ -129,7 +128,7 @@
 
     <view wx:else class="card card--flat recent-empty press-soft" bindtap="goTimeline" hover-class="none">
       <image class="recent-empty__ic" src="/images/ic/tab-timeline-accent.png" mode="aspectFit" />
-      <text class="recent-empty__text">记下今天的第一句</text>
+      <text class="recent-empty__text">新增记录</text>
     </view>
   </block>
 
@@ -138,7 +137,7 @@
     <view class="mask" bindtap="closeStatusSheet"></view>
     <view class="sheet">
       <view class="sheet__head">
-        <text class="sheet__title">我现在</text>
+        <text class="sheet__title">当前状态</text>
         <view class="sheet__history" bindtap="goStatusHistory">
           <image class="sheet__history-ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
           <text>记录</text>

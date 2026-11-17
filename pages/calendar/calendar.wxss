@@ -132,12 +132,20 @@
 }
 
 .day__title {
+  flex: 1;
+  min-width: 0;
   font-size: var(--t-h2);
   font-weight: 650;
   letter-spacing: 0.3rpx;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.day__heading {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
 }
 
 .day__date {
@@ -230,6 +238,113 @@
 .day--today .day__num {
   color: var(--primary-deep);
   font-size: 44rpx;
+}
+
+/* ---------- 每年重复：复选框 ---------- */
+.check {
+  position: relative;
+  width: 52rpx;
+  height: 52rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 原生复选框负责勾选和标签点击，视觉层只在控件内部动画。 */
+.check__input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.check__box {
+  width: 40rpx;
+  height: 40rpx;
+  border: 3rpx solid var(--line);
+  border-radius: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: background-color var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-spring);
+}
+
+.check:active .check__box {
+  transform: scale(0.9);
+}
+
+.check--on .check__box {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.check__tick {
+  width: 12rpx;
+  height: 22rpx;
+  margin-top: -5rpx;
+  border-right: 4rpx solid var(--surface);
+  border-bottom: 4rpx solid var(--surface);
+  opacity: 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform var(--dur) var(--ease-spring),
+    opacity var(--dur) var(--ease-out);
+}
+
+.check--on .check__tick {
+  opacity: 1;
+  transform: rotate(45deg) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check__box,
+  .check__tick {
+    transition: none;
+  }
+}
+
+/* 置顶开关：轨道尺寸固定，拇指按下拉长、松开回弹。 */
+.spring-switch {
+  position: relative;
+  width: 88rpx;
+  height: 52rpx;
+  border-radius: 26rpx;
+  background: var(--line);
+  flex-shrink: 0;
+  transition: background-color 260ms var(--ease-out);
+}
+
+.spring-switch.is-on {
+  background: var(--primary);
+}
+
+.spring-switch__thumb {
+  position: absolute;
+  left: 4rpx;
+  top: 4rpx;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 22rpx;
+  background: var(--surface);
+  box-shadow: 0 2rpx 6rpx var(--shadow-deep);
+  transition: transform 320ms var(--ease-spring), width 220ms var(--ease-out);
+}
+
+.spring-switch.is-on .spring-switch__thumb {
+  transform: translateX(36rpx);
+}
+
+.pin-option:active .spring-switch__thumb {
+  width: 56rpx;
+}
+
+.pin-option:active .spring-switch.is-on .spring-switch__thumb {
+  transform: translateX(24rpx);
 }
 
 /* ---------- 日子类型选择 ---------- */
