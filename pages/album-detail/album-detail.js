@@ -190,18 +190,20 @@ Page({
     });
   },
 
-  /** 长按照片：移出相册 / 删除。 */
+  /** 长按照片：编辑说明 / 移出相册 / 删除。 */
   photoMenu: function (e) {
     const id = e.currentTarget.dataset.id;
     const self = this;
     const inAlbum = this.data.albumId !== UNFILED;
 
-    const items = inAlbum ? ['移出相册', '删除照片'] : ['删除照片'];
+    const items = inAlbum ? ['编辑说明', '移出相册', '删除照片'] : ['编辑说明', '删除照片'];
 
     wx.showActionSheet({
       itemList: items,
       success: function (res) {
-        if (inAlbum && res.tapIndex === 0) {
+        if (res.tapIndex === 0) {
+          self.editCaption(e);
+        } else if (inAlbum && res.tapIndex === 1) {
           self.moveOut(id);
         } else {
           self.removeById(id);

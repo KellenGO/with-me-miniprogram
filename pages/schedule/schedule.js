@@ -14,7 +14,6 @@
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const periods = require('../../utils/periods.js');
-const haptic = require('../../utils/haptic.js');
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -28,6 +27,8 @@ Page({
     viewWho: 'momo',
     momoName: '我',
     taName: 'Ta',
+    momoAvatar: '',
+    taAvatar: '',
 
     /** 当前这个人的作息：[{start,end}] */
     schedule: [],
@@ -85,6 +86,8 @@ Page({
         loading: false,
         momoName: profile.momoName || '我',
         taName: profile.taName || 'Ta',
+        momoAvatar: profile.momoAvatar || '',
+        taAvatar: profile.taAvatar || '',
       });
       this.applyWho(this.data.viewWho);
     } catch (error) {
@@ -111,7 +114,10 @@ Page({
       rows: schedule.map(function (p, i) {
         return {
           index: i + 1,
+          startTime: periods.hhmm(p.start),
+          endTime: periods.hhmm(p.end),
           timeText: periods.rangeText(p),
+          gapBefore: i > 0 && p.start - schedule[i - 1].end >= 60,
           isNow: i + 1 === nowIndex,
         };
       }),
@@ -136,7 +142,6 @@ Page({
   switchWho: function (e) {
     const who = e.currentTarget.dataset.who;
     if (who === this.data.viewWho) return;
-    haptic.light();
     this.applyWho(who);
   },
 

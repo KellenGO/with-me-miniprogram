@@ -2,7 +2,7 @@
 
 项目图标来自 [Tabler Icons](https://github.com/tabler/tabler-icons)。
 
-新增置顶图标：`ic/pin-accent.png`、`ic/pin-ink.png`，取自官方 `icons/filled/pin.svg`，按项目主题色导出为 64 × 64 PNG。通过 `tools/fetch_icons.js` 可重新生成。
+`images/ic/` 与 `images/tab/`、`images/st/` 均由 `tools/fetch_icons.js` 从官方 `icons/outline/` 与 `icons/filled/` 源 SVG 按项目蓝粉主题色导出为 PNG，可直接通过 `node tools/fetch_icons.js` 重新生成。
 
 ## Tabler Icons license
 

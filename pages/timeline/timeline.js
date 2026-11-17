@@ -51,6 +51,7 @@ Page({
     /** 正在编辑的那条 id，空表示新写 */
     editId: '',
 
+    formTitle: '',
     formText: '',
     formWho: 'momo',
     formMood: 'happy',
@@ -69,6 +70,8 @@ Page({
 
     momoName: '我',
     taName: 'Ta',
+    momoAvatar: '',
+    taAvatar: '',
     today: '',
   },
 
@@ -99,9 +102,11 @@ Page({
       this.setData({
         momoName: profile.momoName || '我',
         taName: profile.taName || 'Ta',
+        momoAvatar: profile.momoAvatar || '',
+        taAvatar: profile.taAvatar || '',
       });
 
-      const list = raw.map((item) => this.decorate(item));
+      const list = raw.map((item) => this.decorate(item, profile));
       const pinned = list.filter(function (item) { return Boolean(item.pinnedAt); })
         .sort(function (a, b) { return b.pinnedAt - a.pinnedAt; });
 
@@ -158,23 +163,28 @@ Page({
   },
 
   /** 给一条记录补上展示用的字段。 */
-  decorate(item) {
+  decorate(item, profile) {
+    const p = profile || {};
     const who = item.who === 'ta' ? 'ta' : 'momo';
-    const name = who === 'ta' ? this.data.taName : this.data.momoName;
+    const name = who === 'ta' ? p.taName || this.data.taName : p.momoName || this.data.momoName;
+    const avatar = who === 'ta' ? p.taAvatar || this.data.taAvatar : p.momoAvatar || this.data.momoAvatar;
     const mood = MOODS.filter(function (m) {
       return m.text === item.mood || m.key === item.mood;
     })[0];
 
-    // 可见性：老数据没有这个字段，按「两个人可见」处理
     const visibility = item.visibility === 'self' ? 'self' : 'both';
     const visibleAt = Number(item.visibleAt) || 0;
     const pending = visibleAt > 0 && Date.now() < visibleAt;
 
     return Object.assign({}, item, {
+      title: item.title || '',
+      previewText: String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
       whoClass: who,
       whoName: name,
+      whoAvatar: avatar || '',
       initial: name.slice(0, 1),
       dateHuman: time.relativeDayText(item.date, new Date()),
+      dateFormatted: time.monthDayText(item.date) || item.date,
       moodEmoji: mood ? mood.emoji : '',
       moodText: mood ? mood.text : item.mood || '',
       visibility: visibility,
@@ -214,6 +224,7 @@ Page({
     this.setData({
       composing: true,
       editId: '',
+      formTitle: '',
       formText: '',
       formWho: 'momo',
       formMood: 'happy',
@@ -245,6 +256,7 @@ Page({
     this.setData({
       composing: true,
       editId: id,
+      formTitle: item.title || '',
       formText: item.text || '',
       formWho: item.whoClass,
       formMood: (MOODS.filter(function (m) {
@@ -266,6 +278,10 @@ Page({
 
   closeCompose: function () {
     this.setData({ composing: false });
+  },
+
+  onTitleInput: function (e) {
+    this.setData({ formTitle: e.detail.value });
   },
 
   onTextInput: function (e) {
@@ -377,6 +393,7 @@ Page({
     const payload = {
       who: this.data.formWho,
       pinnedAt: this.data.formPinned ? this.data.formPinnedAt || Date.now() : 0,
+      title: String(this.data.formTitle || '').trim(),
       text: text,
       mood: mood ? mood.text : '',
       date: this.data.formDate,
@@ -404,9 +421,10 @@ Page({
     }
   },
 
-  /** 长按删除。 */
+  /** 长按或编辑弹层删除。 */
   removeById: function (e) {
-    const id = e.currentTarget.dataset.id;
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    const id = ds.id || this.data.editId;
     const item = this.data.list.filter(function (x) {
       return x._id === id;
     })[0];
@@ -422,6 +440,7 @@ Page({
         if (!res.confirm) return;
         try {
           await store.removeItem('timeline', id);
+          self.setData({ composing: false, editId: '' });
           self.refresh();
         } catch (error) {
           console.error('[timeline] 删除失败', error);

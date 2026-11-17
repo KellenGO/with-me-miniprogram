@@ -1,17 +1,63 @@
-/* 相册内页：三列密排，照片自己说话。 */
+/* 相册内页：顶部数量与添加条 + 三列密排网格。 */
+
+.detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 0 20rpx;
+}
+
+.detail-bar__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: var(--surface);
+  border: 1rpx solid var(--line);
+}
+
+.detail-bar__ic {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.detail-bar__count {
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-bar__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: var(--primary-soft);
+  border: 1rpx solid var(--primary-line);
+  color: var(--primary-deep);
+  font-size: 24rpx;
+  font-weight: 650;
+}
+
+.detail-bar__add-ic {
+  width: 28rpx;
+  height: 28rpx;
+}
 
 .grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8rpx;
-  padding-top: 8rpx;
+  gap: 10rpx;
 }
 
 .ph {
   position: relative;
   width: 100%;
   padding-top: 100%;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
   overflow: hidden;
   background: var(--primary-soft);
 }

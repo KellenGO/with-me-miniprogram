@@ -1,23 +1,35 @@
-/* 时光页：像日记本，纸张感靠留白和细分割线做，不靠边框。 */
+/* 时光页：双人日记时间轴。 */
+
+.page {
+  padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
+}
 
 /* ---------- 月份切换 ---------- */
 .months {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 28rpx;
-  padding: 8rpx 0 28rpx;
+  padding: 2rpx 0 24rpx;
+}
+
+.months__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 8rpx 12rpx;
+  background: var(--surface);
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  box-shadow: 0 4rpx 16rpx var(--shadow);
 }
 
 .months__btn {
-  width: 56rpx;
-  height: 56rpx;
+  width: 52rpx;
+  height: 52rpx;
   border-radius: 50%;
-  background: var(--surface);
+  background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2rpx 10rpx var(--shadow);
 }
 
 .months__btn.is-off {
@@ -25,29 +37,45 @@
 }
 
 .months__ic {
-  width: 26rpx;
-  height: 26rpx;
+  width: 24rpx;
+  height: 24rpx;
 }
 
 .months__title {
-  font-size: var(--t-h2);
-  font-weight: 650;
-  letter-spacing: 0.5rpx;
-  min-width: 220rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  letter-spacing: 0.4rpx;
+  min-width: 196rpx;
   text-align: center;
+  color: var(--ink);
 }
 
 /* ---------- 日期分隔 ---------- */
 .entry__date {
   display: flex;
   align-items: center;
-  gap: 18rpx;
-  margin: 20rpx 0 18rpx;
+  gap: 12rpx;
+  margin: 18rpx 0 14rpx;
+  padding-left: 4rpx;
+}
+
+.entry__dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 5rpx var(--primary-soft);
+  flex-shrink: 0;
+}
+
+.entry__dot--pin {
+  background: var(--pink);
+  box-shadow: 0 0 0 5rpx var(--pink-soft);
 }
 
 .entry__day {
   font-size: var(--t-meta);
-  font-weight: 650;
+  font-weight: 700;
   color: var(--primary-deep);
   flex-shrink: 0;
 }
@@ -60,11 +88,29 @@
 
 /* ---------- 一条记录 ---------- */
 .entry__card {
+  position: relative;
   background: var(--surface);
+  border: 1rpx solid var(--line);
   border-radius: 28rpx;
-  padding: 26rpx 28rpx;
-  margin-bottom: 20rpx;
+  padding: 24rpx 28rpx 26rpx 32rpx;
+  margin-bottom: 18rpx;
   box-shadow: 0 6rpx 24rpx var(--shadow);
+  overflow: hidden;
+}
+
+.entry__card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22rpx;
+  bottom: 22rpx;
+  width: 6rpx;
+  border-radius: 0 6rpx 6rpx 0;
+  background: var(--primary);
+}
+
+.entry__card--ta::before {
+  background: var(--pink);
 }
 
 .entry__head {
@@ -75,144 +121,200 @@
 }
 
 .entry__av {
-  width: 52rpx;
-  height: 52rpx;
+  width: 50rpx;
+  height: 50rpx;
   font-size: 22rpx;
 }
 
 .entry__who {
-  font-size: 24rpx;
-  color: var(--ink-soft);
-  font-weight: 600;
+  font-size: 25rpx;
+  color: var(--ink-mid);
+  font-weight: 650;
+}
+
+.entry__badges {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
 }
 
 .entry__mood {
-  margin-left: auto;
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: var(--ink-mid);
   background: var(--bg);
-  padding: 2rpx 14rpx;
-  border-radius: 14rpx;
+  border: 1rpx solid var(--line);
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
 }
 
-.entry__head .pin-mark {
-  margin-left: auto;
-}
-
-.compose__pin {
-  display: block;
-  margin-bottom: 16rpx;
+.entry__title {
+  font-size: 31rpx;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+  margin-bottom: 6rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .entry__text {
-  font-size: var(--t-body);
-  line-height: 1.75;
-  white-space: pre-wrap;
+  font-size: 28rpx;
+  line-height: 1.65;
+  color: var(--ink-mid);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   word-break: break-word;
+  max-height: 94rpx;
+}
+
+.entry__text--lead {
+  font-size: var(--t-body);
   color: var(--ink);
+  max-height: 100rpx;
 }
 
 .entry__photo {
   width: 100%;
+  height: 280rpx;
   border-radius: 20rpx;
-  margin-top: 18rpx;
+  margin-top: 16rpx;
   background: var(--bg);
   display: block;
 }
 
-/* ---------- 写作弹层 ---------- */
-.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 100;
-  background: var(--surface);
-  border-radius: 36rpx 36rpx 0 0;
-  padding: 32rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-.sheet__head {
-  display: flex;
+/* ---------- 私密 / 待揭晓标记 ---------- */
+.tag {
+  display: inline-flex;
   align-items: center;
-  margin-bottom: 22rpx;
+  gap: 6rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
 }
 
-.sheet__title {
-  font-size: var(--t-h2);
-  font-weight: 700;
+.tag__ic {
+  width: 22rpx;
+  height: 22rpx;
 }
 
-.sheet__close {
-  margin-left: auto;
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: 50%;
+.tag--self {
   background: var(--bg);
+  border: 1rpx solid var(--line);
+  padding: 6rpx 10rpx;
+}
+
+.tag--pending {
+  background: var(--pink-soft);
+  color: var(--pink-deep);
+  border: 1rpx solid var(--pink-line);
+  margin-bottom: 12rpx;
+  padding: 5rpx 14rpx 5rpx 10rpx;
+}
+
+/* ---------- 写作弹层：作者分段切换（无越界回弹） ---------- */
+.who-seg {
+  display: flex;
+  gap: 6rpx;
+  padding: 6rpx;
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  margin-bottom: 18rpx;
+}
+
+.who-seg__item {
+  flex: 1;
+  height: 64rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.sheet__close-ic {
-  width: 28rpx;
-  height: 28rpx;
-}
-
-/* 谁写的 */
-.who {
-  display: flex;
-  gap: 14rpx;
-  margin-bottom: 20rpx;
-}
-
-.who__item {
-  padding: 12rpx 34rpx;
-  border-radius: 30rpx;
-  background: var(--bg);
-  font-size: var(--t-meta);
+  gap: 10rpx;
+  border-radius: 999rpx;
+  font-size: 27rpx;
+  font-weight: 650;
   color: var(--ink-mid);
-  border: 1rpx solid var(--line);
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
 }
 
-.who__item.is-on {
+.who-seg__item--momo.is-on {
   background: var(--primary);
-  border-color: var(--primary);
   color: #fff;
-  font-weight: 600;
 }
 
-/* 正文：去掉输入框感，像写在纸上 */
+.who-seg__item--ta.is-on {
+  background: var(--pink);
+  color: #fff;
+}
+
+.who-seg__dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+}
+
+.who-seg__dot--momo {
+  background: var(--primary);
+}
+
+.who-seg__dot--ta {
+  background: var(--pink);
+}
+
+.who-seg__item.is-on .who-seg__dot {
+  background: #fff;
+}
+
+/* ---------- 标题与正文输入区 ---------- */
+.ta-title {
+  width: 100%;
+  height: 82rpx;
+  padding: 0 24rpx;
+  font-size: 30rpx;
+  font-weight: 650;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: 20rpx;
+  margin-bottom: 14rpx;
+}
+
 .ta-body {
   width: 100%;
-  min-height: 240rpx;
-  font-size: 32rpx;
-  line-height: 1.8;
+  height: 180rpx;
+  font-size: 29rpx;
+  line-height: 1.65;
   color: var(--ink);
-  padding: 8rpx 0;
-  margin-bottom: 16rpx;
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: 22rpx;
+  padding: 18rpx 24rpx;
+  margin-bottom: 18rpx;
 }
 
-/* 心情 */
+/* ---------- 心情：6 等分对称网格 ---------- */
 .moods {
-  display: flex;
-  gap: 12rpx;
-  flex-wrap: wrap;
-  margin-bottom: 24rpx;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10rpx;
+  margin-bottom: 20rpx;
 }
 
 .moods__item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
-  padding: 14rpx 20rpx;
+  justify-content: center;
+  gap: 6rpx;
+  padding: 14rpx 4rpx;
   border-radius: 20rpx;
   background: var(--bg);
   border: 2rpx solid transparent;
-  min-width: 96rpx;
 }
 
 .moods__item.is-on {
@@ -220,8 +322,13 @@
   border-color: var(--primary);
 }
 
+.sheet--ta .moods__item.is-on {
+  background: var(--pink-soft);
+  border-color: var(--pink);
+}
+
 .moods__emoji {
-  font-size: 40rpx;
+  font-size: 38rpx;
   line-height: 1.1;
 }
 
@@ -232,43 +339,129 @@
 
 .moods__item.is-on .moods__text {
   color: var(--primary-deep);
+  font-weight: 650;
+}
+
+.sheet--ta .moods__item.is-on .moods__text {
+  color: var(--pink-deep);
+}
+
+/* ---------- 选项组里的置顶与定时 ---------- */
+.compose__pin {
+  display: block;
+}
+
+.pin-option__check {
+  position: absolute;
+  right: 22rpx;
+  width: 88rpx;
+  height: 52rpx;
+  opacity: 0;
+  z-index: 2;
+}
+
+.opt-group .opt-row {
+  border-top: 1rpx solid var(--line);
+}
+
+.timer {
+  min-height: 88rpx;
+  border-top: 1rpx solid var(--line);
+  transition: opacity 200ms var(--ease-out);
+}
+
+.timer--hidden {
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.timer__add,
+.timer__scheduled {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  min-height: 88rpx;
+  padding: 18rpx 22rpx;
+  font-size: 28rpx;
   font-weight: 600;
 }
 
-/* 底部工具栏：日期 + 配图 */
+.timer__add {
+  color: var(--ink);
+}
+
+.timer__scheduled {
+  color: var(--pink-deep);
+  background: var(--pink-soft);
+}
+
+.timer__label,
+.timer__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.timer__ic {
+  width: 34rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+}
+
+.timer__clear {
+  margin-left: auto;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.timer__clear-ic {
+  width: 22rpx;
+  height: 22rpx;
+}
+
+/* ---------- 底部工具栏：日期 + 配图 ---------- */
 .compose__bar {
   display: flex;
   align-items: center;
-  padding-top: 18rpx;
-  border-top: 1rpx solid var(--line);
+  justify-content: space-between;
   margin-bottom: 24rpx;
 }
 
 .compose__date {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8rpx;
+  gap: 10rpx;
+  padding: 12rpx 22rpx;
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
   font-size: var(--t-meta);
+  font-weight: 600;
   color: var(--ink-mid);
 }
 
 .compose__ic {
-  width: 32rpx;
-  height: 32rpx;
+  width: 30rpx;
+  height: 30rpx;
 }
 
 .compose__tools {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 12rpx;
 }
 
 .compose__tool {
-  width: 64rpx;
-  height: 64rpx;
+  width: 68rpx;
+  height: 68rpx;
   border-radius: 50%;
   background: var(--bg);
+  border: 1rpx solid var(--line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -283,7 +476,7 @@
 .compose__thumb-img {
   width: 72rpx;
   height: 72rpx;
-  border-radius: 14rpx;
+  border-radius: 16rpx;
 }
 
 .compose__thumb-x {
@@ -293,163 +486,15 @@
   width: 36rpx;
   height: 36rpx;
   border-radius: 50%;
-  background: rgba(36, 43, 58, 0.72);
-  color: #fff;
-  font-size: 26rpx;
-  line-height: 36rpx;
-  text-align: center;
-}
-
-/* ---------- 私密 / 待揭晓标记 ---------- */
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6rpx;
-  font-size: 21rpx;
-  padding: 4rpx 14rpx 4rpx 10rpx;
-  border-radius: 10rpx;
-  margin-bottom: 12rpx;
-}
-
-.tag__ic {
-  width: 22rpx;
-  height: 22rpx;
-}
-
-.tag--self {
-  background: #eef1f6;
-  color: var(--ink-mid);
-}
-
-.tag--pending {
-  background: var(--pink-soft);
-  color: var(--pink-deep);
-}
-
-/* ---------- 仅我可见开关 ---------- */
-.switch-row {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  padding: 18rpx 22rpx;
-  background: var(--bg);
-  border-radius: 20rpx;
-  margin-bottom: 16rpx;
-}
-
-.switch-row__ic {
-  width: 34rpx;
-  height: 34rpx;
-  flex-shrink: 0;
-}
-
-.switch-row__main {
-  flex: 1;
-  min-width: 0;
-}
-
-.switch-row__title {
-  font-size: 26rpx;
-  font-weight: 650;
-  color: var(--ink);
-}
-
-.switch-row__desc {
-  font-size: 21rpx;
-  color: var(--ink-soft);
-  margin-top: 2rpx;
-}
-
-/* ---------- 定时揭晓 ---------- */
-.timer {
-  height: 68rpx;
-  margin-bottom: 16rpx;
-}
-
-.timer--hidden {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.timer__add,
-.timer__scheduled {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  height: 68rpx;
-  font-size: 24rpx;
-  color: var(--pink-deep);
-  background: var(--pink-soft);
-  padding: 14rpx 20rpx;
-  border-radius: 16rpx;
-}
-
-.timer__text {
-  flex: 1;
-  min-width: 0;
-}
-
-.timer__ic {
-  width: 28rpx;
-  height: 28rpx;
-  flex-shrink: 0;
-}
-
-.timer__clear {
-  margin-left: auto;
-  width: 40rpx;
-  height: 40rpx;
-  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1rpx solid var(--line);
+  box-shadow: 0 2rpx 8rpx var(--shadow-deep);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.timer__clear-ic {
-  width: 24rpx;
-  height: 24rpx;
-}
-
-/* ---------- 弹性开关 ----------
-   按下时拇指会被"拉长"（宽度变大），松手用弹簧曲线弹回原位。
-   这是 iOS 那套手感：拉长让人觉得有物理惯性，比平移更活。 */
-.spring-switch {
-  position: relative;
-  width: 88rpx;
-  height: 52rpx;
-  border-radius: 26rpx;
-  background: var(--line);
-  flex-shrink: 0;
-  transition: background-color 260ms var(--ease-out);
-}
-
-.spring-switch.is-on {
-  background: var(--pink);
-}
-
-.spring-switch__thumb {
-  position: absolute;
-  left: 4rpx;
-  top: 4rpx;
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 22rpx;
-  background: #fff;
-  box-shadow: 0 2rpx 6rpx rgba(36, 43, 58, 0.22);
-  /* 弹簧曲线：位置和宽度都带一点冲过头 */
-  transition: transform 320ms var(--ease-spring),
-    width 220ms var(--ease-out);
-}
-
-.spring-switch.is-on .spring-switch__thumb {
-  transform: translateX(36rpx);
-}
-
-/* 按下时拉长 —— 这是「弹性」的关键细节 */
-.spring-switch:active .spring-switch__thumb {
-  width: 56rpx;
-}
-
-.spring-switch.is-on:active .spring-switch__thumb {
-  transform: translateX(24rpx);
+.compose__thumb-xic {
+  width: 18rpx;
+  height: 18rpx;
 }

@@ -53,6 +53,7 @@ Page({
             at: Number(item.at) || 0,
             who: who,
             whoName: who === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我',
+            whoAvatar: who === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || '',
             initial: (who === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我').slice(0, 1),
             icon: item.icon || 'sun',
             text: item.text || '',

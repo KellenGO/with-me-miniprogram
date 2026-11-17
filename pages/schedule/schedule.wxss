@@ -1,54 +1,50 @@
-/* 课表页：一次一份，宽度够用，字就能正常大小。 */
+/* 课表页：我（蓝）与 Ta（粉）主题联动，网格分段、节次不溢出。 */
 
-/* ---------- 分段切换 ----------
-   不是两个色块各自变背景，而是一个滑块滑过去。
-   滑动用弹簧曲线，会稍微冲过一点再回落，手感更接近原生。 */
+/* ---------- 分段切换 ---------- */
 .seg {
-  position: relative;
   display: flex;
-  padding: 8rpx;
+  gap: 6rpx;
+  padding: 6rpx;
   background: var(--surface);
-  border-radius: 40rpx;
-  margin-bottom: 20rpx;
-  box-shadow: 0 4rpx 18rpx var(--shadow);
-}
-
-.seg__thumb {
-  position: absolute;
-  left: 8rpx;
-  top: 8rpx;
-  width: calc(50% - 8rpx);
-  height: 72rpx;
-  border-radius: 36rpx;
-  background: var(--primary);
-  transition: transform 320ms var(--ease-spring);
-  will-change: transform;
-}
-
-.seg__thumb--right {
-  transform: translateX(calc(100% - 8rpx));
+  border: 1rpx solid var(--line);
+  border-radius: 44rpx;
+  margin-bottom: 18rpx;
+  box-shadow: 0 4rpx 16rpx var(--shadow);
 }
 
 .seg__item {
-  position: relative;
-  z-index: 1;
   flex: 1;
-  height: 72rpx;
-  line-height: 72rpx;
-  text-align: center;
-  border-radius: 36rpx;
-  font-size: var(--t-body);
-  font-weight: 600;
-  color: var(--ink-soft);
-  transition: color 200ms var(--ease-out);
+  height: 70rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  border-radius: 35rpx;
+  font-size: 28rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
 }
 
 .seg__item:active {
-  opacity: 0.75;
+  opacity: 0.78;
 }
 
-.seg__item--on {
+.seg__item--momo.seg__item--on {
+  background: var(--primary);
   color: #fff;
+}
+
+.seg__item--ta.seg__item--on {
+  background: var(--pink);
+  color: #fff;
+}
+
+.seg__av {
+  width: 38rpx;
+  height: 38rpx;
+  font-size: 18rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.85);
 }
 
 /* ---------- 当前节课提示 ---------- */
@@ -58,8 +54,14 @@
   gap: 12rpx;
   padding: 18rpx 24rpx;
   background: var(--primary-soft);
-  border-radius: 20rpx;
-  margin-bottom: 20rpx;
+  border: 1rpx solid var(--primary-line);
+  border-radius: 22rpx;
+  margin-bottom: 18rpx;
+}
+
+.sched-page--ta .nowbar {
+  background: var(--pink-soft);
+  border-color: var(--pink-line);
 }
 
 .nowbar__ic {
@@ -71,21 +73,23 @@
 .nowbar__text {
   font-size: var(--t-meta);
   color: var(--primary-deep);
-  font-weight: 600;
+  font-weight: 650;
+}
+
+.sched-page--ta .nowbar__text {
+  color: var(--pink-deep);
 }
 
 /* ---------- 网格 ---------- */
-/* 7 列 + 行首，在 375 宽的屏上必须算着给宽，不能让它自己撑。
-   总宽 = 行首 76 + 7 列 × 每列最小 60 + 6 个间隙 ≈ 500rpx 上下，
-   正好落在安全区内，不需要横向滚动。 */
 .sched-scroll {
   width: 100%;
 }
 
 .sched {
   background: var(--surface);
+  border: 1rpx solid var(--line);
   border-radius: 28rpx;
-  padding: 18rpx 14rpx;
+  padding: 18rpx 14rpx 16rpx;
   box-shadow: 0 6rpx 24rpx var(--shadow);
 }
 
@@ -95,23 +99,37 @@
   margin-bottom: 4rpx;
 }
 
+.sched__row:last-child {
+  margin-bottom: 0;
+}
+
 .sched__row--head {
-  margin-bottom: 8rpx;
+  margin-bottom: 10rpx;
+}
+
+.sched__row--gap {
+  margin-top: 12rpx;
+  padding-top: 10rpx;
+  border-top: 1rpx dashed var(--line);
 }
 
 .sched__gutter {
-  width: 74rpx;
+  width: 82rpx;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 10rpx;
-  padding: 2rpx 0;
+  border-radius: 12rpx;
+  padding: 4rpx 2rpx;
 }
 
 .sched__gutter--now {
   background: var(--primary-soft);
+}
+
+.sched-page--ta .sched__gutter--now {
+  background: var(--pink-soft);
 }
 
 .sched__no {
@@ -125,8 +143,8 @@
   font-size: 16rpx;
   color: var(--ink-soft);
   line-height: 1.15;
-  transform: scale(0.94);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .sched__day {
@@ -135,36 +153,51 @@
   text-align: center;
   font-size: 22rpx;
   color: var(--ink-soft);
-  font-weight: 600;
-  padding: 4rpx 0;
+  font-weight: 650;
+  padding: 6rpx 0;
+  border-radius: 12rpx;
 }
 
 .sched__day--today {
-  color: var(--primary-deep);
+  background: var(--primary);
+  color: #fff;
   font-weight: 700;
+}
+
+.sched-page--ta .sched__day--today {
+  background: var(--pink);
 }
 
 .sched__cell {
   flex: 1;
   min-width: 0;
-  min-height: 84rpx;
-  border-radius: 0;
-  background: #f6f9fe;
+  min-height: 86rpx;
+  border-radius: 6rpx;
+  background: #f7f9fe;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 4rpx 2rpx;
+  padding: 4rpx 4rpx;
   overflow: hidden;
 }
 
-.sched__cell.has {
-  background: linear-gradient(160deg, #e7f0fc, #dbe8fa);
+.sched__cell.is-today:not(.has) {
+  background: #edf4fd;
 }
 
-/* 切到 Ta 的时候整片换成粉色，和头像色一致，一眼知道在看谁 */
+.sched-page--ta .sched__cell.is-today:not(.has) {
+  background: #fdf2f6;
+}
+
+.sched__cell.has {
+  background: linear-gradient(160deg, #e7f0fc, #dce8fb);
+  border-left: 4rpx solid var(--primary);
+}
+
 .sched--ta .sched__cell.has {
-  background: linear-gradient(160deg, #fdecf1, #f9dde7);
+  background: linear-gradient(160deg, #fdecf1, #fae0e9);
+  border-left-color: var(--pink);
 }
 
 .sched--ta .sched__name,
@@ -172,7 +205,6 @@
   color: var(--pink-deep);
 }
 
-/* 单节的课四角都圆；跨节的课首尾各自圆一端，中间连成一片 */
 .sched__cell.is-start {
   border-top-left-radius: 10rpx;
   border-top-right-radius: 10rpx;
@@ -183,49 +215,51 @@
   border-bottom-right-radius: 10rpx;
 }
 
-.sched__cell.is-today:not(.has) {
-  background: #eff5fd;
-}
-
-/* 当前这一节：只把行首的节次块点亮，
-   不要在每格上画竖线 —— 7 格连起来会变成一整排红杠，很吵。 */
-.sched__gutter--now .sched__no {
-  color: var(--primary-deep);
-}
-
+.sched__gutter--now .sched__no,
 .sched__gutter--now .sched__time {
   color: var(--primary-deep);
-  opacity: 0.85;
+}
+
+.sched-page--ta .sched__gutter--now .sched__no,
+.sched-page--ta .sched__gutter--now .sched__time {
+  color: var(--pink-deep);
 }
 
 .sched__name {
   font-size: 18rpx;
-  font-weight: 600;
+  font-weight: 650;
   color: var(--primary-deep);
   line-height: 1.2;
   text-align: center;
   word-break: break-all;
   max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .sched__room {
-  font-size: 16rpx;
+  font-size: 15rpx;
   color: var(--primary-deep);
-  opacity: 0.66;
+  opacity: 0.7;
   line-height: 1.15;
   margin-top: 2rpx;
   text-align: center;
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   max-width: 100%;
 }
 
 /* ---------- 今天的课 ---------- */
 .sect--push {
-  margin-top: 32rpx;
+  margin-top: 28rpx;
 }
 
 .today {
   background: var(--surface);
+  border: 1rpx solid var(--line);
   border-radius: 28rpx;
   overflow: hidden;
   box-shadow: 0 6rpx 24rpx var(--shadow);
@@ -234,7 +268,7 @@
 .tc {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 18rpx;
   padding: 24rpx 26rpx;
   border-bottom: 1rpx solid var(--line);
 }
@@ -248,7 +282,7 @@
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
-  width: 158rpx;
+  width: 150rpx;
   white-space: nowrap;
 }
 
@@ -259,28 +293,28 @@
 
 .tc__name {
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: 650;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .tc__room {
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: var(--ink-soft);
-  margin-top: 4rpx;
+  margin-top: 2rpx;
 }
 
 .tc__span {
   font-size: 22rpx;
+  font-weight: 600;
   color: var(--ink-soft);
   background: var(--bg);
-  border-radius: 10rpx;
-  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  padding: 4rpx 14rpx;
   flex-shrink: 0;
 }
 
-/* 已经上完的课压暗，正在上的高亮 */
 .tc--done .tc__name {
   color: var(--ink-soft);
 }
@@ -293,18 +327,49 @@
   color: var(--primary-deep);
 }
 
-/* ---------- 节次时间表 ---------- */
-.ptable {
+.tc--now .tc__span {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--primary-deep);
+}
+
+.sched-page--ta .tc--now {
+  background: var(--pink-soft);
+}
+
+.sched-page--ta .tc--now .tc__name,
+.sched-page--ta .tc--now .tc__span {
+  color: var(--pink-deep);
+}
+
+.today-empty {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  padding: 40rpx 24rpx;
+  color: var(--ink-soft);
+  font-size: 27rpx;
+}
+
+.today-empty__ic {
+  width: 36rpx;
+  height: 36rpx;
+  opacity: 0.65;
+}
+
+/* ---------- 节次时间表（3 列整齐对齐） ---------- */
+.ptable {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 12rpx;
 }
 
 .ptable__item {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8rpx;
-  padding: 10rpx 18rpx;
+  padding: 12rpx 8rpx;
   background: var(--bg);
   border-radius: 14rpx;
 }
@@ -313,15 +378,20 @@
   background: var(--primary-soft);
 }
 
+.sched-page--ta .ptable__item--now {
+  background: var(--pink-soft);
+}
+
 .ptable__no {
   font-size: 22rpx;
   font-weight: 700;
   color: var(--ink-mid);
-  min-width: 28rpx;
+  min-width: 24rpx;
+  text-align: center;
 }
 
 .ptable__time {
-  font-size: 22rpx;
+  font-size: 21rpx;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -331,48 +401,13 @@
   color: var(--primary-deep);
 }
 
-/* ---------- 底部弹层 ---------- */
-.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 100;
-  background: var(--surface);
-  border-radius: 36rpx 36rpx 0 0;
-  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
-  max-height: 86vh;
-  overflow-y: auto;
+.sched-page--ta .ptable__item--now .ptable__time,
+.sched-page--ta .ptable__item--now .ptable__no {
+  color: var(--pink-deep);
 }
 
-.sheet__head {
-  display: flex;
-  align-items: center;
-  margin-bottom: 28rpx;
-}
-
-.sheet__title {
-  font-size: var(--t-h2);
-  font-weight: 700;
-}
-
-.sheet__close {
-  margin-left: auto;
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: 50%;
-  background: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sheet__close-ic {
-  width: 28rpx;
-  height: 28rpx;
-}
-
+/* ---------- 表单三列行 ---------- */
 .sheet__pair {
   display: flex;
-  gap: 16rpx;
+  gap: 14rpx;
 }

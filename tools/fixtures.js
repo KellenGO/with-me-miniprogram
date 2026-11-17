@@ -16,7 +16,7 @@ const homeFull = {
   errorText: '',
   daysTogether: 372,
   startDateText: '2025年11月9日',
-  todayText: '周一 11月16日',
+  todayText: '11月16日 · 周一',
   weekdayText: '周一',
   momoName: '木木',
   taName: '小弦',
@@ -29,7 +29,8 @@ const homeFull = {
   taStatusText: '想你',
   taStatusRemain: '还剩 18 小时',
   statusSheet: false,
-  lastMessage: { whoName: '小弦', text: '在上课，晚上找你' },
+  statusTarget: 'momo',
+  lastMessage: { whoName: '小弦', who: 'ta', text: '在上课，晚上找你' },
   unreadCount: 2,
   nextMilestone: {
     title: '一起去看海',
@@ -47,8 +48,10 @@ const homeFull = {
       _id: '1',
       text: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。',
       mood: '开心',
+      moodEmoji: '😊',
       photo: '',
       whoName: '木木',
+      whoAvatar: '',
       whoClass: 'momo',
       dateText: '今天',
     },
@@ -56,8 +59,10 @@ const homeFull = {
       _id: '2',
       text: '上课偷偷想他，想得出神被老师点名了。',
       mood: '想你',
+      moodEmoji: '🥰',
       photo: '',
       whoName: '小弦',
+      whoAvatar: '',
       whoClass: 'ta',
       dateText: '昨天',
     },
@@ -86,7 +91,10 @@ function makeSchedule(name, nowIndex, plan, stateText) {
   const rows = periods.SCHEDULE_MOMO.map(function (p, idx) {
     return {
       index: idx + 1,
+      startTime: periods.hhmm(p.start),
+      endTime: periods.hhmm(p.end),
       timeText: periods.rangeText(p),
+      gapBefore: idx > 0 && p.start - periods.SCHEDULE_MOMO[idx - 1].end >= 60,
       isNow: idx + 1 === nowIndex,
     };
   });
@@ -200,7 +208,9 @@ const timelineFull = {
           showDate: true,
           moodEmoji: '😊',
           moodText: '开心',
-          text: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。',
+          title: '辣到眼红的小粉店',
+          text: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。后来又顺路买了两杯冰豆奶边走边喝，晚风吹过来特别舒服，回家路上还说好下周再来一次。',
+          previewText: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。后来又顺路买了两杯冰豆奶边走边喝，晚风吹过来特别舒服，回家路上还说好下周再来一次。',
           photoUrl: '',
           visibility: 'both',
           isSelfOnly: false,
@@ -251,6 +261,7 @@ const timelineFull = {
   moods: MOODS,
   composing: false,
   editId: '',
+  formTitle: '',
   formWho: 'momo',
   formMood: 'happy',
   formDate: '2026-11-16',
@@ -486,7 +497,7 @@ module.exports = {
       page: 'timeline',
       data: Object.assign({}, timelineFull, {
         displayGroups: [
-          { key: 'pinned', isPinned: true, items: [Object.assign({}, timelineFull.groups[0].items[0], { pinnedAt: 1, date: '2026-11-16' })] },
+          { key: 'pinned', isPinned: true, items: [Object.assign({}, timelineFull.groups[0].items[0], { pinnedAt: 1, date: '2026-11-16', dateFormatted: '11月16日' })] },
           Object.assign({}, timelineFull.groups[0], { items: timelineFull.groups[0].items.slice(1) }),
         ],
       }),
@@ -508,6 +519,7 @@ module.exports = {
       data: Object.assign({}, timelineFull, {
         composing: true,
         editId: 'e1',
+        formTitle: '辣到眼红的小粉店',
         formText: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。',
         formVisibility: 'both',
         formVisibleAt: 0,

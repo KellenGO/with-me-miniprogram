@@ -12,10 +12,10 @@
   ],
   "window": {
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#F8FAFF",
+    "navigationBarBackgroundColor": "#F6F8FD",
     "navigationBarTitleText": "With ME",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F8FAFF"
+    "backgroundColor": "#F6F8FD"
   },
   "tabBar": {
     "color": "#99A3B8",

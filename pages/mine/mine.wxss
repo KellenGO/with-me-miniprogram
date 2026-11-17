@@ -1,35 +1,93 @@
-/* 我的页 */
+/* 我的页：情侣档案与设置 */
 
-.hero {
-  background: linear-gradient(140deg, #e3edfc, #fdeef3);
-  border-radius: 32rpx;
-  padding: 44rpx 40rpx;
+.couple-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 28rpx 30rpx;
   margin-bottom: 24rpx;
-  text-align: center;
+  border-radius: 30rpx;
+  background: linear-gradient(135deg, #e3edfd 0%, #f2effd 52%, #fdecf2 100%);
+  border: 1rpx solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8rpx 26rpx var(--shadow);
 }
 
-.hero__num {
-  font-size: 88rpx;
+.couple-hero__pair {
+  display: flex;
+  align-items: center;
+}
+
+.couple-hero__av {
+  width: 82rpx;
+  height: 82rpx;
+  font-size: 30rpx;
+  border: 4rpx solid #fff;
+}
+
+.couple-hero__av--l {
+  z-index: 2;
+}
+
+.couple-hero__av--r {
+  margin-left: -10rpx;
+  z-index: 1;
+}
+
+.couple-hero__heart {
+  width: 38rpx;
+  height: 38rpx;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: -14rpx;
+  margin-right: -4rpx;
+  z-index: 3;
+  box-shadow: 0 2rpx 8rpx rgba(238, 138, 166, 0.25);
+}
+
+.couple-hero__heart-ic {
+  width: 22rpx;
+  height: 22rpx;
+}
+
+.couple-hero__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.couple-hero__figures {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+}
+
+.couple-hero__num {
+  font-size: 64rpx;
   font-weight: 800;
   color: var(--primary-deep);
-  line-height: 1.1;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-.hero__sub {
-  font-size: var(--t-meta);
+.couple-hero__unit {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--primary-deep);
+  opacity: 0.75;
+}
+
+.couple-hero__sub {
+  font-size: 23rpx;
+  font-weight: 600;
   color: var(--ink-mid);
   margin-top: 6rpx;
 }
 
-/* ---------- 头像 ----------
-   之前反复出问题的原因：把圆形直接画在 <button> 里。
-   微信 button 自带 padding / 背景 / 边框 / 行高 / min-width，
-   在 flex 布局里还会被挤压，结果圆变成了「水滴形」。
-   现在拆成两层：
-     .av-box    只是一个 92×92 的定位容器
-     .av-circle 普通 view，负责画圆（白色描边 + 渐变底）
-     .av-hit    透明 button，铺满整个圆，只接点击
-   ------------------------------------------------------------------ */
+/* ---------- 头像双层容器 ---------- */
 .av-box {
   position: relative;
   width: 92rpx;
@@ -80,11 +138,10 @@
 }
 
 .av-edit__ic {
-  width: 20rpx;
-  height: 20rpx;
+  width: 18rpx;
+  height: 18rpx;
 }
 
-/* 透明按钮：不画任何东西，只负责可点击 */
 .av-hit {
   position: absolute;
   left: 0;
@@ -106,12 +163,16 @@
 .who {
   display: flex;
   align-items: center;
-  gap: 22rpx;
-  padding: 18rpx 0;
+  gap: 20rpx;
+  padding: 16rpx 0;
 }
 
-.who + .who {
-  border-top: 1rpx solid var(--line);
+.who:first-of-type {
+  padding-top: 4rpx;
+}
+
+.who:last-of-type {
+  padding-bottom: 4rpx;
 }
 
 .who__main {
@@ -119,32 +180,45 @@
   min-width: 0;
 }
 
+.who__box {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  height: 80rpx;
+  padding: 0 22rpx;
+  border-radius: 20rpx;
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+}
+
 .who__input {
-  width: 100%;
-  height: 64rpx;
-  font-size: 34rpx;
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  font-size: 30rpx;
   font-weight: 650;
   color: var(--ink);
 }
 
-.who__tip {
-  font-size: 22rpx;
-  color: var(--ink-soft);
-  margin-top: 2rpx;
+.who__edit {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+  opacity: 0.75;
 }
 
 /* ---------- 日期选择行 ---------- */
 .pick-row {
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 4rpx 0;
+  gap: 18rpx;
+  padding: 2rpx 0;
 }
 
 .pick-row__ic {
-  width: 76rpx;
-  height: 76rpx;
-  border-radius: 22rpx;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 20rpx;
   background: var(--primary-soft);
   display: flex;
   align-items: center;
@@ -153,8 +227,8 @@
 }
 
 .pick-row__img {
-  width: 38rpx;
-  height: 38rpx;
+  width: 34rpx;
+  height: 34rpx;
 }
 
 .pick-row__label {
@@ -174,7 +248,7 @@
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 22rpx 0;
+  padding: 20rpx 0;
   border-bottom: 1rpx solid var(--line);
 }
 
@@ -184,14 +258,14 @@
 }
 
 .sc-row__av {
-  width: 68rpx;
-  height: 68rpx;
+  width: 66rpx;
+  height: 66rpx;
   font-size: 26rpx;
 }
 
 .sc-row__name {
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .sc-row__meta {
@@ -200,41 +274,67 @@
   margin-top: 4rpx;
 }
 
-/* ---------- 小圆片按钮（不用 button，避开默认样式） ---------- */
-.pill {
-  padding: 16rpx 32rpx;
-  border-radius: 34rpx;
-  background: var(--primary-soft);
-  color: var(--primary-deep);
-  font-size: var(--t-meta);
-  font-weight: 600;
+/* ---------- 状态清除胶囊 ---------- */
+.pill-row {
+  display: flex;
+  gap: 14rpx;
+  flex-wrap: wrap;
 }
 
-.pill:active {
-  opacity: 0.7;
+.pill {
+  flex: 1;
+  min-width: 240rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 650;
+}
+
+.pill--momo {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  border: 1rpx solid var(--primary-line);
+}
+
+.pill--ta {
+  background: var(--pink-soft);
+  color: var(--pink-deep);
+  border: 1rpx solid var(--pink-line);
+}
+
+.pill__ic {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
 }
 
 /* ---------- 云端状态 ---------- */
 .mode {
   display: flex;
   align-items: center;
-  gap: 18rpx;
-  margin-top: 8rpx;
+  gap: 16rpx;
+  margin-top: 4rpx;
   padding: 22rpx 26rpx;
-  border-radius: 20rpx;
+  border-radius: 24rpx;
 }
 
 .mode--cloud {
   background: var(--primary-soft);
+  border: 1rpx solid var(--primary-line);
 }
 
 .mode--local {
   background: var(--pink-soft);
+  border: 1rpx solid var(--pink-line);
 }
 
 .mode__ic {
-  width: 40rpx;
-  height: 40rpx;
+  width: 36rpx;
+  height: 36rpx;
   flex-shrink: 0;
 }
 
@@ -256,58 +356,9 @@
   color: var(--pink-deep);
 }
 
-.mode__desc {
-  font-size: 22rpx;
-  color: var(--ink-soft);
-  margin-top: 2rpx;
-}
-
 /* ---------- 作息弹层 ---------- */
-.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 100;
-  background: var(--surface);
-  border-radius: 36rpx 36rpx 0 0;
-  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
-  max-height: 86vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.sheet__head {
-  display: flex;
-  align-items: center;
-  margin-bottom: 24rpx;
-  flex-shrink: 0;
-}
-
-.sheet__title {
-  font-size: var(--t-h2);
-  font-weight: 700;
-}
-
-.sheet__close {
-  margin-left: auto;
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: 50%;
-  background: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sheet__close-ic {
-  width: 28rpx;
-  height: 28rpx;
-}
-
 .sheet__scroll {
   max-height: 52vh;
-  flex: 1;
 }
 
 .pt {
@@ -316,6 +367,10 @@
   gap: 16rpx;
   padding: 14rpx 0;
   border-bottom: 1rpx solid var(--line);
+}
+
+.pt:last-child {
+  border-bottom: none;
 }
 
 .pt__no {
@@ -327,9 +382,10 @@
 }
 
 .pt__time {
-  padding: 10rpx 22rpx;
+  padding: 12rpx 24rpx;
   background: var(--bg);
-  border-radius: 14rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 16rpx;
   font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
   color: var(--ink);

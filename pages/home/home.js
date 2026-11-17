@@ -1,18 +1,21 @@
 /**
- * 首页：在一起多少天 + 两个人此刻在做什么 + 最近的日子 + 最近的记录。
- *
- * 布局思路：一屏之内给出「我们在一起多久」「Ta 现在干嘛」「最近有什么好事」，
- * 不需要横滑，也不需要点进去才知道。
+ * 首页：在一起多少天 + 两个人此刻在做什么 + 留言 + 最近的日子 + 最近的记录。
  */
 
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const periods = require('../../utils/periods.js');
-
-// 状态定义搬到 utils/status.js，那里按场景分了组
 const status = require('../../utils/status.js');
-const ripple = require('../../utils/ripple.js');
-const haptic = require('../../utils/haptic.js');
+
+const MOOD_EMOJI = {
+  happy: '😊', 开心: '😊',
+  love: '🥰', 想你: '🥰',
+  calm: '😌', 平静: '😌',
+  tired: '😪', 累了: '😪',
+  sad: '🥲', 难过: '🥲',
+  angry: '😤', 生气: '😤',
+};
+
 Page({
   data: {
     loading: true,
@@ -28,7 +31,7 @@ Page({
     momoAvatar: '',
     taAvatar: '',
 
-    /** 我的状态（独立一条，随时可改） */
+    /** 我的状态 */
     myStatusIcon: 'sun',
     myStatusText: '',
     myStatusRemain: '',
@@ -37,10 +40,9 @@ Page({
     taStatusText: '',
     taStatusRemain: '',
 
-    /** 状态面板开着没 */
+    /** 状态面板 */
     statusSheet: false,
-    /** 状态格子上的波纹 */
-    statusRipples: [],
+    statusTarget: 'momo',
 
     lastMessage: null,
     unreadCount: 0,
@@ -90,72 +92,66 @@ Page({
 
     const momo = this.buildPerson(profile, courses, 'momo', now);
     const ta = this.buildPerson(profile, courses, 'ta', now);
+    const recent = this.recentList(timeline, profile);
 
     this.setData({
       loading: false,
       errorText: '',
       daysTogether: time.daysTogether(profile.startDate, now),
       startDateText: start ? this.fullDateText(start) : '',
-      // 「今天是周一 11月16日」——把今天说清楚，别让人误会成在一起的那天
-      todayText: time.weekdayText(now) + ' ' + time.monthDayText(time.formatDate(now)),
+      todayText: time.monthDayText(time.formatDate(now)) + ' · ' + time.weekdayText(now),
       weekdayText: time.weekdayText(now),
       momoName: profile.momoName || '我',
       taName: profile.taName || 'Ta',
       momoAvatar: profile.momoAvatar || '',
       taAvatar: profile.taAvatar || '',
-      // 我的状态做成独立一条，随时能改
       myStatusIcon: momo.statusIcon,
       myStatusText: momo.text,
       myStatusRemain: momo.remain,
-      // Ta 的状态单独一块，粉色
       taStatusIcon: ta.statusIcon,
       taStatusText: ta.text,
       taStatusRemain: ta.remain,
       lastMessage: this.lastMessage(messages, profile),
       unreadCount: this.unreadCount(messages),
       nextMilestone: this.findNext(milestones, now),
-      recent: this.recentList(timeline, profile),
-      hasRecent: this.recentList(timeline, profile).length > 0,
+      recent: recent,
+      hasRecent: recent.length > 0,
     });
   },
 
   /**
    * 拼出一个人的此刻。
-   *
-   * 优先显示「正在上什么课」，因为没有状态的时候上课是最准确的信息；
-   * 状态和课都没有，就按作息说「课间 / 还没上课」。
+   * 图标名必须对应 images/st/<icon>-{accent,pink}.png。
    */
   buildPerson(profile, courses, who, now) {
     const name = (who === 'ta' ? profile.taName : profile.momoName) || 'Ta';
     const avatar = (who === 'ta' ? profile.taAvatar : profile.momoAvatar) || '';
     const schedule = who === 'ta' ? profile.scheduleTa : profile.scheduleMomo;
-    const status = (who === 'ta' ? profile.statusTa : profile.statusMomo) || {};
+    const rawStatus = (who === 'ta' ? profile.statusTa : profile.statusMomo) || {};
 
-    const st = this.resolveStatus(status);
+    const st = this.resolveStatus(rawStatus);
     const state = periods.periodState(schedule, now);
     const course = periods.courseNow(courses, who, schedule, now);
 
-    // 正在上课时，「在上什么课」比手动状态更值得显示。
     let icon = st.icon;
     let text = st.text;
 
     if (course) {
-      icon = 'class';
+      icon = 'school';
       const room = course.room ? ' · ' + course.room : '';
       text = course.name + room;
     } else if (st.isIdle) {
-      // 没手动设状态，就按课表说话
       if (state.state === 'class') {
-        icon = 'class';
+        icon = 'school';
         text = '第 ' + state.index + ' 节';
       } else if (state.state === 'break') {
-        icon = 'idle';
+        icon = 'sun';
         text = '课间';
       } else if (state.state === 'rest') {
-        icon = 'idle';
+        icon = 'coffee';
         text = '午休';
       } else if (state.state === 'after') {
-        icon = 'idle';
+        icon = 'sun';
         text = '今天的课上完了';
       }
     }
@@ -166,23 +162,13 @@ Page({
       initial: name.slice(0, 1),
       avatar: avatar,
       statusIcon: icon,
-      // 状态图标的颜色跟着这个人走：自己蓝、Ta 粉
       tint: who === 'ta' ? 'pink' : 'accent',
       text: text,
-      // 状态还剩多久（24 小时后自动消失）
       remain: st.remain || '',
-      // 有没有在「忙」——决定文字颜色深浅
       busy: Boolean(course) || !st.isIdle,
     };
   },
 
-  /**
-   * 状态对象 -> 图标、文字、剩余时间。
-   *
-   * 状态活 24 小时就自动消失（status.isAlive 判断）。
-   * 不再用原来那个「4 小时」的土办法 —— 时间尺度太短，
-   * 下午设的状态晚饭后就没了，不合理。
-   */
   resolveStatus(st) {
     if (!status.isAlive(st)) {
       return { icon: 'sun', text: '没设状态', isIdle: true, remain: '' };
@@ -198,36 +184,25 @@ Page({
     };
   },
 
-  /** 2026年11月16日 */
   fullDateText(d) {
     return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
   },
 
-  /**
-   * 挑出首页该展示的那个日子。
-   *
-   * 规则：优先「今天」；其次最近要到的（还有几天）；
-   * 一个还没到的都没有时，退回最近的纪念日（已经多少天）。
-   * 这样首页永远有个盼头，也不会空着。
-   */
-  /** 最新一条留言，首页只展示摘要。 */
   lastMessage(messages, profile) {
     const list = (messages || []).slice().sort(function (a, b) {
       return (Number(a.at) || 0) - (Number(b.at) || 0);
     });
     if (list.length === 0) return null;
     const last = list[list.length - 1];
-    const name =
-      last.from === 'ta' || last.who === 'ta'
-        ? profile.taName || 'Ta'
-        : profile.momoName || '我';
-    return { text: last.text || '', whoName: name };
+    const fromTa = last.from === 'ta' || last.who === 'ta';
+    const name = fromTa ? profile.taName || 'Ta' : profile.momoName || '我';
+    return {
+      text: last.text || '',
+      whoName: name,
+      who: fromTa ? 'ta' : 'momo',
+    };
   },
 
-  /**
-   * 未读数：对方发的、且晚于「我上次看留言」的时间。
-   * 用本地存的时间戳做已读标记，不占数据库。
-   */
   unreadCount(messages) {
     let seenAt = 0;
     try {
@@ -251,7 +226,6 @@ Page({
 
     if (infos.length === 0) return null;
 
-    // 今天 > 还没到（近的优先） > 已经过去（近的优先）
     infos.sort(function (a, b) {
       if (a.info.isToday !== b.info.isToday) return a.info.isToday ? -1 : 1;
       const af = a.info.dir === 'forward';
@@ -273,7 +247,6 @@ Page({
     };
   },
 
-  /** 时光里最近三条，首页只给个引子。 */
   recentList(timeline, profile) {
     return (timeline || [])
       .slice()
@@ -285,15 +258,20 @@ Page({
       })
       .slice(0, 3)
       .map(function (item) {
-        const whoName =
-          item.who === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我';
+        const isTa = item.who === 'ta';
+        const whoName = isTa ? profile.taName || 'Ta' : profile.momoName || '我';
+        const mood = item.mood || '';
         return {
           _id: item._id,
+          title: item.title || '',
           text: item.text || '',
-          mood: item.mood || '',
+          previewText: String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
+          mood: mood,
+          moodEmoji: MOOD_EMOJI[mood] || '',
           photo: item.photoUrl || '',
           whoName: whoName,
-          whoClass: item.who === 'ta' ? 'ta' : 'momo',
+          whoAvatar: isTa ? profile.taAvatar || '' : profile.momoAvatar || '',
+          whoClass: isTa ? 'ta' : 'momo',
           dateText: time.relativeDayText(item.date, new Date()),
         };
       });
@@ -314,7 +292,6 @@ Page({
   },
 
   goMessage: function () {
-    // 进留言页就算已读，回来时红点消失
     try {
       wx.setStorageSync('message_seen_at', Date.now());
     } catch (e) {
@@ -328,45 +305,31 @@ Page({
     wx.navigateTo({ url: '/pages/mine/mine' });
   },
 
-  /** 点头像那块 -> 切这个人的状态。 */
   tapPerson: function (e) {
-    const who = e.currentTarget.dataset.who;
-    this.chooseStatus(who === 'ta' ? 'statusTa' : 'statusMomo');
+    const who = (e && e.currentTarget && e.currentTarget.dataset.who) || 'momo';
+    this.setData({ statusSheet: true, statusTarget: who === 'ta' ? 'ta' : 'momo' });
   },
 
-  /**
-   * 打开「我现在」的状态面板。
-   *
-   * 为什么不用 wx.showActionSheet：状态有 10 个，ActionSheet 最多 6 个，
-   * 而且纯文字列表看不出「上课」「打游戏」的区别。这里用带图标的面板，
-   * 一眼就能挑，而且能在常用位置常驻。
-   */
-  openStatusSheet: function () {
-    this.setData({ statusSheet: true });
+  openStatusSheet: function (e) {
+    const who = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.who) || 'momo';
+    this.setData({ statusSheet: true, statusTarget: who === 'ta' ? 'ta' : 'momo' });
   },
 
   closeStatusSheet: function () {
     this.setData({ statusSheet: false });
   },
 
-  /** 去看状态记录（历史）。 */
   goStatusHistory: function () {
     this.setData({ statusSheet: false });
     wx.navigateTo({ url: '/pages/status-history/status-history' });
   },
 
-  /** 状态格子上的波纹：从手指落下的位置扩散。 */
-  onStatusRipple: function (e) {
-    const r = ripple.makeRipple(e, 200);
-    this.setData({ statusRipples: ripple.pushRipple(this.data.statusRipples, r) });
-  },
-
   /** 从面板里选一个状态。 */
   pickStatus: function (e) {
-    haptic.light();
     const kind = e.currentTarget.dataset.kind;
     const opt = status.findStatus(kind);
     if (!opt) return;
+    const key = this.data.statusTarget === 'ta' ? 'statusTa' : 'statusMomo';
 
     if (opt.kind === 'music') {
       const self = this;
@@ -376,49 +339,15 @@ Page({
         placeholderText: '歌曲名称（选填）',
         success: function (m) {
           if (!m.confirm) return;
-          self.applyStatus('statusMomo', opt, String(m.content || '').trim());
+          self.applyStatus(key, opt, String(m.content || '').trim());
         },
       });
       return;
     }
-    this.applyStatus('statusMomo', opt, '');
+    this.applyStatus(key, opt, '');
   },
 
-  chooseStatus(key) {
-    const self = this;
-    wx.showActionSheet({
-      itemList: status.STATUS_OPTIONS.map(function (o) {
-        return o.text;
-      }),
-      success: function (res) {
-        const opt = status.STATUS_OPTIONS[res.tapIndex];
-        if (!opt) return;
-        if (opt.kind === 'music') {
-          wx.showModal({
-            title: '歌曲名称',
-            editable: true,
-            placeholderText: '歌曲名称（选填）',
-            success: function (m) {
-              if (!m.confirm) return;
-              self.applyStatus(key, opt, String(m.content || '').trim());
-            },
-          });
-          return;
-        }
-        self.applyStatus(key, opt, '');
-      },
-    });
-  },
-
-  /**
-   * 写入状态，并记进历史。
-   *
-   * 为什么记历史：状态会 24 小时后自动消失，但「那天我在干嘛」
-   * 是回头看时想知道的东西。像微信的个性签名一样，
-   * 换掉的旧状态留在历史里，随时能翻。
-   */
   async applyStatus(key, opt, detail) {
-    // 用最新读到的 profile，别拿可能是旧的 globalData
     let profile;
     try {
       profile = await store.loadProfile();
@@ -431,7 +360,6 @@ Page({
 
     profile[key] = next;
 
-    // 追加历史（最多保留最近 60 条）
     profile.statusHistory = status.pushHistory(profile.statusHistory, {
       who: key === 'statusTa' ? 'ta' : 'momo',
       kind: next.kind,
@@ -443,7 +371,18 @@ Page({
     try {
       await store.saveProfile(profile);
       getApp().globalData.profile = profile;
-      this.setData({ statusSheet: false });
+      const isIdle = next.kind === 'idle';
+      const patch = { statusSheet: false };
+      if (key === 'statusTa') {
+        patch.taStatusIcon = next.icon;
+        patch.taStatusText = isIdle ? '没设状态' : next.text;
+        patch.taStatusRemain = isIdle ? '' : status.remainingText(next);
+      } else {
+        patch.myStatusIcon = next.icon;
+        patch.myStatusText = isIdle ? '没设状态' : next.text;
+        patch.myStatusRemain = isIdle ? '' : status.remainingText(next);
+      }
+      this.setData(patch);
       this.refresh();
     } catch (error) {
       console.error('[home] 保存状态失败', error);

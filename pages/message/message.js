@@ -138,9 +138,9 @@ Page({
       text: item.text || '',
       from: from,
       mine: mine,
-      // 自己的消息靠右，对方靠左
       side: mine ? 'right' : 'left',
       avatarClass: from,
+      avatar: from === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || '',
       initial: (from === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我').slice(0, 1),
       showTime: showTime,
       timeText: time.minutesToHHMM(at.getHours() * 60 + at.getMinutes()),

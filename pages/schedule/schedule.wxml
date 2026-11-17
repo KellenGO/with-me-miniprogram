@@ -1,11 +1,11 @@
-<view class="page">
+<view class="page {{viewWho === 'ta' ? 'sched-page--ta' : ''}}">
   <!-- ============ 页头 ============ -->
   <view class="phead">
     <view class="phead__badge">
       <image class="phead__ic" src="/images/ic/tab-schedule-accent.png" mode="aspectFit" />
     </view>
     <text class="phead__title">课表</text>
-    <view class="phead__action press-icon" bindtap="openAdd">
+    <view class="phead__action press-icon" bindtap="openAdd" aria-label="新增课程">
       <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
     </view>
   </view>
@@ -13,40 +13,46 @@
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
-    <!-- ============ 切换：一次只看一个人的 ============ -->
-    <!-- 分段切换：下面那个滑块会跟手滑过去，而不是两个色块硬切 -->
+    <!-- ============ 切换：我 / Ta ============ -->
     <view class="seg">
-      <view class="seg__thumb {{viewWho === 'ta' ? 'seg__thumb--right' : ''}}"></view>
-      <view class="seg__item {{viewWho === 'momo' ? 'seg__item--on' : ''}}" data-who="momo" bindtap="switchWho">
-        {{momoName}}
+      <view class="seg__item seg__item--momo {{viewWho === 'momo' ? 'seg__item--on' : ''}}" data-who="momo" bindtap="switchWho">
+        <view class="avatar avatar--momo seg__av">
+          <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+          <text wx:else>{{momoName[0]}}</text>
+        </view>
+        <text>{{momoName}}</text>
       </view>
-      <view class="seg__item {{viewWho === 'ta' ? 'seg__item--on' : ''}}" data-who="ta" bindtap="switchWho">
-        {{taName}}
+      <view class="seg__item seg__item--ta {{viewWho === 'ta' ? 'seg__item--on' : ''}}" data-who="ta" bindtap="switchWho">
+        <view class="avatar avatar--ta seg__av">
+          <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
+          <text wx:else>{{taName[0]}}</text>
+        </view>
+        <text>{{taName}}</text>
       </view>
     </view>
 
     <!-- 现在第几节 -->
     <view class="nowbar">
-      <image class="nowbar__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+      <image wx:if="{{viewWho === 'ta'}}" class="nowbar__ic" src="/images/ic/clock-pink.png" mode="aspectFit" />
+      <image wx:else class="nowbar__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
       <text class="nowbar__text">{{stateText}}</text>
     </view>
 
     <!-- ============ 课表网格 ============ -->
     <scroll-view class="sched-scroll" scroll-x enable-flex>
       <view class="sched {{viewWho === 'ta' ? 'sched--ta' : ''}}">
-        <!-- 表头 -->
         <view class="sched__row sched__row--head">
           <view class="sched__gutter"></view>
           <view wx:for="{{week}}" wx:key="*this"
             class="sched__day {{index === todayDay ? 'sched__day--today' : ''}}">{{item}}</view>
         </view>
 
-        <!-- 每一节一行 -->
         <block wx:for="{{grid}}" wx:for-item="row" wx:for-index="pi" wx:key="pi">
-          <view class="sched__row">
+          <view class="sched__row {{rows[pi].gapBefore ? 'sched__row--gap' : ''}}">
             <view class="sched__gutter {{pi + 1 === nowIndex ? 'sched__gutter--now' : ''}}">
               <text class="sched__no">{{pi + 1}}</text>
-              <text class="sched__time">{{rows[pi].timeText}}</text>
+              <text class="sched__time">{{rows[pi].startTime || rows[pi].timeText}}</text>
+              <text wx:if="{{rows[pi].endTime}}" class="sched__time">{{rows[pi].endTime}}</text>
             </view>
 
             <view wx:for="{{row}}" wx:for-item="cell" wx:for-index="di" wx:key="di"
@@ -62,9 +68,10 @@
       </view>
     </scroll-view>
 
-    <!-- ============ 今天的课，列表形式更清楚 ============ -->
+    <!-- ============ 今天的课 ============ -->
     <view class="sect sect--push">
-      <image class="sect__ic" src="/images/ic/list-accent.png" mode="aspectFit" />
+      <image wx:if="{{viewWho === 'ta'}}" class="sect__ic" src="/images/ic/list-pink.png" mode="aspectFit" />
+      <image wx:else class="sect__ic" src="/images/ic/list-accent.png" mode="aspectFit" />
       <text class="sect__title">今天</text>
     </view>
 
@@ -80,14 +87,15 @@
       </view>
     </view>
 
-    <view wx:else class="empty">
-      <image class="empty__ic" src="/images/ic/tab-schedule-accent.png" mode="aspectFit" />
+    <view wx:else class="card card--flat today-empty">
+      <image class="today-empty__ic" src="/images/ic/tab-schedule-accent.png" mode="aspectFit" />
       <text>今天没课</text>
     </view>
 
-    <!-- 节次时间 -->
+    <!-- ============ 节次时间 ============ -->
     <view class="sect sect--push">
-      <image class="sect__ic" src="/images/ic/clock-ink.png" mode="aspectFit" />
+      <image wx:if="{{viewWho === 'ta'}}" class="sect__ic" src="/images/ic/clock-pink.png" mode="aspectFit" />
+      <image wx:else class="sect__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
       <text class="sect__title">节次时间</text>
     </view>
 
@@ -105,9 +113,10 @@
   <block wx:if="{{editing}}">
     <view class="mask" bindtap="closeForm"></view>
     <view class="sheet">
+      <view class="sheet__grab"></view>
       <view class="sheet__head">
         <text class="sheet__title">{{formId ? '编辑课程' : '新增课程'}}</text>
-        <view class="sheet__close" bindtap="closeForm">
+        <view class="sheet__close press-icon" bindtap="closeForm" aria-label="关闭">
           <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
         </view>
       </view>
@@ -147,7 +156,10 @@
 
       <view class="btn-row">
         <button class="btn grow" bindtap="save">保存</button>
-        <button wx:if="{{formId}}" class="btn btn--danger" bindtap="removeById">删除</button>
+        <button wx:if="{{formId}}" class="btn btn--danger" bindtap="removeById" aria-label="删除">
+          <image class="btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          <text>删除</text>
+        </button>
       </view>
     </view>
   </block>

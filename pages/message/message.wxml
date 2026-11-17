@@ -5,12 +5,14 @@
     <scroll-view class="chat" scroll-y scroll-into-view="{{scrollTo}}" scroll-with-animation>
       <block wx:if="{{list.length > 0}}">
         <view wx:for="{{list}}" wx:key="_id" id="m{{item._id}}" class="row row--{{item.side}}">
-          <view wx:if="{{item.showTime}}" class="row__time">{{item.timeText}}</view>
-
+          <view wx:if="{{item.showTime}}" class="row__time-wrap">
+            <text class="row__time">{{item.timeText}}</text>
+          </view>
 
           <view class="bubble-wrap">
             <view class="avatar avatar--{{item.avatarClass}} bubble__av" wx:if="{{!item.mine}}">
-              {{item.initial}}
+              <image wx:if="{{item.avatar}}" class="avatar__img" src="{{item.avatar}}" mode="aspectFill" />
+              <text wx:else>{{item.initial}}</text>
             </view>
             <view class="bubble bubble--{{item.side}}" data-id="{{item._id}}" bindlongpress="deleteMsg"><text>{{item.text}}</text></view>
           </view>
@@ -18,7 +20,9 @@
       </block>
 
       <view wx:else class="chat-empty">
-        <image class="chat-empty__ic" src="/images/ic/message-accent.png" mode="aspectFit" />
+        <view class="empty__halo">
+          <image class="empty__ic" src="/images/ic/message-accent.png" mode="aspectFit" />
+        </view>
         <text>暂无留言</text>
       </view>
     </scroll-view>
@@ -26,7 +30,7 @@
     <view class="composer">
       <input class="composer__input" value="{{draft}}" placeholder="输入留言" maxlength="200"
         confirm-type="send" bindinput="onInput" bindconfirm="send" />
-      <view class="composer__send press-icon {{draft ? 'is-on' : ''}}" bindtap="send">
+      <view class="composer__send press-icon {{draft ? 'is-on' : ''}}" bindtap="send" aria-label="发送">
         <image class="composer__ic" src="/images/ic/send-white.png" mode="aspectFit" />
       </view>
     </view>

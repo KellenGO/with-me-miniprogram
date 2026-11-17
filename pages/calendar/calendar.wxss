@@ -1,43 +1,18 @@
-/* 日子页：纪念日 + 倒数日。
-   视觉上靠「大数字 + 方向小字」区分两类，
-   不用两套配色 —— 那会让一屏里颜色太多。 */
+/* 日子页：纪念日（粉） + 倒数日（蓝），图形和配色直觉区分类型。 */
 
-/* ---------- 筛选 ----------
-   和课表的分段控件同一套手感：一个滑块滑过去，弹簧收尾。 */
+/* ---------- 筛选分段 ---------- */
 .tabs {
-  position: relative;
   display: flex;
+  gap: 6rpx;
   padding: 6rpx;
   background: var(--surface);
+  border: 1rpx solid var(--line);
   border-radius: 40rpx;
   margin-bottom: 24rpx;
   box-shadow: 0 4rpx 16rpx var(--shadow);
 }
 
-.tabs__thumb {
-  position: absolute;
-  left: 6rpx;
-  top: 6rpx;
-  width: calc((100% - 12rpx) / 3);
-  height: 64rpx;
-  border-radius: 34rpx;
-  background: var(--primary);
-  transition: transform 320ms var(--ease-spring);
-  will-change: transform;
-}
-
-/* 三个 tab：all 不动，backward 移一格，forward 移两格 */
-.tabs__thumb--backward {
-  transform: translateX(100%);
-}
-
-.tabs__thumb--forward {
-  transform: translateX(200%);
-}
-
 .tabs__item {
-  position: relative;
-  z-index: 1;
   flex: 1;
   display: flex;
   align-items: center;
@@ -48,82 +23,76 @@
   color: var(--ink-soft);
   font-size: var(--t-meta);
   font-weight: 600;
-  transition: color 200ms var(--ease-out);
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
 }
 
 .tabs__item:active {
-  opacity: 0.75;
+  opacity: 0.78;
 }
 
 .tabs__num {
   font-size: 20rpx;
-  opacity: 0.7;
+  opacity: 0.75;
   font-variant-numeric: tabular-nums;
 }
 
 .tabs__item--on {
+  background: var(--primary);
   color: #fff;
 }
 
+.tabs__item--backward.tabs__item--on {
+  background: var(--pink);
+}
+
 .tabs__item--on .tabs__num {
-  opacity: 0.9;
-}
-
-/* ---------- 表单 ---------- */
-.card__head {
-  display: flex;
-  align-items: center;
-  margin-bottom: 24rpx;
-}
-
-.card__title {
-  font-size: var(--t-h2);
-  font-weight: 700;
-}
-
-.card__close {
-  margin-left: auto;
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  background: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.card__close-ic {
-  width: 26rpx;
-  height: 26rpx;
-}
-
-.repeat {
-  display: flex;
-  align-items: center;
-  padding: 4rpx 0;
-}
-
-.repeat__label {
-  flex: 1;
-  font-size: var(--t-body);
-  color: var(--ink);
+  opacity: 0.92;
 }
 
 /* ---------- 日子卡片 ---------- */
 .day {
   display: flex;
-  align-items: flex-start;
-  gap: 20rpx;
-  padding: 28rpx 30rpx;
+  flex-direction: column;
+  padding: 26rpx 28rpx;
   background: var(--surface);
-  border-radius: 26rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 28rpx;
   margin-bottom: 18rpx;
   box-shadow: 0 6rpx 24rpx var(--shadow);
-  transition: transform 0.14s ease;
 }
 
-.day:active {
-  transform: scale(0.985);
+.day__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+
+.day__badge {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2rpx;
+}
+
+.day__badge--forward {
+  background: var(--primary-soft);
+}
+
+.day__badge--backward {
+  background: var(--pink-soft);
+}
+
+.day__badge--today {
+  background: linear-gradient(135deg, var(--primary-soft), var(--pink-soft));
+}
+
+.day__badge-ic {
+  width: 34rpx;
+  height: 34rpx;
 }
 
 .day__left {
@@ -131,21 +100,21 @@
   min-width: 0;
 }
 
-.day__title {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--t-h2);
-  font-weight: 650;
-  letter-spacing: 0.3rpx;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .day__heading {
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.day__title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.2rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .day__date {
@@ -159,24 +128,24 @@
 }
 
 .day__wd {
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .day__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5rpx;
   font-size: 20rpx;
+  font-weight: 600;
   color: var(--primary-deep);
   background: var(--primary-soft);
-  border-radius: 8rpx;
-  padding: 1rpx 10rpx;
+  border-radius: 999rpx;
+  padding: 2rpx 12rpx 2rpx 10rpx;
 }
 
-.day__note {
-  font-size: 24rpx;
-  color: var(--ink-mid);
-  margin-top: 10rpx;
-  padding-top: 10rpx;
-  border-top: 1rpx dashed var(--line);
-  line-height: 1.6;
+.day__tag-ic {
+  width: 20rpx;
+  height: 20rpx;
 }
 
 .day__sub {
@@ -185,30 +154,40 @@
   margin-top: 8rpx;
 }
 
-/* ---------- 右侧大数字 ---------- */
+.day__note {
+  font-size: 24rpx;
+  color: var(--ink-mid);
+  background: var(--bg);
+  border-radius: 16rpx;
+  padding: 12rpx 18rpx;
+  margin-top: 16rpx;
+  line-height: 1.55;
+}
+
+/* ---------- 右侧数字 ---------- */
 .day__right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   flex-shrink: 0;
-  padding-top: 2rpx;
+  padding-left: 8rpx;
 }
 
 .day__dir {
   font-size: 20rpx;
+  font-weight: 600;
   color: var(--ink-soft);
-  margin-bottom: 2rpx;
-  letter-spacing: 1rpx;
+  margin-bottom: 4rpx;
 }
 
 .day__figures {
   display: flex;
   align-items: baseline;
-  gap: 6rpx;
+  gap: 4rpx;
 }
 
 .day__num {
-  font-size: 56rpx;
+  font-size: 54rpx;
   font-weight: 800;
   line-height: 1;
   color: var(--primary-deep);
@@ -221,7 +200,6 @@
   color: var(--ink-soft);
 }
 
-/* 「还有」和「已经」用颜色的冷暖区分，但只在数字上，不铺整张卡片 */
 .day--forward .day__num {
   color: var(--primary-deep);
 }
@@ -230,140 +208,41 @@
   color: var(--pink-deep);
 }
 
-/* 今天：整张卡片亮起来 */
 .day--today {
-  background: linear-gradient(140deg, #e9f1fc, #fdeef3);
+  background: linear-gradient(135deg, #eaf2fe 0%, #fef0f5 100%);
+  border-color: var(--pink-line);
 }
 
 .day--today .day__num {
   color: var(--primary-deep);
-  font-size: 44rpx;
+  font-size: 42rpx;
 }
 
-/* ---------- 每年重复：复选框 ---------- */
-.check {
-  position: relative;
-  width: 52rpx;
-  height: 52rpx;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.day--today .day__note {
+  background: rgba(255, 255, 255, 0.72);
 }
 
-/* 原生复选框负责勾选和标签点击，视觉层只在控件内部动画。 */
-.check__input {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-}
-
-.check__box {
-  width: 40rpx;
-  height: 40rpx;
-  border: 3rpx solid var(--line);
-  border-radius: 12rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  transition: background-color var(--dur) var(--ease-out),
-    border-color var(--dur) var(--ease-out),
-    transform var(--dur) var(--ease-spring);
-}
-
-.check:active .check__box {
-  transform: scale(0.9);
-}
-
-.check--on .check__box {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-
-.check__tick {
-  width: 12rpx;
-  height: 22rpx;
-  margin-top: -5rpx;
-  border-right: 4rpx solid var(--surface);
-  border-bottom: 4rpx solid var(--surface);
-  opacity: 0;
-  transform: rotate(45deg) scale(0);
-  transition: transform var(--dur) var(--ease-spring),
-    opacity var(--dur) var(--ease-out);
-}
-
-.check--on .check__tick {
-  opacity: 1;
-  transform: rotate(45deg) scale(1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .check__box,
-  .check__tick {
-    transition: none;
-  }
-}
-
-/* 置顶开关：轨道尺寸固定，拇指按下拉长、松开回弹。 */
-.spring-switch {
-  position: relative;
-  width: 88rpx;
-  height: 52rpx;
-  border-radius: 26rpx;
-  background: var(--line);
-  flex-shrink: 0;
-  transition: background-color 260ms var(--ease-out);
-}
-
-.spring-switch.is-on {
-  background: var(--primary);
-}
-
-.spring-switch__thumb {
-  position: absolute;
-  left: 4rpx;
-  top: 4rpx;
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 22rpx;
-  background: var(--surface);
-  box-shadow: 0 2rpx 6rpx var(--shadow-deep);
-  transition: transform 320ms var(--ease-spring), width 220ms var(--ease-out);
-}
-
-.spring-switch.is-on .spring-switch__thumb {
-  transform: translateX(36rpx);
-}
-
-.pin-option:active .spring-switch__thumb {
-  width: 56rpx;
-}
-
-.pin-option:active .spring-switch.is-on .spring-switch__thumb {
-  transform: translateX(24rpx);
-}
-
-/* ---------- 日子类型选择 ---------- */
+/* ---------- 表单：类型选择器 ---------- */
 .kinds {
   display: flex;
-  gap: 14rpx;
+  gap: 16rpx;
 }
 
 .kind {
   flex: 1;
-  padding: 20rpx 22rpx;
-  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  padding: 22rpx 20rpx;
+  border-radius: 22rpx;
   background: var(--bg);
-  border: 2rpx solid transparent;
+  border: 2rpx solid var(--line);
 }
 
-.kind--on {
-  background: var(--primary-soft);
-  border-color: var(--primary);
+.kind__ic {
+  width: 34rpx;
+  height: 34rpx;
 }
 
 .kind__name {
@@ -372,12 +251,42 @@
   color: var(--ink-mid);
 }
 
-.kind--on .kind__name {
+.kind--forward.kind--on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.kind--forward.kind--on .kind__name {
   color: var(--primary-deep);
 }
 
-.kind__desc {
-  font-size: 21rpx;
-  color: var(--ink-soft);
-  margin-top: 4rpx;
+.kind--backward.kind--on {
+  background: var(--pink-soft);
+  border-color: var(--pink);
+}
+
+.kind--backward.kind--on .kind__name {
+  color: var(--pink-deep);
+}
+
+/* ---------- 每年重复：与置顶统一的弹性开关 ---------- */
+.repeat-group {
+  display: block;
+}
+
+.repeat-row {
+  position: relative;
+}
+
+.repeat-row__input {
+  position: absolute;
+  right: 22rpx;
+  width: 88rpx;
+  height: 52rpx;
+  opacity: 0;
+  z-index: 2;
+}
+
+.opt-group .repeat-group + .opt-row {
+  border-top: 1rpx solid var(--line);
 }

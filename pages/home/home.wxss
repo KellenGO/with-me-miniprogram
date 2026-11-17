@@ -1,68 +1,117 @@
-/* 首页：一个视觉焦点（天数），其余都是低对比度的陪伴信息。 */
+/* 首页：在一起天数 + 双人状态卡 + 留言 + 下一个日子 + 最近时光 */
 
-/* ---------- 天数 ---------- */
+/* ---------- Hero：在一起的天数 ---------- */
 .hero {
   position: relative;
-  border-radius: 36rpx;
-  padding: 32rpx 36rpx 36rpx;
-  margin-bottom: 24rpx;
-  background: linear-gradient(150deg, #e3edfc 0%, #f3f2fd 48%, #fdeef3 100%);
+  border-radius: 34rpx;
+  padding: 28rpx 30rpx 30rpx;
+  margin-bottom: 22rpx;
+  background: linear-gradient(135deg, #e2edfd 0%, #f1effd 52%, #fdebf2 100%);
+  border: 1rpx solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10rpx 30rpx rgba(74, 108, 170, 0.1);
   overflow: hidden;
 }
 
-/* 右上角一团柔光，让大数字不显得干 */
+.hero::before {
+  content: '';
+  position: absolute;
+  left: -70rpx;
+  bottom: -90rpx;
+  width: 260rpx;
+  height: 260rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(238, 138, 166, 0.22), transparent 70%);
+}
+
 .hero::after {
   content: '';
   position: absolute;
-  right: -80rpx;
-  top: -100rpx;
-  width: 320rpx;
-  height: 320rpx;
+  right: -70rpx;
+  top: -90rpx;
+  width: 300rpx;
+  height: 300rpx;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(91, 143, 217, 0.2), transparent 70%);
+  background: radial-gradient(circle, rgba(91, 143, 217, 0.22), transparent 70%);
 }
 
-/* 日期信息分两行：第一行说「从哪天起」，第二行单独说「今天是几号周几」。
-   原来的写法把日期和周几挤在一行，周几指的是「今天」还是「在一起那天」看不出来。 */
-.hero__date {
+.hero__top {
   display: flex;
-  flex-direction: column;
-  gap: 4rpx;
-  font-size: var(--t-meta);
-  color: var(--primary-deep);
-  font-weight: 600;
-  letter-spacing: 0.5rpx;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
   position: relative;
   z-index: 1;
 }
 
-.hero__today {
-  font-weight: 500;
-  color: var(--ink-soft);
+.hero__pill {
   font-size: 22rpx;
+  font-weight: 600;
+  color: var(--primary-deep);
+  background: rgba(255, 255, 255, 0.72);
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
 }
 
-/* 右下角：头像 + 一个小箭头，告诉用户「这里点得进去」 */
-.hero__corner {
-  position: absolute;
-  right: 30rpx;
-  bottom: 26rpx;
+.hero__pill--soft {
+  color: var(--ink-mid);
+  font-weight: 500;
+}
+
+.hero__main {
   display: flex;
-  align-items: center;
-  gap: 6rpx;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 18rpx 0 14rpx;
+  position: relative;
   z-index: 1;
 }
 
-.hero__avatar {
+.hero__num {
+  font-size: 118rpx;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--primary-deep);
+  letter-spacing: -2rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero__unit {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--primary-deep);
+  opacity: 0.76;
+}
+
+.hero__foot {
+  position: relative;
+  z-index: 1;
   display: flex;
+  justify-content: center;
+}
+
+.hero__couple {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 8rpx 18rpx 8rpx 10rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1rpx solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4rpx 14rpx rgba(74, 108, 170, 0.08);
+  max-width: 100%;
+}
+
+.hero__pair {
+  display: flex;
+  align-items: center;
 }
 
 .hero__av {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  border: 3rpx solid var(--surface);
-  background: var(--primary-soft);
+  width: 48rpx;
+  height: 48rpx;
+  font-size: 20rpx;
+  border: 3rpx solid #fff;
 }
 
 .hero__av--l {
@@ -70,72 +119,280 @@
 }
 
 .hero__av--r {
-  margin-left: -20rpx;
+  margin-left: -6rpx;
   z-index: 1;
 }
 
-.hero__main {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 12rpx;
-  padding: 8rpx 0 4rpx;
-  position: relative;
-  z-index: 1;
-}
-
-.hero__num {
-  font-size: var(--t-hero);
-  font-weight: 800;
-  line-height: 1.05;
-  color: var(--primary-deep);
-  letter-spacing: -2rpx;
-}
-
-.hero__unit {
-  font-size: 40rpx;
-  font-weight: 700;
-  color: var(--primary-deep);
-  opacity: 0.72;
-}
-
-.hero__foot {
+.hero__heart-wrap {
+  width: 28rpx;
+  height: 28rpx;
+  border-radius: 50%;
+  background: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10rpx;
-  position: relative;
-  z-index: 1;
+  margin-left: -10rpx;
+  margin-right: -4rpx;
+  z-index: 3;
+  box-shadow: 0 2rpx 6rpx rgba(238, 138, 166, 0.25);
+}
+
+.hero__heart {
+  width: 18rpx;
+  height: 18rpx;
 }
 
 .hero__label {
-  font-size: var(--t-meta);
-  color: var(--ink-mid);
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink);
 }
 
 .hero__chev {
-  width: 22rpx;
-  height: 22rpx;
+  width: 20rpx;
+  height: 20rpx;
+  opacity: 0.45;
+}
+
+/* ---------- 两个人此刻：双人并排状态卡 ---------- */
+.duo {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18rpx;
+  margin-bottom: 22rpx;
+}
+
+.duo__card {
+  display: flex;
+  flex-direction: column;
+  padding: 22rpx 22rpx 20rpx;
+  border-radius: 28rpx;
+  box-shadow: 0 6rpx 24rpx var(--shadow);
+  min-width: 0;
+}
+
+.duo__card--me {
+  background: linear-gradient(160deg, #eff5ff 0%, #ffffff 68%);
+  border: 1rpx solid var(--primary-line);
+}
+
+.duo__card--ta {
+  background: linear-gradient(160deg, #fff1f6 0%, #ffffff 68%);
+  border: 1rpx solid var(--pink-line);
+}
+
+.duo__head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 18rpx;
+}
+
+.duo__av {
+  width: 48rpx;
+  height: 48rpx;
+  font-size: 20rpx;
+}
+
+.duo__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.duo__chev {
+  width: 20rpx;
+  height: 20rpx;
   opacity: 0.35;
+  flex-shrink: 0;
 }
 
-.hero__hint {
+.duo__state {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  height: 76rpx;
+}
+
+.duo__ic-wrap {
+  width: 58rpx;
+  height: 58rpx;
+  border-radius: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.duo__ic-wrap--me {
+  background: var(--primary-soft);
+}
+
+.duo__ic-wrap--ta {
+  background: var(--pink-soft);
+}
+
+.duo__ic {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.duo__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.duo__foot {
+  margin-top: 12rpx;
+  height: 36rpx;
+  display: flex;
+  align-items: center;
+}
+
+.duo__ttl {
   font-size: 20rpx;
-  color: var(--ink-soft);
-  opacity: 0.75;
+  font-weight: 600;
+  padding: 3rpx 12rpx;
+  border-radius: 999rpx;
 }
 
-.hero__dot {
-  color: var(--ink-soft);
-  font-size: 20rpx;
+.duo__ttl--me {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
 }
 
-/* ---------- 纪念日 ---------- */
+.duo__ttl--ta {
+  background: var(--pink-soft);
+  color: var(--pink-deep);
+}
+
+/* ---------- 留言入口 ---------- */
+.msgcard {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 22rpx 26rpx;
+  background: var(--surface);
+  border: 1rpx solid var(--line);
+  border-radius: 26rpx;
+  margin-bottom: 18rpx;
+  box-shadow: 0 6rpx 24rpx var(--shadow);
+}
+
+.msgcard__ic-wrap {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+  background: var(--primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.msgcard__ic-wrap--ta {
+  background: var(--pink-soft);
+}
+
+.msgcard__ic {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.msgcard__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.msgcard__title {
+  font-size: 22rpx;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+.msgcard__text {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 2rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.msgcard__text--muted {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.msgcard__dot {
+  min-width: 38rpx;
+  height: 38rpx;
+  border-radius: 19rpx;
+  background: linear-gradient(135deg, #f39ab3, var(--pink));
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12rpx;
+  flex-shrink: 0;
+  box-shadow: 0 4rpx 12rpx rgba(238, 138, 166, 0.35);
+}
+
+/* ---------- 下一个日子 ---------- */
 .ms {
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 30rpx;
+  gap: 18rpx;
+  padding: 22rpx 26rpx;
+  margin-bottom: 28rpx;
+}
+
+.ms--today {
+  background: linear-gradient(135deg, #edf4fe 0%, #fdf0f5 100%);
+  border-color: var(--pink-line);
+}
+
+.ms__badge {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ms__badge--blue {
+  background: var(--primary-soft);
+}
+
+.ms__badge--pink {
+  background: var(--pink-soft);
+}
+
+.ms__badge--today {
+  background: linear-gradient(135deg, var(--primary-soft), var(--pink-soft));
+}
+
+.ms__ic {
+  width: 34rpx;
+  height: 34rpx;
 }
 
 .ms__left {
@@ -144,57 +401,70 @@
 }
 
 .ms__title {
-  font-size: var(--t-h2);
-  font-weight: 650;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--ink);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.ms__sub {
-  font-size: var(--t-meta);
+.ms__title--empty {
+  font-size: 28rpx;
+  font-weight: 500;
   color: var(--ink-soft);
-  margin-top: 6rpx;
+}
+
+.ms__sub {
+  font-size: 24rpx;
+  color: var(--ink-soft);
+  margin-top: 4rpx;
 }
 
 .ms__right {
   display: flex;
-  align-items: baseline;
-  gap: 6rpx;
+  flex-direction: column;
+  align-items: flex-end;
   flex-shrink: 0;
 }
 
 .ms__dir {
   font-size: 20rpx;
+  font-weight: 600;
   color: var(--ink-soft);
-  margin-right: 2rpx;
+}
+
+.ms__figures {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
 }
 
 .ms__num {
-  font-size: 52rpx;
+  font-size: 48rpx;
   font-weight: 800;
   color: var(--primary-deep);
-  line-height: 1;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 
-/* 「已经」的日子用蓝灰，和日子页保持一致 */
 .ms__num--backward {
   color: var(--pink-deep);
 }
 
 .ms__unit {
-  font-size: var(--t-meta);
+  font-size: 22rpx;
   color: var(--ink-soft);
 }
 
 /* ---------- 最近的时光 ---------- */
 .sect--push {
-  margin-top: 12rpx;
+  margin-top: 4rpx;
 }
 
 .recent {
   background: var(--surface);
+  border: 1rpx solid var(--line);
   border-radius: 28rpx;
   overflow: hidden;
   box-shadow: 0 6rpx 24rpx var(--shadow);
@@ -204,7 +474,7 @@
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 26rpx 28rpx;
+  padding: 24rpx 26rpx;
   border-bottom: 1rpx solid var(--line);
 }
 
@@ -230,6 +500,7 @@
 .rec__text {
   font-size: 28rpx;
   line-height: 1.5;
+  color: var(--ink);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 1;
@@ -239,14 +510,26 @@
 .rec__meta {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 10rpx;
   margin-top: 6rpx;
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: var(--ink-soft);
 }
 
 .rec__mood {
-  color: var(--primary-deep);
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--bg);
+  color: var(--ink-mid);
+  font-size: 22rpx;
+}
+
+.rec__mood-emoji {
+  font-size: 22rpx;
+  line-height: 1;
 }
 
 .rec__photo {
@@ -257,148 +540,97 @@
   background: var(--bg);
 }
 
-/* ---------- 空状态 ---------- */
 .recent-empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16rpx;
-  padding: 44rpx 30rpx;
+  gap: 14rpx;
+  padding: 40rpx 30rpx;
 }
 
 .recent-empty__ic {
-  width: 44rpx;
-  height: 44rpx;
-  opacity: 0.75;
+  width: 40rpx;
+  height: 40rpx;
+  opacity: 0.85;
 }
 
 .recent-empty__text {
   font-size: var(--t-body);
   color: var(--primary-deep);
-  font-weight: 600;
-}
-/* ---------- 两个人此刻 ----------
-   两行结构完全一致：头像 + 名字 + [图标 状态] + 剩余时间 + 箭头。
-   差别只有颜色（我蓝 / Ta 粉）和背景色调。
-   不用「改」这种文字按钮 —— 箭头本身就说明「点进去」。 */
-.now-row {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  padding: 20rpx 24rpx;
-  background: var(--surface);
-  border-radius: 26rpx;
-  margin-bottom: 14rpx;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
-  transition: transform 0.14s ease;
+  font-weight: 650;
 }
 
-.now-row:active {
-  transform: scale(0.985);
+/* ---------- 状态面板（呼吸效果，无波纹与抖动） ---------- */
+.sheet__av {
+  width: 48rpx;
+  height: 48rpx;
+  font-size: 20rpx;
+  animation: breathe-av-blue 2.6s ease-in-out infinite;
 }
 
-/* Ta 那行带一点粉色底，不用看名字也知道是对方 */
-.now-row--ta {
-  background: linear-gradient(120deg, #fdf3f6, #ffffff 60%);
+.sheet--ta .sheet__av {
+  animation: breathe-av-pink 2.6s ease-in-out infinite;
 }
 
-.now-row__av {
-  width: 72rpx;
-  height: 72rpx;
-  font-size: 28rpx;
-  flex-shrink: 0;
-}
-
-.now-row__av-img {
-  width: 100%;
-  height: 100%;
-}
-
-.now-row__main {
-  flex: 1;
-  min-width: 0;
-}
-
-.now-row__name {
-  font-size: 21rpx;
-  color: var(--ink-soft);
-  font-weight: 600;
-}
-
-.now-row__now {
+.sheet__history {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8rpx;
-  margin-top: 2rpx;
-  min-width: 0;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: 24rpx;
+  font-weight: 600;
 }
 
-.now-row__ic {
-  width: 32rpx;
-  height: 32rpx;
-  flex-shrink: 0;
+.sheet__history-ic {
+  width: 26rpx;
+  height: 26rpx;
 }
 
-.now-row__text {
-  font-size: 30rpx;
+.sheet__head .sheet__close {
+  margin-left: 8rpx;
+}
+
+.stscroll {
+  max-height: 60vh;
+}
+
+.stgroup {
+  margin-bottom: 10rpx;
+}
+
+.stgroup__title {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 23rpx;
+  color: var(--ink-mid);
   font-weight: 650;
-  color: var(--ink);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  padding: 16rpx 4rpx 12rpx;
 }
 
-/* 剩余时间：小字，别抢主信息 */
-.now-row__ttl {
-  font-size: 20rpx;
-  color: var(--ink-soft);
-  flex-shrink: 0;
-  margin-right: 4rpx;
+.stgroup:first-child .stgroup__title {
+  padding-top: 4rpx;
 }
 
-/* ---------- 状态面板 ---------- */
-.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 100;
-  background: var(--surface);
-  border-radius: 36rpx 36rpx 0 0;
-  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
-}
-
-.sheet__head {
-  display: flex;
-  align-items: center;
-  margin-bottom: 26rpx;
-}
-
-.sheet__title {
-  font-size: var(--t-h2);
-  font-weight: 700;
-}
-
-.sheet__close {
-  margin-left: auto;
-  width: 60rpx;
-  height: 60rpx;
+.stgroup__dot {
+  width: 10rpx;
+  height: 10rpx;
   border-radius: 50%;
-  background: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: var(--primary);
 }
 
-.sheet__close-ic {
-  width: 28rpx;
-  height: 28rpx;
+.sheet--ta .stgroup__dot {
+  background: var(--pink);
 }
 
 .stgrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16rpx;
+  gap: 14rpx;
 }
 
 .stgrid__item {
@@ -407,20 +639,36 @@
   align-items: center;
   justify-content: center;
   gap: 10rpx;
-  padding: 24rpx 8rpx;
+  padding: 22rpx 8rpx;
   border-radius: 22rpx;
   background: var(--bg);
   border: 2rpx solid transparent;
+  transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.stgrid__item:active {
+  opacity: 0.78;
 }
 
 .stgrid__item.is-on {
   background: var(--primary-soft);
   border-color: var(--primary);
+  animation: breathe-blue 2.6s ease-in-out infinite;
+}
+
+.sheet--ta .stgrid__item.is-on {
+  background: var(--pink-soft);
+  border-color: var(--pink);
+  animation: breathe-pink 2.6s ease-in-out infinite;
 }
 
 .stgrid__ic {
   width: 44rpx;
   height: 44rpx;
+}
+
+.stgrid__item.is-on .stgrid__ic {
+  animation: breathe-icon 2.6s ease-in-out infinite;
 }
 
 .stgrid__text {
@@ -433,118 +681,55 @@
   font-weight: 650;
 }
 
-
-/* ---------- 状态面板：分组 + 可滚动 ---------- */
-/* 33 个状态一屏放不下，所以面板自身滚动，标题固定在上面 */
-.stscroll {
-  max-height: 62vh;
+.sheet--ta .stgrid__item.is-on .stgrid__text {
+  color: var(--pink-deep);
 }
 
-.stgroup {
-  margin-bottom: 6rpx;
+@keyframes breathe-blue {
+  0%, 100% {
+    background-color: #eaf2fd;
+    box-shadow: 0 0 0 0 rgba(91, 143, 217, 0.24);
+  }
+  50% {
+    background-color: #ddebfd;
+    box-shadow: 0 0 0 8rpx rgba(91, 143, 217, 0);
+  }
 }
 
-.stgroup__title {
-  font-size: 22rpx;
-  color: var(--ink-soft);
-  font-weight: 600;
-  padding: 16rpx 4rpx 10rpx;
-  letter-spacing: 1rpx;
+@keyframes breathe-pink {
+  0%, 100% {
+    background-color: #fdeef3;
+    box-shadow: 0 0 0 0 rgba(238, 138, 166, 0.26);
+  }
+  50% {
+    background-color: #fbe0ea;
+    box-shadow: 0 0 0 8rpx rgba(238, 138, 166, 0);
+  }
 }
 
-.stgroup:first-child .stgroup__title {
-  padding-top: 4rpx;
+@keyframes breathe-av-blue {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(91, 143, 217, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 8rpx rgba(91, 143, 217, 0);
+  }
 }
 
-/* ---------- 留言入口 ---------- */
-.msgcard {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  padding: 22rpx 24rpx;
-  background: var(--surface);
-  border-radius: 26rpx;
-  margin-bottom: 24rpx;
-  box-shadow: 0 6rpx 24rpx var(--shadow);
+@keyframes breathe-av-pink {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(238, 138, 166, 0.38);
+  }
+  50% {
+    box-shadow: 0 0 0 8rpx rgba(238, 138, 166, 0);
+  }
 }
 
-.msgcard:active {
-  transform: scale(0.985);
-}
-
-.msgcard__ic-wrap {
-  width: 68rpx;
-  height: 68rpx;
-  border-radius: 22rpx;
-  background: var(--primary-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.msgcard__ic {
-  width: 36rpx;
-  height: 36rpx;
-}
-
-.msgcard__body {
-  flex: 1;
-  min-width: 0;
-}
-
-.msgcard__title {
-  font-size: 23rpx;
-  color: var(--ink-soft);
-}
-
-.msgcard__text {
-  font-size: 28rpx;
-  color: var(--ink);
-  margin-top: 2rpx;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* 有未读时给个小红点（这里用粉，和主题色区分） */
-.msgcard__dot {
-  min-width: 36rpx;
-  height: 36rpx;
-  border-radius: 18rpx;
-  background: var(--pink);
-  color: #fff;
-  font-size: 22rpx;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 10rpx;
-  flex-shrink: 0;
-}
-
-/* 状态面板顶部的「记录」入口 */
-.sheet__history {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6rpx;
-  padding: 10rpx 22rpx;
-  border-radius: 26rpx;
-  background: var(--primary-soft);
-  color: var(--primary-deep);
-  font-size: 24rpx;
-  font-weight: 600;
-  margin-right: 14rpx;
-}
-
-.sheet__history-ic {
-  width: 28rpx;
-  height: 28rpx;
-}
-
-/* 注意：sheet__close 原来靠 margin-left:auto 定位，
-   现在有了 history 按钮，auto 要让给 history */
-.sheet__close {
-  margin-left: 0;
+@keyframes breathe-icon {
+  0%, 100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
 }

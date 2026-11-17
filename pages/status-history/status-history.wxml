@@ -18,12 +18,18 @@
 
           <view class="hrow__dot hrow__dot--{{it.who}}"></view>
 
-          <view class="hrow__body">
-            <view class="hrow__head">
+          <view class="hrow__body hrow__body--{{it.who}}">
+            <view class="hrow__icon-wrap hrow__icon-wrap--{{it.who}}">
               <image class="hrow__ic" src="/images/st/{{it.icon}}-{{it.who === 'ta' ? 'pink' : 'accent'}}.png" mode="aspectFit" />
-              <text class="hrow__text">{{it.text}}</text>
             </view>
-            <view class="hrow__who">{{it.whoName}}</view>
+            <text class="hrow__text">{{it.text}}</text>
+            <view class="hrow__pill hrow__pill--{{it.who}}">
+              <view class="avatar avatar--{{it.who}} hrow__av">
+                <image wx:if="{{it.whoAvatar}}" class="avatar__img" src="{{it.whoAvatar}}" mode="aspectFill" />
+                <text wx:else>{{it.initial}}</text>
+              </view>
+              <text class="hrow__who">{{it.whoName}}</text>
+            </view>
           </view>
         </view>
       </view>
@@ -31,7 +37,9 @@
   </block>
 
   <view wx:else class="empty">
-    <image class="empty__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+    <view class="empty__halo">
+      <image class="empty__ic" src="/images/ic/clock-accent.png" mode="aspectFit" />
+    </view>
     <text>暂无状态记录</text>
   </view>
 </view>

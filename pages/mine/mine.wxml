@@ -10,10 +10,28 @@
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
-    <!-- ============ 天数 ============ -->
-    <view class="hero">
-      <view class="hero__num">{{daysTogether}}</view>
-      <view class="hero__sub">在一起</view>
+    <!-- ============ 天数徽章 ============ -->
+    <view class="couple-hero">
+      <view class="couple-hero__pair">
+        <view class="avatar avatar--momo couple-hero__av couple-hero__av--l">
+          <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+          <text wx:else>{{momoName[0]}}</text>
+        </view>
+        <view class="couple-hero__heart">
+          <image class="couple-hero__heart-ic" src="/images/ic/heart-filled-pink.png" mode="aspectFit" />
+        </view>
+        <view class="avatar avatar--ta couple-hero__av couple-hero__av--r">
+          <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
+          <text wx:else>{{taName[0]}}</text>
+        </view>
+      </view>
+      <view class="couple-hero__stat">
+        <view class="couple-hero__figures">
+          <text class="couple-hero__num">{{daysTogether}}</text>
+          <text class="couple-hero__unit">天</text>
+        </view>
+        <view class="couple-hero__sub">{{momoName}} · {{taName}}</view>
+      </view>
     </view>
 
     <!-- ============ 我们俩 ============ -->
@@ -24,11 +42,6 @@
       </view>
 
       <view class="who">
-        <!-- 头像分两层：
-             下面一层是普通的 view，负责画那个圆（不依赖 button 的任何样式）；
-             上面一层是透明的 button，只负责接住点击并触发 chooseAvatar。
-             这么拆是因为 button 在真机上自带一堆盒模型样式，
-             直接在里面画圆会被挤成水滴形 —— 踩过两次，不再赌它。 -->
         <view class="av-box">
           <view class="av-circle avatar--momo">
             <image wx:if="{{momoAvatar}}" class="av-img" src="{{momoAvatar}}" mode="aspectFill" />
@@ -40,8 +53,11 @@
         </view>
 
         <view class="who__main">
-          <input class="who__input" type="nickname" value="{{draftMomoName}}" maxlength="12"
-            placeholder="我的昵称" bindinput="onMomoNameInput" bindblur="saveName" />
+          <view class="who__box">
+            <input class="who__input" type="nickname" value="{{draftMomoName}}" maxlength="12"
+              placeholder="我的昵称" bindinput="onMomoNameInput" bindblur="saveName" />
+            <image class="who__edit" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
 
@@ -57,8 +73,11 @@
         </view>
 
         <view class="who__main">
-          <input class="who__input" type="nickname" value="{{draftTaName}}" maxlength="12"
-            placeholder="Ta 的昵称" bindinput="onTaNameInput" bindblur="saveName" />
+          <view class="who__box">
+            <input class="who__input" type="nickname" value="{{draftTaName}}" maxlength="12"
+              placeholder="Ta 的昵称" bindinput="onTaNameInput" bindblur="saveName" />
+            <image class="who__edit" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
     </view>
@@ -66,7 +85,7 @@
     <!-- ============ 在一起的第一天 ============ -->
     <view class="card">
       <picker mode="date" value="{{draftStartDate}}" end="{{today}}" bindchange="onStartDateChange">
-        <view class="pick-row">
+        <view class="pick-row press">
           <view class="pick-row__ic">
             <image class="pick-row__img" src="/images/ic/calendar-ink.png" mode="aspectFit" />
           </view>
@@ -87,7 +106,10 @@
       </view>
 
       <view class="sc-row press" data-who="momo" bindtap="editSchedule" hover-class="none">
-        <view class="sc-row__av avatar avatar--momo">{{momoName[0]}}</view>
+        <view class="sc-row__av avatar avatar--momo">
+          <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+          <text wx:else>{{momoName[0]}}</text>
+        </view>
         <view class="grow">
           <view class="sc-row__name">{{momoName}}的课表</view>
           <view class="sc-row__meta">{{momoMeta}}</view>
@@ -96,7 +118,10 @@
       </view>
 
       <view class="sc-row press" data-who="ta" bindtap="editSchedule" hover-class="none">
-        <view class="sc-row__av avatar avatar--ta">{{taName[0]}}</view>
+        <view class="sc-row__av avatar avatar--ta">
+          <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
+          <text wx:else>{{taName[0]}}</text>
+        </view>
         <view class="grow">
           <view class="sc-row__name">{{taName}}的课表</view>
           <view class="sc-row__meta">{{taMeta}}</view>
@@ -111,16 +136,22 @@
         <image class="sect__ic" src="/images/ic/mood-accent.png" mode="aspectFit" />
         <text class="sect__title">状态</text>
       </view>
-      <view class="btn-row">
-        <view class="pill press" data-who="momo" bindtap="clearStatus">清除{{momoName}}状态</view>
-        <view class="pill press" data-who="ta" bindtap="clearStatus">清除{{taName}}状态</view>
+      <view class="pill-row">
+        <view class="pill pill--momo press" data-who="momo" bindtap="clearStatus">
+          <image class="pill__ic" src="/images/ic/eraser-accent.png" mode="aspectFit" />
+          <text>清除{{momoName}}状态</text>
+        </view>
+        <view class="pill pill--ta press" data-who="ta" bindtap="clearStatus">
+          <image class="pill__ic" src="/images/ic/eraser-pink.png" mode="aspectFit" />
+          <text>清除{{taName}}状态</text>
+        </view>
       </view>
     </view>
 
-    <!-- 云端状态：让用户随时知道数据存在哪、能不能同步 -->
+    <!-- 云端状态 -->
     <view class="mode mode--{{cloudReady ? 'cloud' : 'local'}}">
-      <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/tab-calendar-accent.png" mode="aspectFit" />
-      <image wx:else class="mode__ic" src="/images/ic/alert-accent.png" mode="aspectFit" />
+      <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/cloud-check-accent.png" mode="aspectFit" />
+      <image wx:else class="mode__ic" src="/images/ic/cloud-off-pink.png" mode="aspectFit" />
       <view class="mode__body">
         <view class="mode__title">{{cloudReady ? '云端同步' : '仅本机 · 不同步'}}</view>
       </view>
@@ -131,9 +162,10 @@
   <block wx:if="{{editingSchedule}}">
     <view class="mask" bindtap="closeSchedule"></view>
     <view class="sheet">
+      <view class="sheet__grab"></view>
       <view class="sheet__head">
         <text class="sheet__title">{{editingSchedule === 'ta' ? taName : momoName}}的作息</text>
-        <view class="sheet__close" bindtap="closeSchedule">
+        <view class="sheet__close press-icon" bindtap="closeSchedule" aria-label="关闭">
           <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
         </view>
       </view>
@@ -153,7 +185,10 @@
 
       <view class="btn-row" style="margin-top: 24rpx;">
         <button class="btn grow" bindtap="saveSchedule">保存</button>
-        <button class="btn btn--ghost" bindtap="resetSchedule">恢复默认</button>
+        <button class="btn btn--ghost" bindtap="resetSchedule">
+          <image class="btn__ic" src="/images/ic/restore-accent.png" mode="aspectFit" />
+          <text>恢复默认</text>
+        </button>
       </view>
     </view>
   </block>

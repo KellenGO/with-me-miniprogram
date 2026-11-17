@@ -24,7 +24,9 @@ const BASE = 'https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/o
 const GREY = '#99a3b8'; // tabBar 未选中：--ink-soft
 const ACCENT = '#5b8fd9'; // 主色：--primary
 const PINK = '#ee8aa6'; // 情感色：--pink
+const PINK_DEEP = '#c25e7e'; // 深粉：--pink-deep
 const INK = '#242b3a'; // 深色：--ink
+const MUTED = '#99a3b8'; // 弱化色：--ink-soft
 const WHITE = '#ffffff';
 
 /**
@@ -34,8 +36,8 @@ const WHITE = '#ffffff';
  * tools/check.js 会检查两者是否一致，防止再出现「底部是照片、标题是活页夹」。
  */
 const TABS = [
-  { key: 'home', icon: 'home', svg: 'home' },
-  { key: 'calendar', icon: 'calendar-heart', svg: 'heart-handshake' },
+  { key: 'home', icon: 'home-heart', svg: 'home-heart' },
+  { key: 'calendar', icon: 'calendar-heart', svg: 'calendar-heart' },
   { key: 'timeline', icon: 'notebook', svg: 'notebook' },
   { key: 'album', icon: 'photo', svg: 'photo' },
   { key: 'schedule', icon: 'layout-grid', svg: 'layout-grid' },
@@ -97,17 +99,28 @@ const ICON_JOBS = [
   { name: 'calendar-event', out: 'ic/calendar', sizes: [[64, 'ink', INK]] },
   { name: 'camera', out: 'ic/camera', sizes: [[64, 'ink', INK]] },
   { name: 'photo', out: 'ic/photo', sizes: [[64, 'ink', INK]] },
-  { name: 'clock', out: 'ic/clock', sizes: [[64, 'accent', ACCENT], [64, 'ink', INK]] },
-  { name: 'layout-list', out: 'ic/list', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'photo-plus', out: 'ic/photo-plus', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'clock', out: 'ic/clock', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
+  { name: 'layout-list', out: 'ic/list', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
   { name: 'users', out: 'ic/users', sizes: [[64, 'accent', ACCENT]] },
   { name: 'settings', out: 'ic/settings', sizes: [[64, 'ink', INK]] },
   { name: 'alert-circle', out: 'ic/alert', sizes: [[64, 'accent', ACCENT]] },
   { name: 'mood-smile', out: 'ic/mood', sizes: [[64, 'accent', ACCENT]] },
-  { name: 'eye-off', out: 'ic/eye-off', sizes: [[64, 'ink', INK]] },
+  { name: 'eye-off', out: 'ic/eye-off', sizes: [[64, 'ink', INK], [64, 'pink', PINK_DEEP]] },
   { name: 'pin', style: 'filled', out: 'ic/pin', sizes: [[64, 'accent', ACCENT], [64, 'ink', INK]] },
-  { name: 'hourglass', out: 'ic/hourglass', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'hourglass', out: 'ic/hourglass', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK_DEEP]] },
+  { name: 'heart', out: 'ic/heart', sizes: [[64, 'pink', PINK]] },
+  { name: 'heart', style: 'filled', out: 'ic/heart-filled', sizes: [[64, 'pink', PINK]] },
+  { name: 'repeat', out: 'ic/repeat', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'sparkles', out: 'ic/sparkles', sizes: [[64, 'pink', PINK]] },
+  { name: 'trash', out: 'ic/trash', sizes: [[64, 'pink', PINK_DEEP]] },
+  { name: 'pencil', out: 'ic/pencil', sizes: [[64, 'muted', MUTED]] },
+  { name: 'eraser', out: 'ic/eraser', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK_DEEP]] },
+  { name: 'restore', out: 'ic/restore', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'cloud-check', out: 'ic/cloud-check', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'cloud-off', out: 'ic/cloud-off', sizes: [[64, 'pink', PINK_DEEP]] },
   // 留言用
-  { name: 'message-2', out: 'ic/message', sizes: [[64, 'accent', ACCENT]] },
+  { name: 'message-2', out: 'ic/message', sizes: [[64, 'accent', ACCENT], [64, 'pink', PINK]] },
   { name: 'send', out: 'ic/send', sizes: [[64, 'white', WHITE]] },
 ];
 

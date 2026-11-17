@@ -22,7 +22,6 @@
 
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
-const haptic = require('../../utils/haptic.js');
 
 /** 排序：先看还没到的（按距离近的在前），再看已经过去的（按距今天近的在前）。 */
 const TAB_ALL = 'all';
@@ -148,7 +147,6 @@ Page({
   switchTab: function (e) {
     const tab = e.currentTarget.dataset.tab;
     if (tab === this.data.tab) return;
-    haptic.light();
     this.applyTab(tab);
   },
 
@@ -277,8 +275,16 @@ Page({
   },
 
   removeById: function (e) {
-    const index = e.currentTarget.dataset.index;
-    const item = this.data.list[index];
+    const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
+    let item = null;
+    if (ds.index !== undefined) {
+      item = this.data.list[ds.index];
+    } else if (this.data.formId) {
+      const id = this.data.formId;
+      item = (this.data.all || []).filter(function (x) {
+        return x._id === id;
+      })[0] || { _id: id, title: this.data.formTitle || '日子' };
+    }
     if (!item) return;
     const self = this;
     wx.showModal({

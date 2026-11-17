@@ -5,7 +5,7 @@
       <image class="phead__ic" src="/images/ic/tab-album-accent.png" mode="aspectFit" />
     </view>
     <text class="phead__title">相册</text>
-    <view class="phead__action press-icon" bindtap="openCreate">
+    <view class="phead__action press-icon" bindtap="openCreate" aria-label="新建相册">
       <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
     </view>
   </view>
@@ -17,7 +17,6 @@
     <view wx:if="{{albums.length > 0}}" class="albums">
       <view wx:for="{{albums}}" wx:key="_id" class="ab press-soft" data-id="{{item._id}}"
         data-name="{{item.name}}" bindtap="openAlbum" bindlongpress="albumMenu" hover-class="none">
-        <!-- 封面：有照片用照片，没有用占位 -->
         <view class="ab__cover">
           <block wx:if="{{item.preview.length > 0}}">
             <image wx:if="{{item.preview.length === 1}}" class="ab__img" src="{{item.preview[0]}}"
@@ -31,7 +30,7 @@
             <image class="ab__blank-ic" src="/images/ic/photo-ink.png" mode="aspectFit" />
           </view>
 
-          <view class="ab__count">{{item.count}}</view>
+          <view class="ab__count {{item.preview.length === 0 ? 'ab__count--blank' : ''}}">{{item.count}}</view>
         </view>
 
         <view class="ab__name">{{item.name}}</view>
@@ -41,7 +40,9 @@
     <!-- ============ 未分类 ============ -->
     <view wx:if="{{unfiledCount > 0}}" class="unfiled press-soft" data-id="__unfiled__" data-name=""
       bindtap="openAlbum" hover-class="none">
-      <image class="unfiled__ic" src="/images/ic/tab-album-accent.png" mode="aspectFit" />
+      <view class="unfiled__badge">
+        <image class="unfiled__ic" src="/images/ic/tab-album-accent.png" mode="aspectFit" />
+      </view>
       <text class="unfiled__text">未分类</text>
       <text class="unfiled__count">{{unfiledCount}} 张</text>
       <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
@@ -49,7 +50,9 @@
 
     <!-- ============ 空状态 ============ -->
     <view wx:if="{{albums.length === 0 && totalPhotos === 0}}" class="empty">
-      <image class="empty__ic" src="/images/ic/tab-album-accent.png" mode="aspectFit" />
+      <view class="empty__halo">
+        <image class="empty__ic" src="/images/ic/tab-album-accent.png" mode="aspectFit" />
+      </view>
       <text>暂无相册</text>
       <button class="btn btn--small" bindtap="openCreate">新建相册</button>
     </view>
