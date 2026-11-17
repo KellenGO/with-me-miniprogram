@@ -334,8 +334,11 @@
   gap: 12rpx;
   padding: 22rpx 20rpx;
   border-radius: 22rpx;
-  background: var(--bg);
-  border: 2rpx solid var(--line);
+  background: rgba(245, 247, 253, 0.72);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 2rpx solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 3rpx 12rpx rgba(24, 29, 38, 0.045), var(--glass-inset);
 }
 
 .kind__ic {
@@ -350,8 +353,9 @@
 }
 
 .kind--forward.kind--on {
-  background: var(--primary-soft);
-  border-color: var(--primary);
+  background: rgba(238, 243, 251, 0.88);
+  border-color: rgba(91, 143, 217, 0.75);
+  box-shadow: 0 4rpx 14rpx rgba(91, 143, 217, 0.16), var(--glass-inset);
 }
 
 .kind--forward.kind--on .kind__name {
@@ -359,8 +363,9 @@
 }
 
 .kind--backward.kind--on {
-  background: var(--pink-soft);
-  border-color: var(--pink);
+  background: rgba(251, 241, 245, 0.9);
+  border-color: rgba(228, 140, 165, 0.78);
+  box-shadow: 0 4rpx 14rpx rgba(228, 140, 165, 0.16), var(--glass-inset);
 }
 
 .kind--backward.kind--on .kind__name {

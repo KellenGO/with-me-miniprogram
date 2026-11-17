@@ -266,23 +266,30 @@ button::after {
 }
 
 .btn--ghost {
-  background: var(--surface);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
   color: var(--primary-deep);
-  border: 1rpx solid var(--primary-line);
-  box-shadow: none;
+  border: 1rpx solid var(--glass-border);
+  box-shadow: 0 3rpx 12rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
 .btn--quiet {
-  background: var(--primary-soft);
+  background: rgba(238, 243, 251, 0.78);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
   color: var(--primary-deep);
-  box-shadow: none;
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--glass-inset);
 }
 
 .btn--danger {
-  background: var(--pink-soft);
+  background: rgba(251, 241, 245, 0.82);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
   color: var(--pink-deep);
-  border: 1rpx solid var(--pink-line);
-  box-shadow: none;
+  border: 1rpx solid rgba(243, 221, 229, 0.92);
+  box-shadow: 0 3rpx 12rpx rgba(184, 96, 123, 0.08), var(--glass-inset);
 }
 
 .btn--small {
@@ -357,8 +364,11 @@ button::after {
   width: 100%;
   height: 86rpx;
   padding: 0 26rpx;
-  background: var(--bg);
-  border: 1rpx solid var(--line);
+  background: rgba(244, 246, 252, 0.68);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1rpx solid rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 1rpx 3rpx rgba(24, 29, 38, 0.03), 0 1rpx 2rpx rgba(255, 255, 255, 0.86);
   border-radius: 20rpx;
   font-size: var(--t-body);
   color: var(--ink);
@@ -368,8 +378,11 @@ button::after {
   width: 100%;
   min-height: 150rpx;
   padding: 20rpx 26rpx;
-  background: var(--bg);
-  border: 1rpx solid var(--line);
+  background: rgba(244, 246, 252, 0.68);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1rpx solid rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 1rpx 3rpx rgba(24, 29, 38, 0.03), 0 1rpx 2rpx rgba(255, 255, 255, 0.86);
   border-radius: 20rpx;
   font-size: var(--t-body);
   line-height: 1.65;
@@ -395,10 +408,13 @@ button::after {
   color: var(--ink-soft);
 }
 
-/* ---------- 统一选项分组 ---------- */
+/* ---------- 统一选项分组（Liquid Glass） ---------- */
 .opt-group {
-  background: var(--bg);
-  border: 1rpx solid var(--line);
+  background: rgba(246, 248, 253, 0.72);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
+  box-shadow: 0 4rpx 16rpx rgba(24, 29, 38, 0.045), var(--glass-inset);
   border-radius: 22rpx;
   overflow: hidden;
   margin-bottom: 24rpx;
@@ -436,9 +452,9 @@ button::after {
   right: 0;
   bottom: 0;
   z-index: 100;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(250, 251, 255, 0.84) 100%);
-  backdrop-filter: blur(30px) saturate(180%);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(249, 251, 255, 0.9) 100%);
+  backdrop-filter: blur(36px) saturate(185%);
+  -webkit-backdrop-filter: blur(36px) saturate(185%);
   border-top: 1rpx solid rgba(255, 255, 255, 0.96);
   border-radius: 38rpx 38rpx 0 0;
   padding: 16rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
@@ -487,8 +503,11 @@ button::after {
   width: 60rpx;
   height: 60rpx;
   border-radius: 50%;
-  background: var(--bg);
-  border: 1rpx solid var(--line);
+  background: rgba(244, 247, 253, 0.78);
+  backdrop-filter: blur(16px) saturate(170%);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  border: 1rpx solid var(--glass-border);
+  box-shadow: 0 4rpx 12rpx rgba(24, 29, 38, 0.06), var(--glass-inset);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -501,39 +520,56 @@ button::after {
   opacity: 0.72;
 }
 
-/* ---------- 开关（平稳滑动，无回弹拉伸） ---------- */
+/* ---------- 开关（iOS Liquid Glass 胶囊滑动开关） ---------- */
 .spring-switch {
   position: relative;
-  width: 88rpx;
+  width: 90rpx;
   height: 52rpx;
   border-radius: 26rpx;
-  background: #dce4f2;
+  background: rgba(210, 220, 236, 0.54);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  border: 1rpx solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 2rpx 5rpx rgba(24, 29, 38, 0.08),
+    0 2rpx 6rpx rgba(255, 255, 255, 0.75);
   flex-shrink: 0;
-  transition: background-color 200ms var(--ease-out);
+  transition: background 220ms var(--ease-out), border-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
 }
 
 .spring-switch.is-on {
-  background: var(--primary);
+  background: linear-gradient(135deg, rgba(108, 158, 228, 0.94), rgba(91, 143, 217, 0.86));
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.44),
+    0 4rpx 12rpx rgba(91, 143, 217, 0.28);
 }
 
 .spring-switch--pink.is-on {
-  background: var(--pink);
+  background: linear-gradient(135deg, rgba(240, 156, 180, 0.94), rgba(228, 140, 165, 0.86));
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.44),
+    0 4rpx 12rpx rgba(228, 140, 165, 0.28);
 }
 
 .spring-switch__thumb {
   position: absolute;
   left: 4rpx;
   top: 4rpx;
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 22rpx;
-  background: var(--surface);
-  box-shadow: 0 2rpx 8rpx rgba(36, 43, 58, 0.2);
-  transition: transform 200ms var(--ease-out);
+  width: 48rpx;
+  height: 42rpx;
+  border-radius: 21rpx;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 247, 253, 0.88) 100%);
+  border: 1rpx solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 4rpx 12rpx rgba(24, 29, 38, 0.16),
+    inset 0 2rpx 3rpx rgba(255, 255, 255, 1);
+  transition: transform 220ms var(--ease-out);
 }
 
 .spring-switch.is-on .spring-switch__thumb {
-  transform: translateX(36rpx);
+  transform: translateX(32rpx);
 }
 
 /* ---------- 头像：我蓝 / Ta粉 ---------- */
