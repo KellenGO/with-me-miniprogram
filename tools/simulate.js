@@ -162,6 +162,13 @@ async function main() {
   );
   mine.onMomoNameInput(ev({}, { value: '木木' }));
 
+  // 个性签名可改、可清
+  mine.onMomoBioInput(ev({}, { value: '早睡早起' }));
+  await mine.saveBio();
+  await tick();
+  const afterBio = global.wx.getStorageSync('couple_local_state');
+  check('个性签名写进了本地存储', afterBio.profile.momoBio, '早睡早起');
+
   // ---------- 5. 重新进入页面，数据要还在 ----------
   delete require.cache[require.resolve('../pages/mine/mine.js')];
   require('../pages/mine/mine.js');
@@ -170,6 +177,7 @@ async function main() {
   await tick();
 
   check('重进页面，日期还在', mine2.data.draftStartDate, '2024-05-20');
+  check('重进页面，签名还在', mine2.data.draftMomoBio, '早睡早起');
   check('重进页面，昵称还在', [
     mine2.data.draftMomoName,
     mine2.data.draftTaName,

@@ -30,6 +30,8 @@ Page({
     taName: 'Ta',
     momoAvatar: '',
     taAvatar: '',
+    myBio: '',
+    taBio: '',
 
     /** 我的状态 */
     myStatusHas: false,
@@ -133,6 +135,8 @@ Page({
       taName: profile.taName || 'Ta',
       momoAvatar: profile.momoAvatar || '',
       taAvatar: profile.taAvatar || '',
+      myBio: momo.bio,
+      taBio: ta.bio,
       myStatusHas: momo.hasStatus,
       myStatusKind: momo.manualKind,
       myStatusIcon: momo.statusIcon,
@@ -203,6 +207,7 @@ Page({
       name: name,
       initial: name.slice(0, 1),
       avatar: avatar,
+      bio: String((who === 'ta' ? profile.taBio : profile.momoBio) || '').trim(),
       manualKind: st.kind,
       hasStatus: hasStatus,
       statusIcon: icon,

@@ -54,19 +54,25 @@
           <image class="duo__chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
 
-        <view wx:if="{{myStatusHas}}" class="duo__state">
-          <view class="duo__ic-wrap duo__ic-wrap--me">
-            <image class="duo__ic" src="/images/st/{{myStatusIcon}}-accent.png" mode="aspectFit" />
+        <block wx:if="{{myStatusHas}}">
+          <view class="duo__state">
+            <view class="duo__ic-wrap duo__ic-wrap--me">
+              <image class="duo__ic" src="/images/st/{{myStatusIcon}}-accent.png" mode="aspectFit" />
+            </view>
+            <text class="duo__text">{{myStatusText}}</text>
           </view>
-          <text class="duo__text">{{myStatusText}}</text>
-        </view>
 
-        <view wx:if="{{myStatusHas}}" class="duo__note-slot">
-          <text wx:if="{{myStatusNote}}" class="duo__note">{{myStatusNote}}</text>
-        </view>
+          <view class="duo__note-slot">
+            <text wx:if="{{myStatusNote}}" class="duo__note">{{myStatusNote}}</text>
+          </view>
 
-        <view wx:if="{{myStatusHas}}" class="duo__foot">
-          <text wx:if="{{myStatusRemain || myStatusAutoTag}}" class="duo__ttl">{{myStatusRemain || myStatusAutoTag}}</text>
+          <view class="duo__foot">
+            <text wx:if="{{myStatusRemain || myStatusAutoTag}}" class="duo__ttl">{{myStatusRemain || myStatusAutoTag}}</text>
+          </view>
+        </block>
+
+        <view wx:elif="{{myBio}}" class="duo__bio duo__bio--me">
+          <text class="duo__bio-text">{{myBio}}</text>
         </view>
       </view>
 
@@ -79,19 +85,25 @@
           <text class="duo__name">{{taName}}</text>
         </view>
 
-        <view wx:if="{{taStatusHas}}" class="duo__state">
-          <view class="duo__ic-wrap duo__ic-wrap--ta">
-            <image class="duo__ic" src="/images/st/{{taStatusIcon}}-pink.png" mode="aspectFit" />
+        <block wx:if="{{taStatusHas}}">
+          <view class="duo__state">
+            <view class="duo__ic-wrap duo__ic-wrap--ta">
+              <image class="duo__ic" src="/images/st/{{taStatusIcon}}-pink.png" mode="aspectFit" />
+            </view>
+            <text class="duo__text">{{taStatusText}}</text>
           </view>
-          <text class="duo__text">{{taStatusText}}</text>
-        </view>
 
-        <view wx:if="{{taStatusHas}}" class="duo__note-slot">
-          <text wx:if="{{taStatusNote}}" class="duo__note">{{taStatusNote}}</text>
-        </view>
+          <view class="duo__note-slot">
+            <text wx:if="{{taStatusNote}}" class="duo__note">{{taStatusNote}}</text>
+          </view>
 
-        <view wx:if="{{taStatusHas}}" class="duo__foot">
-          <text wx:if="{{taStatusRemain || taStatusAutoTag}}" class="duo__ttl">{{taStatusRemain || taStatusAutoTag}}</text>
+          <view class="duo__foot">
+            <text wx:if="{{taStatusRemain || taStatusAutoTag}}" class="duo__ttl">{{taStatusRemain || taStatusAutoTag}}</text>
+          </view>
+        </block>
+
+        <view wx:elif="{{taBio}}" class="duo__bio duo__bio--ta">
+          <text class="duo__bio-text">{{taBio}}</text>
         </view>
       </view>
     </view>

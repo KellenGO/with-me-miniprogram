@@ -95,6 +95,8 @@ const homeFull = {
 };
 
 const homeEmpty = Object.assign({}, homeFull, {
+  myBio: '今天也要好好生活',
+  taBio: '晚风很温柔，记得早点睡',
   myStatusHas: false,
   myStatusKind: 'idle',
   myStatusIcon: 'sun',
@@ -490,8 +492,11 @@ const mineFull = {
   taName: '小弦',
   momoAvatar: '',
   taAvatar: '',
+  momoBio: '今天也要好好生活',
+  taBio: '晚风很温柔，记得早点睡',
   draftMomoName: '木木',
   draftTaName: '小弦',
+  draftMomoBio: '今天也要好好生活',
   draftStartDate: '2025-11-09',
   momoMeta: '8:00 起 · 每节 50 分钟',
   taMeta: '8:10 起 · 每节 45 分钟',

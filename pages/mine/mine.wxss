@@ -191,6 +191,11 @@
   border: 1rpx solid var(--line);
 }
 
+.who__box--sub {
+  margin-top: 10rpx;
+  height: 68rpx;
+}
+
 .who__input {
   flex: 1;
   min-width: 0;
@@ -198,6 +203,13 @@
   font-size: 30rpx;
   font-weight: 650;
   color: var(--ink);
+}
+
+.who__input--sub {
+  height: 64rpx;
+  font-size: 25rpx;
+  font-weight: 500;
+  color: var(--ink-mid);
 }
 
 .who__edit {
@@ -212,6 +224,14 @@
   font-size: 32rpx;
   font-weight: 650;
   color: var(--ink);
+}
+
+.who__bio-static {
+  margin-top: 6rpx;
+  padding: 0 8rpx;
+  font-size: 24rpx;
+  color: var(--ink-soft);
+  line-height: 1.4;
 }
 
 /* ---------- 日期选择行 ---------- */

@@ -24,8 +24,11 @@ Page({
     taName: 'Ta',
     momoAvatar: '',
     taAvatar: '',
+    momoBio: '',
+    taBio: '',
     draftMomoName: '',
     draftTaName: '',
+    draftMomoBio: '',
     draftStartDate: '',
 
     // 作息摘要：上午几点开始、每节多长
@@ -79,8 +82,11 @@ Page({
         taName: profile.taName || 'Ta',
         momoAvatar: profile.momoAvatar || '',
         taAvatar: profile.taAvatar || '',
+        momoBio: profile.momoBio || '',
+        taBio: profile.taBio || '',
         draftMomoName: profile.momoName || '我',
         draftTaName: profile.taName || 'Ta',
+        draftMomoBio: profile.momoBio || '',
         draftStartDate: profile.startDate || '',
         momoMeta: this.metaOf(profile.scheduleMomo),
         taMeta: this.metaOf(profile.scheduleTa),
@@ -114,6 +120,31 @@ Page({
     this.setData({ draftTaName: e.detail.value });
   },
 
+  onMomoBioInput: function (e) {
+    this._draftMomoBio = e.detail.value;
+    this.setData({ draftMomoBio: e.detail.value });
+  },
+
+  async saveBio() {
+    const raw = this._draftMomoBio !== undefined ? this._draftMomoBio : this.data.draftMomoBio;
+    const momoBio = String(raw || '').trim().slice(0, 32);
+
+    const profile = this._profile || (await store.loadProfile());
+    if ((profile.momoBio || '') === momoBio) return;
+
+    profile.momoBio = momoBio;
+    try {
+      await store.saveProfile(profile);
+      this._profile = profile;
+      this._draftMomoBio = momoBio;
+      getApp().globalData.profile = profile;
+      this.setData({ momoBio: momoBio, draftMomoBio: momoBio });
+    } catch (error) {
+      console.error('[mine] 存签名失败', error);
+      wx.showToast({ title: '保存失败', icon: 'none' });
+    }
+  },
+
   /** 昵称输入框失焦时落库。空名字不存，避免把名字清掉。 */
   async saveName() {
     // 直接把当前 draft 读出来存，不依赖 data 里的旧值
@@ -145,10 +176,15 @@ Page({
    * 所以在页面隐藏、卸载、下拉刷新前都补一次。
    */
   flushNames() {
+    const profile = this._profile;
+    if (profile) {
+      const bioRaw = this._draftMomoBio !== undefined ? this._draftMomoBio : this.data.draftMomoBio;
+      const momoBio = String(bioRaw || '').trim().slice(0, 32);
+      if ((profile.momoBio || '') !== momoBio) this.saveBio();
+    }
     const momoName = String(this._draftMomo || this.data.draftMomoName || '').trim();
     const taName = String(this._draftTa || this.data.draftTaName || '').trim();
     if (momoName === '' || taName === '') return;
-    const profile = this._profile;
     if (!profile) return;
     if (profile.momoName === momoName && profile.taName === taName) return;
     // 不 await：页面都要走了，别卡住

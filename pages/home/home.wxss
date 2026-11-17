@@ -244,6 +244,34 @@
   line-height: 1;
 }
 
+.duo__bio {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 6rpx 4rpx 6rpx 16rpx;
+  border-left: 4rpx solid var(--line-strong);
+  margin: 4rpx 0;
+}
+
+.duo__bio--me {
+  border-left-color: rgba(91, 143, 217, 0.42);
+}
+
+.duo__bio--ta {
+  border-left-color: rgba(238, 138, 166, 0.48);
+}
+
+.duo__bio-text {
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--ink-mid);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
+}
+
 /* ---------- 留言入口 ---------- */
 .msgcard {
   display: flex;

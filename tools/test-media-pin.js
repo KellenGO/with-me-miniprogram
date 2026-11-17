@@ -275,8 +275,10 @@ async function main() {
     calendar.onRepeatChange({ detail: { value: ['repeat'] } });
     await calendar.save();
     const all = await r.store.fetchAll('milestone');
-    assert.strictEqual(all[1].dir, 'forward');
-    assert.strictEqual(all[1].repeat, true);
+    const bday = all.find(function (x) { return x.title === '生日'; });
+    assert.ok(bday);
+    assert.strictEqual(bday.dir, 'forward');
+    assert.strictEqual(bday.repeat, true);
   });
 
   await check('云端置顶保存失败时保留编辑草稿，列表原状态不变', async function () {

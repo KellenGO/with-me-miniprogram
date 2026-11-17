@@ -58,6 +58,12 @@
               placeholder="我的昵称" bindinput="onMomoNameInput" bindblur="saveName" />
             <image class="who__edit" src="/images/ic/pencil-muted.png" mode="aspectFit" />
           </view>
+          <view class="who__box who__box--sub">
+            <input class="who__input who__input--sub" value="{{draftMomoBio}}" maxlength="32"
+              placeholder="个性签名" confirm-type="done"
+              bindinput="onMomoBioInput" bindblur="saveBio" bindconfirm="saveBio" />
+            <image class="who__edit" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
 
@@ -71,6 +77,7 @@
 
         <view class="who__main">
           <view class="who__static">{{taName}}</view>
+          <view wx:if="{{taBio}}" class="who__bio-static">{{taBio}}</view>
         </view>
       </view>
     </view>

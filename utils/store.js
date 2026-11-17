@@ -126,6 +126,8 @@ const DEFAULT_PROFILE = {
   startDate: new Date().toISOString().slice(0, 10),
   momoAvatar: '',
   taAvatar: '',
+  momoBio: '',
+  taBio: '',
   statusMomo: { kind: 'idle', text: '', at: 0 },
   statusTa: { kind: 'idle', text: '', at: 0 },
   statusAutoMomo: status.defaultAutoConfig(),
@@ -153,6 +155,8 @@ function normalizeProfile(raw) {
   out.scheduleTa = periods.normalize(src.scheduleTa, 'ta');
   out.statusAutoMomo = status.normalizeAutoConfig(src.statusAutoMomo);
   out.statusAutoTa = status.normalizeAutoConfig(src.statusAutoTa);
+  out.momoBio = src.momoBio !== undefined ? String(src.momoBio).trim().slice(0, 32) : '';
+  out.taBio = src.taBio !== undefined ? String(src.taBio).trim().slice(0, 32) : '';
   delete out.periods; // 老字段
   return out;
 }
