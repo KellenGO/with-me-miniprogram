@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * 从 Tabler Icons 官方仓库取图标，渲染成小程序能用的 PNG。
  *

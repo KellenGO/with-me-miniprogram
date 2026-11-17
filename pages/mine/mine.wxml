@@ -140,6 +140,32 @@
       </view>
     </view>
 
+    <!-- ============ 配对空间 ============ -->
+    <view wx:if="{{cloudReady}}" class="card">
+      <view class="sect">
+        <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
+        <text class="sect__title">配对空间</text>
+        <view class="pair-badge {{partnerJoined ? 'pair-badge--ok' : 'pair-badge--wait'}}">{{partnerJoined ? '已配对' : '等待加入'}}</view>
+      </view>
+
+      <view class="pair-row press" bindtap="copyInviteCode">
+        <text class="pair-row__label">匹配码</text>
+        <text class="pair-row__code">{{inviteCode}}</text>
+        <text class="pair-row__copy">复制</text>
+      </view>
+
+      <view class="pair-ops">
+        <button wx:if="{{!partnerJoined}}" class="pair-share press" open-type="share">
+          <image class="pair-share__ic" src="/images/ic/send-white.png" mode="aspectFit" />
+          <text>分享配对</text>
+        </button>
+        <view class="pill pill--pink press" bindtap="leaveSpace">
+          <image class="pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          <text>解除配对</text>
+        </view>
+      </view>
+    </view>
+
     <!-- 云端状态 -->
     <view class="mode mode--{{cloudReady ? 'cloud' : 'local'}}">
       <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/cloud-check-accent.png" mode="aspectFit" />
@@ -147,6 +173,7 @@
       <view class="mode__body">
         <view class="mode__title">{{cloudReady ? '云端同步' : '仅本机 · 不同步'}}</view>
       </view>
+      <text wx:if="{{!cloudReady}}" class="mode__action press" bindtap="goPair">连接云端</text>
     </view>
   </block>
 

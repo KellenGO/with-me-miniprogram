@@ -357,6 +357,54 @@ async function main() {
     assert.ok(!/<view[^>]*wx:if="\{\{formVisibility === 'both'\}\}"[^>]*class="timer"/.test(markup));
   });
 
+  await check('时光心情可不选且支持再次点击取消，无心情记录编辑回填为空', async function () {
+    const r = runtime();
+    const timeline = r.page('timeline');
+    timeline.setData({ today: '2026-11-17' });
+    timeline.openCompose();
+    assert.strictEqual(timeline.data.formMood, '');
+    timeline.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
+    assert.strictEqual(timeline.data.formMood, 'happy');
+    timeline.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
+    assert.strictEqual(timeline.data.formMood, '');
+    timeline.setData({ formText: '无心情测试' });
+    await timeline.submit();
+    await timeline.refresh();
+    assert.strictEqual(timeline.data.list[0].mood, '');
+    timeline.openEdit({ currentTarget: { dataset: { id: timeline.data.list[0]._id } } });
+    assert.strictEqual(timeline.data.formMood, '');
+  });
+
+  await check('日子编辑页大图预览实时联动，相册单次选图上限提升至 20 张', async function () {
+    const r = runtime();
+    const calendar = r.page('calendar');
+    calendar.setData({ today: '2026-11-17' });
+    calendar.openAdd();
+    calendar.onTitleInput({ detail: { value: '在一起' } });
+    calendar.onDateChange({ detail: { value: '2025-11-02' } });
+    assert.strictEqual(calendar.data.previewInfo.heading, '在一起 已经');
+    assert.strictEqual(calendar.data.previewInfo.mainText, '380');
+
+    wx.getAppBaseInfo = function () { return { SDKVersion: '3.5.5' }; };
+    const album = r.page('album-detail');
+    assert.strictEqual(album.maxPickCount(), 20);
+  });
+
+  await check('留言页监听键盘高度并手动避让，失焦回落', async function () {
+    const r = runtime();
+    const message = r.page('message');
+    message.setData = function (patch, cb) {
+      Object.assign(message.data, patch);
+      if (typeof cb === 'function') cb();
+    };
+    message.setData({ list: [{ _id: 'm1' }] });
+    message.onKeyboardHeight({ detail: { height: 312 } });
+    assert.strictEqual(message.data.keyboardHeight, 312);
+    assert.strictEqual(message.data.scrollTo, 'mm1');
+    message.onInputBlur();
+    assert.strictEqual(message.data.keyboardHeight, 0);
+  });
+
   console.log('\n通过 ' + passed + ' 项');
 }
 

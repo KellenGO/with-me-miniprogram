@@ -79,11 +79,30 @@ Page({
 
   // ---------------- 上传 ----------------
 
+  maxPickCount() {
+    try {
+      const info =
+        typeof wx.getAppBaseInfo === 'function'
+          ? wx.getAppBaseInfo()
+          : typeof wx.getSystemInfoSync === 'function'
+            ? wx.getSystemInfoSync()
+            : null;
+      const ver = String((info && info.SDKVersion) || '');
+      const parts = ver.split('.').map(Number);
+      if (parts.length >= 2 && (parts[0] > 2 || (parts[0] === 2 && parts[1] >= 25))) {
+        return 20;
+      }
+      return ver ? 9 : 20;
+    } catch (e) {
+      return 20;
+    }
+  },
+
   choose: function () {
     if (this.data.uploading) return;
     const self = this;
     wx.chooseMedia({
-      count: 9,
+      count: this.maxPickCount(),
       mediaType: ['image'],
       sizeType: ['compressed'],
       sourceType: ['album', 'camera'],

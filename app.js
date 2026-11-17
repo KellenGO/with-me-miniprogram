@@ -20,19 +20,20 @@ App({
 
   onLaunch: function () {
     try {
-      store.initCloud();
+      store.initCloud(store.DEFAULT_CLOUD_ENV);
     } catch (error) {
       console.error('[app] 云开发注册异常', error);
     }
 
-    // 异步探测一次，结果写进 globalData 供「我的」页显示
+    // 异步探测一次，结果写进 globalData 供「我的」与引导页读取
     const self = this;
     store
-      .ensureMode()
-      .then(function (ok) {
-        self.globalData.cloudReady = ok;
+      .ensureSession()
+      .then(function (session) {
+        self.globalData.cloudReady = Boolean(session && session.cloudReady);
         self.globalData.modeChecked = true;
-        if (!ok) {
+        if (session && session.profile) self.globalData.profile = session.profile;
+        if (!self.globalData.cloudReady) {
           console.warn('[app] 云开发未接通，数据存在这台手机上');
         }
       })

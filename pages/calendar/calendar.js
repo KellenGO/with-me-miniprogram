@@ -57,6 +57,12 @@ Page({
     formBgImage: '',
     formBgPreview: '',
     bgUploading: false,
+    previewInfo: {
+      heading: '日子',
+      mainText: '今天',
+      unit: '',
+      dateLine: '',
+    },
     today: '',
   },
 
@@ -165,16 +171,37 @@ Page({
     this.setData({ formPinned: !this.data.formPinned });
   },
 
+  buildPreview(title, date, repeat, dir) {
+    const ref = time.parseDate(this.data.today) || new Date();
+    const info = time.dayInfo({ date: date, repeat: Boolean(repeat), dir: dir }, ref);
+    const cleanTitle = String(title || '').trim() || '日子';
+    if (!info) {
+      return {
+        heading: cleanTitle,
+        mainText: '--',
+        unit: '天',
+        dateLine: date || '',
+      };
+    }
+    return {
+      heading: info.isToday ? cleanTitle : cleanTitle + ' ' + info.dirText,
+      mainText: info.mainText,
+      unit: info.unit,
+      dateLine: info.dateText + (info.weekdayText ? ' ' + info.weekdayText : ''),
+    };
+  },
+
   // ---------------- 表单 ----------------
 
   openAdd: function () {
     this._dirTouched = false;
     this.syncTabBar(true);
+    const date = this.data.today;
     this.setData({
       editing: true,
       formId: '',
       formTitle: '',
-      formDate: this.data.today,
+      formDate: date,
       formRepeat: false,
       formPinned: false,
       formPinnedAt: 0,
@@ -183,6 +210,7 @@ Page({
       formBgImage: '',
       formBgPreview: '',
       bgUploading: false,
+      previewInfo: this.buildPreview('', date, false, 'forward'),
     });
   },
 
@@ -194,13 +222,14 @@ Page({
     const dir = repeat
       ? (item.dir || 'backward')
       : (item.info ? item.info.dir : (item.dir || 'backward'));
+    const date = item.date || this.data.today;
     this._dirTouched = true;
     this.syncTabBar(true);
     this.setData({
       editing: true,
       formId: item._id,
       formTitle: item.title || '',
-      formDate: item.date || this.data.today,
+      formDate: date,
       formRepeat: repeat,
       formPinned: Boolean(item.pinnedAt),
       formPinnedAt: Number(item.pinnedAt) || 0,
@@ -209,6 +238,7 @@ Page({
       formBgImage: item.bgImage || '',
       formBgPreview: item.bgImage || '',
       bgUploading: false,
+      previewInfo: this.buildPreview(item.title || '', date, repeat, dir),
     });
   },
 
@@ -218,7 +248,11 @@ Page({
   },
 
   onTitleInput: function (e) {
-    this.setData({ formTitle: e.detail.value });
+    const val = e.detail.value;
+    this.setData({
+      formTitle: val,
+      previewInfo: this.buildPreview(val, this.data.formDate, this.data.formRepeat, this.data.formDir),
+    });
   },
 
   onNoteInput: function (e) {
@@ -229,23 +263,34 @@ Page({
     const v = e.detail.value;
     const d = time.parseDate(v);
     const ref = time.parseDate(this.data.today) || new Date();
-    const patch = { formDate: v };
+    let dir = this.data.formDir;
     // 没手动选过类型时，按日期默认走：过去 = 纪念日，今天/未来 = 倒数日
     if (!this._dirTouched && d !== undefined) {
-      patch.formDir = time.daysBetween(d, ref) > 0 ? 'backward' : 'forward';
+      dir = time.daysBetween(d, ref) > 0 ? 'backward' : 'forward';
     }
-    this.setData(patch);
+    this.setData({
+      formDate: v,
+      formDir: dir,
+      previewInfo: this.buildPreview(this.data.formTitle, v, this.data.formRepeat, dir),
+    });
   },
 
   onRepeatChange: function (e) {
     const on = e.detail.value.indexOf('repeat') !== -1;
-    this.setData({ formRepeat: on });
+    this.setData({
+      formRepeat: on,
+      previewInfo: this.buildPreview(this.data.formTitle, this.data.formDate, on, this.data.formDir),
+    });
   },
 
   /** 「纪念日」数着已经过了多久，「倒数日」数着还有多久。 */
   pickDir: function (e) {
+    const dir = e.currentTarget.dataset.dir;
     this._dirTouched = true;
-    this.setData({ formDir: e.currentTarget.dataset.dir });
+    this.setData({
+      formDir: dir,
+      previewInfo: this.buildPreview(this.data.formTitle, this.data.formDate, this.data.formRepeat, dir),
+    });
   },
 
   chooseBgImage: async function () {

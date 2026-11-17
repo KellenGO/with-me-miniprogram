@@ -144,7 +144,8 @@
   height: 18rpx;
 }
 
-.av-hit {
+.av-hit,
+page button.av-hit:not([size='mini']) {
   position: absolute;
   left: 0;
   top: 0;
@@ -372,6 +373,113 @@
   font-size: 26rpx;
   font-weight: 600;
   color: var(--ink-mid);
+}
+
+.mode__action {
+  font-size: 26rpx;
+  font-weight: 650;
+  color: var(--primary-deep);
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--primary-soft);
+}
+
+/* ---------- 配对空间 ---------- */
+.pair-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pair-badge--ok {
+  color: var(--primary-deep);
+  background: var(--primary-soft);
+}
+
+.pair-badge--wait {
+  color: var(--pink-deep);
+  background: var(--pink-soft);
+}
+
+.pair-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 24rpx;
+  margin-bottom: 18rpx;
+  border-radius: 20rpx;
+  background: rgba(244, 246, 252, 0.78);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+}
+
+.pair-row__label {
+  font-size: 26rpx;
+  color: var(--ink-soft);
+}
+
+.pair-row__code {
+  flex: 1;
+  font-size: 36rpx;
+  font-weight: 800;
+  letter-spacing: 6rpx;
+  color: var(--primary-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.pair-row__copy {
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--primary-deep);
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--primary-soft);
+}
+
+.pair-ops {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.pair-share,
+page button.pair-share:not([size='mini']) {
+  flex: 1;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 22rpx;
+  height: 76rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(145deg, rgba(108, 158, 228, 0.96), rgba(91, 143, 217, 0.9));
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 650;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  box-shadow: 0 8rpx 20rpx rgba(91, 143, 217, 0.24);
+}
+
+.pair-share__ic {
+  width: 26rpx;
+  height: 26rpx;
+}
+
+.pill--pink {
+  background: rgba(251, 241, 245, 0.85);
+  color: var(--pink-deep);
+  border: 1rpx solid var(--pink-line);
 }
 
 /* ---------- 作息弹层 ---------- */

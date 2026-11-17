@@ -394,10 +394,150 @@
   border-top: 1rpx solid var(--line);
 }
 
-/* ---------- 表单：滚动容器与背景图片 ---------- */
+/* ---------- 表单：大图预览框与滚动容器 ---------- */
 .cal-scroll {
-  max-height: 54vh;
+  max-height: 58vh;
   overflow-y: auto;
+}
+
+.cal-hero {
+  position: relative;
+  height: 360rpx;
+  border-radius: 26rpx;
+  overflow: hidden;
+  margin-bottom: 24rpx;
+  padding: 20rpx 24rpx 26rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1rpx solid var(--glass-border);
+  box-shadow: 0 8rpx 24rpx rgba(24, 29, 38, 0.06), var(--glass-inset);
+}
+
+.cal-hero--forward {
+  background: linear-gradient(155deg, rgba(238, 243, 251, 0.96), rgba(255, 255, 255, 0.92));
+}
+
+.cal-hero--backward {
+  background: linear-gradient(155deg, rgba(251, 241, 245, 0.96), rgba(255, 255, 255, 0.92));
+}
+
+.cal-hero--has-bg {
+  border-color: transparent;
+}
+
+.cal-hero__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.cal-hero__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 22, 36, 0.36) 0%, rgba(16, 22, 36, 0.56) 100%);
+  z-index: 1;
+}
+
+.cal-hero__top,
+.cal-hero__body {
+  position: relative;
+  z-index: 2;
+}
+
+.cal-hero__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cal-hero__pick,
+.cal-hero__del {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4rpx 12rpx rgba(16, 22, 36, 0.14);
+}
+
+.cal-hero__pick-ic {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.cal-hero__del-ic {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+.cal-hero__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-bottom: 12rpx;
+}
+
+.cal-hero__heading {
+  font-size: 28rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-hero__figures {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8rpx;
+  margin: 8rpx 0;
+}
+
+.cal-hero__num {
+  font-size: 100rpx;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--primary-deep);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2rpx;
+}
+
+.cal-hero--backward .cal-hero__num {
+  color: var(--pink-deep);
+}
+
+.cal-hero__unit {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-mid);
+}
+
+.cal-hero__date {
+  font-size: 23rpx;
+  color: var(--ink-soft);
+}
+
+.cal-hero--has-bg .cal-hero__heading,
+.cal-hero--has-bg .cal-hero__num,
+.cal-hero--has-bg .cal-hero__unit {
+  color: #fff;
+  text-shadow: 0 2rpx 12rpx rgba(16, 22, 36, 0.28);
+}
+
+.cal-hero--has-bg .cal-hero__date {
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .cal-textarea {
@@ -408,58 +548,4 @@
   margin-top: 14rpx;
   padding-top: 14rpx;
   border-top: 1rpx solid var(--line);
-}
-
-.bgpick-add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12rpx;
-  height: 112rpx;
-  border-radius: 20rpx;
-  background: var(--bg);
-  border: 2rpx dashed var(--line-strong);
-  color: var(--primary-deep);
-}
-
-.bgpick-add__ic {
-  width: 34rpx;
-  height: 34rpx;
-}
-
-.bgpick-add__text {
-  font-size: 26rpx;
-  font-weight: 600;
-}
-
-.bgpick-preview {
-  position: relative;
-  height: 180rpx;
-  border-radius: 20rpx;
-  overflow: hidden;
-  border: 1rpx solid var(--line);
-}
-
-.bgpick-preview__img {
-  width: 100%;
-  height: 100%;
-}
-
-.bgpick-preview__del {
-  position: absolute;
-  top: 12rpx;
-  right: 12rpx;
-  width: 50rpx;
-  height: 50rpx;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4rpx 12rpx rgba(16, 22, 36, 0.18);
-}
-
-.bgpick-preview__del-ic {
-  width: 24rpx;
-  height: 24rpx;
 }

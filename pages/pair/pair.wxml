@@ -1,0 +1,146 @@
+<view class="page pair-page">
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <block wx:else>
+    <!-- 顶部徽章 -->
+    <view class="pair-hero">
+      <view class="pair-hero__emblem">
+        <view class="pair-hero__dot pair-hero__dot--l"></view>
+        <view class="pair-hero__heart">
+          <image class="pair-hero__heart-ic" src="/images/ic/heart-filled-pink.png" mode="aspectFit" />
+        </view>
+        <view class="pair-hero__dot pair-hero__dot--r"></view>
+      </view>
+      <text class="pair-hero__title">With ME</text>
+    </view>
+
+    <!-- 云端可用：未配对 -->
+    <block wx:if="{{cloudReady && !paired}}">
+      <view class="card">
+        <view class="sect">
+          <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
+          <text class="sect__title">创建空间</text>
+        </view>
+        <button class="pair-btn pair-btn--primary press" disabled="{{busy}}" bindtap="createSpace">
+          <image class="pair-btn__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+          <text>创建</text>
+        </button>
+      </view>
+
+      <view class="card">
+        <view class="sect">
+          <image class="sect__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
+          <text class="sect__title">加入空间</text>
+        </view>
+        <view class="pair-join">
+          <input
+            class="pair-input"
+            value="{{joinCode}}"
+            maxlength="12"
+            placeholder="匹配码"
+            confirm-type="go"
+            bindinput="onCodeInput"
+            bindconfirm="joinByCode"
+          />
+          <button class="pair-btn pair-btn--pink press" disabled="{{busy}}" bindtap="joinByCode">
+            <text>加入</text>
+          </button>
+        </view>
+      </view>
+    </block>
+
+    <!-- 云端可用：已创建空间，等待或准备进入 -->
+    <block wx:elif="{{cloudReady && paired}}">
+      <view class="card">
+        <view class="sect">
+          <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
+          <text class="sect__title">匹配码</text>
+          <view class="pair-tag {{partnerJoined ? 'pair-tag--ok' : 'pair-tag--wait'}}">{{partnerJoined ? '已配对' : '等待加入'}}</view>
+        </view>
+
+        <view class="pair-code-box press" bindtap="copyCode">
+          <text class="pair-code">{{inviteCode}}</text>
+          <view
+            wx:if="{{!partnerJoined}}"
+            class="pair-refresh press-icon"
+            aria-label="更换匹配码"
+            catchtap="regenerateCode"
+          >
+            <image class="pair-refresh__ic" src="/images/ic/restore-accent.png" mode="aspectFit" />
+          </view>
+        </view>
+
+        <view class="pair-actions">
+          <button class="pair-btn pair-btn--ghost press" bindtap="copyCode">
+            <text>复制</text>
+          </button>
+          <button
+            wx:if="{{!partnerJoined}}"
+            class="pair-btn pair-btn--primary press"
+            open-type="share"
+          >
+            <image class="pair-btn__ic" src="/images/ic/send-white.png" mode="aspectFit" />
+            <text>分享配对</text>
+          </button>
+        </view>
+
+        <button class="pair-btn pair-btn--enter press" bindtap="enterHome">
+          <text>进入小屋</text>
+        </button>
+
+        <view wx:if="{{!partnerJoined}}" class="pair-leave">
+          <text class="pair-leave__btn press" bindtap="leaveSpace">退出空间</text>
+        </view>
+      </view>
+
+      <!-- 若自己还未与第二人配对，且从分享卡片带入了别人的匹配码，允许直接加入对方 -->
+      <view wx:if="{{!partnerJoined && hasIncomingCode}}" class="card">
+        <view class="sect">
+          <image class="sect__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
+          <text class="sect__title">加入空间</text>
+        </view>
+        <view class="pair-join">
+          <input
+            class="pair-input"
+            value="{{joinCode}}"
+            maxlength="12"
+            placeholder="匹配码"
+            confirm-type="go"
+            bindinput="onCodeInput"
+            bindconfirm="joinByCode"
+          />
+          <button class="pair-btn pair-btn--pink press" disabled="{{busy}}" bindtap="joinByCode">
+            <text>加入</text>
+          </button>
+        </view>
+      </view>
+    </block>
+
+    <!-- 云端未就绪 -->
+    <block wx:else>
+      <view class="card">
+        <view class="pair-offline">
+          <image class="pair-offline__ic" src="/images/ic/cloud-off-pink.png" mode="aspectFit" />
+          <text class="pair-offline__title">{{cloudError || '云端未就绪'}}</text>
+        </view>
+        <view class="pair-actions">
+          <button class="pair-btn pair-btn--primary press" disabled="{{busy}}" bindtap="retryCloud">
+            <text>重试</text>
+          </button>
+          <button class="pair-btn pair-btn--ghost press" bindtap="enterLocal">
+            <text>本地试用</text>
+          </button>
+        </view>
+      </view>
+    </block>
+
+    <!-- 底部云状态 -->
+    <view class="mode mode--{{cloudReady ? 'cloud' : 'local'}}">
+      <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/cloud-check-accent.png" mode="aspectFit" />
+      <image wx:else class="mode__ic" src="/images/ic/cloud-off-pink.png" mode="aspectFit" />
+      <view class="mode__body">
+        <view class="mode__title">{{cloudReady ? '云端同步' : '仅本机 · 不同步'}}</view>
+      </view>
+    </view>
+  </block>
+</view>

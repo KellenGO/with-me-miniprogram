@@ -56,7 +56,7 @@ Page({
     formTitle: '',
     formText: '',
     formWho: 'momo',
-    formMood: 'happy',
+    formMood: '',
     formDate: '',
     formDateText: '',
     formPhoto: '',
@@ -244,7 +244,7 @@ Page({
       formTitle: '',
       formText: '',
       formWho: 'momo',
-      formMood: 'happy',
+      formMood: '',
       formDate: this.data.today,
       formDateText: time.monthDayText(this.data.today) + ' ' + time.weekdayText(new Date()),
       formPhoto: '',
@@ -272,6 +272,9 @@ Page({
     }
 
     const d = time.parseDate(item.date);
+    const matchedMood = MOODS.filter(function (m) {
+      return m.text === item.moodText || m.key === item.mood;
+    })[0];
     this.syncTabBar(true);
     this.setData({
       composing: true,
@@ -281,9 +284,7 @@ Page({
       formTitle: item.title || '',
       formText: item.text || '',
       formWho: 'momo',
-      formMood: (MOODS.filter(function (m) {
-        return m.text === item.moodText;
-      })[0] || MOODS[0]).key,
+      formMood: matchedMood ? matchedMood.key : '',
       formDate: item.date,
       formDateText: d
         ? time.monthDayText(item.date) + ' ' + time.weekdayText(d)
@@ -326,7 +327,8 @@ Page({
   },
 
   pickMood: function (e) {
-    this.setData({ formMood: e.currentTarget.dataset.mood });
+    const mood = e.currentTarget.dataset.mood;
+    this.setData({ formMood: this.data.formMood === mood ? '' : mood });
   },
 
   /** 「仅我可见」开关。点一下切换一次。 */

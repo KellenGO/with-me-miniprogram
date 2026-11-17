@@ -1,27 +1,17 @@
 /**
  * 数据层：所有数据读写都走这里，页面代码不直接碰数据库。
  *
- * 两种模式：
- * - **云模式**：云开发可用时，数据存云数据库，两个人看到的是同一份。
- * - **本地模式**：云不可用时，自动退回 wx.storage，单人单机可用。
- *
- * 页面代码不用关心当前是哪种模式，接口完全一样。
- *
- * ---------------------------------------------------------------------
- * 关于「怎么判断云到底能不能用」
- *
- * 踩过的坑：`wx.cloud.init()` 只是**注册**，它不会验证环境是否真的可用。
- * 云开发没开通、环境 ID 写错、集合没建 —— init 都照样"成功"。
- * 于是 _cloudOk 变成 true，页面走云端分支，结果每次读写都失败，
- * 用户看到的是「没存上」，却不知道是根本没接上云。
- *
- * 所以现在改成 **第一次真正读写时探测一次**：
- * 真能用才切到云端，不行就退回本地，保证「至少能存住」。
- * ---------------------------------------------------------------------
+ * 三种运行路径：
+ * - **云函数模式（正式/体验真机）**：通过 coupleSync 云函数按 OPENID 识别身份与 coupleId，
+ *   实现「我 / Ta」视角自动映射以及多对情侣数据的严格隔离。
+ * - **直连数据库兼容模式**：仅当测试 mock 只提供 wx.cloud.database 时使用。
+ * - **本地模式**：云不可用时退回 wx.storage，单人单机可用。
  */
 
-const APP_ID = 'main'; // 单对情侣，固定值
+const APP_ID = 'main'; // 本地与兼容测试用固定标识
+const DEFAULT_CLOUD_ENV = 'cloud1-d8gqi5is99e70295c';
 const LOCAL_KEY = 'couple_local_state';
+const PAIR_ENTERED_PREFIX = 'pair_entered_';
 
 const periods = require('./periods.js');
 const status = require('./status.js');
@@ -33,10 +23,41 @@ let _db = null;
  * null = 还没探测过；true = 验证可用；false = 不可用，走本地。
  */
 let _cloudOk = null;
+let _cloudError = '';
+let _localBypass = false;
+let _session = {
+  paired: false,
+  partnerJoined: false,
+  coupleId: '',
+  inviteCode: '',
+  role: '',
+  profile: null,
+};
+
+function useCloudFn() {
+  return Boolean(wx.cloud && typeof wx.cloud.callFunction === 'function');
+}
+
+function friendlyCloudError(error) {
+  const msg = String((error && (error.errMsg || error.message)) || '');
+  if (/function.*not found|FunctionName.*not found|-501000/i.test(msg)) {
+    return '请先上传并部署云函数 coupleSync';
+  }
+  if (/collection.*not exist|-502005/i.test(msg)) {
+    return '请先在云开发控制台创建数据集合';
+  }
+  if (/environment|\benv\b/i.test(msg)) {
+    return '云环境未就绪，请检查环境 ID';
+  }
+  if (/timeout|network|网络|超时/i.test(msg)) {
+    return '网络异常，请重试';
+  }
+  return '云端暂不可用';
+}
 
 /** 仅文档缺失可视为云可用，不能把环境或集合缺失误判为成功。 */
 function isMissingDocument(error) {
-  const msg = String(error && (error.errMsg || error.message) || '').replace(/^[\w.]+:fail\s*/i, '');
+  const msg = String((error && (error.errMsg || error.message)) || '').replace(/^[\w.]+:fail\s*/i, '');
   if (/collection|environment|\benv\b/i.test(msg)) return false;
   return /document.*(?:not exist|does not exist|not found)|cannot find document/i.test(msg);
 }
@@ -52,9 +73,37 @@ function db() {
   return _db;
 }
 
+async function callCloud(action, data) {
+  const res = await wx.cloud.callFunction({
+    name: 'coupleSync',
+    data: Object.assign({ action: action }, data || {}),
+  });
+  const result = res && res.result;
+  if (!result || typeof result !== 'object') {
+    throw new Error('云函数返回异常');
+  }
+  if (result.ok === false) {
+    const err = new Error(result.message || '云端请求失败');
+    err.code = result.code || 'CLOUD_ERROR';
+    throw err;
+  }
+  return result;
+}
+
+function applySession(res) {
+  _session = {
+    paired: Boolean(res && res.paired),
+    partnerJoined: Boolean(res && res.partnerJoined),
+    coupleId: (res && res.coupleId) || '',
+    inviteCode: (res && res.inviteCode) || '',
+    role: (res && res.role) || '',
+    profile: res && res.profile ? normalizeProfile(res.profile) : null,
+  };
+  return _session;
+}
+
 /**
- * 初始化云开发。只是注册，不代表真的能用 —— 见文件头说明。
- * 真正的可用性判断在 ensureMode() 里做。
+ * 初始化云开发。只是注册，不代表真的能用。
  *
  * @param {string} [env]
  * @returns {boolean}
@@ -64,55 +113,145 @@ function initCloud(env) {
     if (!wx.cloud) {
       console.warn('[cloud] 基础库不支持云开发，改用本地存储');
       _cloudOk = false;
+      _cloudError = '基础库不支持云开发';
       return false;
     }
-    wx.cloud.init({ env: env || undefined, traceUser: true });
-    // 先记「待验证」，等第一次读写时探明
+    wx.cloud.init({ env: env || DEFAULT_CLOUD_ENV, traceUser: true });
     _cloudOk = null;
+    _cloudError = '';
     return true;
   } catch (error) {
     console.warn('[cloud] 云开发初始化失败，改用本地存储', error);
     _cloudOk = false;
+    _cloudError = friendlyCloudError(error);
     return false;
   }
 }
 
 /**
- * 确保已经判断过用哪种模式。
+ * 探测云开发可用性并同步当前配对会话。
  *
- * 探测方式：读一次 couple/main。能读到、或者报「文档不存在」，
- * 都说明云数据库是通的（只是还没数据）；报别的错（无环境、无权限、
- * 集合不存在）就说明云不可用，退回本地。
+ * @param {boolean} [force]
+ * @returns {Promise<boolean>}
  */
-async function ensureMode() {
-  if (_cloudOk !== null) return _cloudOk;
+async function ensureMode(force) {
+  if (!force && _cloudOk !== null) return _cloudOk;
+
+  if (useCloudFn()) {
+    try {
+      const res = await callCloud('getSession');
+      applySession(res);
+      _cloudOk = true;
+      _cloudError = '';
+      return true;
+    } catch (error) {
+      const msg = String((error && (error.errMsg || error.message)) || '');
+      _cloudError = friendlyCloudError(error);
+      console.warn('[cloud] 云函数不可用，改用本地存储：', msg);
+      _cloudOk = false;
+      return false;
+    }
+  }
 
   try {
     await db().collection('couple').doc(APP_ID).get();
     _cloudOk = true;
+    _cloudError = '';
     return true;
   } catch (error) {
     const msg = String((error && (error.errMsg || error.message)) || '');
-    // 「文档不存在」是正常的：云是通的，只是还没有这条记录
     const docMissing = isMissingDocument(error);
 
     if (docMissing) {
       _cloudOk = true;
+      _cloudError = '';
       return true;
     }
 
     console.warn('[cloud] 云数据库不可用，改用本地存储：', msg);
     _cloudOk = false;
+    _cloudError = friendlyCloudError(error);
     return false;
   }
 }
 
-/**
- * 云到底是不是真的在用。
- * 注意这是同步接口，探测是异步的，所以没探测过时返回 false（保守）。
- */
+async function ensureSession(force) {
+  const cloudReady = await ensureMode(force);
+  return Object.assign(
+    {
+      cloudReady: cloudReady,
+      cloudError: _cloudError,
+    },
+    _session
+  );
+}
+
 function isCloudReady() {
   return _cloudOk === true;
+}
+
+function getSession() {
+  return Object.assign({}, _session);
+}
+
+function getCoupleId() {
+  return (_session && _session.coupleId) || '';
+}
+
+function getInviteCode() {
+  return (_session && _session.inviteCode) || '';
+}
+
+function isPaired() {
+  return Boolean(_session && _session.paired);
+}
+
+function getCloudError() {
+  return _cloudError;
+}
+
+function markSpaceEntered(coupleId) {
+  if (!coupleId) return;
+  try {
+    wx.setStorageSync(PAIR_ENTERED_PREFIX + coupleId, true);
+  } catch (e) {
+    /* 忽略缓存写入失败 */
+  }
+}
+
+function hasSpaceEntered(coupleId) {
+  if (!coupleId) return false;
+  try {
+    return Boolean(wx.getStorageSync(PAIR_ENTERED_PREFIX + coupleId));
+  } catch (e) {
+    return false;
+  }
+}
+
+function clearSpaceEntered(coupleId) {
+  if (!coupleId) return;
+  try {
+    if (typeof wx.removeStorageSync === 'function') {
+      wx.removeStorageSync(PAIR_ENTERED_PREFIX + coupleId);
+    } else {
+      wx.setStorageSync(PAIR_ENTERED_PREFIX + coupleId, false);
+    }
+  } catch (e) {
+    /* 忽略 */
+  }
+}
+
+function setLocalBypass(enabled) {
+  _localBypass = Boolean(enabled);
+}
+
+function shouldShowPairGate() {
+  if (_localBypass) return false;
+  if (!useCloudFn()) return false;
+  if (_cloudOk !== true) return false;
+  if (!_session.paired) return true;
+  if (!_session.partnerJoined && !hasSpaceEntered(_session.coupleId)) return true;
+  return false;
 }
 
 /** 生成短 id。 */
@@ -132,10 +271,6 @@ const DEFAULT_PROFILE = {
   statusTa: { kind: 'idle', text: '', at: 0 },
   statusAutoMomo: status.defaultAutoConfig(),
   statusAutoTa: status.defaultAutoConfig(),
-  /**
-   * 两个人的作息是分开的：节数、每节时长都不一样。
-   * 每项是 { start, end }，单位是从 0 点算起的分钟数。
-   */
   scheduleMomo: periods.defaultSchedule('momo'),
   scheduleTa: periods.defaultSchedule('ta'),
 };
@@ -143,27 +278,26 @@ const DEFAULT_PROFILE = {
 /**
  * 把 profile 洗成页面能直接用的形状。
  *
- * 兼容老数据：以前只有一个 periods 数组，遇到这种就按人补默认作息。
- *
  * @param {any} raw
  */
 function normalizeProfile(raw) {
   const base = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
   const src = raw || {};
   const out = Object.assign(base, src);
+  out.momoName = src.momoName ? String(src.momoName) : '我';
+  out.taName = src.taName ? String(src.taName) : 'Ta';
   out.scheduleMomo = periods.normalize(src.scheduleMomo, 'momo');
   out.scheduleTa = periods.normalize(src.scheduleTa, 'ta');
   out.statusAutoMomo = status.normalizeAutoConfig(src.statusAutoMomo);
   out.statusAutoTa = status.normalizeAutoConfig(src.statusAutoTa);
   out.momoBio = src.momoBio !== undefined ? String(src.momoBio).trim().slice(0, 32) : '';
   out.taBio = src.taBio !== undefined ? String(src.taBio).trim().slice(0, 32) : '';
-  delete out.periods; // 老字段
+  delete out.periods;
   return out;
 }
 
 // ---------------- 本地存储实现 ----------------
 
-/** 读本地整份数据。 */
 function localRead() {
   try {
     return wx.getStorageSync(LOCAL_KEY) || {};
@@ -173,7 +307,6 @@ function localRead() {
   }
 }
 
-/** 写本地整份数据。 */
 function localWrite(data) {
   try {
     wx.setStorageSync(LOCAL_KEY, data);
@@ -183,7 +316,69 @@ function localWrite(data) {
   }
 }
 
-// ---------------- 对外接口 ----------------
+// ---------------- 配对接口 ----------------
+
+async function createSpace(options) {
+  const cloud = await ensureMode();
+  if (!cloud || !useCloudFn()) {
+    throw new Error(_cloudError || '云端未就绪');
+  }
+  const res = await callCloud('createSpace', options || {});
+  return applySession(res);
+}
+
+async function joinSpace(inviteCode) {
+  const cloud = await ensureMode();
+  if (!cloud || !useCloudFn()) {
+    throw new Error(_cloudError || '云端未就绪');
+  }
+  const res = await callCloud('joinSpace', { inviteCode: inviteCode });
+  const session = applySession(res);
+  if (session.coupleId) markSpaceEntered(session.coupleId);
+  return session;
+}
+
+async function regenerateCode() {
+  const cloud = await ensureMode();
+  if (!cloud || !useCloudFn()) {
+    throw new Error(_cloudError || '云端未就绪');
+  }
+  const res = await callCloud('regenerateCode');
+  _session.inviteCode = res.inviteCode || '';
+  return _session.inviteCode;
+}
+
+async function leaveSpace() {
+  const oldCoupleId = getCoupleId();
+  const cloud = await ensureMode();
+  if (cloud && useCloudFn()) {
+    await callCloud('leaveSpace');
+  }
+  clearSpaceEntered(oldCoupleId);
+  _session = {
+    paired: false,
+    partnerJoined: false,
+    coupleId: '',
+    inviteCode: '',
+    role: '',
+    profile: null,
+  };
+  _localBypass = false;
+  return true;
+}
+
+async function deleteCloudFiles(fileList) {
+  if (!Array.isArray(fileList) || fileList.length === 0) return;
+  const cloud = await ensureMode();
+  if (!cloud) return;
+  if (useCloudFn()) {
+    await callCloud('deleteFiles', { fileList: fileList });
+    return;
+  }
+  await wx.cloud.deleteFile({ fileList: fileList });
+}
+
+// ---------------- 对外数据接口 ----------------
 
 /**
  * 读小屋文档。不存在时返回默认值。
@@ -198,6 +393,22 @@ async function loadProfile() {
     return normalizeProfile(local.profile);
   }
 
+  if (useCloudFn()) {
+    try {
+      const res = await callCloud('loadProfile');
+      applySession(res);
+      return normalizeProfile(res.profile);
+    } catch (error) {
+      if (error && error.code === 'NOT_PAIRED') {
+        _session.paired = false;
+        _session.coupleId = '';
+        _session.inviteCode = '';
+        _session.profile = null;
+      }
+      throw error;
+    }
+  }
+
   try {
     const res = await db().collection('couple').doc(APP_ID).get();
     const data = res && res.data;
@@ -205,11 +416,9 @@ async function loadProfile() {
     return normalizeProfile(data);
   } catch (error) {
     const msg = String((error && (error.errMsg || error.message)) || '');
-    // 文档不存在是正常的（还没存过），用默认值
     if (msg.indexOf('not exist') >= 0 || msg.indexOf('cannot find') >= 0) {
       return normalizeProfile(null);
     }
-    // 其他错误说明云中途不可用了，退回本地别让页面崩
     console.warn('[store] 读云端小屋失败，改用本地：', msg);
     _cloudOk = false;
     return normalizeProfile(localRead().profile);
@@ -232,13 +441,21 @@ async function saveProfile(profile) {
     const local = localRead();
     local.profile = payload;
     localWrite(local);
-    return;
+    return normalizeProfile(payload);
+  }
+
+  if (useCloudFn()) {
+    const res = await callCloud('saveProfile', { profile: payload });
+    if (res.profile) {
+      _session.profile = normalizeProfile(res.profile);
+      return _session.profile;
+    }
+    return normalizeProfile(payload);
   }
 
   const col = db().collection('couple');
   try {
     const res = await col.doc(APP_ID).update({ data: payload });
-    // stats.updated 为 0 说明文档还不存在，补建一条
     if (res && res.stats && res.stats.updated === 0) {
       await col.add({ data: Object.assign({ _id: APP_ID }, payload) });
     }
@@ -249,13 +466,12 @@ async function saveProfile(profile) {
       msg.indexOf('does not exist') >= 0 ||
       msg.indexOf('-1') >= 0;
     if (!notExist) {
-      // 云端存不了，至少存本地，别让用户白改一遍
       console.warn('[store] 云端保存失败，改存本地：', msg);
       _cloudOk = false;
       const local = localRead();
       local.profile = payload;
       localWrite(local);
-      return;
+      return normalizeProfile(payload);
     }
     await col.add({ data: Object.assign({ _id: APP_ID }, payload) });
   }
@@ -276,6 +492,16 @@ async function fetchAll(name) {
     return list.slice().sort(function (a, b) {
       return (b._createdAt || 0) - (a._createdAt || 0);
     });
+  }
+
+  if (useCloudFn()) {
+    try {
+      const res = await callCloud('fetchAll', { collection: name });
+      return res.list || [];
+    } catch (error) {
+      console.warn('[store] 读集合 ' + name + ' 失败：', error && error.message);
+      return [];
+    }
   }
 
   try {
@@ -309,7 +535,7 @@ async function fetchAll(name) {
  * @param {object} data
  */
 async function addItem(name, data) {
-  const payload = Object.assign({}, data, { coupleId: APP_ID, _createdAt: Date.now() });
+  const payload = Object.assign({}, data, { coupleId: getCoupleId() || APP_ID, _createdAt: Date.now() });
   const cloud = await ensureMode();
 
   if (!cloud) {
@@ -322,11 +548,15 @@ async function addItem(name, data) {
     return item;
   }
 
+  if (useCloudFn()) {
+    const res = await callCloud('addItem', { collection: name, data: data });
+    return res.item;
+  }
+
   try {
     const res = await db().collection(name).add({ data: payload });
     return Object.assign({ _id: res._id }, payload);
   } catch (error) {
-    // 已在云模式时不可假装保存成功：本地记录不会出现在云端列表中。
     console.warn('[store] 云端写入失败：', error && (error.errMsg || error.message));
     throw error;
   }
@@ -356,6 +586,11 @@ async function updateItem(name, id, data) {
     return;
   }
 
+  if (useCloudFn()) {
+    await callCloud('updateItem', { collection: name, id: id, data: data });
+    return;
+  }
+
   try {
     await db().collection(name).doc(id).update({ data: payload });
   } catch (error) {
@@ -382,6 +617,11 @@ async function removeItem(name, id) {
     return;
   }
 
+  if (useCloudFn()) {
+    await callCloud('removeItem', { collection: name, id: id });
+    return;
+  }
+
   try {
     await db().collection(name).doc(id).remove();
   } catch (error) {
@@ -391,10 +631,27 @@ async function removeItem(name, id) {
 
 module.exports = {
   APP_ID: APP_ID,
+  DEFAULT_CLOUD_ENV: DEFAULT_CLOUD_ENV,
   DEFAULT_PROFILE: DEFAULT_PROFILE,
   initCloud: initCloud,
   ensureMode: ensureMode,
+  ensureSession: ensureSession,
   isCloudReady: isCloudReady,
+  getSession: getSession,
+  getCoupleId: getCoupleId,
+  getInviteCode: getInviteCode,
+  isPaired: isPaired,
+  getCloudError: getCloudError,
+  markSpaceEntered: markSpaceEntered,
+  hasSpaceEntered: hasSpaceEntered,
+  clearSpaceEntered: clearSpaceEntered,
+  setLocalBypass: setLocalBypass,
+  shouldShowPairGate: shouldShowPairGate,
+  createSpace: createSpace,
+  joinSpace: joinSpace,
+  regenerateCode: regenerateCode,
+  leaveSpace: leaveSpace,
+  deleteCloudFiles: deleteCloudFiles,
   newId: newId,
   normalizeProfile: normalizeProfile,
   loadProfile: loadProfile,

@@ -98,6 +98,29 @@
       </view>
 
       <scroll-view class="cal-scroll" scroll-y>
+        <view class="cal-hero cal-hero--{{formDir}} {{formBgPreview ? 'cal-hero--has-bg' : ''}} press-soft" bindtap="chooseBgImage" aria-label="背景图片">
+          <image wx:if="{{formBgPreview}}" class="cal-hero__bg" src="{{formBgPreview}}" mode="aspectFill" />
+          <view wx:if="{{formBgPreview}}" class="cal-hero__scrim"></view>
+
+          <view class="cal-hero__top">
+            <view class="cal-hero__pick" aria-label="更换背景图片">
+              <image class="cal-hero__pick-ic" src="/images/ic/photo-plus-accent.png" mode="aspectFit" />
+            </view>
+            <view wx:if="{{formBgPreview}}" class="cal-hero__del press-icon" catchtap="clearBgImage" aria-label="清除背景图片">
+              <image class="cal-hero__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            </view>
+          </view>
+
+          <view class="cal-hero__body">
+            <view class="cal-hero__heading">{{previewInfo.heading}}</view>
+            <view class="cal-hero__figures">
+              <text class="cal-hero__num">{{previewInfo.mainText}}</text>
+              <text wx:if="{{previewInfo.unit}}" class="cal-hero__unit">{{previewInfo.unit}}</text>
+            </view>
+            <view class="cal-hero__date">{{previewInfo.dateLine}}</view>
+          </view>
+        </view>
+
         <view class="field">
           <view class="field__label">名称</view>
           <input class="input" value="{{formTitle}}" maxlength="20" placeholder="生日、纪念日等"
@@ -148,20 +171,6 @@
             <view class="spring-switch {{formPinned ? 'is-on' : ''}}">
               <view class="spring-switch__thumb"></view>
             </view>
-          </view>
-        </view>
-
-        <view class="field">
-          <view class="field__label">背景图片</view>
-          <view wx:if="{{formBgPreview}}" class="bgpick-preview">
-            <image class="bgpick-preview__img" src="{{formBgPreview}}" mode="aspectFill" bindtap="chooseBgImage" />
-            <view class="bgpick-preview__del press-icon" bindtap="clearBgImage" aria-label="清除背景图片">
-              <image class="bgpick-preview__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
-            </view>
-          </view>
-          <view wx:else class="bgpick-add press" bindtap="chooseBgImage" aria-label="添加背景图片">
-            <image class="bgpick-add__ic" src="/images/ic/photo-plus-accent.png" mode="aspectFit" />
-            <text class="bgpick-add__text">添加背景图片</text>
           </view>
         </view>
 

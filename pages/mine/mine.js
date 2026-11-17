@@ -11,11 +11,14 @@
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const periods = require('../../utils/periods.js');
+const images = require('../../utils/images.js');
 
 Page({
   data: {
     loading: true,
     cloudReady: false,
+    inviteCode: '',
+    partnerJoined: false,
     daysTogether: 0,
     startDateText: '',
     today: '',
@@ -68,7 +71,12 @@ Page({
   async refresh() {
     try {
       // 先确认云到底通不通，再决定页面上的提示
-      const cloudReady = await store.ensureMode();
+      const session = await store.ensureSession(true);
+      const cloudReady = Boolean(session && session.cloudReady);
+      if (cloudReady && !session.paired) {
+        wx.reLaunch({ url: '/pages/pair/pair' });
+        return;
+      }
       const profile = await store.loadProfile();
       const app = getApp();
       if (app && app.globalData) app.globalData.cloudReady = cloudReady;
@@ -91,8 +99,14 @@ Page({
         momoMeta: this.metaOf(profile.scheduleMomo),
         taMeta: this.metaOf(profile.scheduleTa),
         cloudReady: cloudReady,
+        inviteCode: (session && session.inviteCode) || profile.inviteCode || '',
+        partnerJoined: Boolean((session && session.partnerJoined) || profile.partnerJoined),
       });
     } catch (error) {
+      if (error && error.code === 'NOT_PAIRED') {
+        wx.reLaunch({ url: '/pages/pair/pair' });
+        return;
+      }
       console.error('[mine] 加载失败', error);
       this.setData({ loading: false });
       wx.showToast({ title: '加载失败', icon: 'none' });
@@ -227,47 +241,20 @@ Page({
 
     const profile = this._profile || (await store.loadProfile());
 
-    // 没接云时 uploadFile 用不了。
-    // 但临时路径会被回收（重启小程序就没了），所以先 saveFile 落到本地持久目录，
-    // 这样头像至少能留住，不会换完下次打开又变回去。
-    const cloudOk = await store.ensureMode();
-    if (!cloudOk) {
-      wx.showLoading({ title: '上传中', mask: true });
-      try {
-        const saved = await this.persistLocal(tempPath);
-        profile[who === 'ta' ? 'taAvatar' : 'momoAvatar'] = saved;
-        await store.saveProfile(profile);
-        this._profile = profile;
-        getApp().globalData.profile = profile;
-        wx.hideLoading();
-        this.setData(
-          who === 'ta' ? { taAvatar: saved } : { momoAvatar: saved }
-        );
-      } catch (error) {
-        wx.hideLoading();
-        console.error('[mine] 存头像失败', error);
-        wx.showToast({ title: '保存失败', icon: 'none' });
-      }
-      return;
-    }
-
     wx.showLoading({ title: '上传中', mask: true });
     try {
-      const cloudPath = 'avatars/' + who + '-' + store.newId() + '.jpg';
-      const uploaded = await wx.cloud.uploadFile({
-        cloudPath: cloudPath,
-        filePath: tempPath,
-      });
-      profile[who === 'ta' ? 'taAvatar' : 'momoAvatar'] = uploaded.fileID;
+      const cloudPath = 'avatars/me-' + store.newId() + '.jpg';
+      const saved = await images.save(tempPath, cloudPath);
+      profile.momoAvatar = saved;
       await store.saveProfile(profile);
       this._profile = profile;
       getApp().globalData.profile = profile;
       wx.hideLoading();
-      this.refresh();
+      this.setData({ momoAvatar: saved });
     } catch (error) {
       wx.hideLoading();
       console.error('[mine] 头像上传失败', error);
-      wx.showToast({ title: '头像上传失败', icon: 'none' });
+      wx.showToast({ title: images.errorTitle(error), icon: 'none' });
     }
   },
 
@@ -427,5 +414,48 @@ Page({
       console.error('[mine] 保存作息失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
     }
+  },
+
+  // ---------------- 配对空间 ----------------
+
+  copyInviteCode: function () {
+    const code = this.data.inviteCode;
+    if (!code) return;
+    wx.setClipboardData({ data: code });
+  },
+
+  leaveSpace: function () {
+    wx.showModal({
+      title: '解除配对？',
+      content: '解除后可重新创建或输入匹配码加入空间',
+      confirmText: '解除',
+      confirmColor: '#b8607b',
+      success: async function (res) {
+        if (!res.confirm) return;
+        wx.showLoading({ title: '处理中', mask: true });
+        try {
+          await store.leaveSpace();
+          getApp().globalData.profile = null;
+          wx.hideLoading();
+          wx.reLaunch({ url: '/pages/pair/pair' });
+        } catch (error) {
+          wx.hideLoading();
+          wx.showToast({ title: error.message || '操作失败', icon: 'none' });
+        }
+      },
+    });
+  },
+
+  goPair: function () {
+    store.setLocalBypass(false);
+    wx.reLaunch({ url: '/pages/pair/pair' });
+  },
+
+  onShareAppMessage: function () {
+    const code = !this.data.partnerJoined ? (this.data.inviteCode || store.getInviteCode()) : '';
+    return {
+      title: code ? '邀请你加入 With ME（匹配码：' + code + '）' : 'With ME · 情侣空间',
+      path: code ? '/pages/pair/pair?inviteCode=' + encodeURIComponent(code) : '/pages/pair/pair',
+    };
   },
 });

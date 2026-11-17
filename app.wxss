@@ -79,7 +79,10 @@ scroll-view {
   box-sizing: border-box;
 }
 
-button {
+button,
+page button:not([size='mini']) {
+  width: auto;
+  min-height: 0;
   padding: 0;
   margin: 0;
   background: transparent;
@@ -87,10 +90,12 @@ button {
   border-radius: 0;
   line-height: normal;
   font-size: inherit;
+  font-weight: inherit;
   color: inherit;
 }
 
-button::after {
+button::after,
+page button:not([size='mini'])::after {
   content: none;
   border: none;
 }
@@ -230,11 +235,15 @@ button::after {
 }
 
 /* ---------- 按钮 ---------- */
-.btn {
+.btn,
+page button.btn:not([size='mini']) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10rpx;
+  width: auto;
+  min-height: 0;
+  margin: 0;
   padding: 0 38rpx;
   height: 86rpx;
   border-radius: 43rpx;
@@ -265,7 +274,8 @@ button::after {
   flex-shrink: 0;
 }
 
-.btn--ghost {
+.btn--ghost,
+page button.btn--ghost:not([size='mini']) {
   background: var(--glass-bg);
   backdrop-filter: blur(16px) saturate(165%);
   -webkit-backdrop-filter: blur(16px) saturate(165%);
@@ -274,7 +284,8 @@ button::after {
   box-shadow: 0 3rpx 12rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
 }
 
-.btn--quiet {
+.btn--quiet,
+page button.btn--quiet:not([size='mini']) {
   background: rgba(238, 243, 251, 0.78);
   backdrop-filter: blur(16px) saturate(165%);
   -webkit-backdrop-filter: blur(16px) saturate(165%);
@@ -283,7 +294,8 @@ button::after {
   box-shadow: var(--glass-inset);
 }
 
-.btn--danger {
+.btn--danger,
+page button.btn--danger:not([size='mini']) {
   background: rgba(251, 241, 245, 0.82);
   backdrop-filter: blur(16px) saturate(165%);
   -webkit-backdrop-filter: blur(16px) saturate(165%);
@@ -292,14 +304,16 @@ button::after {
   box-shadow: 0 3rpx 12rpx rgba(184, 96, 123, 0.08), var(--glass-inset);
 }
 
-.btn--small {
+.btn--small,
+page button.btn--small:not([size='mini']) {
   height: 68rpx;
   padding: 0 30rpx;
   font-size: var(--t-meta);
   border-radius: 34rpx;
 }
 
-.btn--block {
+.btn--block,
+page button.btn--block:not([size='mini']) {
   display: flex;
   width: 100%;
 }

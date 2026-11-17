@@ -35,6 +35,7 @@ Page({
     momoName: '我',
     taName: 'Ta',
     scrollTo: '',
+    keyboardHeight: 0,
     today: '',
   },
 
@@ -91,6 +92,7 @@ Page({
       const raw = results[0];
       const profile = results[1];
 
+      this._lastAt = 0;
       const next = raw
         .slice()
         .sort(function (a, b) {
@@ -153,6 +155,22 @@ Page({
     this.setData({ draft: e.detail.value });
   },
 
+  onKeyboardHeight: function (e) {
+    const h = Math.max(0, Number(e && e.detail && e.detail.height) || 0);
+    if (h === this.data.keyboardHeight) return;
+    const list = this.data.list || [];
+    const lastId = h > 0 && list.length > 0 ? 'm' + list[list.length - 1]._id : '';
+    this.setData({ keyboardHeight: h, scrollTo: '' }, () => {
+      if (lastId) this.setData({ scrollTo: lastId });
+    });
+  },
+
+  onInputBlur: function () {
+    if (this.data.keyboardHeight !== 0) {
+      this.setData({ keyboardHeight: 0 });
+    }
+  },
+
   async send() {
     const text = String(this.data.draft || '').trim();
     if (text === '') return;
@@ -184,7 +202,7 @@ Page({
     if (!msg) return;
     if (!msg.mine) {
       // 别人的消息不给删，避免误删对方的话
-      return wx.showToast({ title: '这条是小弦发的', icon: 'none' });
+      return wx.showToast({ title: '这条是' + (this.data.taName || 'Ta') + '发的', icon: 'none' });
     }
 
     const self = this;

@@ -3,7 +3,12 @@ const store = require('./store.js');
 
 async function save(filePath, cloudPath) {
   if (await store.ensureMode()) {
-    const uploaded = await wx.cloud.uploadFile({ filePath: filePath, cloudPath: cloudPath });
+    const coupleId = typeof store.getCoupleId === 'function' ? store.getCoupleId() : '';
+    const targetPath =
+      coupleId && String(cloudPath).indexOf('couples/') !== 0
+        ? 'couples/' + coupleId + '/' + String(cloudPath).replace(/^\/+/, '')
+        : cloudPath;
+    const uploaded = await wx.cloud.uploadFile({ filePath: filePath, cloudPath: targetPath });
     if (!uploaded || !uploaded.fileID) throw new Error('uploadFile returned no fileID');
     return uploaded.fileID;
   }
@@ -24,7 +29,11 @@ async function save(filePath, cloudPath) {
 async function remove(fileID) {
   if (!fileID) return;
   if (fileID.indexOf('cloud://') === 0) {
-    await wx.cloud.deleteFile({ fileList: [fileID] });
+    if (typeof store.deleteCloudFiles === 'function') {
+      await store.deleteCloudFiles([fileID]);
+    } else {
+      await wx.cloud.deleteFile({ fileList: [fileID] });
+    }
     return;
   }
   return new Promise(function (resolve, reject) {

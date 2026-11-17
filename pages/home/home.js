@@ -104,6 +104,14 @@ Page({
 
   async refresh() {
     try {
+      const session = await store.ensureSession();
+      if (store.shouldShowPairGate()) {
+        wx.reLaunch({ url: '/pages/pair/pair' });
+        return;
+      }
+      if (session && getApp() && getApp().globalData) {
+        getApp().globalData.cloudReady = session.cloudReady;
+      }
       const results = await Promise.all([
         store.loadProfile(),
         store.fetchAll('milestone').catch(function () { return []; }),
@@ -114,6 +122,10 @@ Page({
       this.render(results[0], results[1], results[2], results[3], results[4]);
       getApp().globalData.profile = results[0];
     } catch (error) {
+      if (error && error.code === 'NOT_PAIRED') {
+        wx.reLaunch({ url: '/pages/pair/pair' });
+        return;
+      }
       console.error('[home] 加载失败', error);
       this.setData({
         loading: false,
@@ -619,5 +631,14 @@ Page({
       console.error('[home] 保存状态失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
     }
+  },
+
+  onShareAppMessage: function () {
+    const session = store.getSession();
+    const code = session && !session.partnerJoined ? session.inviteCode : '';
+    return {
+      title: code ? '邀请你加入 With ME（匹配码：' + code + '）' : 'With ME · 情侣空间',
+      path: code ? '/pages/pair/pair?inviteCode=' + encodeURIComponent(code) : '/pages/pair/pair',
+    };
   },
 });
