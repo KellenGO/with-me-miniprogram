@@ -140,14 +140,17 @@
         <view class="card ms {{nextMilestone && nextMilestone.bgImage ? 'ms--has-bg' : ''}} press-soft" bindtap="goCalendar" hover-class="none" aria-label="日子">
           <image wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="ms__bg" src="{{nextMilestone.bgImage}}" mode="aspectFill" />
           <view wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="ms__scrim"></view>
-          <view class="ms__badge {{nextMilestone && (nextMilestone.isToday || nextMilestone.dir === 'backward') ? 'ms__badge--pink' : 'ms__badge--blue'}}">
+          <view wx:if="{{!(nextMilestone && nextMilestone.bgImage)}}" class="ms__badge {{nextMilestone && (nextMilestone.isToday || nextMilestone.dir === 'backward') ? 'ms__badge--pink' : 'ms__badge--blue'}}">
             <image wx:if="{{nextMilestone && nextMilestone.isToday}}" class="ms__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
             <image wx:elif="{{nextMilestone && nextMilestone.dir === 'backward'}}" class="ms__ic" src="/images/ic/heart-pink.png" mode="aspectFit" />
             <image wx:else class="ms__ic" src="/images/ic/hourglass-{{myTint}}.png" mode="aspectFit" />
           </view>
 
           <view class="ms__left">
-            <view class="ms__title {{nextMilestone ? '' : 'ms__title--empty'}}">{{nextMilestone ? nextMilestone.title : '暂无日子'}}</view>
+            <view class="ms__head">
+              <view class="ms__title {{nextMilestone ? '' : 'ms__title--empty'}}">{{nextMilestone ? nextMilestone.title : '暂无日子'}}</view>
+              <view wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="ms__kind {{nextMilestone.isToday ? 'ms__kind--today' : 'ms__kind--' + nextMilestone.dir}}">{{nextMilestone.isToday ? '今天' : (nextMilestone.dir === 'backward' ? '纪念' : '倒数')}}</view>
+            </view>
             <view wx:if="{{nextMilestone}}" class="ms__sub">
               {{nextMilestone.dateText}} · {{nextMilestone.weekdayText}}
             </view>

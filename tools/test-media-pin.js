@@ -320,7 +320,7 @@ async function main() {
     const r = runtime(cloud);
     const calendar = r.page('calendar');
     calendar.setData({
-      all: [{ _id: 'day-1', pinnedAt: 0 }], editing: true,
+      all: [{ _id: 'day-1', pinnedAt: 0 }], editing: true, today: '2026-11-17',
       formId: 'day-1', formTitle: '日子', formDate: '2026-11-17', formPinned: true,
     });
     await calendar.save();

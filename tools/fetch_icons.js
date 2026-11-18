@@ -96,6 +96,7 @@ const ICON_JOBS = [
   { name: 'mood-smile', out: 'ic/mood', sizes: THEME_SIZES_64 },
   { name: 'eye-off', source: 'lucide', out: 'ic/eye-off', sizes: [[64, 'ink', INK], [64, 'pink', PINK_DEEP]] },
   { name: 'pin', source: 'lucide', style: 'filled', out: 'ic/pin', sizes: [[64, 'ink', INK]].concat(THEME_SIZES_64) },
+  { name: 'pin', source: 'lucide', out: 'ic/pin-line', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
   { name: 'hourglass', source: 'lucide', out: 'ic/hourglass', sizes: [[64, 'pink', PINK_DEEP]].concat(THEME_SIZES_64.filter(function (s) { return s[1] !== 'pink'; })) },
   { name: 'heart', source: 'lucide', out: 'ic/heart', sizes: [[64, 'pink', theme.THEMES.pink.primary]] },
   { name: 'heart', source: 'lucide', style: 'filled', out: 'ic/heart-filled', sizes: [[64, 'pink', theme.THEMES.pink.primary]] },

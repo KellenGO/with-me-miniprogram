@@ -444,6 +444,44 @@
   min-width: 0;
 }
 
+.ms__head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.ms__kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32rpx;
+  padding: 0 11rpx;
+  border-radius: 8rpx;
+  font-size: 20rpx;
+  font-weight: 650;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ms__kind--backward {
+  background: rgba(228, 140, 165, 0.34);
+  border: 1rpx solid rgba(228, 140, 165, 0.5);
+  color: #ffe3ec;
+}
+
+.ms__kind--forward {
+  background: rgba(var(--primary-rgb, 91, 143, 217), 0.36);
+  border: 1rpx solid rgba(var(--primary-rgb, 91, 143, 217), 0.56);
+  color: #eef5ff;
+}
+
+.ms__kind--today {
+  background: rgba(255, 255, 255, 0.24);
+  border: 1rpx solid rgba(255, 255, 255, 0.42);
+  color: #fff;
+}
+
 .ms__title {
   font-size: 30rpx;
   font-weight: 700;

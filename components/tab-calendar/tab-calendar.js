@@ -37,6 +37,8 @@ Component({
       heading: '日子',
       mainText: '今天',
       unit: '',
+      dateText: '',
+      weekdayText: '',
       dateLine: '',
     },
     today: '',
@@ -140,6 +142,8 @@ Component({
           heading: cleanTitle,
           mainText: '--',
           unit: '天',
+          dateText: date || '',
+          weekdayText: '',
           dateLine: date || '',
         };
       }
@@ -147,6 +151,8 @@ Component({
         heading: info.isToday ? cleanTitle : cleanTitle + ' ' + info.dirText,
         mainText: info.mainText,
         unit: info.unit,
+        dateText: info.dateText,
+        weekdayText: info.weekdayText || '',
         dateLine: info.dateText + (info.weekdayText ? ' ' + info.weekdayText : ''),
       };
     },
