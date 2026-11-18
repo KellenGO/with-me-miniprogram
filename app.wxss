@@ -18,6 +18,7 @@ page {
   --primary-deep: #3d6399;
   --primary-soft: #eef3fb;
   --primary-line: #dce6f5;
+  --primary-rgb: 91, 143, 217;
   --primary-grad-a: #7ca9ea;
   --primary-grad-b: #5b8fd9;
   --primary-btn-a: #6c9ee4;
@@ -31,6 +32,7 @@ page {
   --ta-deep: #b8607b;
   --ta-soft: #fbf1f5;
   --ta-line: #f3dde5;
+  --ta-rgb: 228, 140, 165;
   --ta-grad-a: #f5a8c0;
   --ta-grad-b: #e48ca5;
   --ta-shadow: rgba(228, 140, 165, 0.26);
@@ -142,6 +144,8 @@ page button:not([size='mini'])::after {
 }
 
 .portal-theme {
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur: 180ms;
   color: var(--ink);
   font-family: -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
   font-size: var(--t-body);
@@ -591,22 +595,38 @@ page button.btn--block:not([size='mini']) {
 /* ---------- 开关（iOS Liquid Glass 胶囊滑动开关） ---------- */
 .spring-switch {
   position: relative;
-  width: 90rpx;
+  width: 105rpx;
   height: 52rpx;
-  border-radius: 26rpx;
-  background: rgba(210, 220, 236, 0.54);
-  backdrop-filter: blur(14px) saturate(165%);
-  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  border-radius: 999rpx;
+  background: rgba(210, 220, 236, 0.58);
   border: 1rpx solid rgba(255, 255, 255, 0.85);
   box-shadow:
     inset 0 2rpx 5rpx rgba(24, 29, 38, 0.08),
     0 2rpx 6rpx rgba(255, 255, 255, 0.75);
   flex-shrink: 0;
-  transition: background 220ms var(--ease-out), border-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+  transition: border-color 260ms cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 260ms cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.spring-switch::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, var(--primary-btn-a), var(--primary-btn-b));
+  box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.44);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.spring-switch--pink::before {
+  background: linear-gradient(135deg, rgba(240, 156, 180, 0.94), rgba(228, 140, 165, 0.86));
 }
 
 .spring-switch.is-on {
-  background: linear-gradient(135deg, var(--primary-btn-a), var(--primary-btn-b));
   border-color: rgba(255, 255, 255, 0.65);
   box-shadow:
     inset 0 2rpx 4rpx rgba(255, 255, 255, 0.44),
@@ -614,30 +634,35 @@ page button.btn--block:not([size='mini']) {
 }
 
 .spring-switch--pink.is-on {
-  background: linear-gradient(135deg, rgba(240, 156, 180, 0.94), rgba(228, 140, 165, 0.86));
-  border-color: rgba(255, 255, 255, 0.65);
   box-shadow:
     inset 0 2rpx 4rpx rgba(255, 255, 255, 0.44),
     0 4rpx 12rpx rgba(228, 140, 165, 0.28);
+}
+
+.spring-switch.is-on::before {
+  opacity: 1;
 }
 
 .spring-switch__thumb {
   position: absolute;
   left: 4rpx;
   top: 4rpx;
+  z-index: 1;
   width: 48rpx;
   height: 42rpx;
-  border-radius: 21rpx;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 247, 253, 0.88) 100%);
+  border-radius: 999rpx;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 247, 253, 0.9) 100%);
   border: 1rpx solid rgba(255, 255, 255, 0.96);
   box-shadow:
     0 4rpx 12rpx rgba(24, 29, 38, 0.16),
     inset 0 2rpx 3rpx rgba(255, 255, 255, 1);
-  transition: transform 220ms var(--ease-out);
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition: transform 280ms cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .spring-switch.is-on .spring-switch__thumb {
-  transform: translateX(32rpx);
+  transform: translate3d(47rpx, 0, 0);
 }
 
 /* ---------- 头像：我蓝 / Ta粉 ---------- */
@@ -1014,6 +1039,173 @@ page button.btn--block:not([size='mini']) {
   height: 26rpx;
 }
 
+/* ---------- 共享状态编辑器 ---------- */
+.stcompose {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 12rpx 14rpx;
+  margin-bottom: 18rpx;
+  border-radius: 22rpx;
+  background: rgba(244, 246, 252, 0.74);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  border: 1rpx solid var(--glass-border);
+  box-shadow: 0 4rpx 14rpx rgba(24, 29, 38, 0.04), var(--glass-inset);
+}
+
+.stcompose__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 10rpx 16rpx;
+  border-radius: 16rpx;
+  background: var(--glass-bg-strong);
+  border: 1rpx solid var(--glass-border);
+  box-shadow: 0 2rpx 8rpx rgba(24, 29, 38, 0.04), var(--glass-inset);
+  flex-shrink: 0;
+}
+
+.stcompose__ic {
+  width: 30rpx;
+  height: 30rpx;
+}
+
+.stcompose__label {
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.stcompose__input {
+  flex: 1;
+  min-width: 0;
+  height: 60rpx;
+  font-size: 27rpx;
+  color: var(--ink);
+}
+
+.stcompose__clear {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stcompose__clear-ic {
+  width: 20rpx;
+  height: 20rpx;
+  opacity: 0.65;
+}
+
+.stscroll {
+  max-height: 46vh;
+}
+
+.stgroup {
+  margin-bottom: 10rpx;
+}
+
+.stgroup__title {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 23rpx;
+  color: var(--ink-mid);
+  font-weight: 650;
+  padding: 14rpx 4rpx 10rpx;
+}
+
+.stgroup:first-child .stgroup__title {
+  padding-top: 4rpx;
+}
+
+.stgroup__dot {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.stgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14rpx;
+}
+
+.stgrid__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 20rpx 8rpx;
+  border-radius: 20rpx;
+  background: rgba(245, 247, 253, 0.72);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 2rpx solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 3rpx 10rpx rgba(24, 29, 38, 0.035), var(--glass-inset);
+  transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.stgrid__item:active {
+  opacity: 0.78;
+}
+
+.stgrid__item.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  animation: breathe-theme 2.6s ease-in-out infinite;
+}
+
+.stgrid__ic {
+  width: 42rpx;
+  height: 42rpx;
+}
+
+.stgrid__item.is-on .stgrid__ic {
+  animation: breathe-icon 2.6s ease-in-out infinite;
+}
+
+.stgrid__text {
+  font-size: 24rpx;
+  color: var(--ink-mid);
+}
+
+.stgrid__item.is-on .stgrid__text {
+  color: var(--primary-deep);
+  font-weight: 650;
+}
+
+.sheet__foot {
+  margin-top: 8rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--line);
+}
+
+@keyframes breathe-theme {
+  0%, 100% {
+    box-shadow: 0 0 0 0 var(--primary-shadow);
+  }
+  50% {
+    box-shadow: 0 0 0 6rpx transparent;
+  }
+}
+
+@keyframes breathe-icon {
+  0%, 100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .press,
   .press-soft,
@@ -1023,6 +1215,7 @@ page button.btn--block:not([size='mini']) {
   .btn,
   .fab,
   .spring-switch,
+  .spring-switch::before,
   .spring-switch__thumb,
   .stgrid__item,
   .stgrid__ic,

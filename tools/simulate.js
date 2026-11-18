@@ -211,6 +211,28 @@ async function main() {
   const afterBio = global.wx.getStorageSync('couple_local_state');
   check('个性签名写进了本地存储', afterBio.profile.momoBio, '早睡早起');
 
+  // 通过资料弹层修改与取消
+  mine.openProfileSheet();
+  check('打开资料编辑弹层', mine.data.editingProfile, true);
+  mine.onMomoNameInput(ev({}, { value: '临时名' }));
+  mine.closeProfileSheet();
+  check('关闭资料弹层不落库', mine.data.momoName, '木木');
+  mine.openProfileSheet();
+  mine.onMomoNameInput(ev({}, { value: '木木' }));
+  mine.onMomoBioInput(ev({}, { value: '天天开心' }));
+  mine.pickDraftGender(ev({ gender: 'female' }));
+  await mine.saveProfileSheet();
+  await tick();
+  check('资料弹层保存后关闭', mine.data.editingProfile, false);
+  check('资料弹层保存后签名更新', mine.data.momoBio, '天天开心');
+  check('资料弹层保存后性别更新', mine.data.momoGender, 'female');
+  check('资料弹层选女生后默认主题同步切粉', mine.data.myTheme, 'pink');
+  await mine.pickGender(ev({ gender: 'male' }));
+  await tick();
+  mine.onMomoBioInput(ev({}, { value: '早睡早起' }));
+  await mine.saveBio();
+  await tick();
+
   // ---------- 5. 重新进入页面，数据要还在 ----------
   delete require.cache[require.resolve('../pages/mine/mine.js')];
   require('../pages/mine/mine.js');
@@ -283,6 +305,37 @@ async function main() {
   await tick();
   const afterClear = global.wx.getStorageSync('couple_local_state');
   check('状态被清成空闲', afterClear.profile.statusMomo.kind, 'idle');
+  check('我的页状态展示同步变为未设置', mine2.data.myStatus.hasStatus, false);
+  check('我的页状态清除后不再显示手动状态标记', mine2.data.myStatus.isManual, false);
+
+  // 我的页载入时能展示当前状态
+  const preMine = global.wx.getStorageSync('couple_local_state');
+  preMine.profile.statusMomo = require('../utils/status.js').makeStatus({ kind: 'study', note: '图书馆' });
+  preMine.profile.statusTa = require('../utils/status.js').makeStatus({ kind: 'eat' });
+  global.wx.setStorageSync('couple_local_state', preMine);
+  await mine2.refresh();
+  await tick();
+  check('我的页展示我的当前状态', mine2.data.myStatus.text, '学习');
+  check('我的页展示我的状态备注', mine2.data.myStatus.meta.indexOf('图书馆') === 0, true);
+  check('我的页展示手动状态可清除标记', mine2.data.myStatus.isManual, true);
+  check('我的页展示 Ta 的当前状态', mine2.data.taStatus.text, '吃饭');
+  await mine2.clearStatus(ev({ who: 'momo' }));
+  await tick();
+  check('我的页点清除后状态恢复未设置', mine2.data.myStatus.text, '未设置');
+
+  // 我的页直接打开状态编辑弹层设状态并清除
+  mine2.openStatusSheet(ev({ who: 'momo' }));
+  check('我的页打开状态编辑弹层', mine2.data.editingStatus, true);
+  mine2.selectStatus(ev({ kind: 'eat' }));
+  mine2.onStatusNoteInput(ev({}, { value: '食堂' }));
+  await mine2.saveStatus();
+  await tick();
+  check('我的页保存状态后关掉弹层', mine2.data.editingStatus, false);
+  check('我的页保存状态后更新展示', mine2.data.myStatus.text, '吃饭');
+  check('我的页保存状态后更新备注', mine2.data.myStatus.note, '食堂');
+  await mine2.clearStatus();
+  await tick();
+  check('我的页清除后恢复未设置', mine2.data.myStatus.text, '未设置');
 
   // ---------- 10. 性别与主题色 ----------
   await mine2.pickGender(ev({ gender: 'female' }));
@@ -598,6 +651,29 @@ async function runHomeStatus() {
   await home.refresh();
   await tick();
   check('主动状态不被自动规则顶掉', home.data.myStatusText, '吃饭');
+
+  // 编辑页直接清除状态：关闭弹层、清空手动状态、若无自动规则则显示没设状态，有自动规则则回落自动状态
+  home.openStatusSheet(ev({ who: 'momo' }));
+  check('打开编辑页时识别到当前有手动状态', home.data.myStatusKind, 'eat');
+  await home.clearStatus();
+  await tick();
+  await tick();
+  saved = global.wx.getStorageSync('couple_local_state');
+  check('编辑页直接清除后存储变为 idle', saved.profile.statusMomo.kind, 'idle');
+  check('编辑页直接清除后关闭弹层', home.data.statusSheet, false);
+  check('清除手动状态后命中自动规则则回落自动状态', home.data.myStatusText, '睡觉');
+
+  // 无自动规则时直接清除状态后回到未设状态
+  saved.profile.statusAutoMomo = { classEnabled: false, rules: [] };
+  global.wx.setStorageSync('couple_local_state', saved);
+  home.pickStatus(ev({ kind: 'study' }));
+  await tick();
+  await tick();
+  await home.clearStatus();
+  await tick();
+  await tick();
+  check('无自动规则时清除状态后不显示状态', home.data.myStatusHas, false);
+  check('无自动规则时清除状态后 kind 恢复 idle', home.data.myStatusKind, 'idle');
 }
 
 async function runSchedule() {
@@ -614,6 +690,7 @@ async function runSchedule() {
   sched.onDayChange(ev({}, { value: 1 }));
   sched.onStartChange(ev({}, { value: 1 }));
   sched.onEndChange(ev({}, { value: 3 }));
+  sched.pickCourseColor(ev({ key: 'lavender' }));
   await sched.save();
   await tick();
 
@@ -622,13 +699,15 @@ async function runSchedule() {
   check('第 3 节也被占满', Boolean(g[2][1] && !g[2][1].isStart && !g[2][1].isEnd), true);
   check('第 4 节为结束格', Boolean(g[3][1] && g[3][1].isEnd), true);
   check('连续 3 节 span 为 3', g[1][1] && g[1][1].span, 3);
-  check('跨 3 节合并高度为 272rpx', g[1][1] && g[1][1].blockHeight, 272);
+  check('跨 3 节合并高度为 308rpx', g[1][1] && g[1][1].blockHeight, 308);
+  check('课程颜色写进网格并生成半透明样式', Boolean(g[1][1] && g[1][1].color === 'lavender' && g[1][1].blockStyle.indexOf('rgba(139, 92, 246') >= 0), true);
 
   // 点击第 4 节也能打开编辑并回填 2-4 节
   sched.openEdit(ev({ day: 1, period: 3 }));
   check('点末尾格也能打开编辑', sched.data.editing, true);
   check('开始节次回填第 2 节', sched.data.formStartIndex, 1);
   check('结束节次回填第 4 节', sched.data.formEndIndex, 3);
+  check('课程颜色回填 lavender', sched.data.formColor, 'lavender');
   sched.closeForm();
 
   // 课表页直接自定义作息（选 8 节预设并加一节 -> 保存后网格同步变为 9 行）

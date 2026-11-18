@@ -309,6 +309,116 @@ function resolveAutoStatus(autoCfg, courses, who, schedule, now) {
   return null;
 }
 
+/**
+ * 解析手动状态字段。
+ *
+ * @param {any} st
+ * @param {number} [now]
+ */
+function resolveManualStatus(st, now) {
+  if (!isAlive(st, now)) {
+    return { kind: 'idle', icon: 'sun', text: '没设状态', note: '', isIdle: true, remain: '' };
+  }
+  const opt = findStatus(st.kind);
+  const icon = st.icon || (opt ? opt.icon : 'sun');
+  const baseText = opt ? opt.text : (st.text || '');
+  const legacyCustom = !st.note && opt && st.text && st.text !== opt.text ? st.text : '';
+  const note = st.note || legacyCustom || '';
+  return {
+    kind: st.kind || 'idle',
+    icon: icon,
+    text: baseText,
+    note: note,
+    isIdle: false,
+    remain: remainingText(st),
+  };
+}
+
+/**
+ * 综合手动状态与自动规则，解析某位成员此刻展示的状态。
+ *
+ * @param {any} profile
+ * @param {Array} courses
+ * @param {'momo'|'ta'} who
+ * @param {Date} [now]
+ */
+function resolvePersonStatus(profile, courses, who, now) {
+  const p = profile || {};
+  const date = now || new Date();
+  const schedule = who === 'ta' ? p.scheduleTa : p.scheduleMomo;
+  const rawStatus = (who === 'ta' ? p.statusTa : p.statusMomo) || {};
+  const autoCfg = who === 'ta' ? p.statusAutoTa : p.statusAutoMomo;
+
+  const st = resolveManualStatus(rawStatus, date.getTime());
+  let hasStatus = !st.isIdle;
+  let icon = st.icon;
+  let text = st.text;
+  let note = st.note;
+  let remain = st.remain || '';
+  let autoTag = '';
+
+  if (st.isIdle) {
+    const auto = resolveAutoStatus(autoCfg, courses, who, schedule, date);
+    if (auto) {
+      hasStatus = true;
+      icon = auto.icon;
+      text = auto.text;
+      note = auto.note || '';
+      autoTag = auto.source === 'class' ? '课表' : (auto.rangeText || '自动');
+    }
+  }
+
+  return {
+    manualKind: st.kind,
+    isManual: !st.isIdle,
+    hasStatus: hasStatus,
+    icon: icon,
+    text: text,
+    note: note,
+    remain: remain,
+    autoTag: autoTag,
+  };
+}
+
+/**
+ * 将手动状态写入 profile 并追加一条历史，返回 { profile, next }。
+ *
+ * @param {any} profile
+ * @param {'momo'|'ta'} who
+ * @param {{kind:string,text?:string,icon?:string}} opt
+ * @param {string} [note]
+ */
+function applyManualStatus(profile, who, opt, note) {
+  const p = profile || {};
+  const targetWho = who === 'ta' ? 'ta' : 'momo';
+  const key = targetWho === 'ta' ? 'statusTa' : 'statusMomo';
+  const cleanNote = String(note || '').trim();
+  const next = makeStatus({ kind: opt.kind, note: cleanNote });
+  p[key] = next;
+  p.statusHistory = pushHistory(p.statusHistory, {
+    who: targetWho,
+    kind: next.kind,
+    text: next.text,
+    note: next.note || '',
+    icon: next.icon,
+    at: next.at,
+  });
+  return { profile: p, next: next };
+}
+
+/**
+ * 清空指定成员的手动状态为 idle，返回 profile。
+ *
+ * @param {any} profile
+ * @param {'momo'|'ta'} who
+ */
+function clearManualStatus(profile, who) {
+  const p = profile || {};
+  const key = who === 'ta' ? 'statusTa' : 'statusMomo';
+  p[key] = { kind: 'idle', text: '', at: 0 };
+  return p;
+}
+
 module.exports = {
   STATUS_GROUPS: STATUS_GROUPS,
   STATUS_OPTIONS: STATUS_OPTIONS,
@@ -325,4 +435,8 @@ module.exports = {
   defaultAutoConfig: defaultAutoConfig,
   normalizeAutoConfig: normalizeAutoConfig,
   resolveAutoStatus: resolveAutoStatus,
+  resolveManualStatus: resolveManualStatus,
+  resolvePersonStatus: resolvePersonStatus,
+  applyManualStatus: applyManualStatus,
+  clearManualStatus: clearManualStatus,
 };

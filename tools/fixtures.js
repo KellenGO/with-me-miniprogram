@@ -8,6 +8,7 @@
 
 const periods = require('../utils/periods.js');
 const time = require('../utils/time.js');
+const courseColors = require('../utils/course-colors.js');
 
 // ---------------- 首页 ----------------
 
@@ -134,7 +135,17 @@ function makeSchedule(name, nowIndex, plan, stateText) {
     };
   });
 
+  const flatCourses = [];
   const total = rows.length;
+  for (let p = 0; p < total; p += 1) {
+    for (let d = 0; d < 7; d += 1) {
+      const c = plan[p] && plan[p][d];
+      if (c) flatCourses.push({ name: c[0] });
+    }
+  }
+  const colorMap = courseColors.buildColorMap(flatCourses);
+  const todayDay = 6;
+
   const grid = [];
   for (let p = 0; p < total; p += 1) {
     const row = [];
@@ -146,18 +157,28 @@ function makeSchedule(name, nowIndex, plan, stateText) {
       }
       const span = c[2] || 0;
       const totalSpan = span + 1;
+      const start = p + 1;
+      const end = p + 1 + span;
+      const isNow = d === todayDay && nowIndex >= start && nowIndex <= end;
+      const palette = courseColors.resolveCourseColor({ name: c[0] }, colorMap);
       row.push({
         _id: 'c' + p + '-' + d,
+        fullName: c[0],
         name: c[0],
         room: c[1] || '',
         day: d,
-        start: p + 1,
-        end: p + 1 + span,
+        start: start,
+        end: end,
+        isNow: isNow,
         isStart: true,
         isEnd: span === 0,
         showText: true,
         span: totalSpan,
-        blockHeight: totalSpan * 88 + (totalSpan - 1) * 4,
+        blockHeight: totalSpan * 100 + (totalSpan - 1) * 4,
+        blockStyle: courseColors.blockStyleOf(palette, isNow),
+        nameStyle: 'color: ' + palette.text + ';',
+        roomStyle: 'color: ' + palette.roomText + ';',
+        dotStyle: 'background: rgba(' + palette.rgb + ', 0.94);',
       });
     }
     grid.push(row);
@@ -166,7 +187,7 @@ function makeSchedule(name, nowIndex, plan, stateText) {
   return {
     loading: false,
     week: ['一', '二', '三', '四', '五', '六', '日'],
-    todayDay: 6,
+    todayDay: todayDay,
     viewWho: 'momo',
     momoName: '木木',
     taName: '小弦',
@@ -181,6 +202,8 @@ function makeSchedule(name, nowIndex, plan, stateText) {
     formDayIndex: 0,
     formStartIndex: 0,
     formEndIndex: 0,
+    formColor: '',
+    colorOptions: courseColors.COURSE_COLORS,
     weekOptions: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
     startOptions: rows.map(function (r) {
       return '第' + r.index + '节';
@@ -189,7 +212,16 @@ function makeSchedule(name, nowIndex, plan, stateText) {
       return '第' + r.index + '节';
     }),
     todayCourses: [
-      { _id: 't1', name: '晚课选修', room: '教四201', timeText: '18:30-19:20', start: 9, end: 9, status: 'now' },
+      {
+        _id: 't1',
+        name: '晚课选修',
+        room: '教四201',
+        timeText: '18:30-19:20',
+        start: 9,
+        end: 9,
+        status: 'now',
+        colorSolid: courseColors.resolveCourseColor({ name: '晚课选修' }, colorMap).solid,
+      },
     ],
   };
 }
@@ -506,9 +538,35 @@ const mineFull = {
   draftMomoName: '木木',
   draftTaName: '小弦',
   draftMomoBio: '今天也要好好生活',
+  draftMomoGender: 'male',
   draftStartDate: '2025-11-09',
   momoMeta: '8:00 起 · 每节 50 分钟',
   taMeta: '8:10 起 · 每节 45 分钟',
+  myStatus: {
+    hasStatus: true,
+    isManual: true,
+    manualKind: 'school',
+    icon: 'school',
+    text: '上课',
+    note: '高数 · 教三201',
+    meta: '高数 · 教三201 · 还剩 3 小时',
+  },
+  taStatus: {
+    hasStatus: true,
+    isManual: true,
+    manualKind: 'heart',
+    icon: 'heart',
+    text: '想你',
+    note: '晚上一起吃面',
+    meta: '晚上一起吃面 · 还剩 18 小时',
+  },
+  editingProfile: false,
+  editingStatus: false,
+  statusDraftKind: 'school',
+  statusDraftIcon: 'school',
+  statusDraftLabel: '上课',
+  statusDraftNote: '',
+  statusGroups: require('../utils/status.js').STATUS_GROUPS,
   editingSchedule: '',
   scheduleRows: [],
   schedPresets: periods.SCHEDULE_PRESETS,

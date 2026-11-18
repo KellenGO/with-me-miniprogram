@@ -734,6 +734,34 @@ ok('自动状态：上课时段开关按课表匹配', function () {
   eq(active.note, 'A201');
 });
 
+ok('resolvePersonStatus 综合手动与自动状态', function () {
+  const monMorning = new Date(2026, 3, 13, 10, 15);
+  const sched = periods.defaultSchedule('momo');
+  const courses = [{ who: 'momo', day: 0, start: 3, end: 4, name: '高数', room: 'A201' }];
+  const manual = statusMod.makeStatus({ kind: 'eat', note: '食堂' });
+  const rManual = statusMod.resolvePersonStatus(
+    { statusMomo: manual, scheduleMomo: sched, statusAutoMomo: { classEnabled: true, rules: [] } },
+    courses,
+    'momo',
+    monMorning
+  );
+  eq(rManual.hasStatus, true);
+  eq(rManual.isManual, true);
+  eq(rManual.text, '吃饭');
+  eq(rManual.note, '食堂');
+
+  const rAuto = statusMod.resolvePersonStatus(
+    { statusMomo: { kind: 'idle', text: '', at: 0 }, scheduleMomo: sched, statusAutoMomo: { classEnabled: true, rules: [] } },
+    courses,
+    'momo',
+    monMorning
+  );
+  eq(rAuto.hasStatus, true);
+  eq(rAuto.isManual, false);
+  eq(rAuto.text, '高数');
+  eq(rAuto.autoTag, '课表');
+});
+
 
 // ======================================================================
 console.log('\n【波纹：跟手定位】');
@@ -772,6 +800,45 @@ ok('波纹数量有上限，连点不会堆一堆', function () {
     list = ripple.pushRipple(list, ripple.makeRipple({ touches: [{ offsetX: i, offsetY: i }] }, 100));
   }
   eq(list.length, ripple.MAX_RIPPLES);
+});
+
+// ======================================================================
+console.log('\n【课程配色：自动分配与手动覆盖】');
+// ======================================================================
+
+const courseColors = require('../utils/course-colors.js');
+
+ok('课程配色表包含 8 种高辨识度颜色', function () {
+  eq(courseColors.COURSE_COLORS.length, 8);
+});
+
+ok('同名课程自动同色，不同课程尽量错开不撞色', function () {
+  const list = [
+    { name: '高等数学' },
+    { name: '大学物理' },
+    { name: '程序设计' },
+    { name: '英语' },
+    { name: '体育' },
+    { name: '高等数学' },
+    { name: '数据库' },
+  ];
+  const map = courseColors.buildColorMap(list);
+  const c1 = courseColors.resolveCourseColor({ name: '高等数学' }, map);
+  const c2 = courseColors.resolveCourseColor({ name: '高等数学' }, map);
+  eq(c1.key, c2.key, '同名课程颜色一致');
+
+  const uniqueKeys = {};
+  ['高等数学', '大学物理', '程序设计', '英语', '体育', '数据库'].forEach(function (n) {
+    uniqueKeys[courseColors.resolveCourseColor({ name: n }, map).key] = true;
+  });
+  eq(Object.keys(uniqueKeys).length, 6, '6 门不同课程分到 6 种不同颜色');
+});
+
+ok('手动指定颜色优先于自动分配', function () {
+  const map = courseColors.buildColorMap([{ name: '高等数学', color: 'amber' }, { name: '英语' }]);
+  eq(courseColors.resolveCourseColor({ name: '高等数学', color: 'amber' }, map).key, 'amber');
+  const style = courseColors.blockStyleOf(courseColors.getColor('amber'), true);
+  assert.ok(style.indexOf('rgba(234, 179, 8') >= 0 && style.indexOf('border-color') >= 0);
 });
 
 // ======================================================================

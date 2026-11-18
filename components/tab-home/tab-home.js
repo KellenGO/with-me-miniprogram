@@ -176,28 +176,7 @@ Component({
     buildPerson(profile, courses, who, now) {
       const name = (who === 'ta' ? profile.taName : profile.momoName) || 'Ta';
       const avatar = (who === 'ta' ? profile.taAvatar : profile.momoAvatar) || '';
-      const schedule = who === 'ta' ? profile.scheduleTa : profile.scheduleMomo;
-      const rawStatus = (who === 'ta' ? profile.statusTa : profile.statusMomo) || {};
-      const autoCfg = who === 'ta' ? profile.statusAutoTa : profile.statusAutoMomo;
-
-      const st = this.resolveStatus(rawStatus);
-      let hasStatus = !st.isIdle;
-      let icon = st.icon;
-      let text = st.text;
-      let note = st.note;
-      let remain = st.remain || '';
-      let autoTag = '';
-
-      if (st.isIdle) {
-        const auto = status.resolveAutoStatus(autoCfg, courses, who, schedule, now);
-        if (auto) {
-          hasStatus = true;
-          icon = auto.icon;
-          text = auto.text;
-          note = auto.note || '';
-          autoTag = auto.source === 'class' ? '课表' : (auto.rangeText || '自动');
-        }
-      }
+      const resolved = status.resolvePersonStatus(profile, courses, who, now);
 
       return {
         who: who,
@@ -205,35 +184,20 @@ Component({
         initial: name.slice(0, 1),
         avatar: avatar,
         bio: String((who === 'ta' ? profile.taBio : profile.momoBio) || '').trim(),
-        manualKind: st.kind,
-        hasStatus: hasStatus,
-        statusIcon: icon,
+        manualKind: resolved.manualKind,
+        hasStatus: resolved.hasStatus,
+        statusIcon: resolved.icon,
         tint: who === 'ta' ? 'pink' : 'accent',
-        text: text,
-        note: note,
-        remain: remain,
-        autoTag: autoTag,
-        busy: hasStatus,
+        text: resolved.text,
+        note: resolved.note,
+        remain: resolved.remain,
+        autoTag: resolved.autoTag,
+        busy: resolved.hasStatus,
       };
     },
 
     resolveStatus(st) {
-      if (!status.isAlive(st)) {
-        return { kind: 'idle', icon: 'sun', text: '没设状态', note: '', isIdle: true, remain: '' };
-      }
-      const opt = status.findStatus(st.kind);
-      const icon = st.icon || (opt ? opt.icon : 'sun');
-      const baseText = opt ? opt.text : (st.text || '');
-      const legacyCustom = !st.note && opt && st.text && st.text !== opt.text ? st.text : '';
-      const note = st.note || legacyCustom || '';
-      return {
-        kind: st.kind || 'idle',
-        icon: icon,
-        text: baseText,
-        note: note,
-        isIdle: false,
-        remain: status.remainingText(st),
-      };
+      return status.resolveManualStatus(st);
     },
 
     fullDateText(d) {
@@ -443,8 +407,45 @@ Component({
     saveStatus: function () {
       const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
       if (!opt) return;
-      const note = opt.kind === 'idle' ? '' : String(this.data.statusNote || '').trim();
+      if (opt.kind === 'idle') {
+        this.clearStatus();
+        return;
+      }
+      const note = String(this.data.statusNote || '').trim();
       this.applyStatus('statusMomo', opt, note);
+    },
+
+    async clearStatus() {
+      let profile;
+      try {
+        profile = await store.loadProfile();
+      } catch (error) {
+        profile = Object.assign({}, getApp().globalData.profile || {});
+      }
+
+      status.clearManualStatus(profile, 'momo');
+      try {
+        const saved = await store.saveProfile(profile);
+        const latest = saved || profile;
+        if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+        this.syncTabBar(false);
+        this.setData({
+          statusSheet: false,
+          rulePickingKind: false,
+          myStatusHas: false,
+          myStatusKind: 'idle',
+          myStatusIcon: 'sun',
+          myStatusText: '没设状态',
+          myStatusNote: '',
+          myStatusRemain: '',
+          myStatusAutoTag: '',
+        });
+        this.refresh();
+        wx.showToast({ title: '已清除', icon: 'none' });
+      } catch (error) {
+        console.error('[home] 清除状态失败', error);
+        wx.showToast({ title: '清除失败', icon: 'none' });
+      }
     },
 
     async saveAutoConfig(nextCfg) {
@@ -571,18 +572,10 @@ Component({
         profile = Object.assign({}, getApp().globalData.profile || {});
       }
 
+      const who = key === 'statusTa' ? 'ta' : 'momo';
       const cleanNote = String(note || '').trim();
-      const next = status.makeStatus({ kind: opt.kind, note: cleanNote });
-      profile[key] = next;
-
-      profile.statusHistory = status.pushHistory(profile.statusHistory, {
-        who: key === 'statusTa' ? 'ta' : 'momo',
-        kind: next.kind,
-        text: next.text,
-        note: next.note || '',
-        icon: next.icon,
-        at: next.at,
-      });
+      const applied = status.applyManualStatus(profile, who, opt, cleanNote);
+      const next = applied.next;
 
       try {
         const saved = await store.saveProfile(profile);

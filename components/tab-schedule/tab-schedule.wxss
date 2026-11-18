@@ -95,17 +95,17 @@
 
 /* ---------- 网格 ---------- */
 .sched-wrap {
-  width: 100%;
+  margin: 0 -14rpx;
 }
 
 .sched {
-  background: var(--glass-bg-strong);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
   border: 1rpx solid var(--glass-border);
-  border-radius: 28rpx;
-  padding: 18rpx 14rpx 16rpx;
-  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
+  border-radius: 26rpx;
+  padding: 16rpx 10rpx 14rpx;
+  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.055), var(--glass-inset);
 }
 
 .sched__row {
@@ -124,12 +124,12 @@
 
 .sched__row--gap {
   margin-top: 12rpx;
-  padding-top: 10rpx;
+  padding-top: 9rpx;
   border-top: 1rpx dashed var(--line);
 }
 
 .sched__gutter {
-  width: 82rpx;
+  width: 66rpx;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -141,22 +141,25 @@
 
 .sched__gutter--now {
   background: var(--primary-soft);
+  border: 1rpx solid var(--primary-border);
 }
 
 .sched-page--ta .sched__gutter--now {
   background: var(--ta-soft);
+  border-color: var(--ta-border);
 }
 
 .sched__no {
-  font-size: 20rpx;
+  font-size: 22rpx;
   font-weight: 700;
-  color: var(--ink-mid);
+  color: var(--ink);
   line-height: 1.15;
 }
 
 .sched__time {
-  font-size: 16rpx;
-  color: var(--ink-soft);
+  font-size: 17rpx;
+  font-weight: 500;
+  color: var(--ink-mid);
   line-height: 1.15;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -166,10 +169,10 @@
   flex: 1;
   min-width: 0;
   text-align: center;
-  font-size: 22rpx;
-  color: var(--ink-soft);
-  font-weight: 650;
-  padding: 6rpx 0;
+  font-size: 23rpx;
+  color: var(--ink-mid);
+  font-weight: 700;
+  padding: 8rpx 0;
   border-radius: 12rpx;
 }
 
@@ -177,10 +180,12 @@
   background: var(--primary);
   color: #fff;
   font-weight: 700;
+  box-shadow: 0 4rpx 12rpx var(--primary-shadow);
 }
 
 .sched-page--ta .sched__day--today {
   background: var(--ta);
+  box-shadow: 0 4rpx 12rpx var(--ta-shadow);
 }
 
 .sched__cell {
@@ -188,26 +193,22 @@
   z-index: 1;
   flex: 1;
   min-width: 0;
-  height: 88rpx;
+  height: 100rpx;
   box-sizing: border-box;
-  border-radius: 6rpx;
-  background: #f7f9fe;
+  border-radius: 8rpx;
+  background: rgba(242, 245, 251, 0.56);
 }
 
 .sched__cell.is-today:not(.has) {
-  background: var(--primary-soft);
+  background: rgba(var(--primary-rgb), 0.085);
 }
 
 .sched-page--ta .sched__cell.is-today:not(.has) {
-  background: var(--ta-soft);
+  background: rgba(var(--ta-rgb), 0.085);
 }
 
 .sched__cell.has {
-  background: var(--primary-line);
-}
-
-.sched--ta .sched__cell.has {
-  background: var(--ta-line);
+  background: transparent;
 }
 
 .sched__cell.has.is-start {
@@ -223,9 +224,12 @@
   top: 0;
   z-index: 3;
   box-sizing: border-box;
-  border-radius: 10rpx;
-  background: var(--primary-line);
-  border: 1.5rpx solid var(--primary-border);
+  border-radius: 12rpx;
+  background: rgba(var(--primary-rgb), 0.2);
+  backdrop-filter: blur(12px) saturate(165%);
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  border: 1.5rpx solid rgba(var(--primary-rgb), 0.36);
+  box-shadow: 0 4rpx 12rpx rgba(var(--primary-rgb), 0.12), inset 0 1.5rpx 2rpx rgba(255, 255, 255, 0.72);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -234,28 +238,46 @@
   overflow: hidden;
 }
 
-.sched--ta .sched__block {
-  background: var(--ta-line);
-  border-color: var(--ta-border);
+.sched__block--multi {
+  padding: 10rpx 6rpx;
+}
+
+.sched__block--now {
+  z-index: 4;
+  border-width: 2rpx;
+}
+
+.sched__now-dot {
+  position: absolute;
+  top: 7rpx;
+  right: 7rpx;
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 2.5rpx rgba(255, 255, 255, 0.92);
 }
 
 .sched__block--multi .sched__name {
   -webkit-line-clamp: 4;
 }
 
-.sched--ta .sched__name,
-.sched--ta .sched__room {
-  color: var(--ta-deep);
+.sched__block--tall .sched__name {
+  -webkit-line-clamp: 5;
+}
+
+.sched__block--multi .sched__room {
+  -webkit-line-clamp: 2;
 }
 
 .sched__cell.is-start {
-  border-top-left-radius: 10rpx;
-  border-top-right-radius: 10rpx;
+  border-top-left-radius: 12rpx;
+  border-top-right-radius: 12rpx;
 }
 
 .sched__cell.is-end {
-  border-bottom-left-radius: 10rpx;
-  border-bottom-right-radius: 10rpx;
+  border-bottom-left-radius: 12rpx;
+  border-bottom-right-radius: 12rpx;
 }
 
 .sched__gutter--now .sched__no,
@@ -269,12 +291,13 @@
 }
 
 .sched__name {
-  font-size: 18rpx;
-  font-weight: 650;
+  font-size: 21rpx;
+  font-weight: 700;
   color: var(--primary-deep);
-  line-height: 1.2;
+  line-height: 1.24;
   text-align: center;
-  word-break: break-all;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   max-width: 100%;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -283,15 +306,18 @@
 }
 
 .sched__room {
-  font-size: 15rpx;
+  font-size: 17rpx;
+  font-weight: 600;
   color: var(--primary-deep);
-  opacity: 0.7;
-  line-height: 1.15;
-  margin-top: 2rpx;
+  line-height: 1.18;
+  margin-top: 4rpx;
   text-align: center;
-  white-space: nowrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
   max-width: 100%;
 }
 
@@ -313,7 +339,7 @@
 .tc {
   display: flex;
   align-items: center;
-  gap: 18rpx;
+  gap: 16rpx;
   padding: 24rpx 26rpx;
   border-bottom: 1rpx solid var(--line);
 }
@@ -322,12 +348,20 @@
   border-bottom: none;
 }
 
+.tc__bar {
+  width: 8rpx;
+  height: 46rpx;
+  border-radius: 4rpx;
+  flex-shrink: 0;
+}
+
 .tc__time {
-  font-size: 22rpx;
-  color: var(--ink-soft);
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--ink-mid);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
-  width: 150rpx;
+  width: 152rpx;
   white-space: nowrap;
 }
 
@@ -346,7 +380,7 @@
 
 .tc__room {
   font-size: 23rpx;
-  color: var(--ink-soft);
+  color: var(--ink-mid);
   margin-top: 2rpx;
 }
 
@@ -439,7 +473,7 @@
 
 .ptable__time {
   font-size: 21rpx;
-  color: var(--ink-soft);
+  color: var(--ink-mid);
   font-variant-numeric: tabular-nums;
 }
 
@@ -453,8 +487,56 @@
   color: var(--ta-deep);
 }
 
-/* ---------- 表单三列行 ---------- */
+/* ---------- 表单三列行与课程配色 ---------- */
 .sheet__pair {
   display: flex;
   gap: 14rpx;
+}
+
+.course-colors {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+
+.course-color-auto {
+  height: 52rpx;
+  padding: 0 20rpx;
+  border-radius: 26rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  flex-shrink: 0;
+}
+
+.course-color-auto.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-deep);
+}
+
+.course-swatch {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  border: 3rpx solid rgba(255, 255, 255, 0.94);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.course-swatch.is-on {
+  outline: 3rpx solid var(--ink);
+}
+
+.course-swatch__ic {
+  width: 24rpx;
+  height: 24rpx;
 }

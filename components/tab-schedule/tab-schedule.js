@@ -2,9 +2,11 @@ const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const periods = require('../../utils/periods.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
+const courseColors = require('../../utils/course-colors.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
+const CELL_HEIGHT = 100;
 
 Component({
   behaviors: [tabBehavior],
@@ -35,6 +37,8 @@ Component({
     formDayIndex: 0,
     formStartIndex: 0,
     formEndIndex: 0,
+    formColor: '',
+    colorOptions: courseColors.COURSE_COLORS,
     startOptions: [],
     endOptions: [],
     weekOptions: WEEK.map(function (d) {
@@ -100,12 +104,31 @@ Component({
       const schedule =
         who === 'ta' ? profile.scheduleTa : profile.scheduleMomo;
       const now = new Date();
+      const todayDay = time.weekdayIndex(now);
 
       const state = periods.periodState(schedule, now);
       const nowIndex = state.state === 'class' ? state.index : 0;
 
+      const mine = courses.filter(function (c) {
+        return c.who === who;
+      });
+      const colorMap = courseColors.buildColorMap(mine);
+      const courseById = {};
+      mine.forEach(function (c) {
+        if (c && c._id) courseById[c._id] = c;
+      });
+
+      const todayCourses = periods
+        .dayList(courses, who, schedule, now, todayDay)
+        .map(function (item) {
+          const raw = (item._id && courseById[item._id]) || item;
+          const c = courseColors.resolveCourseColor(raw, colorMap);
+          return Object.assign({}, item, { colorSolid: c.solid });
+        });
+
       this.setData({
         viewWho: who,
+        todayDay: todayDay,
         schedule: schedule,
         rows: schedule.map(function (p, i) {
           return {
@@ -117,16 +140,18 @@ Component({
             isNow: i + 1 === nowIndex,
           };
         }),
-        grid: this.buildGrid(courses, who, schedule.length, schedule),
-        nowIndex: nowIndex,
-        stateText: periods.stateText(state),
-        todayCourses: periods.dayList(
+        grid: this.buildGrid(
           courses,
           who,
+          schedule.length,
           schedule,
-          now,
-          time.weekdayIndex(now)
+          nowIndex,
+          todayDay,
+          colorMap
         ),
+        nowIndex: nowIndex,
+        stateText: periods.stateText(state),
+        todayCourses: todayCourses,
         startOptions: schedule.map(function (p, i) {
           return '第' + (i + 1) + '节 ' + periods.hhmm(p.start);
         }),
@@ -141,11 +166,12 @@ Component({
       this.applyWho(who);
     },
 
-    buildGrid(courses, who, total, schedule) {
+    buildGrid(courses, who, total, schedule, nowIndex, todayDay, colorMap) {
       const mine = (courses || []).filter(function (c) {
         return c.who === who;
       });
       const sched = schedule || [];
+      const resolvedMap = colorMap || courseColors.buildColorMap(mine);
 
       const grid = [];
       for (let p = 1; p <= total; p += 1) {
@@ -172,18 +198,27 @@ Component({
               }
             }
           }
+          const isNow = d === todayDay && nowIndex >= start && nowIndex <= end;
+          const palette = courseColors.resolveCourseColor(c, resolvedMap);
           row.push({
             _id: c._id,
-            name: periods.shortName(c.name || '', 14),
+            fullName: c.name || '',
+            name: periods.shortName(c.name || '', 20),
             room: c.room || '',
             day: d,
             start: start,
             end: end,
+            color: c.color || '',
+            isNow: isNow,
             isStart: p === start,
             isEnd: p === end,
             showText: p === start,
             span: span,
-            blockHeight: span * 88 + (span - 1) * 4 + extraGaps * 18,
+            blockHeight: span * CELL_HEIGHT + (span - 1) * 4 + extraGaps * 18,
+            blockStyle: courseColors.blockStyleOf(palette, isNow),
+            nameStyle: 'color: ' + palette.text + ';',
+            roomStyle: 'color: ' + palette.roomText + ';',
+            dotStyle: 'background: rgba(' + palette.rgb + ', 0.94);',
           });
         }
         grid.push(row);
@@ -208,6 +243,7 @@ Component({
         formDayIndex: day,
         formStartIndex: 0,
         formEndIndex: 0,
+        formColor: '',
         endOptions: this.endOptionsFor(0),
       });
     },
@@ -228,6 +264,7 @@ Component({
           formDayIndex: day,
           formStartIndex: period,
           formEndIndex: period,
+          formColor: '',
           endOptions: this.endOptionsFor(period),
         });
         return;
@@ -237,11 +274,12 @@ Component({
       this.setData({
         editing: true,
         formId: cell._id,
-        formName: cell.name,
+        formName: cell.fullName || cell.name,
         formRoom: cell.room,
         formDayIndex: cell.day,
         formStartIndex: cell.start - 1,
         formEndIndex: Math.min(this.data.schedule.length - 1, cell.end - 1),
+        formColor: cell.color || '',
         endOptions: this.endOptionsFor(cell.start - 1),
       });
     },
@@ -282,6 +320,11 @@ Component({
       this.setData({ formEndIndex: Number(e.detail.value) });
     },
 
+    pickCourseColor: function (e) {
+      const key = e.currentTarget.dataset.key || '';
+      this.setData({ formColor: key });
+    },
+
     async save() {
       const name = String(this.data.formName || '').trim();
       if (name === '') return this.toast('请输入课程名称');
@@ -295,6 +338,7 @@ Component({
         day: this.data.formDayIndex,
         start: this.data.formStartIndex + 1,
         end: this.data.formEndIndex + 1,
+        color: this.data.formColor || '',
       };
 
       wx.showLoading({ title: '保存中', mask: true });

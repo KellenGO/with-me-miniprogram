@@ -9,6 +9,7 @@ const time = require('../../utils/time.js');
 const periods = require('../../utils/periods.js');
 const images = require('../../utils/images.js');
 const theme = require('../../utils/theme.js');
+const status = require('../../utils/status.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
 
 Page({
@@ -40,10 +41,21 @@ Page({
     draftMomoName: '',
     draftTaName: '',
     draftMomoBio: '',
+    draftMomoGender: '',
     draftStartDate: '',
 
     momoMeta: '',
     taMeta: '',
+
+    myStatus: { hasStatus: false, isManual: false, manualKind: 'idle', icon: 'sun', text: '未设置', note: '', meta: '' },
+    taStatus: { hasStatus: false, isManual: false, manualKind: 'idle', icon: 'sun', text: '未设置', note: '', meta: '' },
+    editingProfile: false,
+    editingStatus: false,
+    statusDraftKind: 'idle',
+    statusDraftIcon: 'sun',
+    statusDraftLabel: '空闲',
+    statusDraftNote: '',
+    statusGroups: status.STATUS_GROUPS,
 
     editingSchedule: '',
     scheduleRows: [],
@@ -71,16 +83,7 @@ Page({
     if (!this.data.loading) this.refresh();
   },
 
-  onHide: function () {
-    this.flushNames();
-  },
-
-  onUnload: function () {
-    this.flushNames();
-  },
-
   onPullDownRefresh: function () {
-    this.flushNames();
     this.refresh().then(function () {
       wx.stopPullDownRefresh();
     });
@@ -106,13 +109,19 @@ Page({
         wx.reLaunch({ url: '/pages/pair/pair' });
         return;
       }
-      const profile = await store.loadProfile();
+      const results = await Promise.all([
+        store.loadProfile(),
+        store.fetchAll('course').catch(function () { return []; }),
+      ]);
+      const profile = results[0];
+      const courses = results[1];
       const app = getApp();
       if (app && app.globalData) {
         app.globalData.cloudReady = cloudReady;
         app.globalData.profile = profile;
       }
       this._profile = profile;
+      this._courses = courses;
       const themePatch = this.applyThemeState(profile);
 
       this.setData(Object.assign({
@@ -130,9 +139,12 @@ Page({
         draftMomoName: profile.momoName || '我',
         draftTaName: profile.taName || 'Ta',
         draftMomoBio: profile.momoBio || '',
+        draftMomoGender: profile.momoGender || '',
         draftStartDate: profile.startDate || '',
         momoMeta: this.metaOf(profile.scheduleMomo),
         taMeta: this.metaOf(profile.scheduleTa),
+        myStatus: this.buildStatusRow(profile, courses, 'momo'),
+        taStatus: this.buildStatusRow(profile, courses, 'ta'),
         cloudReady: cloudReady,
         inviteCode: (session && session.inviteCode) || profile.inviteCode || '',
         partnerJoined: Boolean((session && session.partnerJoined) || profile.partnerJoined),
@@ -156,19 +168,21 @@ Page({
     return periods.hhmm(first.start) + ' 起 · 每节 ' + lesson + ' 分钟';
   },
 
-  // ---------------- 性别与主题色：点选即保存 ----------------
+  // ---------------- 性别与主题色 ----------------
+
+  resolveThemeForGender(curTheme, gender) {
+    if (!curTheme || curTheme === 'blue' || curTheme === 'pink') {
+      return theme.defaultThemeForGender(gender, curTheme || 'blue');
+    }
+    return curTheme;
+  },
 
   async pickGender(e) {
     const gender = e.currentTarget.dataset.gender;
     if (gender !== 'male' && gender !== 'female') return;
     const profile = this._profile || (await store.loadProfile());
-    const curTheme = profile.momoTheme || '';
     const nextGender = profile.momoGender === gender ? profile.momoGender : gender;
-    let nextTheme = curTheme;
-    // 默认蓝/粉随性别切换；若用户已自选其它色则保留
-    if (!curTheme || curTheme === 'blue' || curTheme === 'pink') {
-      nextTheme = theme.defaultThemeForGender(nextGender, curTheme || 'blue');
-    }
+    const nextTheme = this.resolveThemeForGender(profile.momoTheme || '', nextGender);
     if (profile.momoGender === nextGender && profile.momoTheme === nextTheme) return;
 
     profile.momoGender = nextGender;
@@ -181,6 +195,7 @@ Page({
       const themePatch = this.applyThemeState(latest);
       this.setData(Object.assign({
         momoGender: latest.momoGender || '',
+        draftMomoGender: latest.momoGender || '',
       }, themePatch));
     } catch (error) {
       console.error('[mine] 保存性别失败', error);
@@ -207,7 +222,31 @@ Page({
     }
   },
 
-  // ---------------- 昵称：失焦即保存 ----------------
+  // ---------------- 资料编辑弹层（昵称、签名、性别） ----------------
+
+  openProfileSheet: function () {
+    const name = this.data.momoName || '我';
+    const bio = this.data.momoBio || '';
+    const gender = this.data.momoGender || '';
+    this._draftMomo = name;
+    this._draftMomoBio = bio;
+    this.setData({
+      editingProfile: true,
+      draftMomoName: name,
+      draftMomoBio: bio,
+      draftMomoGender: gender,
+    });
+  },
+
+  closeProfileSheet: function () {
+    this.setData({ editingProfile: false });
+  },
+
+  pickDraftGender: function (e) {
+    const gender = e.currentTarget.dataset.gender;
+    if (gender !== 'male' && gender !== 'female') return;
+    this.setData({ draftMomoGender: gender });
+  },
 
   onMomoNameInput: function (e) {
     this._draftMomo = e.detail.value;
@@ -222,6 +261,61 @@ Page({
   onMomoBioInput: function (e) {
     this._draftMomoBio = e.detail.value;
     this.setData({ draftMomoBio: e.detail.value });
+  },
+
+  async saveProfileSheet() {
+    const rawName = this._draftMomo !== undefined ? this._draftMomo : this.data.draftMomoName;
+    const momoName = String(rawName || '').trim().slice(0, 12);
+    if (!momoName) {
+      wx.showToast({ title: '昵称不能为空', icon: 'none' });
+      return;
+    }
+    const rawBio = this._draftMomoBio !== undefined ? this._draftMomoBio : this.data.draftMomoBio;
+    const momoBio = String(rawBio || '').trim().slice(0, 32);
+    const nextGender = this.data.draftMomoGender === 'male' || this.data.draftMomoGender === 'female'
+      ? this.data.draftMomoGender
+      : (this.data.momoGender || '');
+
+    const profile = this._profile || (await store.loadProfile());
+    const nextTheme = nextGender
+      ? this.resolveThemeForGender(profile.momoTheme || '', nextGender)
+      : (profile.momoTheme || '');
+
+    if (
+      profile.momoName === momoName &&
+      (profile.momoBio || '') === momoBio &&
+      (profile.momoGender || '') === nextGender &&
+      (profile.momoTheme || '') === nextTheme
+    ) {
+      this.setData({ editingProfile: false });
+      return;
+    }
+
+    profile.momoName = momoName;
+    profile.momoBio = momoBio;
+    profile.momoGender = nextGender;
+    if (nextTheme) profile.momoTheme = nextTheme;
+    try {
+      const saved = await store.saveProfile(profile);
+      const latest = saved || profile;
+      this._profile = latest;
+      this._draftMomo = momoName;
+      this._draftMomoBio = momoBio;
+      if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+      const themePatch = this.applyThemeState(latest);
+      this.setData(Object.assign({
+        editingProfile: false,
+        momoName: momoName,
+        momoBio: momoBio,
+        momoGender: latest.momoGender || '',
+        draftMomoName: momoName,
+        draftMomoBio: momoBio,
+        draftMomoGender: latest.momoGender || '',
+      }, themePatch));
+    } catch (error) {
+      console.error('[mine] 保存资料失败', error);
+      wx.showToast({ title: '保存失败', icon: 'none' });
+    }
   },
 
   async saveBio() {
@@ -338,19 +432,108 @@ Page({
 
   // ---------------- 状态 ----------------
 
-  async clearStatus(e) {
-    const who = (e && e.currentTarget && e.currentTarget.dataset.who) || 'momo';
+  buildStatusRow(profile, courses, who) {
+    const resolved = status.resolvePersonStatus(profile, courses, who, new Date());
+    const parts = [];
+    if (resolved.note) parts.push(resolved.note);
+    if (resolved.remain) parts.push(resolved.remain);
+    else if (resolved.autoTag) parts.push(resolved.autoTag);
+    return {
+      hasStatus: resolved.hasStatus,
+      isManual: resolved.isManual,
+      manualKind: resolved.manualKind,
+      icon: resolved.icon,
+      text: resolved.hasStatus ? resolved.text : '未设置',
+      note: resolved.note || '',
+      meta: parts.join(' · '),
+    };
+  },
+
+  goStatusHistory: function () {
+    wx.navigateTo({ url: '/pages/status-history/status-history' });
+  },
+
+  openStatusSheet: function (e) {
+    const who = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.who) || 'momo';
     if (who !== 'momo') return;
-    const key = 'statusMomo';
+    const cur = this.data.myStatus || {};
+    const kind = cur.isManual ? cur.manualKind : 'idle';
+    const opt = status.findStatus(kind) || status.findStatus('idle');
+    this.setData({
+      editingStatus: true,
+      statusDraftKind: opt ? opt.kind : 'idle',
+      statusDraftIcon: opt ? opt.icon : 'sun',
+      statusDraftLabel: opt ? opt.text : '空闲',
+      statusDraftNote: cur.isManual ? (cur.note || '') : '',
+    });
+  },
+
+  closeStatusSheet: function () {
+    this.setData({ editingStatus: false });
+  },
+
+  selectStatus: function (e) {
+    const kind = e.currentTarget.dataset.kind;
+    const opt = status.findStatus(kind);
+    if (!opt) return;
+    this.setData({
+      statusDraftKind: opt.kind,
+      statusDraftIcon: opt.icon,
+      statusDraftLabel: opt.text,
+      statusDraftNote: opt.kind === 'idle' ? '' : this.data.statusDraftNote,
+    });
+  },
+
+  onStatusNoteInput: function (e) {
+    this.setData({ statusDraftNote: e.detail.value });
+  },
+
+  clearStatusNote: function () {
+    this.setData({ statusDraftNote: '' });
+  },
+
+  async saveStatus() {
+    const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
+    if (!opt) return;
+    if (opt.kind === 'idle') {
+      await this.clearStatus();
+      return;
+    }
     try {
       const profile = this._profile || (await store.loadProfile());
-      profile[key] = { kind: 'idle', text: '', at: 0 };
+      status.applyManualStatus(profile, 'momo', opt, this.data.statusDraftNote);
       const saved = await store.saveProfile(profile);
-      this._profile = saved || profile;
-      if (getApp() && getApp().globalData) getApp().globalData.profile = this._profile;
+      const latest = saved || profile;
+      this._profile = latest;
+      if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+      this.setData({
+        editingStatus: false,
+        myStatus: this.buildStatusRow(latest, this._courses || [], 'momo'),
+      });
+    } catch (error) {
+      console.error('[mine] 保存状态失败', error);
+      wx.showToast({ title: '保存失败', icon: 'none' });
+    }
+  },
+
+  async clearStatus(e) {
+    const who = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.who) || 'momo';
+    if (who !== 'momo') return;
+    try {
+      const profile = this._profile || (await store.loadProfile());
+      status.clearManualStatus(profile, 'momo');
+      const saved = await store.saveProfile(profile);
+      const latest = saved || profile;
+      this._profile = latest;
+      if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+      this.setData({
+        editingStatus: false,
+        myStatus: this.buildStatusRow(latest, this._courses || [], 'momo'),
+      });
       wx.showToast({ title: '已清除', icon: 'none' });
     } catch (error) {
       console.error('[mine] 重置状态失败', error);
+      wx.showToast({ title: '清除失败', icon: 'none' });
     }
   },
 

@@ -27,99 +27,92 @@
           <text class="couple-hero__num">{{daysTogether}}</text>
           <text class="couple-hero__unit">天</text>
         </view>
-        <view class="couple-hero__sub">{{momoName}} · {{taName}}</view>
       </view>
     </view>
 
-    <!-- ============ 我们俩（我可编辑，对方只读展示） ============ -->
+    <!-- ============ 我们俩（资料与状态一体展示，自己可编辑） ============ -->
     <view class="card">
       <view class="sect">
         <image class="sect__ic" src="/images/ic/users-{{myTint}}.png" mode="aspectFit" />
         <text class="sect__title">我们俩</text>
-      </view>
-
-      <view class="who">
-        <view class="av-box">
-          <view class="av-circle avatar--momo">
-            <image wx:if="{{momoAvatar}}" class="av-img" src="{{momoAvatar}}" mode="aspectFill" />
-            <text wx:else>{{momoName[0]}}</text>
-          </view>
-          <view class="av-edit"><image class="av-edit__ic" src="/images/ic/camera-ink.png" mode="aspectFit" /></view>
-          <button class="av-hit" open-type="chooseAvatar" data-who="momo" aria-label="更换我的头像"
-            bindchooseavatar="onChooseAvatar"></button>
-        </view>
-
-        <view class="who__main">
-          <view class="who__box">
-            <input class="who__input" type="nickname" value="{{draftMomoName}}" maxlength="12"
-              placeholder="我的昵称" bindinput="onMomoNameInput" bindblur="saveName" />
-            <image class="who__edit" src="/images/ic/pencil-muted.png" mode="aspectFit" />
-          </view>
-          <view class="who__box who__box--sub">
-            <input class="who__input who__input--sub" value="{{draftMomoBio}}" maxlength="32"
-              placeholder="个性签名" confirm-type="done"
-              bindinput="onMomoBioInput" bindblur="saveBio" bindconfirm="saveBio" />
-            <image class="who__edit" src="/images/ic/pencil-muted.png" mode="aspectFit" />
-          </view>
+        <view class="sect__more press" bindtap="goStatusHistory" hover-class="none" aria-label="状态记录">
+          <text>记录</text>
+          <image class="sect__more-ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
       </view>
 
-      <!-- 我的性别与主题色 -->
-      <view class="pref-block">
-        <view class="pref-row">
-          <text class="pref-row__label">性别</text>
-          <view class="gender-pills">
-            <view class="gender-pill press {{momoGender === 'male' ? 'is-on' : ''}}"
-              data-gender="male" bindtap="pickGender" aria-label="男生">
-              <image class="gender-pill__ic" src="/images/ic/mars-{{momoGender === 'male' ? 'white' : 'ink'}}.png" mode="aspectFit" />
-              <text>男</text>
+      <!-- 我 -->
+      <view class="person-block">
+        <view class="person-head">
+          <view class="av-box">
+            <view class="av-circle avatar--momo">
+              <image wx:if="{{momoAvatar}}" class="av-img" src="{{momoAvatar}}" mode="aspectFill" />
+              <text wx:else>{{momoName[0]}}</text>
             </view>
-            <view class="gender-pill press {{momoGender === 'female' ? 'is-on' : ''}}"
-              data-gender="female" bindtap="pickGender" aria-label="女生">
-              <image class="gender-pill__ic" src="/images/ic/venus-{{momoGender === 'female' ? 'white' : 'ink'}}.png" mode="aspectFit" />
-              <text>女</text>
+            <view class="av-edit"><image class="av-edit__ic" src="/images/ic/camera-ink.png" mode="aspectFit" /></view>
+            <button class="av-hit" open-type="chooseAvatar" data-who="momo" aria-label="更换我的头像"
+              bindchooseavatar="onChooseAvatar"></button>
+          </view>
+
+          <view class="person-info press" bindtap="openProfileSheet" hover-class="none" aria-label="编辑个人资料">
+            <view class="person-name-row">
+              <text class="person-name">{{momoName}}</text>
+              <view wx:if="{{momoGender}}" class="me-badge">
+                <image class="ta-badge__ic" src="/images/ic/{{momoGender === 'female' ? 'venus' : 'mars'}}-{{myTint}}.png" mode="aspectFit" />
+              </view>
+              <image class="person-edit-ic" src="/images/ic/pencil-muted.png" mode="aspectFit" />
             </view>
+            <view wx:if="{{momoBio}}" class="person-bio">{{momoBio}}</view>
           </view>
         </view>
 
-        <view class="pref-row pref-row--theme">
-          <view class="pref-row__head">
-            <image class="pref-row__ic" src="/images/ic/palette-{{myTint}}.png" mode="aspectFit" />
-            <text class="pref-row__label">主题色</text>
+        <view class="person-status person-status--me {{myStatus.hasStatus ? '' : 'is-idle'}} press"
+          data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="设置我的状态">
+          <view class="person-status__ic-wrap person-status__ic-wrap--me">
+            <image class="person-status__ic" src="/images/st/{{myStatus.icon}}-{{myTint}}.png" mode="aspectFit" />
           </view>
-          <view class="swatches">
-            <view
-              wx:for="{{themeList}}"
-              wx:key="key"
-              class="swatch press-icon {{myTheme === item.key ? 'is-on' : ''}}"
-              style="background: {{item.primary}}; box-shadow: 0 4rpx 12rpx rgba({{item.rgb}}, 0.34);"
-              data-key="{{item.key}}"
-              bindtap="pickTheme"
-              aria-label="{{item.name}}"
-            >
-              <image wx:if="{{myTheme === item.key}}" class="swatch__ic" src="/images/ic/check-white.png" mode="aspectFit" />
-            </view>
+          <view class="person-status__body">
+            <view class="person-status__text {{myStatus.hasStatus ? '' : 'is-idle'}}">{{myStatus.hasStatus ? myStatus.text : '未设状态'}}</view>
+            <view wx:if="{{myStatus.meta}}" class="person-status__meta">{{myStatus.meta}}</view>
           </view>
+          <view wx:if="{{myStatus.isManual}}" class="st-clear press" data-who="momo" catchtap="clearStatus" aria-label="清除状态">
+            <image class="st-clear__ic" src="/images/ic/eraser-{{myTint}}.png" mode="aspectFit" />
+            <text>清除</text>
+          </view>
+          <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
       </view>
 
-      <view class="who who--ta">
-        <view class="av-box">
-          <view class="av-circle avatar--ta">
-            <image wx:if="{{taAvatar}}" class="av-img" src="{{taAvatar}}" mode="aspectFill" />
-            <text wx:else>{{taName[0]}}</text>
+      <!-- Ta（只读展示） -->
+      <view class="person-block person-block--ta">
+        <view class="person-head">
+          <view class="av-box">
+            <view class="av-circle avatar--ta">
+              <image wx:if="{{taAvatar}}" class="av-img" src="{{taAvatar}}" mode="aspectFill" />
+              <text wx:else>{{taName[0]}}</text>
+            </view>
+          </view>
+
+          <view class="person-info">
+            <view class="person-name-row">
+              <text class="person-name">{{taName}}</text>
+              <view wx:if="{{taGender}}" class="ta-badge">
+                <image class="ta-badge__ic" src="/images/ic/{{taGender === 'female' ? 'venus' : 'mars'}}-{{taTint}}.png" mode="aspectFit" />
+              </view>
+              <view class="ta-color-dot" style="background: {{taThemeColor}};" aria-label="对方主题色"></view>
+            </view>
+            <view wx:if="{{taBio}}" class="person-bio">{{taBio}}</view>
           </view>
         </view>
 
-        <view class="who__main">
-          <view class="who__static-row">
-            <text class="who__static">{{taName}}</text>
-            <view wx:if="{{taGender}}" class="ta-badge">
-              <image class="ta-badge__ic" src="/images/ic/{{taGender === 'female' ? 'venus' : 'mars'}}-{{taTint}}.png" mode="aspectFit" />
-            </view>
-            <view class="ta-color-dot" style="background: {{taThemeColor}};" aria-label="对方主题色"></view>
+        <view class="person-status person-status--ta {{taStatus.hasStatus ? '' : 'is-idle'}}">
+          <view class="person-status__ic-wrap person-status__ic-wrap--ta">
+            <image class="person-status__ic" src="/images/st/{{taStatus.icon}}-{{taTint}}.png" mode="aspectFit" />
           </view>
-          <view wx:if="{{taBio}}" class="who__bio-static">{{taBio}}</view>
+          <view class="person-status__body">
+            <view class="person-status__text {{taStatus.hasStatus ? '' : 'is-idle'}}">{{taStatus.hasStatus ? taStatus.text : '未设状态'}}</view>
+            <view wx:if="{{taStatus.meta}}" class="person-status__meta">{{taStatus.meta}}</view>
+          </view>
         </view>
       </view>
     </view>
@@ -171,16 +164,24 @@
       </view>
     </view>
 
-    <!-- ============ 状态（仅清除自己的状态） ============ -->
+    <!-- ============ 主题色 ============ -->
     <view class="card">
       <view class="sect">
-        <image class="sect__ic" src="/images/ic/mood-{{myTint}}.png" mode="aspectFit" />
-        <text class="sect__title">状态</text>
+        <image class="sect__ic" src="/images/ic/palette-{{myTint}}.png" mode="aspectFit" />
+        <text class="sect__title">主题色</text>
       </view>
-      <view class="pill-row">
-        <view class="pill pill--momo press" data-who="momo" bindtap="clearStatus">
-          <image class="pill__ic" src="/images/ic/eraser-{{myTint}}.png" mode="aspectFit" />
-          <text>清除{{momoName}}状态</text>
+
+      <view class="swatches">
+        <view
+          wx:for="{{themeList}}"
+          wx:key="key"
+          class="swatch press-icon {{myTheme === item.key ? 'is-on' : ''}}"
+          style="background: {{item.primary}}; box-shadow: 0 4rpx 12rpx rgba({{item.rgb}}, 0.34);"
+          data-key="{{item.key}}"
+          bindtap="pickTheme"
+          aria-label="{{item.name}}"
+        >
+          <image wx:if="{{myTheme === item.key}}" class="swatch__ic" src="/images/ic/check-white.png" mode="aspectFit" />
         </view>
       </view>
     </view>
@@ -325,6 +326,109 @@
           <image class="btn__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
           <text>恢复默认</text>
         </button>
+      </view>
+    </view>
+  </block>
+
+  <!-- ============ 状态编辑弹层 ============ -->
+  <block wx:if="{{editingStatus}}">
+    <view class="mask" bindtap="closeStatusSheet"></view>
+    <view class="sheet">
+      <view class="sheet__grab"></view>
+      <view class="sheet__head">
+        <view class="avatar avatar--momo sheet__av">
+          <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+          <text wx:else>{{momoName[0]}}</text>
+        </view>
+        <text class="sheet__title">当前状态</text>
+        <view class="sheet__close press-icon" bindtap="closeStatusSheet" aria-label="关闭">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="stcompose">
+        <view class="stcompose__tag">
+          <image class="stcompose__ic" src="/images/st/{{statusDraftIcon}}-{{myTint}}.png" mode="aspectFit" />
+          <text class="stcompose__label">{{statusDraftLabel}}</text>
+        </view>
+        <input class="stcompose__input" value="{{statusDraftNote}}" maxlength="24"
+          placeholder="说点什么" confirm-type="done"
+          bindinput="onStatusNoteInput" bindconfirm="saveStatus" />
+        <view wx:if="{{statusDraftNote}}" class="stcompose__clear press-icon" bindtap="clearStatusNote" aria-label="清空">
+          <image class="stcompose__clear-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <scroll-view class="stscroll" scroll-y>
+        <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stgroup">
+          <view class="stgroup__title">
+            <view class="stgroup__dot"></view>
+            <text>{{grp.title}}</text>
+          </view>
+          <view class="stgrid">
+            <view wx:for="{{grp.items}}" wx:for-item="it" wx:key="kind"
+              class="stgrid__item {{statusDraftKind === it.kind ? 'is-on' : ''}}"
+              data-kind="{{it.kind}}" bindtap="selectStatus">
+              <image class="stgrid__ic" src="/images/st/{{it.icon}}-{{myTint}}.png" mode="aspectFit" />
+              <text class="stgrid__text">{{it.text}}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="sheet__foot btn-row">
+        <button class="btn grow" bindtap="saveStatus">保存</button>
+        <button wx:if="{{myStatus.isManual}}" class="btn btn--ghost" bindtap="clearStatus" aria-label="清除状态">
+          <image class="btn__ic" src="/images/ic/eraser-{{myTint}}.png" mode="aspectFit" />
+          <text>清除</text>
+        </button>
+      </view>
+    </view>
+  </block>
+
+  <!-- ============ 资料编辑弹层 ============ -->
+  <block wx:if="{{editingProfile}}">
+    <view class="mask" bindtap="closeProfileSheet"></view>
+    <view class="sheet">
+      <view class="sheet__grab"></view>
+      <view class="sheet__head">
+        <text class="sheet__title">编辑资料</text>
+        <view class="sheet__close press-icon" bindtap="closeProfileSheet" aria-label="关闭">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="field">
+        <view class="field__label">昵称</view>
+        <input class="input" type="nickname" value="{{draftMomoName}}" maxlength="12"
+          placeholder="昵称" bindinput="onMomoNameInput" />
+      </view>
+
+      <view class="field">
+        <view class="field__label">个性签名</view>
+        <input class="input" value="{{draftMomoBio}}" maxlength="32"
+          placeholder="个性签名" confirm-type="done"
+          bindinput="onMomoBioInput" bindconfirm="saveProfileSheet" />
+      </view>
+
+      <view class="field">
+        <view class="field__label">性别</view>
+        <view class="gender-pills">
+          <view class="gender-pill press {{draftMomoGender === 'male' ? 'is-on' : ''}}"
+            data-gender="male" bindtap="pickDraftGender" aria-label="男生">
+            <image class="gender-pill__ic" src="/images/ic/mars-{{draftMomoGender === 'male' ? 'white' : 'ink'}}.png" mode="aspectFit" />
+            <text>男</text>
+          </view>
+          <view class="gender-pill press {{draftMomoGender === 'female' ? 'is-on' : ''}}"
+            data-gender="female" bindtap="pickDraftGender" aria-label="女生">
+            <image class="gender-pill__ic" src="/images/ic/venus-{{draftMomoGender === 'female' ? 'white' : 'ink'}}.png" mode="aspectFit" />
+            <text>女</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="btn-row" style="margin-top: 8rpx;">
+        <button class="btn grow" bindtap="saveProfileSheet">保存</button>
       </view>
     </view>
   </block>

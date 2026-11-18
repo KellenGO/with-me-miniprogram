@@ -349,7 +349,7 @@
 .pin-option__check {
   position: absolute;
   right: 22rpx;
-  width: 88rpx;
+  width: 105rpx;
   height: 52rpx;
   opacity: 0;
   z-index: 2;

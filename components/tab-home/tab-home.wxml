@@ -263,8 +263,12 @@
             </view>
           </scroll-view>
 
-          <view class="sheet__foot">
-            <button class="btn btn--block" bindtap="saveStatus">保存</button>
+          <view class="sheet__foot btn-row">
+            <button class="btn grow" bindtap="saveStatus">保存</button>
+            <button wx:if="{{myStatusKind !== 'idle'}}" class="btn btn--ghost" bindtap="clearStatus" aria-label="清除状态">
+              <image class="btn__ic" src="/images/ic/eraser-{{myTint}}.png" mode="aspectFit" />
+              <text>清除</text>
+            </button>
           </view>
         </block>
 
