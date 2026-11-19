@@ -5,7 +5,8 @@
     "pages/album-detail/album-detail",
     "pages/message/message",
     "pages/status-history/status-history",
-    "pages/mine/mine"
+    "pages/mine/mine",
+    "pages/letter/letter"
   ],
   "window": {
     "backgroundTextStyle": "light",

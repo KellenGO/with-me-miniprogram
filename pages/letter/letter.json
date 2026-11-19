@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "时光信笺",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "letter-card": "/components/letter-card/letter-card"
+  }
+}

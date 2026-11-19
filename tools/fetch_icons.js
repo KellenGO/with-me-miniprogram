@@ -103,7 +103,7 @@ const ICON_JOBS = [
   { name: 'repeat', source: 'lucide', out: 'ic/repeat', sizes: THEME_SIZES_64 },
   { name: 'sparkles', source: 'lucide', out: 'ic/sparkles', sizes: [[64, 'pink', theme.THEMES.pink.primary]] },
   { name: 'trash', source: 'lucide', out: 'ic/trash', sizes: [[64, 'pink', PINK_DEEP]] },
-  { name: 'pencil', source: 'lucide', out: 'ic/pencil', sizes: [[64, 'muted', MUTED]] },
+  { name: 'pencil', source: 'lucide', out: 'ic/pencil', sizes: [[64, 'muted', MUTED], [64, 'ink', INK]] },
   { name: 'eraser', source: 'lucide', out: 'ic/eraser', sizes: THEME_SIZES_64 },
   { name: 'rotate-ccw', source: 'lucide', out: 'ic/restore', sizes: THEME_SIZES_64 },
   { name: 'wand-sparkles', source: 'lucide', out: 'ic/wand', sizes: THEME_SIZES_64 },
@@ -111,10 +111,16 @@ const ICON_JOBS = [
   { name: 'cloud-off', source: 'lucide', out: 'ic/cloud-off', sizes: [[64, 'pink', PINK_DEEP]] },
   { name: 'message-circle-heart', source: 'lucide', out: 'ic/message', sizes: THEME_SIZES_64 },
   { name: 'send', source: 'lucide', out: 'ic/send', sizes: [[64, 'white', WHITE]] },
-  { name: 'sliders-horizontal', source: 'lucide', out: 'ic/sliders', sizes: THEME_SIZES_64 },
+  { name: 'sliders-horizontal', source: 'lucide', out: 'ic/sliders', sizes: [[64, 'ink', INK]].concat(THEME_SIZES_64) },
   { name: 'palette', source: 'lucide', out: 'ic/palette', sizes: THEME_SIZES_64 },
   { name: 'mars', source: 'lucide', out: 'ic/mars', sizes: [[64, 'ink', INK], [64, 'white', WHITE]].concat(THEME_SIZES_64) },
   { name: 'venus', source: 'lucide', out: 'ic/venus', sizes: [[64, 'ink', INK], [64, 'white', WHITE]].concat(THEME_SIZES_64) },
+  { name: 'download', source: 'lucide', out: 'ic/download', sizes: [[64, 'ink', INK]] },
+  { name: 'type', source: 'lucide', out: 'ic/font', sizes: [[64, 'ink', INK]] },
+  { name: 'text-align-start', source: 'lucide', out: 'ic/align-left', sizes: [[64, 'ink', INK]] },
+  { name: 'text-align-center', source: 'lucide', out: 'ic/align-center', sizes: [[64, 'ink', INK]] },
+  { name: 'layout-template', source: 'lucide', out: 'ic/template', sizes: [[64, 'ink', INK]] },
+  { name: 'eye', source: 'lucide', out: 'ic/eye', sizes: [[64, 'ink', INK]] },
 ];
 
 const JOBS = [...tabJobs, ...ICON_JOBS, ...statusJobs];

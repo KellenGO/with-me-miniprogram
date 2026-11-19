@@ -1,0 +1,140 @@
+<!-- 正文：标题 + 内容 + 拍立得配图。edit 模式直接在纸上输入。 -->
+<template name="lc-body">
+  <view class="lc-body lc-body--{{ruled}} lc-body--{{alignVal}}" style="{{fontStyle}}">
+    <block wx:if="{{mode === 'edit'}}">
+      <input class="lc-body__title lc-body__title--input" value="{{title}}" maxlength="40" placeholder="标题"
+        placeholder-class="lc-ph" adjust-position="{{false}}" bindinput="onTitleInput"
+        bindkeyboardheightchange="onKeyboardHeight" bindblur="onEditorBlur" />
+      <textarea class="lc-body__text lc-body__text--input" value="{{text}}" maxlength="2000" placeholder="正文"
+        placeholder-class="lc-ph" auto-height adjust-position="{{false}}" show-confirm-bar="{{false}}"
+        disable-default-padding bindinput="onTextInput" bindkeyboardheightchange="onKeyboardHeight"
+        bindblur="onEditorBlur" />
+    </block>
+    <block wx:else>
+      <view wx:if="{{title}}" class="lc-body__title">{{title}}</view>
+      <view class="lc-body__text {{mode === 'compact' ? 'lc-body__text--clamp' : ''}}">{{text}}</view>
+    </block>
+
+    <view wx:if="{{photoUrl}}" class="lc-photo" catchtap="onPhotoTap">
+      <image class="lc-photo__img" src="{{photoUrl}}" mode="{{mode === 'compact' ? 'aspectFill' : 'widthFix'}}" lazy-load />
+      <view wx:if="{{mode === 'edit'}}" class="lc-photo__x" catchtap="onClearPhoto" aria-label="移除图片">
+        <image class="lc-photo__xic" src="/images/ic/close-ink.png" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+</template>
+
+<view class="lc lc--{{tid}} lc--{{mode}}" style="background:{{tpl.deskBg}};">
+
+  <!-- ========== 1. 信封 ========== -->
+  <view wx:if="{{tid === 'envelope'}}" class="env">
+    <view class="env__flap"></view>
+    <view class="env__paper" style="background:{{tpl.paperBg}};">
+      <view class="env__head">
+        <view class="env__line"></view>
+        <image class="env__emblem" src="/images/stationery/env-emblem.png" mode="aspectFit" />
+        <view class="env__line"></view>
+      </view>
+      <view class="env__date">{{d.envelopeDate}}</view>
+      <view class="env__week">{{d.weekdayEnShort}}.</view>
+      <text class="env__side env__side--l">WITH</text>
+      <text class="env__side env__side--r">ME</text>
+      <image class="env__pet" src="/images/stationery/env-pet.png" mode="aspectFit" />
+      <view class="env__rule"></view>
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+    </view>
+    <image class="env__pocket" src="/images/stationery/env-pocket.png" mode="scaleToFill" />
+  </view>
+
+  <!-- ========== 2. 日历 ========== -->
+  <view wx:elif="{{tid === 'calendar'}}" class="cal" style="background:{{tpl.paperBg}};">
+    <view class="cal__rule"></view>
+    <view class="cal__head">
+      <view class="cal__col">
+        <text class="cal__small">with me</text>
+        <text class="cal__big">{{d.monthEnUpper}}</text>
+      </view>
+      <text class="cal__day">{{d.day}}</text>
+      <view class="cal__col cal__col--r">
+        <text class="cal__small">{{d.year}}</text>
+        <text class="cal__big">{{d.weekdayEnUpper}}</text>
+      </view>
+    </view>
+    <view class="cal__rule"></view>
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+    <view class="cal__foot">
+      <text>WITH ME</text>
+      <text wx:if="{{whoName}}">@{{whoName}}</text>
+    </view>
+  </view>
+
+  <!-- ========== 3. 信纸 ========== -->
+  <view wx:elif="{{tid === 'lined'}}" class="lin" style="background:{{tpl.paperBg}};">
+    <view class="lin__head">
+      <view class="lin__tag"><text>With ME</text></view>
+      <view class="lin__tag lin__tag--date"><text class="lin__label">Date</text><text class="lin__date">{{d.slashDate}}</text></view>
+    </view>
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'dotted'}}" />
+    <view class="lin__foot">
+      <image class="lin__pet" src="/images/stationery/lined-pet.png" mode="aspectFit" />
+      <text class="lin__sign">With ME{{whoName ? ' · ' + whoName : ''}}</text>
+    </view>
+  </view>
+
+  <!-- ========== 4. 作业本 ========== -->
+  <view wx:elif="{{tid === 'notebook'}}" class="nb" style="background:{{tpl.paperBg}};">
+    <view class="nb__top">
+      <view class="nb__table">
+        <view class="nb__cap"><text>WithME 作业本</text><text wx:if="{{d.daysTogether}}">第 {{d.daysTogether}} 天</text></view>
+        <view class="nb__row"><text class="nb__k">日期:</text><text class="nb__v">{{d.cnMonthDay}}</text></view>
+        <view class="nb__row"><text class="nb__k">姓名:</text><text class="nb__v">{{whoName}}</text></view>
+        <view class="nb__row"><text class="nb__k">心情:</text><text class="nb__v">{{moodText}}</text></view>
+      </view>
+      <image class="nb__duck" src="/images/stationery/note-duck.png" mode="aspectFit" />
+    </view>
+    <image class="nb__bar" src="/images/stationery/note-bar.png" mode="scaleToFill" />
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'solid'}}" />
+    <image class="nb__footer" src="/images/stationery/note-footer.png" mode="widthFix" />
+    <view wx:if="{{whoName}}" class="nb__sign">@{{whoName}}</view>
+  </view>
+
+  <!-- ========== 5. 手账 ========== -->
+  <view wx:elif="{{tid === 'autumn'}}" class="au">
+    <view class="au__title">{{d.seasonEn}}</view>
+    <view class="au__cn">- {{d.seasonCn}} -</view>
+    <view class="au__bar">
+      <text class="au__bar-side">{{d.monthEnShort}}</text>
+      <text class="au__bar-mid">{{d.seasonLabel}}</text>
+      <text class="au__bar-side">Memory</text>
+    </view>
+    <view class="au__card">
+      <view class="au__tab"></view>
+      <view class="au__paper" style="background:{{tpl.paperBg}};">
+        <image class="au__stamp" src="/images/stationery/autumn-stamp.png" mode="aspectFit" />
+        <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+        <view class="au__date">{{d.slashDate}}</view>
+        <view class="au__ticket">
+          <text wx:for="{{d.ticketDays}}" wx:key="key" class="au__tday {{item.active ? 'is-on' : ''}}">{{item.text}}</text>
+        </view>
+      </view>
+      <image class="au__strap" src="/images/stationery/autumn-strap.png" mode="scaleToFill" />
+    </view>
+    <view class="au__foot">With ME</view>
+  </view>
+
+  <!-- ========== 6. 明信片 ========== -->
+  <view wx:else class="pc" style="background:{{tpl.paperBg}};">
+    <view class="pc__top">
+      <image class="pc__stamp-l" src="/images/stationery/post-stamp-left.png" mode="aspectFit" />
+      <image class="pc__stamp-r" src="/images/stationery/post-stamp-right.png" mode="aspectFit" />
+      <image class="pc__twine" src="/images/stationery/post-twine.png" mode="scaleToFill" />
+    </view>
+    <text class="pc__side">with me</text>
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+    <view class="pc__foot">
+      <view class="pc__date">{{d.dotDate}}</view>
+      <text wx:if="{{whoName}}" class="pc__who">@{{whoName}}</text>
+      <image class="pc__barcode" src="/images/stationery/post-barcode.png" mode="aspectFit" />
+    </view>
+  </view>
+</view>

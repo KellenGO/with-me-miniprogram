@@ -362,17 +362,31 @@ async function main() {
 
   
 // ======================================================================
-// 时光页：可见性 / 定时 / 编辑
+// 时光页 + 独立信笺页：模板 / 字体 / 对齐 / 可见性 / 定时 / 编辑
 // ======================================================================
 
+function openLetterPage(query) {
+  delete require.cache[require.resolve('../pages/letter/letter.js')];
+  require('../pages/letter/letter.js');
+  const p = instantiate(captured);
+  p.onLoad(query || {});
+  return p;
+}
+
 async function runTimeline() {
-  console.log('\n【时光页：可见性、定时、编辑】');
+  console.log('\n【时光页与信笺页：信纸模板、可见性、定时、编辑】');
 
   storage = {};
   toasts = [];
+  const navUrls = [];
+  let navBacks = 0;
+  let navColor = null;
   global.wx = createWx();
-  // 需要 chooseMedia / uploadFile 的场合这里不测，只测纯页面逻辑
   global.wx.previewImage = function () {};
+  global.wx.navigateTo = function (o) { navUrls.push(o && o.url); };
+  global.wx.navigateBack = function () { navBacks += 1; };
+  global.wx.setNavigationBarColor = function (o) { navColor = o; };
+  global.wx.setNavigationBarTitle = function () {};
 
   delete require.cache[require.resolve('../utils/store.js')];
   delete require.cache[require.resolve('../components/tab-timeline/tab-timeline.js')];
@@ -382,34 +396,50 @@ async function runTimeline() {
   tl.onLoad();
   await tick();
 
-  // 写一条默认的（两个人可见）
+  // 时光页点击新增跳往独立信笺页
   tl.openCompose();
-  tl.onTextInput(ev({}, { value: '今天很开心' }));
-  await tl.submit();
+  check('点击写信跳往信笺页', navUrls[navUrls.length - 1], '/pages/letter/letter?mode=compose');
+
+  // 1. 写一条默认的（并选模板、字体、居中对齐）
+  const c1 = openLetterPage({ mode: 'compose' });
+  await tick();
+  check('写信页默认模板为 lined', c1.data.templateId, 'lined');
+  c1.pickTemplate(ev({ id: 'envelope' }));
+  check('切到信封模板后桌面切蓝并同步导航栏色', [c1.data.templateId, navColor && navColor.backgroundColor], ['envelope', '#769DD0']);
+  c1.pickFont(ev({ id: 'serif' }));
+  c1.toggleAlign();
+  c1.onTitleInput(ev({}, { value: '秋日来信' }));
+  c1.onTextInput(ev({}, { value: '今天很开心' }));
+  await c1.submit();
   await tick();
 
   let saved = global.wx.getStorageSync('couple_local_state');
   check('新写的一条存住了', saved.timeline.length, 1);
+  check('存下了信纸模板、字体与居中对齐', [saved.timeline[0].templateId, saved.timeline[0].fontId, saved.timeline[0].align], ['envelope', 'serif', 'center']);
   check('默认两个人可见', saved.timeline[0].visibility, 'both');
   check('默认不定时', saved.timeline[0].visibleAt, 0);
+  check('保存后自动返回列表', navBacks, 1);
 
-  // 写一条只有自己可见
-  tl.openCompose();
-  tl.onTextInput(ev({}, { value: '只想自己知道' }));
-  tl.toggleVisibility();
-  await tl.submit();
+  // 2. 写一条只有自己可见
+  const c2 = openLetterPage({ mode: 'compose' });
+  await tick();
+  c2.pickTemplate(ev({ id: 'autumn' }));
+  c2.onTextInput(ev({}, { value: '只想自己知道' }));
+  c2.toggleVisibility();
+  await c2.submit();
   await tick();
 
   saved = global.wx.getStorageSync('couple_local_state');
   check('私密那条标成了 self', saved.timeline[1].visibility, 'self');
 
-  // 私密 + 定时：定时应当被清掉（自己可见不需要定时）
-  tl.openCompose();
-  tl.onTextInput(ev({}, { value: '测试' }));
-  tl.toggleVisibility();
-  tl.onVisibleAtChange(ev({}, { value: '2026-12-24' }));
-  check('选了时间，页面有值', tl.data.formVisibleAt > 0, true);
-  await tl.submit();
+  // 3. 私密 + 定时：定时应当被清掉（自己可见不需要定时）
+  const c3 = openLetterPage({ mode: 'compose' });
+  await tick();
+  c3.onTextInput(ev({}, { value: '测试' }));
+  c3.toggleVisibility();
+  c3.onVisibleAtChange(ev({}, { value: '2026-12-24' }));
+  check('选了时间，页面有值', c3.data.formVisibleAt > 0, true);
+  await c3.submit();
   await tick();
   saved = global.wx.getStorageSync('couple_local_state');
   check(
@@ -418,28 +448,37 @@ async function runTimeline() {
     0
   );
 
-  // 定时可见
-  tl.openCompose();
-  tl.onTextInput(ev({}, { value: '等生日那天给你看' }));
-  tl.onVisibleAtChange(ev({}, { value: '2026-12-24' }));
-  await tl.submit();
+  // 4. 定时可见
+  const c4 = openLetterPage({ mode: 'compose' });
+  await tick();
+  c4.onTextInput(ev({}, { value: '等生日那天给你看' }));
+  c4.onVisibleAtChange(ev({}, { value: '2026-12-24' }));
+  await c4.submit();
   await tick();
   saved = global.wx.getStorageSync('couple_local_state');
   const pending = saved.timeline[saved.timeline.length - 1];
   check('定时的那条存下了时间', pending.visibleAt > 0, true);
   check('定时的那条是两个人可见', pending.visibility, 'both');
 
-  // 编辑：改文字
-  tl.refresh();
+  // 5. 列表刷新：检查 A2 墙跳转与视图模型
+  await tl.refresh();
   await tick();
   const first = tl.data.list.filter(function (x) {
     return x.text === '今天很开心';
   })[0];
-  tl.openEdit(ev({ id: first._id }));
-  check('进入编辑态', tl.data.editId, first._id);
-  check('内容回填了', tl.data.formText, '今天很开心');
-  tl.onTextInput(ev({}, { value: '今天非常开心' }));
-  await tl.submit();
+  check('列表卡片带出信纸模板字段', first.templateId, 'envelope');
+  tl.openEntry(ev({ id: first._id }));
+  check('点击卡片跳往信笺阅读页', navUrls[navUrls.length - 1], '/pages/letter/letter?id=' + first._id);
+
+  // 6. 打开阅读态 -> 切编辑改字并保存
+  const v1 = openLetterPage({ id: first._id });
+  await tick();
+  check('打开记录默认进入阅读态', v1.data.mode, 'view');
+  v1.enterEdit();
+  check('点击编辑进入编辑态', v1.data.mode, 'edit');
+  check('内容与标题回填了', [v1.data.formTitle, v1.data.formText, v1.data.templateId], ['秋日来信', '今天很开心', 'envelope']);
+  v1.onTextInput(ev({}, { value: '今天非常开心' }));
+  await v1.submit();
   await tick();
 
   saved = global.wx.getStorageSync('couple_local_state');
@@ -447,27 +486,37 @@ async function runTimeline() {
     return x._id === first._id;
   })[0];
   check('编辑真的改到了原来那条', edited.text, '今天非常开心');
-  // 一共写了 4 条（开心 / 私密 / 私密+定时 / 定时）
   check('编辑没有新增一条', saved.timeline.length, 4);
+  check('阅读态触发编辑保存后回到阅读态', v1.data.mode, 'view');
 
-  // 编辑可见性
-  tl.refresh();
+  // 7. 编辑可见性与键盘避让
+  const e2 = openLetterPage({ id: first._id, mode: 'edit' });
   await tick();
-  const target = tl.data.list.filter(function (x) {
-    return x.text === '今天非常开心';
-  })[0];
-  tl.openEdit(ev({ id: target._id }));
-  tl.toggleVisibility();
-  await tl.submit();
+  e2.onKeyboardHeight(ev({}, { height: 290 }));
+  check('键盘弹起时记录高度用于避让底栏', e2.data.keyboardHeight, 290);
+  e2.onEditorBlur();
+  check('输入框失焦回落底栏', e2.data.keyboardHeight, 0);
+  e2.toggleVisibility();
+  await e2.submit();
   await tick();
   saved = global.wx.getStorageSync('couple_local_state');
   const nowSelf = saved.timeline.filter(function (x) {
-    return x._id === target._id;
+    return x._id === first._id;
   })[0];
   check('可见性也能改', nowSelf.visibility, 'self');
 
-  // 装饰：待揭晓标记
-  tl.refresh();
+  // 8. 对方写的记录只读保护
+  const taRec = await require('../utils/store.js').addItem('timeline', {
+    who: 'ta', date: '2026-11-16', text: '想你啦', templateId: 'postcard',
+  });
+  const taPage = openLetterPage({ id: taRec._id, mode: 'edit' });
+  await tick();
+  check('Ta 的记录即使带 edit 参数也强制只读', [taPage.data.mode, taPage.data.isMine], ['view', false]);
+  taPage.enterEdit();
+  check('Ta 的记录点编辑被拦截', taPage.data.mode, 'view');
+
+  // 9. 装饰：待揭晓标记
+  await tl.refresh();
   await tick();
   const pendItem = tl.data.list.filter(function (x) {
     return x.text === '等生日那天给你看';

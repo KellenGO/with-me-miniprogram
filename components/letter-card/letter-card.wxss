@@ -1,0 +1,1037 @@
+/* 信纸卡片：compact（双列墙）/ full（阅读与预览）/ edit（直接落纸写作） */
+
+.lc {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.lc--compact {
+  border-radius: 18rpx;
+}
+
+.lc--full,
+.lc--edit {
+  border-radius: 14rpx;
+}
+
+/* ---------- 正文与拍立得配图 ---------- */
+.lc-body {
+  position: relative;
+  width: 100%;
+  min-height: 240px;
+  word-break: break-word;
+}
+
+.lc--compact .lc-body {
+  min-height: 54px;
+}
+
+.lc-body--left {
+  text-align: left;
+}
+
+.lc-body--center {
+  text-align: center;
+}
+
+.lc-body__title {
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.5;
+  margin-bottom: 14rpx;
+}
+
+.lc-body__text {
+  font-size: 30rpx;
+  line-height: 1.85;
+  white-space: pre-wrap;
+}
+
+.lc-body__title--input {
+  width: 100%;
+  height: 56rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: inherit;
+  font-family: inherit;
+  text-align: inherit;
+}
+
+.lc-body__text--input {
+  width: 100%;
+  min-height: 160px;
+  font-size: 30rpx;
+  line-height: 1.85;
+  color: inherit;
+  font-family: inherit;
+  text-align: inherit;
+}
+
+.lc-ph {
+  color: rgba(80, 74, 68, 0.34);
+}
+
+/* 严格 px 行高 + 等周期横线背景，避免不同机型 rpx 取整漂移 */
+.lc-body--dotted {
+  background-image: radial-gradient(circle at 2px 30.5px, rgba(125, 135, 154, 0.42) 0.85px, transparent 1px);
+  background-size: 5px 32px;
+  background-repeat: repeat;
+}
+
+.lc-body--solid {
+  background-image: linear-gradient(to bottom, transparent 31px, rgba(123, 155, 126, 0.48) 31px, rgba(123, 155, 126, 0.48) 32px);
+  background-size: 100% 32px;
+  background-repeat: repeat;
+}
+
+.lc-body--dotted .lc-body__title,
+.lc-body--dotted .lc-body__text,
+.lc-body--solid .lc-body__title,
+.lc-body--solid .lc-body__text {
+  font-size: 15px;
+  line-height: 32px;
+  margin-bottom: 0;
+}
+
+.lc-body--dotted .lc-body__title--input,
+.lc-body--solid .lc-body__title--input {
+  height: 32px;
+  min-height: 32px;
+  line-height: 32px;
+}
+
+.lc-body--dotted .lc-body__text--input,
+.lc-body--solid .lc-body__text--input {
+  min-height: 192px;
+  line-height: 32px;
+}
+
+/* 列表紧凑态 */
+.lc--compact .lc-body__title {
+  font-size: 22rpx;
+  line-height: 1.35;
+  margin-bottom: 4rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lc--compact .lc-body__text {
+  font-size: 21rpx;
+  line-height: 1.55;
+}
+
+.lc--compact .lc-body__text--clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-height: 132rpx;
+}
+
+.lc--compact .lc-body--dotted {
+  background-image: radial-gradient(circle at 2px 17px, rgba(125, 135, 154, 0.42) 0.65px, transparent 0.8px);
+  background-size: 4px 18px;
+}
+
+.lc--compact .lc-body--solid {
+  background-image: linear-gradient(to bottom, transparent 17px, rgba(123, 155, 126, 0.48) 17px, rgba(123, 155, 126, 0.48) 18px);
+  background-size: 100% 18px;
+}
+
+.lc--compact .lc-body--dotted .lc-body__title,
+.lc--compact .lc-body--dotted .lc-body__text,
+.lc--compact .lc-body--solid .lc-body__title,
+.lc--compact .lc-body--solid .lc-body__text {
+  font-size: 11px;
+  line-height: 18px;
+  margin-bottom: 0;
+}
+
+.lc--compact .lc-body--dotted .lc-body__text--clamp,
+.lc--compact .lc-body--solid .lc-body__text--clamp {
+  -webkit-line-clamp: 3;
+  max-height: 54px;
+}
+
+/* 拍立得配图框 */
+.lc-photo {
+  position: relative;
+  margin: 24rpx auto 6rpx;
+  padding: 14rpx 14rpx 28rpx;
+  background: #ffffff;
+  border-radius: 6rpx;
+  box-shadow: 0 6rpx 18rpx rgba(36, 43, 58, 0.11);
+  max-width: 92%;
+}
+
+.lc-photo__img {
+  width: 100%;
+  display: block;
+  border-radius: 2rpx;
+  background: #f2f4f9;
+}
+
+.lc-photo__x {
+  position: absolute;
+  top: -12rpx;
+  right: -12rpx;
+  width: 42rpx;
+  height: 42rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1rpx solid #e2e7f0;
+  box-shadow: 0 3rpx 10rpx rgba(24, 29, 38, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lc-photo__xic {
+  width: 20rpx;
+  height: 20rpx;
+}
+
+.lc--compact .lc-photo {
+  margin: 10rpx auto 2rpx;
+  padding: 6rpx 6rpx 12rpx;
+  max-width: 100%;
+}
+
+.lc--compact .lc-photo__img {
+  height: 108rpx;
+}
+
+/* ========== 1. 信封 ========== */
+.lc--envelope {
+  padding: 36rpx 28rpx 0;
+}
+
+.env {
+  position: relative;
+  width: 100%;
+}
+
+.env__flap {
+  position: relative;
+  height: 76rpx;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.env__flap::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 112rpx;
+  width: 520rpx;
+  height: 520rpx;
+  background: #DDD6C8;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 8rpx;
+}
+
+.env__paper {
+  position: relative;
+  z-index: 2;
+  margin: -34rpx 44rpx 0;
+  padding: 22rpx 34rpx 210rpx;
+  border-radius: 4rpx;
+  box-shadow: 0 6rpx 20rpx rgba(24, 29, 38, 0.14);
+}
+
+.env__head {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.env__line {
+  flex: 1;
+  height: 2rpx;
+  background: #5B4343;
+  opacity: 0.7;
+}
+
+.env__emblem {
+  width: 68rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+}
+
+.env__date {
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 30rpx;
+  color: #5B4343;
+  margin-top: 8rpx;
+}
+
+.env__week {
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 26rpx;
+  color: #5B4343;
+}
+
+.env__side {
+  position: absolute;
+  top: 146rpx;
+  font-size: 18rpx;
+  letter-spacing: 3rpx;
+  color: #9C8A7A;
+  writing-mode: vertical-rl;
+}
+
+.env__side--l {
+  left: 16rpx;
+}
+
+.env__side--r {
+  right: 16rpx;
+}
+
+.env__pet {
+  display: block;
+  width: 150rpx;
+  height: 104rpx;
+  margin: 8rpx auto 10rpx;
+}
+
+.env__rule {
+  height: 2rpx;
+  background: #5B4343;
+  opacity: 0.65;
+  margin-bottom: 24rpx;
+}
+
+.env__pocket {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 210rpx;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* edit 态：信封袋排在纸下，绝不遮挡正文输入区 */
+.lc--edit .env__paper {
+  padding-bottom: 42rpx;
+}
+
+.lc--edit .env__pocket {
+  position: relative;
+  display: block;
+  margin-top: 10rpx;
+  height: 140rpx;
+}
+
+/* compact 态 */
+.lc--compact.lc--envelope {
+  padding: 18rpx 14rpx 0;
+}
+
+.lc--compact .env__flap {
+  height: 36rpx;
+}
+
+.lc--compact .env__flap::before {
+  top: 52rpx;
+  width: 240rpx;
+  height: 240rpx;
+}
+
+.lc--compact .env__paper {
+  margin: -16rpx 18rpx 0;
+  padding: 10rpx 14rpx 88rpx;
+}
+
+.lc--compact .env__emblem {
+  width: 36rpx;
+  height: 18rpx;
+}
+
+.lc--compact .env__date {
+  font-size: 17rpx;
+  margin-top: 4rpx;
+}
+
+.lc--compact .env__week {
+  font-size: 15rpx;
+}
+
+.lc--compact .env__side {
+  display: none;
+}
+
+.lc--compact .env__pet {
+  width: 72rpx;
+  height: 50rpx;
+  margin: 4rpx auto 6rpx;
+}
+
+.lc--compact .env__rule {
+  margin-bottom: 10rpx;
+}
+
+.lc--compact .env__pocket {
+  height: 92rpx;
+}
+
+/* ========== 2. 日历 ========== */
+.lc--calendar {
+  padding: 28rpx;
+}
+
+.cal {
+  padding: 36rpx 34rpx 30rpx;
+  border-radius: 6rpx;
+  box-shadow: 0 6rpx 20rpx rgba(78, 55, 62, 0.08);
+}
+
+.cal__rule {
+  height: 2rpx;
+  background: #5E3E4B;
+}
+
+.cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 4rpx 16rpx;
+  color: #5E3E4B;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.cal__col {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.cal__col--r {
+  align-items: flex-end;
+}
+
+.cal__small {
+  font-size: 24rpx;
+  line-height: 1.1;
+}
+
+.cal__big {
+  font-size: 40rpx;
+  line-height: 1.05;
+  letter-spacing: 1rpx;
+}
+
+.cal__day {
+  font-size: 108rpx;
+  line-height: 0.95;
+  font-weight: 500;
+}
+
+.cal .lc-body {
+  margin-top: 34rpx;
+}
+
+.cal__foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 30rpx;
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+  color: #A79999;
+}
+
+.lc--compact.lc--calendar {
+  padding: 12rpx;
+}
+
+.lc--compact .cal {
+  padding: 16rpx 14rpx 12rpx;
+}
+
+.lc--compact .cal__head {
+  padding: 6rpx 2rpx 8rpx;
+}
+
+.lc--compact .cal__small {
+  font-size: 13rpx;
+}
+
+.lc--compact .cal__big {
+  font-size: 20rpx;
+}
+
+.lc--compact .cal__day {
+  font-size: 52rpx;
+}
+
+.lc--compact .cal .lc-body {
+  margin-top: 12rpx;
+}
+
+.lc--compact .cal__foot {
+  margin-top: 10rpx;
+  font-size: 14rpx;
+}
+
+/* ========== 3. 信纸（虚线横格） ========== */
+.lc--lined {
+  padding: 26rpx;
+}
+
+.lin {
+  padding: 32rpx 32rpx 28rpx;
+  border-radius: 6rpx;
+  box-shadow: 0 6rpx 20rpx rgba(59, 69, 89, 0.08);
+}
+
+.lin__head {
+  display: flex;
+  justify-content: flex-end;
+  gap: 24rpx;
+  margin-bottom: 18rpx;
+  font-family: Georgia, serif;
+  font-size: 22rpx;
+  color: #7D879A;
+}
+
+.lin__tag {
+  min-width: 144rpx;
+  padding: 0 8rpx 6rpx;
+  border-bottom: 1rpx solid #B8BFC9;
+  text-align: center;
+}
+
+.lin__tag--date {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8rpx;
+}
+
+.lin__date {
+  color: #3B4559;
+}
+
+.lin__foot {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+
+.lin__pet {
+  width: 124rpx;
+  height: 112rpx;
+}
+
+.lin__sign {
+  font-size: 20rpx;
+  color: #9EA7B5;
+}
+
+.lc--compact.lc--lined {
+  padding: 12rpx;
+}
+
+.lc--compact .lin {
+  padding: 14rpx 14rpx 12rpx;
+}
+
+.lc--compact .lin__head {
+  gap: 10rpx;
+  margin-bottom: 8rpx;
+  font-size: 13rpx;
+}
+
+.lc--compact .lin__tag {
+  min-width: 68rpx;
+  padding: 0 4rpx 3rpx;
+}
+
+.lc--compact .lin__pet {
+  width: 56rpx;
+  height: 50rpx;
+}
+
+.lc--compact .lin__sign {
+  font-size: 13rpx;
+}
+
+/* ========== 4. 作业本 ========== */
+.lc--notebook {
+  padding: 24rpx;
+}
+
+.nb {
+  padding: 28rpx 26rpx 22rpx;
+  border-radius: 6rpx;
+  box-shadow: 0 6rpx 20rpx rgba(60, 122, 71, 0.08);
+}
+
+.nb__top {
+  display: flex;
+  align-items: stretch;
+  border: 3rpx solid #3C7A47;
+}
+
+.nb__table {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nb__cap {
+  display: flex;
+  justify-content: space-between;
+  padding: 6rpx 12rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #3C7A47;
+  background: #F1F8EC;
+  border-bottom: 2rpx solid #3C7A47;
+}
+
+.nb__row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 6rpx 12rpx;
+  font-size: 24rpx;
+  border-bottom: 2rpx solid #89AD8D;
+}
+
+.nb__row:last-child {
+  border-bottom: none;
+}
+
+.nb__k {
+  color: #3C7A47;
+  flex-shrink: 0;
+}
+
+.nb__v {
+  color: #3D463E;
+  margin-left: 10rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nb__duck {
+  width: 170rpx;
+  height: 170rpx;
+  flex-shrink: 0;
+  border-left: 3rpx solid #3C7A47;
+}
+
+.nb__bar {
+  width: 100%;
+  height: 16rpx;
+  margin: 14rpx 0 10rpx;
+  display: block;
+}
+
+.nb__footer {
+  width: 100%;
+  margin-top: 16rpx;
+  display: block;
+}
+
+.nb__sign {
+  font-size: 20rpx;
+  color: #3C7A47;
+  margin-top: 6rpx;
+}
+
+.lc--compact.lc--notebook {
+  padding: 12rpx;
+}
+
+.lc--compact .nb {
+  padding: 12rpx 12rpx 10rpx;
+}
+
+.lc--compact .nb__top {
+  border-width: 2rpx;
+}
+
+.lc--compact .nb__cap {
+  font-size: 13rpx;
+  padding: 2rpx 6rpx;
+}
+
+.lc--compact .nb__row {
+  font-size: 14rpx;
+  padding: 2rpx 6rpx;
+}
+
+.lc--compact .nb__duck {
+  width: 78rpx;
+  height: 78rpx;
+  border-left-width: 2rpx;
+}
+
+.lc--compact .nb__bar {
+  height: 8rpx;
+  margin: 6rpx 0 4rpx;
+}
+
+.lc--compact .nb__footer {
+  margin-top: 6rpx;
+}
+
+.lc--compact .nb__sign {
+  display: none;
+}
+
+/* ========== 5. 手账（四季拼贴） ========== */
+.lc--autumn {
+  padding: 34rpx 28rpx 22rpx;
+}
+
+.au__title {
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 56rpx;
+  letter-spacing: 4rpx;
+  color: #8B3E16;
+  line-height: 1.05;
+}
+
+.au__cn {
+  text-align: center;
+  font-size: 26rpx;
+  color: #8B3E16;
+  margin-bottom: 16rpx;
+}
+
+.au__bar {
+  display: flex;
+  align-items: center;
+  border-top: 2rpx solid #8B3E16;
+  border-bottom: 2rpx solid #8B3E16;
+  padding: 8rpx 0;
+  margin-bottom: 30rpx;
+  font-size: 20rpx;
+  color: #8B3E16;
+}
+
+.au__bar-side {
+  padding: 0 12rpx;
+  flex-shrink: 0;
+}
+
+.au__bar-mid {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 0 10rpx;
+  border-left: 2rpx solid #8B3E16;
+  border-right: 2rpx solid #8B3E16;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.au__card {
+  position: relative;
+  padding-bottom: 36rpx;
+}
+
+.au__tab {
+  position: absolute;
+  right: 0;
+  top: 40rpx;
+  width: 24rpx;
+  height: 300rpx;
+  background: #2D6FE0;
+  border-radius: 0 10rpx 10rpx 0;
+  z-index: 1;
+}
+
+.au__paper {
+  position: relative;
+  z-index: 2;
+  margin-right: 16rpx;
+  padding: 78rpx 34rpx 92rpx;
+  border-radius: 6rpx;
+  box-shadow: 0 8rpx 22rpx rgba(111, 59, 32, 0.14);
+}
+
+.au__stamp {
+  position: absolute;
+  left: -14rpx;
+  top: -32rpx;
+  width: 170rpx;
+  height: 124rpx;
+  pointer-events: none;
+}
+
+.au__date {
+  text-align: right;
+  font-size: 22rpx;
+  color: #A97954;
+  margin-top: 20rpx;
+}
+
+.au__ticket {
+  position: absolute;
+  left: 24rpx;
+  bottom: -16rpx;
+  width: 124rpx;
+  background: #A3C6EE;
+  border-radius: 4rpx;
+  padding: 6rpx 0;
+  text-align: center;
+  z-index: 3;
+  box-shadow: 0 3rpx 8rpx rgba(0, 0, 0, 0.08);
+}
+
+.au__tday {
+  display: block;
+  font-size: 19rpx;
+  line-height: 1.45;
+  color: #364B68;
+  border-bottom: 1rpx solid rgba(54, 75, 104, 0.25);
+}
+
+.au__tday:last-child {
+  border-bottom: none;
+}
+
+.au__tday.is-on {
+  font-weight: 800;
+  color: #162233;
+  background: rgba(255, 255, 255, 0.48);
+}
+
+.au__strap {
+  position: absolute;
+  left: -28rpx;
+  right: -28rpx;
+  bottom: 0;
+  height: 62rpx;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.au__foot {
+  font-size: 20rpx;
+  color: #8B3E16;
+  margin-top: 20rpx;
+  padding-top: 10rpx;
+  border-top: 2rpx solid #8B3E16;
+}
+
+.lc--compact.lc--autumn {
+  padding: 16rpx 12rpx 12rpx;
+}
+
+.lc--compact .au__title {
+  font-size: 26rpx;
+}
+
+.lc--compact .au__cn {
+  font-size: 14rpx;
+  margin-bottom: 8rpx;
+}
+
+.lc--compact .au__bar {
+  font-size: 13rpx;
+  padding: 4rpx 0;
+  margin-bottom: 14rpx;
+}
+
+.lc--compact .au__card {
+  padding-bottom: 18rpx;
+}
+
+.lc--compact .au__tab {
+  width: 12rpx;
+  height: 110rpx;
+  top: 18rpx;
+}
+
+.lc--compact .au__paper {
+  margin-right: 8rpx;
+  padding: 36rpx 16rpx 40rpx;
+}
+
+.lc--compact .au__stamp {
+  width: 82rpx;
+  height: 60rpx;
+  left: -8rpx;
+  top: -16rpx;
+}
+
+.lc--compact .au__date {
+  font-size: 14rpx;
+  margin-top: 8rpx;
+}
+
+.lc--compact .au__ticket {
+  width: 60rpx;
+  left: 10rpx;
+  bottom: -8rpx;
+  padding: 2rpx 0;
+}
+
+.lc--compact .au__tday {
+  font-size: 11rpx;
+  line-height: 1.3;
+}
+
+.lc--compact .au__strap {
+  left: -12rpx;
+  right: -12rpx;
+  height: 30rpx;
+}
+
+.lc--compact .au__foot {
+  font-size: 13rpx;
+  margin-top: 10rpx;
+  padding-top: 4rpx;
+}
+
+/* ========== 6. 明信片 ========== */
+.lc--postcard {
+  padding: 24rpx;
+}
+
+.pc {
+  position: relative;
+  padding: 24rpx 36rpx 28rpx;
+  border-radius: 6rpx;
+  box-shadow: 0 6rpx 20rpx rgba(139, 90, 43, 0.10);
+  overflow: hidden;
+}
+
+.pc__top {
+  position: relative;
+  height: 220rpx;
+  margin-bottom: 18rpx;
+}
+
+.pc__stamp-l {
+  position: absolute;
+  left: -8rpx;
+  top: 0;
+  width: 250rpx;
+  height: 180rpx;
+}
+
+.pc__stamp-r {
+  position: absolute;
+  right: -12rpx;
+  top: 0;
+  width: 220rpx;
+  height: 186rpx;
+}
+
+.pc__twine {
+  position: absolute;
+  left: -36rpx;
+  right: -36rpx;
+  bottom: 4rpx;
+  height: 32rpx;
+  pointer-events: none;
+}
+
+.pc__side {
+  position: absolute;
+  right: 12rpx;
+  top: 236rpx;
+  writing-mode: vertical-rl;
+  font-size: 20rpx;
+  letter-spacing: 3rpx;
+  color: #9E6B43;
+}
+
+.pc__foot {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 30rpx;
+}
+
+.pc__date {
+  padding: 4rpx 18rpx;
+  border: 2rpx solid #C45335;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  color: #C45335;
+}
+
+.pc__who {
+  font-size: 22rpx;
+  color: #B39B74;
+}
+
+.pc__barcode {
+  margin-left: auto;
+  width: 156rpx;
+  height: 60rpx;
+}
+
+.lc--compact.lc--postcard {
+  padding: 12rpx;
+}
+
+.lc--compact .pc {
+  padding: 12rpx 14rpx 14rpx;
+}
+
+.lc--compact .pc__top {
+  height: 100rpx;
+  margin-bottom: 8rpx;
+}
+
+.lc--compact .pc__stamp-l {
+  width: 112rpx;
+  height: 80rpx;
+  left: -4rpx;
+}
+
+.lc--compact .pc__stamp-r {
+  width: 100rpx;
+  height: 84rpx;
+  right: -4rpx;
+}
+
+.lc--compact .pc__twine {
+  left: -14rpx;
+  right: -14rpx;
+  height: 16rpx;
+}
+
+.lc--compact .pc__side {
+  display: none;
+}
+
+.lc--compact .pc__foot {
+  margin-top: 12rpx;
+  gap: 6rpx;
+}
+
+.lc--compact .pc__date {
+  padding: 2rpx 8rpx;
+  font-size: 13rpx;
+}
+
+.lc--compact .pc__who {
+  display: none;
+}
+
+.lc--compact .pc__barcode {
+  width: 80rpx;
+  height: 30rpx;
+}

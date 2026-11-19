@@ -156,7 +156,8 @@ function interp(text, ctx) {
  * 这里集中处理 wx:if / wx:elif / wx:else 的兄弟链关系 —— 必须按顺序扫，
  * 因为 elif 和 else 的成立与否依赖于前面那个 if。
  */
-function renderChildren(children, ctx) {
+function renderChildren(children, ctx, templates) {
+  const tplMap = templates || {};
   let out = '';
   let chainMatched = false; // 当前 if 链是否已有分支命中
   let inChain = false;
@@ -168,12 +169,16 @@ function renderChildren(children, ctx) {
     }
 
     const a = node.attrs;
+    if (node.tag === 'template' && 'name' in a) {
+      tplMap[a.name] = node.children;
+      return;
+    }
 
     if ('wx:if' in a) {
       inChain = true;
       const ok = Boolean(evalExpr(a['wx:if'].replace(/^\{\{|\}\}$/g, ''), ctx));
       chainMatched = ok;
-      if (ok) out += renderElement(node, ctx);
+      if (ok) out += renderElement(node, ctx, tplMap);
       return;
     }
     if ('wx:elif' in a) {
@@ -182,13 +187,13 @@ function renderChildren(children, ctx) {
       const ok = Boolean(evalExpr(a['wx:elif'].replace(/^\{\{|\}\}$/g, ''), ctx));
       if (ok) {
         chainMatched = true;
-        out += renderElement(node, ctx);
+        out += renderElement(node, ctx, tplMap);
       }
       return;
     }
     if ('wx:else' in a) {
       if (!inChain) return;
-      if (!chainMatched) out += renderElement(node, ctx);
+      if (!chainMatched) out += renderElement(node, ctx, tplMap);
       inChain = false;
       chainMatched = false;
       return;
@@ -196,13 +201,41 @@ function renderChildren(children, ctx) {
 
     inChain = false;
     chainMatched = false;
-    out += renderElement(node, ctx);
+    out += renderElement(node, ctx, tplMap);
   });
 
   return out;
 }
 
-function renderElement(node, ctx) {
+let _letterCardTree = null;
+function renderLetterCard(attrs) {
+  if (!_letterCardTree) {
+    const lcWxml = fs.readFileSync(path.join(ROOT, 'components', 'letter-card', 'letter-card.wxml'), 'utf8');
+    _letterCardTree = parseWxml(lcWxml);
+  }
+  const stationery = require('../utils/stationery.js');
+  const fonts = require('../utils/fonts.js');
+  const tid = stationery.resolveTemplateId(attrs['template-id'] || attrs.templateId);
+  const tpl = stationery.getTemplate(tid);
+  const fid = fonts.resolveFontId(attrs['font-id'] || attrs.fontId, tid);
+  const childCtx = {
+    mode: attrs.mode || 'full',
+    tid: tid,
+    tpl: tpl,
+    d: stationery.formatLetterDate(attrs.date, attrs['start-date'] || attrs.startDate),
+    fontStyle: 'font-family:' + fonts.getFontFamilyCss(fid) + ';color:' + tpl.inkColor + ';',
+    alignVal: stationery.resolveAlign(attrs.align),
+    title: attrs.title || '',
+    text: attrs.text || '',
+    photoUrl: attrs['photo-url'] || attrs.photoUrl || '',
+    whoName: attrs['who-name'] || attrs.whoName || '',
+    moodText: attrs['mood-text'] || attrs.moodText || '',
+  };
+  return renderChildren(_letterCardTree.children, childCtx, {});
+}
+
+function renderElement(node, ctx, templates) {
+  const tplMap = templates || {};
   // wx:for 优先
   if ('wx:for' in node.attrs) {
     const listExpr = node.attrs['wx:for'].replace(/^\{\{|\}\}$/g, '');
@@ -217,7 +250,8 @@ function renderElement(node, ctx) {
       sub[idxName] = k;
       out += renderElement(
         { type: 'element', tag: node.tag, attrs: stripLoopAttrs(node.attrs), children: node.children },
-        sub
+        sub,
+        tplMap
       );
     }
     return out;
@@ -226,7 +260,16 @@ function renderElement(node, ctx) {
   const tag = node.tag;
 
   // block 只是语法容器，不产生标签
-  if (tag === 'block') return renderChildren(node.children, ctx);
+  if (tag === 'block') return renderChildren(node.children, ctx, tplMap);
+
+  if (tag === 'template' && 'is' in node.attrs) {
+    const tplChildren = tplMap[node.attrs.is];
+    if (!tplChildren) return '';
+    const rawData = String(node.attrs.data || '').replace(/^\{\{|\}\}$/g, '').trim();
+    const dataObj = rawData ? evalExpr('({' + rawData + '})', ctx) : {};
+    const subCtx = Object.assign(Object.create(null), ctx, dataObj || {});
+    return renderChildren(tplChildren, subCtx, tplMap);
+  }
 
   // 属性求值（class/style 里的 {{}} 要换掉）
   const attrs = {};
@@ -247,6 +290,10 @@ function renderElement(node, ctx) {
     attrs[k] = interp(v, ctx);
   });
 
+  if (tag === 'letter-card') {
+    return renderLetterCard(attrs);
+  }
+
   const cls = (attrs.class || '').trim();
   const style = String(attrs.style || '').replace(/([\d.]+)rpx/g, function (_, n) {
     return (parseFloat(n) * 0.52).toFixed(2) + 'px';
@@ -258,9 +305,14 @@ function renderElement(node, ctx) {
     if (src.indexOf('/images/') === 0) {
       src = path.relative(OUT, path.join(ROOT, src)).replace(/\\/g, '/');
     }
+    const fit = attrs.mode === 'aspectFit' || attrs.mode === 'widthFix'
+      ? 'contain'
+      : attrs.mode === 'scaleToFill'
+        ? 'fill'
+        : 'cover';
     return (
       '<img src="' + src + '" class="' + cls + '" style="' + style +
-      ';object-fit:cover;object-position:center"' +
+      ';object-fit:' + fit + ';object-position:center"' +
       ' onerror="this.style.visibility=\'hidden\'" />'
     );
   }
@@ -287,7 +339,7 @@ function renderElement(node, ctx) {
     return '<span class="fake-switch' + (on ? ' is-on' : '') + '"></span>';
   }
   if (tag === 'picker') {
-    return '<div class="' + cls + '" style="' + style + '">' + renderChildren(node.children, ctx) + '</div>';
+    return '<div class="' + cls + '" style="' + style + '">' + renderChildren(node.children, ctx, tplMap) + '</div>';
   }
   if (tag === 'button') {
     // 必须用真正的 <button> —— 微信的 button 有一堆默认样式
@@ -295,7 +347,7 @@ function renderElement(node, ctx) {
     // 之前这里渲染成 div，导致这类 bug 在预览里永远看不出来。
     return (
       '<button class="' + cls + '" style="' + style + '">' +
-      renderChildren(node.children, ctx) +
+      renderChildren(node.children, ctx, tplMap) +
       '</button>'
     );
   }
@@ -303,18 +355,18 @@ function renderElement(node, ctx) {
     const extra = attrs['scroll-x'] || attrs['scroll-y'] ? 'overflow:auto;' : '';
     return (
       '<div class="' + cls + '" style="' + style + ';' + extra + '">' +
-      renderChildren(node.children, ctx) +
+      renderChildren(node.children, ctx, tplMap) +
       '</div>'
     );
   }
   if (tag === 'text') {
-    return '<span class="' + cls + '" style="' + style + '">' + renderChildren(node.children, ctx) + '</span>';
+    return '<span class="' + cls + '" style="' + style + '">' + renderChildren(node.children, ctx, tplMap) + '</span>';
   }
 
   // view 及其他
   return (
     '<div class="' + cls + '" style="' + style + '">' +
-    renderChildren(node.children, ctx) +
+    renderChildren(node.children, ctx, tplMap) +
     '</div>'
   );
 }
@@ -381,6 +433,7 @@ const PAGE_CSS = {
   mine: 'pages/mine/mine.wxss',
   message: 'pages/message/message.wxss',
   'status-history': 'pages/status-history/status-history.wxss',
+  letter: 'pages/letter/letter.wxss',
 };
 
 const TAB_INDEX = { home: 0, calendar: 1, timeline: 2, album: 3, schedule: 4 };
@@ -415,6 +468,9 @@ function build(name, fixture) {
   const pageCss = PAGE_CSS[page];
   if (pageCss && fs.existsSync(path.join(ROOT, pageCss))) {
     css += '\n' + fs.readFileSync(path.join(ROOT, pageCss), 'utf8');
+  }
+  if (page === 'timeline' || page === 'letter') {
+    css += '\n' + fs.readFileSync(path.join(ROOT, 'components', 'letter-card', 'letter-card.wxss'), 'utf8');
   }
 
   if (TAB_INDEX[page] !== undefined) {

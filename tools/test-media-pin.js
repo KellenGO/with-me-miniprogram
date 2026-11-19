@@ -101,11 +101,22 @@ async function saveCalendarPin(page, id, pinned) {
   await page.refresh();
 }
 
-async function saveTimelinePin(page, id, pinned) {
-  page.openEdit({ currentTarget: { dataset: { id: id } } });
-  page.onPinChange({ detail: { value: pinned ? ['pinned'] : [] } });
-  await page.submit();
-  await page.refresh();
+async function tick() {
+  await new Promise(function (resolve) { setTimeout(resolve, 0); });
+}
+
+async function openLetter(r, query) {
+  const p = r.page('letter');
+  p.onLoad(query || {});
+  await tick();
+  return p;
+}
+
+async function saveTimelinePin(r, timeline, id, pinned) {
+  const letter = await openLetter(r, { id: id, mode: 'edit' });
+  letter.onPinChange({ detail: { value: pinned ? ['pinned'] : [] } });
+  await letter.submit();
+  await timeline.refresh();
 }
 
 async function main() {
@@ -160,15 +171,14 @@ async function main() {
 
   await check('时光本地配图：选择、预览、保存、重新进入后仍可读取', async function () {
     const r = runtime();
-    const timeline = r.page('timeline');
-    timeline.setData({ today: '2026-11-17' });
-    timeline.openCompose();
-    await timeline.choosePhoto();
-    assert.strictEqual(timeline.data.formPhoto, 'saved/tmp/photo.jpg');
-    assert.strictEqual(timeline.data.formPreview, timeline.data.formPhoto);
-    assert.strictEqual(timeline.data.photoUploading, false);
-    timeline.setData({ formText: '配图测试' });
-    await timeline.submit();
+    const letter = await openLetter(r, { mode: 'compose' });
+    letter.setData({ today: '2026-11-17', formDate: '2026-11-17' });
+    await letter.choosePhoto();
+    assert.strictEqual(letter.data.formPhoto, 'saved/tmp/photo.jpg');
+    assert.strictEqual(letter.data.formPreview, letter.data.formPhoto);
+    assert.strictEqual(letter.data.photoUploading, false);
+    letter.setData({ formText: '配图测试' });
+    await letter.submit();
     const again = r.page('timeline');
     await again.refresh();
     assert.strictEqual(again.data.list[0].photoUrl, 'saved/tmp/photo.jpg');
@@ -193,12 +203,12 @@ async function main() {
 
   await check('取消选图时保留原配图，并释放处理中状态', async function () {
     const r = runtime();
-    const timeline = r.page('timeline');
-    timeline.setData({ formPhoto: 'saved/old.jpg', formPreview: 'saved/old.jpg' });
+    const letter = await openLetter(r, { mode: 'compose' });
+    letter.setData({ formPhoto: 'saved/old.jpg', formPreview: 'saved/old.jpg' });
     wx.chooseMedia = async function () { throw { errMsg: 'chooseMedia:fail cancel' }; };
-    await timeline.choosePhoto();
-    assert.strictEqual(timeline.data.formPhoto, 'saved/old.jpg');
-    assert.strictEqual(timeline.data.photoUploading, false);
+    await letter.choosePhoto();
+    assert.strictEqual(letter.data.formPhoto, 'saved/old.jpg');
+    assert.strictEqual(letter.data.photoUploading, false);
     assert.strictEqual(r.toasts.length, 0);
   });
 
@@ -244,9 +254,9 @@ async function main() {
     const timeline = r.page('timeline');
     await timeline.refresh();
     timeline.jumpMonth(1);
-    await saveTimelinePin(timeline, recent._id, true);
+    await saveTimelinePin(r, timeline, recent._id, true);
     assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, '2025-1');
-    await saveTimelinePin(timeline, old._id, true);
+    await saveTimelinePin(r, timeline, old._id, true);
     const again = r.page('timeline');
     await again.refresh();
     assert.strictEqual(again.data.groups.length, 0);
@@ -256,7 +266,7 @@ async function main() {
     const pinned = again.data.list.find(function (entry) { return entry._id === old._id; });
     assert.strictEqual(pinned.visibility, 'self');
     assert.strictEqual(pinned.photoUrl, 'saved/photo.jpg');
-    await saveTimelinePin(again, old._id, false);
+    await saveTimelinePin(r, again, old._id, false);
     assert.strictEqual(again.data.groups[0].key, '2025-1');
     assert.strictEqual(again.data.groups[0].items[0]._id, old._id);
     assert.strictEqual(again.data.displayGroups[0].items.length, 1);
@@ -351,18 +361,16 @@ async function main() {
     assert.strictEqual(calendar.data.formPinnedAt, 0);
 
     const entry = await r.store.addItem('timeline', { text: '记录', date: '2026-11-17', who: 'momo', pinnedAt: 54321 });
-    const timeline = r.page('timeline');
-    await timeline.refresh();
-    timeline.openEdit({ currentTarget: { dataset: { id: entry._id } } });
-    timeline.onPinChange({ detail: { value: [] } });
-    timeline.closeCompose();
+    const l1 = await openLetter(r, { id: entry._id, mode: 'edit' });
+    l1.onPinChange({ detail: { value: [] } });
+    // 未点保存直接离开，不改存储
     assert.strictEqual((await r.store.fetchAll('timeline'))[0].pinnedAt, 54321);
-    timeline.openEdit({ currentTarget: { dataset: { id: entry._id } } });
-    await timeline.submit();
+    const l2 = await openLetter(r, { id: entry._id, mode: 'edit' });
+    await l2.submit();
     assert.strictEqual((await r.store.fetchAll('timeline'))[0].pinnedAt, 54321);
-    timeline.openCompose();
-    assert.strictEqual(timeline.data.formPinned, false);
-    assert.strictEqual(timeline.data.formPinnedAt, 0);
+    const l3 = await openLetter(r, { mode: 'compose' });
+    assert.strictEqual(l3.data.formPinned, false);
+    assert.strictEqual(l3.data.formPinnedAt, 0);
   });
 
   await check('私密开关切换清除定时，不再触发振动；公开日期行持续占位', async function () {
@@ -371,35 +379,77 @@ async function main() {
     const r = runtime();
     let vibrations = 0;
     wx.vibrateShort = function () { vibrations += 1; };
-    const timeline = r.page('timeline');
-    timeline.setData({ formVisibleAt: 1, formVisibleAtText: '11月17日' });
-    timeline.toggleVisibility();
-    assert.strictEqual(timeline.data.formVisibility, 'self');
-    assert.strictEqual(timeline.data.formVisibleAt, 0);
-    timeline.toggleVisibility();
-    assert.strictEqual(timeline.data.formVisibility, 'both');
+    const letter = await openLetter(r, { mode: 'compose' });
+    letter.setData({ formVisibleAt: 1, formVisibleAtText: '11月17日' });
+    letter.toggleVisibility();
+    assert.strictEqual(letter.data.formVisibility, 'self');
+    assert.strictEqual(letter.data.formVisibleAt, 0);
+    letter.toggleVisibility();
+    assert.strictEqual(letter.data.formVisibility, 'both');
     assert.strictEqual(vibrations, 0);
-    const markup = fs.readFileSync(path.join(__dirname, '../components/tab-timeline/tab-timeline.wxml'), 'utf8');
+    const markup = fs.readFileSync(path.join(__dirname, '../pages/letter/letter.wxml'), 'utf8');
     assert.ok(/<view class="timer \{\{/.test(markup));
     assert.ok(!/<view[^>]*wx:if="\{\{formVisibility === 'both'\}\}"[^>]*class="timer"/.test(markup));
   });
 
   await check('时光心情可不选且支持再次点击取消，无心情记录编辑回填为空', async function () {
     const r = runtime();
+    const letter = await openLetter(r, { mode: 'compose' });
+    letter.setData({ today: '2026-11-17', formDate: '2026-11-17' });
+    assert.strictEqual(letter.data.formMood, '');
+    letter.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
+    assert.strictEqual(letter.data.formMood, 'happy');
+    letter.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
+    assert.strictEqual(letter.data.formMood, '');
+    letter.setData({ formText: '无心情测试' });
+    await letter.submit();
     const timeline = r.page('timeline');
-    timeline.setData({ today: '2026-11-17' });
-    timeline.openCompose();
-    assert.strictEqual(timeline.data.formMood, '');
-    timeline.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
-    assert.strictEqual(timeline.data.formMood, 'happy');
-    timeline.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
-    assert.strictEqual(timeline.data.formMood, '');
-    timeline.setData({ formText: '无心情测试' });
-    await timeline.submit();
     await timeline.refresh();
     assert.strictEqual(timeline.data.list[0].mood, '');
-    timeline.openEdit({ currentTarget: { dataset: { id: timeline.data.list[0]._id } } });
-    assert.strictEqual(timeline.data.formMood, '');
+    const reEdit = await openLetter(r, { id: timeline.data.list[0]._id, mode: 'edit' });
+    assert.strictEqual(reEdit.data.formMood, '');
+  });
+
+  await check('信笺页一键导出高清海报并写入相册', async function () {
+    const r = runtime();
+    const rec = await r.store.addItem('timeline', {
+      who: 'momo', date: '2026-10-29', title: '秋信', text: '把信折好放进信封里。', templateId: 'calendar', fontId: 'cute', align: 'center',
+    });
+    const letter = await openLetter(r, { id: rec._id });
+    let exportedToAlbum = '';
+    const ctxStub = {
+      font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, textAlign: 'left', textBaseline: 'alphabetic',
+      shadowColor: '', shadowBlur: 0, shadowOffsetY: 0,
+      setTransform: function () {},
+      fillRect: function () {}, strokeRect: function () {},
+      beginPath: function () {}, closePath: function () {}, moveTo: function () {}, lineTo: function () {},
+      arcTo: function () {}, fill: function () {}, stroke: function () {},
+      save: function () {}, restore: function () {},
+      fillText: function () {}, drawImage: function () {},
+      measureText: function (s) { return { width: String(s || '').length * 10 }; },
+    };
+    const canvasStub = {
+      width: 0, height: 0,
+      getContext: function () { return ctxStub; },
+      createImage: function () { return {}; },
+    };
+    letter.createSelectorQuery = function () {
+      return {
+        select: function () {
+          return {
+            fields: function () {
+              return { exec: function (cb) { cb([{ node: canvasStub }]); } };
+            },
+          };
+        },
+      };
+    };
+    wx.canvasToTempFilePath = function (opts) { opts.success({ tempFilePath: 'tmp/poster.png' }); };
+    wx.saveImageToPhotosAlbum = function (opts) { exportedToAlbum = opts.filePath; opts.success({}); };
+    await letter.exportPoster();
+    assert.strictEqual(exportedToAlbum, 'tmp/poster.png');
+    assert.strictEqual(letter.data.exporting, false);
+    assert.ok(r.toasts.indexOf('已保存到相册') >= 0);
   });
 
   await check('日子编辑页大图预览实时联动，相册单次选图上限提升至 20 张', async function () {

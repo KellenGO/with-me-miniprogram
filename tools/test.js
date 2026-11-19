@@ -842,6 +842,117 @@ ok('手动指定颜色优先于自动分配', function () {
 });
 
 // ======================================================================
+console.log('\n【信纸模板、云端字体与海报测算】');
+// ======================================================================
+
+const stationery = require('../utils/stationery.js');
+const fontsMod = require('../utils/fonts.js');
+const posterCanvas = require('../utils/poster-canvas.js');
+
+ok('6 套信纸模板齐全且包含默认回退', function () {
+  assert.deepStrictEqual(
+    stationery.TEMPLATES.map(function (t) { return t.id; }),
+    ['envelope', 'calendar', 'lined', 'notebook', 'autumn', 'postcard']
+  );
+  eq(stationery.resolveTemplateId('unknown'), 'lined');
+  eq(stationery.resolveTemplateId(''), 'lined');
+  eq(stationery.resolveAlign('center'), 'center');
+  eq(stationery.resolveAlign('other'), 'left');
+});
+
+ok('formatLetterDate 正确拆解日期、星期、四季与在一起天数', function () {
+  const d = stationery.formatLetterDate('2026-10-29', '2025-11-09');
+  eq(d.envelopeDate, 'Oct.29/2026');
+  eq(d.monthEnUpper, 'OCT');
+  eq(d.weekdayEnUpper, 'THU');
+  eq(d.slashDate, '2026/10/29');
+  eq(d.dotDate, '2026.1029');
+  eq(d.cnMonthDay, '10月29日');
+  eq(d.seasonEn, 'AUTUMN');
+  eq(d.seasonCn, '秋');
+  eq(d.ticketDays.length, 5);
+  eq(d.ticketDays[2].text, 'THU');
+  eq(d.ticketDays[2].active, true);
+  eq(d.daysTogether, 355);
+
+  eq(stationery.formatLetterDate('2026-01-15').seasonEn, 'WINTER');
+  eq(stationery.formatLetterDate('2026-04-15').seasonEn, 'SPRING');
+  eq(stationery.formatLetterDate('2026-07-15').seasonEn, 'SUMMER');
+  eq(stationery.formatLetterDate('2025-11-08', '2025-11-09').daysTogether, 0);
+});
+
+ok('buildLetterViewModel 兼容历史无信纸字段的记录', function () {
+  const vm = stationery.buildLetterViewModel({ date: '2026-10-29', text: '旧日记' }, { startDate: '2026-10-01' });
+  eq(vm.templateId, 'lined');
+  eq(vm.fontId, 'cute');
+  eq(vm.align, 'left');
+  eq(vm.letterDate.daysTogether, 29);
+});
+
+ok('fonts 未配置云端地址时优雅退回系统字体，配置后通过 cloud:// 加载并缓存', async function () {
+  fontsMod.resetFontCache();
+  const r0 = await fontsMod.ensureFontLoaded('handwrite');
+  eq(r0.status, 'fallback');
+
+  const savedWx = global.wx;
+  let loadCalls = 0;
+  let tempCalls = 0;
+  let capturedScopes = null;
+  global.wx = {
+    cloud: {
+      getTempFileURL: async function () {
+        tempCalls += 1;
+        return { fileList: [{ tempFileURL: 'https://cdn.example.com/hw.woff2' }] };
+      },
+    },
+    loadFontFace: function (opts) {
+      loadCalls += 1;
+      capturedScopes = opts.scopes;
+      opts.success();
+    },
+  };
+  fontsMod.configureFontSources({ handwrite: { fileID: 'cloud://env/fonts/hw.woff2', url: '' } });
+  const r1 = await fontsMod.ensureFontLoaded('handwrite');
+  const r2 = await fontsMod.ensureFontLoaded('handwrite');
+  eq(r1.status, 'loaded');
+  eq(r2.status, 'loaded');
+  eq(tempCalls, 1);
+  eq(loadCalls, 1);
+  assert.deepStrictEqual(capturedScopes, ['webview', 'native']);
+  assert.ok(fontsMod.getFontFamilyCss('handwrite').indexOf('"WithMeHandwrite"') === 0);
+
+  // 加载失败时回退不抛错
+  fontsMod.configureFontSources({ cute: { fileID: '', url: 'https://bad.example.com/cute.woff2' } });
+  global.wx.loadFontFace = function (opts) { opts.fail({ errMsg: 'network error' }); };
+  const rBad = await fontsMod.ensureFontLoaded('cute');
+  eq(rBad.status, 'failed');
+  assert.strictEqual(fontsMod.getFontFamilyCss('cute').indexOf('"WithMeCute"'), -1);
+
+  fontsMod.configureFontSources({ handwrite: { fileID: '', url: '' }, cute: { fileID: '', url: '' } });
+  fontsMod.resetFontCache();
+  global.wx = savedWx;
+});
+
+ok('poster-canvas 折行与长图高度测算正确', function () {
+  const measure = function (s) { return s.length * 10; };
+  assert.deepStrictEqual(posterCanvas.wrapTextLines(measure, '', 100), []);
+  const lines = posterCanvas.wrapTextLines(measure, '你好世界\n\nSupercalifragilisticexpialidocious', 80);
+  eq(lines[0], '你好世界');
+  eq(lines[1], '');
+  assert.ok(lines.slice(2).every(function (ln) { return measure(ln) <= 80; }), '长单词拆断后每行不超宽');
+
+  stationery.TEMPLATES.forEach(function (t) {
+    const hShort = posterCanvas.measurePosterHeight({ templateId: t.id, text: '短句' });
+    assert.ok(hShort >= posterCanvas.MIN_HEIGHT, t.id + ' 最小高度 >= 520');
+  });
+  const longText = Array(45).fill('这是一段足够长用来自动撑高长图的文字。').join('');
+  const hLong = posterCanvas.measurePosterHeight({ templateId: 'lined', title: '标题', text: longText });
+  const hWithPhoto = posterCanvas.measurePosterHeight({ templateId: 'lined', title: '标题', text: longText, photoUrl: 'a.jpg', photoHeight: 200 });
+  assert.ok(hLong > 800, '长文高度动态扩展');
+  assert.ok(hWithPhoto > hLong, '含配图时高度更大');
+});
+
+// ======================================================================
 
 runAsyncCases().then(function () {
   console.log('\n' + '='.repeat(50));
