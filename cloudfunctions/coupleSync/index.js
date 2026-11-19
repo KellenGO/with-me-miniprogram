@@ -522,6 +522,16 @@ async function handleDeleteFiles(openid, event) {
   return { ok: true, fileList: res.fileList || [] };
 }
 
+async function handleGetFontUrls(event) {
+  const rawList = Array.isArray(event && event.fileList) ? event.fileList : [];
+  const allowed = rawList.filter(function (id) {
+    return typeof id === 'string' && /^cloud:\/\/[^/]+\/fonts\/[\w.-]+\.(?:woff2|ttf|otf)$/i.test(id);
+  }).slice(0, 8);
+  if (allowed.length === 0) return { ok: true, fileList: [] };
+  const res = await cloud.getTempFileURL({ fileList: allowed });
+  return { ok: true, fileList: (res && res.fileList) || [] };
+}
+
 exports.main = async function (event) {
   const wxContext = cloud.getWXContext();
   const openid = wxContext.OPENID;
@@ -558,6 +568,8 @@ exports.main = async function (event) {
         return await handleRemoveItem(openid, event);
       case 'deleteFiles':
         return await handleDeleteFiles(openid, event);
+      case 'getFontUrls':
+        return await handleGetFontUrls(event);
       default:
         return errRes('UNKNOWN_ACTION', '未知操作: ' + action);
     }

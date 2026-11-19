@@ -891,6 +891,14 @@ ok('buildLetterViewModel 兼容历史无信纸字段的记录', function () {
 
 ok('fonts 未配置云端地址时优雅退回系统字体，配置后通过 cloud:// 加载并缓存', async function () {
   fontsMod.resetFontCache();
+  const orig = {
+    handwrite: { fileID: fontsMod.getFont('handwrite').fileID, url: fontsMod.getFont('handwrite').url },
+    cute: { fileID: fontsMod.getFont('cute').fileID, url: fontsMod.getFont('cute').url },
+    serif: { fileID: fontsMod.getFont('serif').fileID, url: fontsMod.getFont('serif').url },
+  };
+  assert.ok(orig.handwrite.fileID.indexOf('cloud://') === 0 && orig.cute.fileID.indexOf('cloud://') === 0 && orig.serif.fileID.indexOf('cloud://') === 0);
+
+  fontsMod.configureFontSources({ handwrite: { fileID: '', url: '' } });
   const r0 = await fontsMod.ensureFontLoaded('handwrite');
   eq(r0.status, 'fallback');
 
@@ -921,6 +929,23 @@ ok('fonts 未配置云端地址时优雅退回系统字体，配置后通过 clo
   assert.deepStrictEqual(capturedScopes, ['webview', 'native']);
   assert.ok(fontsMod.getFontFamilyCss('handwrite').indexOf('"WithMeHandwrite"') === 0);
 
+  // 客户端直连无权限时自动降级走 coupleSync 云函数签名换链
+  let cfCalls = 0;
+  fontsMod.configureFontSources({ serif: { fileID: 'cloud://env/fonts/serif.woff2', url: '' } });
+  global.wx.cloud = {
+    getTempFileURL: async function () { return { fileList: [{ tempFileURL: '', status: -503002 }] }; },
+    callFunction: async function (opts) {
+      cfCalls += 1;
+      eq(opts.name, 'coupleSync');
+      eq(opts.data.action, 'getFontUrls');
+      return { result: { ok: true, fileList: [{ tempFileURL: 'https://cdn.example.com/serif.woff2' }] } };
+    },
+  };
+  global.wx.loadFontFace = function (opts) { opts.success(); };
+  const rCf = await fontsMod.ensureFontLoaded('serif');
+  eq(rCf.status, 'loaded');
+  eq(cfCalls, 1);
+
   // 加载失败时回退不抛错
   fontsMod.configureFontSources({ cute: { fileID: '', url: 'https://bad.example.com/cute.woff2' } });
   global.wx.loadFontFace = function (opts) { opts.fail({ errMsg: 'network error' }); };
@@ -928,7 +953,7 @@ ok('fonts 未配置云端地址时优雅退回系统字体，配置后通过 clo
   eq(rBad.status, 'failed');
   assert.strictEqual(fontsMod.getFontFamilyCss('cute').indexOf('"WithMeCute"'), -1);
 
-  fontsMod.configureFontSources({ handwrite: { fileID: '', url: '' }, cute: { fileID: '', url: '' } });
+  fontsMod.configureFontSources(orig);
   fontsMod.resetFontCache();
   global.wx = savedWx;
 });

@@ -10,12 +10,12 @@ const DEFAULT_FONT_ID = 'default';
 
 const FONT_LIST = [
   { id: 'default', name: '默认', family: '', cssFallback: '-apple-system, "PingFang SC", "Helvetica Neue", sans-serif', fileID: '', url: '' },
-  // 推荐：霞鹜文楷 LXGW WenKai（OFL）
-  { id: 'handwrite', name: '钢笔手写', family: 'WithMeHandwrite', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", serif', fileID: '', url: '' },
-  // 推荐：悠哉字体 / 沐瑶软笔手写体（OFL / 免费商用）
-  { id: 'cute', name: '可爱手写', family: 'WithMeCute', cssFallback: '"PingFang SC", "Hiragino Sans GB", sans-serif', fileID: '', url: '' },
-  // 推荐：思源宋体 Source Han Serif（OFL）
-  { id: 'serif', name: '复古宋体', family: 'WithMeSerif', cssFallback: '"Songti SC", "STSong", "SimSun", Georgia, serif', fileID: '', url: '' },
+  // 霞鹜文楷 LXGW WenKai（OFL）
+  { id: 'handwrite', name: '钢笔手写', family: 'WithMeHandwrite', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/handwrite.woff2', url: '' },
+  // 悠哉字体 Yozai（OFL）
+  { id: 'cute', name: '可爱手写', family: 'WithMeCute', cssFallback: '"PingFang SC", "Hiragino Sans GB", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/cute.woff2', url: '' },
+  // 思源宋体 Source Han Serif SC（OFL）
+  { id: 'serif', name: '复古宋体', family: 'WithMeSerif', cssFallback: '"Songti SC", "STSong", "SimSun", Georgia, serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/serif.woff2', url: '' },
 ];
 
 const FONT_MAP = {};
@@ -75,16 +75,41 @@ function configureFontSources(map) {
   });
 }
 
+function firstTempUrl(res) {
+  const list = res && res.fileList;
+  const item = Array.isArray(list) ? list[0] : null;
+  return item && item.tempFileURL ? item.tempFileURL : '';
+}
+
+function resolveViaCloudFn(fileID) {
+  if (!wx.cloud || typeof wx.cloud.callFunction !== 'function') {
+    return Promise.reject(new Error('字体链接获取失败'));
+  }
+  return wx.cloud.callFunction({
+    name: 'coupleSync',
+    data: { action: 'getFontUrls', fileList: [fileID] },
+  }).then(function (res) {
+    const url = firstTempUrl(res && res.result);
+    if (!url) throw new Error('字体链接获取失败');
+    return url;
+  });
+}
+
 function resolveUrl(font) {
   if (font.url) return Promise.resolve(font.url);
   if (font.fileID.indexOf('cloud://') !== 0) return Promise.resolve(font.fileID);
-  if (!wx.cloud || typeof wx.cloud.getTempFileURL !== 'function') {
-    return Promise.reject(new Error('云开发不可用'));
-  }
-  return wx.cloud.getTempFileURL({ fileList: [font.fileID] }).then(function (res) {
-    const item = res && res.fileList && res.fileList[0];
-    if (!item || !item.tempFileURL) throw new Error('字体链接获取失败');
-    return item.tempFileURL;
+  if (!wx.cloud) return Promise.reject(new Error('云开发不可用'));
+
+  const direct = typeof wx.cloud.getTempFileURL === 'function'
+    ? wx.cloud.getTempFileURL({ fileList: [font.fileID] }).then(function (res) {
+        const url = firstTempUrl(res);
+        if (!url) throw new Error('字体链接获取失败');
+        return url;
+      })
+    : Promise.reject(new Error('getTempFileURL 不可用'));
+
+  return direct.catch(function () {
+    return resolveViaCloudFn(font.fileID);
   });
 }
 
