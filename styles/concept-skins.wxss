@@ -95,6 +95,11 @@
   --fridge-metal: #d5e3e2; --fridge-event: #d5e0e1;
 }
 
+.concept-home, .concept-date-page, .concept-phone .concept-header, .concept-phone .concept-nav {
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  line-height: 1.45;
+}
+.concept-home, .concept-date-page { font-size: 35.2rpx; }
 .concept-screen-note { font-size: 28.1rpx; line-height: 1.55; }
 .concept-bold, .concept-strong { font-weight: 700; }
 .concept-hit:active { opacity: .8; }
@@ -132,7 +137,7 @@
 .concept-event__text, .concept-event > .concept-bold, .concept-event__art { position: relative; z-index: 1; }
 .concept-event--pinned > .concept-bold { padding-right: 25rpx; }
 .concept-event--photo .concept-event__text, .concept-event--photo .concept-event__text .concept-time, .concept-event--photo .concept-event__text .concept-bold,
-.concept-event--photo > .concept-bold, .concept-event--photo .concept-event__note { color: #fff; }
+.concept-event.concept-event--photo > .concept-bold, .concept-event--photo .concept-event__note { color: #fff; }
 .comic-date.concept-event--photo .concept-time { background: #44382e; border-color: #ccb4a2; }
 .village-stop .concept-event__art { order: -1; flex-shrink: 0; }
 .village-stop .concept-event__text { flex: 1; }
@@ -187,8 +192,12 @@
 .field-status:nth-child(2) { transform: rotate(4deg) translateY(-32.8rpx); }
 .field-status .concept-strong { display: block; font-size: 28.1rpx; }
 .village-notes { padding: 18.8rpx 35.2rpx 11.7rpx; }
-.village-note { padding: 21.1rpx 4.7rpx; border-bottom: 2.3rpx dashed #bab598; }
-.village-note:last-child { border-bottom: 0; }
+.village-note { padding: 21.1rpx 4.7rpx; }
+.village-note:not(:last-child) {
+  padding-bottom: 23.4rpx;
+  background: repeating-linear-gradient(to right, #bab598 0, #bab598 5rpx, transparent 5rpx, transparent 9.4rpx)
+    left bottom / 100% 2.3rpx no-repeat;
+}
 .village-note .concept-bold { display: block; color: var(--deep); font-size: 28.1rpx; margin-bottom: 4.7rpx; }
 .village .concept-nav .tabbar { display: flex; justify-content: center; gap: 23.4rpx; padding: 21.1rpx 23.4rpx; }
 .village .concept-nav .tabbar .tabbar__item { min-height: 75rpx; padding: 9.4rpx 32.8rpx; color: #404b33; border: 2.3rpx solid transparent; border-radius: 42.2rpx; background: transparent; font-size: 28.1rpx; }
@@ -217,7 +226,7 @@
 .village-stop .concept-time { display: block; font-size: 25.8rpx; color: #515a3b; margin-top: 4.7rpx; }
 .village-stop .concept-bold { font: bold 53.9rpx Georgia, serif; white-space: nowrap; color: var(--deep); }
 .village-stop .concept-bold .concept-small { font: 25.8rpx system-ui, sans-serif; }
-.village-dates-pet { width: 185.2rpx; margin: 37.5rpx 11.7rpx 0 auto; }
+.village-dates-pet { display: block; width: 185.2rpx; margin: 37.5rpx 11.7rpx 0 auto; }
 
 /* 双人画报 */
 .main-shell.press-paper {
@@ -452,7 +461,7 @@
 .fridge-date .concept-time { display: block; font-size: 23.4rpx; margin-top: 9.4rpx; }
 .fridge-date .concept-bold { font: 800 56.3rpx Georgia, serif; color: var(--deep); white-space: nowrap; }
 .fridge-date .concept-bold .concept-small { font: 23.4rpx system-ui, sans-serif; }
-.fridge-dates-pet { width: 180.5rpx; margin: 35.2rpx 9.4rpx 0 auto; transform: rotate(4deg); }
+.fridge-dates-pet { display: block; width: 180.5rpx; margin: 35.2rpx 9.4rpx 0 auto; transform: rotate(4deg); }
 
 
 /* 其余页面沿用当前皮肤的轮廓和纸面。 */

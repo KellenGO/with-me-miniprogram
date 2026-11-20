@@ -48,5 +48,5 @@
     <button wx:if="{{!counts.all}}" class="btn btn--small" bindtap="openAdd">新增日子</button>
   </view>
 
-  <image wx:if="{{list.length && (skinKey === 'village' || skinKey === 'fridge')}}" class="{{skinKey === 'village' ? 'village-dates-pet' : 'fridge-dates-pet'}}" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
+  <image wx:if="{{list.length && (skinKey === 'village' || skinKey === 'fridge')}}" class="{{skinKey === 'village' ? 'village-dates-pet' : 'fridge-dates-pet'}}" src="/images/journal/book-nap-kitten.png" mode="widthFix" />
 </view>

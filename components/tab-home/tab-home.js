@@ -254,6 +254,7 @@ Component({
       const monthDay = best.info.dateText.match(/(\d+)月(\d+)日/);
       return {
         title: best.m.title,
+        heading: best.info.isToday ? '今天' : (best.info.dir === 'backward' ? '最近的日子' : '下一个日子'),
         dateText: best.info.dateText,
         shortDate: monthDay ? monthDay[1].padStart(2, '0') + '/' + monthDay[2].padStart(2, '0') : '',
         weekdayText: best.info.weekdayText,

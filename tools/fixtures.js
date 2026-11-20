@@ -757,7 +757,7 @@ const conceptHome = Object.assign({}, homeFull, {
   startDateText: '2025年11月14日',
   lastMessage: { who: 'ta', whoName: '小弦', text: '在上课，晚上找你。' },
   unreadCount: 0,
-  nextMilestone: { title: '一起去看海', dateText: '1月20日', shortDate: '01/20', dirText: '还有', mainText: '61', unit: '天' },
+  nextMilestone: { title: '一起去看海', heading: '下一个日子', dateText: '1月20日', shortDate: '01/20', dirText: '还有', mainText: '61', unit: '天' },
   recent: [{ previewText: '今天一起去吃了那家很辣的粉。' }],
 });
 const conceptCalendar = Object.assign({}, calendarFull, {
