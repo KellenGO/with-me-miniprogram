@@ -34,7 +34,7 @@ const EXPECTED_TEMPLATE_IDS = [
   'envelope', 'calendar', 'lined', 'notebook', 'autumn', 'postcard',
   'grid', 'ticket', 'polaroid', 'botanical', 'night', 'scrapbook',
   'cloudnote', 'pinknote', 'clipnote', 'indexnote', 'tapenote', 'listnote',
-  'pinkcollage', 'bluenote', 'lilacvellum', 'envpage', 'pocketlist', 'openjournal', 'photojournal',
+  'pinkcollage', 'bluenote', 'lilacvellum', 'envpage', 'pocketlist', 'photojournal',
 ];
 
 // ============================================================================
@@ -1555,10 +1555,10 @@ test('T1-F4-05', 1, 'F4', function () {
 // --- F5: 12 Stationery templates & compressed PNG stickers ---
 test('T1-F5-01', 1, 'F5', function () {
   const stationery = require('../utils/stationery.js');
-  assert.strictEqual(stationery.TEMPLATES.length, 25, 'TEMPLATES must contain 25 templates');
+  assert.strictEqual(stationery.TEMPLATES.length, 24, 'TEMPLATES must contain 24 templates');
   const ids = stationery.TEMPLATES.map(function (t) { return t.id; });
   assert.deepStrictEqual(ids, EXPECTED_TEMPLATE_IDS);
-  assert.strictEqual(new Set(ids).size, 25);
+  assert.strictEqual(new Set(ids).size, 24);
 });
 
 test('T1-F5-02', 1, 'F5', function () {
@@ -1630,7 +1630,12 @@ test('T1-F6-01', 1, 'F6', function () {
     return c.type === 'element' && (c.attrs['wx:if'] || c.attrs['wx:elif'] || c.attrs['wx:else']);
   });
   const conds = branches.map(function (b) { return b.attrs['wx:if'] || b.attrs['wx:elif'] || ''; });
+  const stationery = require('../utils/stationery.js');
   EXPECTED_TEMPLATE_IDS.forEach(function (id) {
+    if (stationery.getTemplate(id).slice) {
+      assert(conds.some(function (c) { return c.replace(/\s/g, '') === '{{tpl.slice}}'; }), 'letter-card.wxml missing shared slice branch');
+      return;
+    }
     const matched = conds.some(function (c) { return c.indexOf("'" + id + "'") >= 0 || c.indexOf('"' + id + '"') >= 0; });
     assert(matched, 'letter-card.wxml missing explicit wx:if/wx:elif branch for template ' + id);
   });
@@ -1849,7 +1854,7 @@ test('T1-F8-01', 1, 'F8', function () {
   assert.strictEqual(strips.length, 1);
   assert.strictEqual(strips[0].tag, 'scroll-view');
   const thumbs = queryByClass(strips[0], 'tpl-thumb');
-  assert.strictEqual(thumbs.length, 25, 'Expected 25 .tpl-thumb items');
+  assert.strictEqual(thumbs.length, 24, 'Expected 24 .tpl-thumb items');
   const activeThumbs = thumbs.filter(function (t) { return hasClass(t, 'is-on'); });
   assert.strictEqual(activeThumbs.length, 1, 'Expected 1 active .tpl-thumb.is-on');
   const hasCheckBadge = queryElements(activeThumbs[0], function (el) {
@@ -1877,7 +1882,7 @@ test('T1-F8-02', 1, 'F8', function () {
     formText: '',
   });
   const thumbs = queryByClass(dom, 'tpl-thumb');
-  assert.strictEqual(thumbs.length, 25);
+  assert.strictEqual(thumbs.length, 24);
   const signatures = new Set();
   thumbs.forEach(function (thumb, idx) {
     const tpl = stationery.TEMPLATES[idx];
@@ -1893,7 +1898,7 @@ test('T1-F8-02', 1, 'F8', function () {
     assert(typeClasses.length > 0, 'Thumbnail for ' + tpl.id + ' must carry structured silhouette class for thumbType "' + tpl.thumbType + '"');
     signatures.add(tpl.thumbType);
   });
-  assert.strictEqual(signatures.size, 25);
+  assert.strictEqual(signatures.size, 24);
 });
 
 test('T1-F8-03', 1, 'F8', function () {

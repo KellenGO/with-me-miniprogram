@@ -1837,7 +1837,6 @@
 .lc--lilacvellum,
 .lc--envpage,
 .lc--pocketlist,
-.lc--openjournal,
 .lc--photojournal {
   padding: 0;
 }
@@ -1946,13 +1945,23 @@
   z-index: 3;
 }
 
+.sl__photo-clip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .sl__photo {
   position: absolute;
   top: 0;
   height: 0;
   box-sizing: border-box;
   overflow: visible;
-  z-index: 1;
+  pointer-events: auto;
 }
 
 .sl__photo-img {

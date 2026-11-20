@@ -5,7 +5,8 @@
   "topEnd": 540,
   "midFrom": 600,
   "midTo": 680,
-  "botFrom": 790
+  "botFrom": 790,
+  "card": { "left": 140, "top": 18, "right": 500, "bottom": 399, "dx": -35, "dy": 69, "paperY": 399 }
  },
  "blue-notebook": {
   "w": 1066,
@@ -13,7 +14,8 @@
   "topEnd": 440,
   "midFrom": 460,
   "midTo": 540,
-  "botFrom": 770
+  "botFrom": 770,
+  "card": { "left": 174, "top": 22, "right": 450, "bottom": 325, "dx": -34, "dy": 64, "paperY": 325 }
  },
  "lilac-vellum": {
   "w": 1066,
@@ -21,7 +23,8 @@
   "topEnd": 520,
   "midFrom": 540,
   "midTo": 640,
-  "botFrom": 700
+  "botFrom": 700,
+  "card": { "left": 148, "top": 23, "right": 455, "bottom": 367, "dx": -60, "dy": 126, "paperY": 367 }
  },
  "envelope-page": {
   "w": 1066,
@@ -39,20 +42,13 @@
   "midTo": 520,
   "botFrom": 700
  },
- "open-journal": {
-  "w": 1066,
-  "h": 944,
-  "topEnd": 460,
-  "midFrom": 480,
-  "midTo": 580,
-  "botFrom": 700
- },
  "photo-journal": {
   "w": 1066,
   "h": 1192,
   "topEnd": 680,
   "midFrom": 700,
   "midTo": 800,
-  "botFrom": 960
+  "botFrom": 960,
+  "card": { "left": 117, "top": 5, "right": 688, "bottom": 548, "dx": -27, "dy": 160, "paperY": 558 }
  }
 }

@@ -341,6 +341,9 @@ function drawSliceShell(ctx, tpl, d, opts, H, imgs) {
     const cy = topY + sl.photo.y / 100 * g.noteW + ph / 2;
     const r = Math.max(pw / photo.width, ph / photo.height);
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, topY, g.noteW, sl.photo.clipY / 100 * g.noteW);
+    ctx.clip();
     ctx.translate(cx, cy);
     ctx.rotate(sl.photo.r * Math.PI / 180);
     ctx.beginPath();

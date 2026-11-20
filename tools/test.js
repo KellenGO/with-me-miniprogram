@@ -870,14 +870,14 @@ const stationery = require('../utils/stationery.js');
 const fontsMod = require('../utils/fonts.js');
 const posterCanvas = require('../utils/poster-canvas.js');
 
-ok('25 套信纸模板与 14 款可爱/手写为主的字体齐全且包含默认回退', function () {
+ok('24 套信纸模板与 14 款可爱/手写为主的字体齐全且包含默认回退', function () {
   assert.deepStrictEqual(
     stationery.TEMPLATES.map(function (t) { return t.id; }),
     [
       'envelope', 'calendar', 'lined', 'notebook', 'autumn', 'postcard',
       'grid', 'ticket', 'polaroid', 'botanical', 'night', 'scrapbook',
       'cloudnote', 'pinknote', 'clipnote', 'indexnote', 'tapenote', 'listnote',
-  'pinkcollage', 'bluenote', 'lilacvellum', 'envpage', 'pocketlist', 'openjournal', 'photojournal',
+      'pinkcollage', 'bluenote', 'lilacvellum', 'envpage', 'pocketlist', 'photojournal',
     ]
   );
   assert.deepStrictEqual(
@@ -889,6 +889,7 @@ ok('25 套信纸模板与 14 款可爱/手写为主的字体齐全且包含默�
     ]
   );
   eq(stationery.resolveTemplateId('unknown'), 'lined');
+  eq(stationery.resolveTemplateId('openjournal'), 'lined');
   eq(stationery.resolveTemplateId(''), 'lined');
   eq(stationery.resolveAlign('center'), 'center');
   eq(stationery.resolveAlign('other'), 'left');
