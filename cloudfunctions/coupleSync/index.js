@@ -31,10 +31,8 @@ const VALID_THEMES = {
   amber: true,
   berry: true,
 };
-const VALID_SKINS = [
-  'village', 'press', 'comic', 'fridge',
-  'journal', 'notebook', 'airmail', 'stickers',
-];
+const VALID_SKINS = ['village', 'press', 'comic', 'fridge', 'stickers'];
+const RETIRED_SKINS = ['journal', 'notebook', 'airmail'];
 
 function errRes(code, message) {
   return { ok: false, code: code, message: message };
@@ -375,6 +373,8 @@ async function handleSaveProfile(openid, event) {
   }
   if (VALID_SKINS.indexOf(incoming.momoSkin) >= 0) {
     patch[myPrefix + 'Skin'] = incoming.momoSkin;
+  } else if (RETIRED_SKINS.indexOf(incoming.momoSkin) >= 0) {
+    patch[myPrefix + 'Skin'] = 'stickers';
   }
   if (incoming.statusMomo !== undefined) {
     patch['status' + myCap] = incoming.statusMomo;

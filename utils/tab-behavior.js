@@ -5,11 +5,13 @@
  * - 统一的下拉刷新与点击当前标签回顶
  */
 
+const theme = require('./theme.js');
+
 module.exports = Behavior({
   properties: {
     active: { type: Boolean, value: false },
     themeStyle: { type: String, value: '' },
-    skinKey: { type: String, value: 'journal' },
+    skinKey: { type: String, value: theme.DEFAULT_SKIN },
     conceptLayout: { type: Boolean, value: false },
     myTint: { type: String, value: 'oat' },
     taTint: { type: String, value: 'rose' },

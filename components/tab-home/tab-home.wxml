@@ -72,10 +72,7 @@
                   <text class="hero__num">{{daysTogether}}</text>
               <text class="hero__unit">天</text>
             </view>
-            <image wx:if="{{skinKey === 'notebook'}}" class="hero__kitten" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
-            <image wx:elif="{{skinKey === 'airmail'}}" class="hero__kitten" src="/images/journal/envelope-kitten.png" mode="aspectFit" />
-            <image wx:elif="{{skinKey === 'stickers'}}" class="hero__kitten" src="/images/journal/back-to-back.png" mode="aspectFit" />
-            <image wx:else class="hero__kitten" src="/images/journal/corner-kitten.png" mode="aspectFit" />
+            <image class="hero__kitten" src="/images/journal/back-to-back.png" mode="aspectFit" />
           </view>
 
           <view class="hero__foot">

@@ -515,22 +515,28 @@ ok('旧版云端数据兼容本机配色与皮肤，合法的云端值优先', f
     eq(oldProfile.momoTheme, 'caramel');
     eq(oldProfile.momoSkin, 'stickers');
     eq(themeMod.applyFromProfile(null).myTheme, 'caramel');
-    const current = store.normalizeProfile({ momoTheme: 'matcha', momoSkin: 'airmail' });
+    const current = store.normalizeProfile({ momoTheme: 'matcha', momoSkin: 'village' });
     eq(current.momoTheme, 'matcha');
-    eq(current.momoSkin, 'airmail');
+    eq(current.momoSkin, 'village');
   } finally {
     global.wx = savedWx;
   }
 });
 
-ok('八套皮肤分别兼容五种主题色，老资料保留旧配色与默认版式', function () {
+ok('五套皮肤分别兼容五种主题色，下线的皮肤回到猫狗贴纸册', function () {
   const themeMod = require('../utils/theme.js');
   const oldProfile = themeMod.applyFromProfile({ momoTheme: 'mist' });
   eq(oldProfile.myTheme, 'mist');
-  eq(oldProfile.skinKey, 'journal');
-  eq(themeMod.resolveSkin('mist'), 'journal');
+  eq(oldProfile.skinKey, 'stickers');
+  eq(themeMod.resolveSkin('mist'), 'stickers');
   eq(themeMod.SKIN_LIST.map(function (skin) { return skin.key; }).join(','),
-    'village,press,comic,fridge,journal,notebook,airmail,stickers');
+    'village,press,comic,fridge,stickers');
+  ['journal', 'notebook', 'airmail'].forEach(function (key) {
+    eq(themeMod.isValidSkin(key), false);
+    const migrated = store.normalizeProfile({ momoSkin: key, momoTheme: 'rose' });
+    eq(migrated.momoSkin, 'stickers');
+    eq(migrated.momoTheme, 'rose');
+  });
   themeMod.SKIN_LIST.forEach(function (skin) {
     themeMod.THEME_LIST.forEach(function (color) {
       const applied = themeMod.applyFromProfile({ momoTheme: color.key, momoSkin: skin.key });
@@ -549,8 +555,8 @@ ok('旧云函数保留本机新皮肤，新云函数同步有效选择', functio
     const legacy = store.normalizeProfile({ myRole: 'A', momoTheme: 'mist', momoSkin: 'airmail' });
     eq(legacy.momoSkin, 'fridge');
     eq(legacy.momoTheme, 'mist');
-    const current = store.normalizeProfile({ myRole: 'A', momoTheme: 'mist', momoSkin: 'airmail', skinVersion: 2 });
-    eq(current.momoSkin, 'airmail');
+    const current = store.normalizeProfile({ myRole: 'A', momoTheme: 'mist', momoSkin: 'stickers', skinVersion: 2 });
+    eq(current.momoSkin, 'stickers');
   } finally {
     global.wx = savedWx;
   }

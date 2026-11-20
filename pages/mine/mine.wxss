@@ -492,23 +492,6 @@ page button.skin-card.is-on:not([size='mini']) {
   pointer-events: none;
 }
 
-.skin-notebook.skin-card__desk .skin-card__paper {
-  border-radius: 3rpx;
-  border-left: 18rpx solid var(--primary-line);
-}
-
-.skin-airmail.skin-card__desk {
-  background-size: auto;
-}
-
-.skin-airmail.skin-card__desk .skin-card__paper {
-  border-style: dashed;
-  border-radius: 3rpx;
-  background-image: var(--airmail-stripes);
-  background-repeat: no-repeat;
-  background-size: 100% 6rpx;
-}
-
 .skin-stickers.skin-card__desk {
   background-size: 28rpx 28rpx;
   background-position: 0 0, 14rpx 14rpx;

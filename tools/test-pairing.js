@@ -443,7 +443,7 @@ async function main() {
     const profB1 = await clientB.store.loadProfile();
     assert.strictEqual(profB1.taGender, 'female');
     assert.strictEqual(profB1.taTheme, 'rose');
-    assert.strictEqual(profB1.momoSkin, 'journal');
+    assert.strictEqual(profB1.momoSkin, 'stickers');
     assert.strictEqual(profB1.scheduleTa.length, 8);
 
     profB1.momoGender = 'male';
@@ -457,11 +457,14 @@ async function main() {
       { start: 1195, end: 1240 },
     ];
     await clientB.store.saveProfile(profB1);
-    const savedB = await clientB.store.saveProfile({ momoSkin: 'notebook' }, true);
-    assert.strictEqual(savedB.momoSkin, 'notebook');
+    const savedB = await clientB.store.saveProfile({ momoSkin: 'comic' }, true);
+    assert.strictEqual(savedB.momoSkin, 'comic');
     assert.strictEqual(savedB.momoTheme, 'matcha');
     const invalid = await clientB.store.saveProfile({ momoSkin: 'matcha' }, true);
-    assert.strictEqual(invalid.momoSkin, 'notebook');
+    assert.strictEqual(invalid.momoSkin, 'comic');
+    const retired = await clientB.store.saveProfile({ momoSkin: 'notebook' }, true);
+    assert.strictEqual(retired.momoSkin, 'stickers');
+    assert.strictEqual(retired.momoTheme, 'matcha');
 
     // 刷新后确认双方各自的性别、皮肤和课表。
     clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);

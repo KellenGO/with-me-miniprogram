@@ -3,7 +3,8 @@
  */
 
 const DEFAULT_THEME = 'oat';
-const DEFAULT_SKIN = 'journal';
+const DEFAULT_SKIN = 'stickers';
+const RETIRED_SKINS = ['journal', 'notebook', 'airmail'];
 const LOCAL_THEME_KEY = 'withme_skin_v1'; // 保留已发布版本的本机配色
 const LOCAL_SKIN_KEY = 'withme_layout_v1';
 
@@ -205,9 +206,6 @@ const NEW_SKINS = [
   { key: 'fridge', name: '冰箱贴', art: '/images/journal/envelope-kitten.png' },
 ];
 const SKIN_LIST = NEW_SKINS.concat([
-  { key: 'journal', name: '暖纸手账', art: '/images/journal/corner-kitten.png' },
-  { key: 'notebook', name: '方格作业簿', art: '/images/journal/book-nap-kitten.png' },
-  { key: 'airmail', name: '航空邮局', art: '/images/journal/envelope-kitten.png' },
   { key: 'stickers', name: '猫狗贴纸册', art: '/images/journal/back-to-back.png' },
 ]);
 
@@ -299,6 +297,7 @@ function resolveSkin(key, legacyCloud) {
   const local = readLocalSkin();
   // 旧云函数会返回上一次同步的皮肤，四套新皮肤仍能从本机读取。
   if (legacyCloud && hasConceptLayout(local)) return local;
+  if (RETIRED_SKINS.indexOf(key) >= 0) return DEFAULT_SKIN;
   return isValidSkin(key) ? key : local || DEFAULT_SKIN;
 }
 

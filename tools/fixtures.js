@@ -786,10 +786,7 @@ module.exports = {
     pair: { page: 'pair', data: { loading: false, cloudReady: true, paired: false, joinCode: '' } },
     home: { page: 'home', data: homeFull },
     ...conceptPreviews,
-    'home-notebook': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'notebook' }) },
-    'home-airmail': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'airmail' }) },
     'home-stickers': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'stickers' }) },
-    'home-airmail-mist': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'airmail', myTheme: 'mist' }) },
     'home-empty': { page: 'home', data: homeEmpty },
     'home-status': {
       page: 'home',
@@ -814,7 +811,6 @@ module.exports = {
       }),
     },
     schedule: { page: 'schedule', data: scheduleFull },
-    'schedule-notebook': { page: 'schedule', data: Object.assign({}, scheduleFull, { skinKey: 'notebook' }) },
     'schedule-ta': {
       page: 'schedule',
       data: Object.assign({}, scheduleFull, {
@@ -825,7 +821,6 @@ module.exports = {
     },
     'schedule-empty': { page: 'schedule', data: scheduleEmpty },
     timeline: { page: 'timeline', data: timelineFull },
-    'timeline-airmail': { page: 'timeline', data: Object.assign({}, timelineFull, { skinKey: 'airmail' }) },
     'timeline-pinned': {
       page: 'timeline',
       data: Object.assign({}, timelineFull, {
@@ -857,7 +852,6 @@ module.exports = {
     message: { page: 'message', data: messageFull },
     'message-empty': { page: 'message', data: messageEmpty },
     calendar: { page: 'calendar', data: calendarFull },
-    'calendar-airmail': { page: 'calendar', data: Object.assign({}, calendarFull, { skinKey: 'airmail' }) },
     'calendar-bg': {
       page: 'calendar',
       data: Object.assign({}, calendarFull, {
@@ -888,7 +882,7 @@ module.exports = {
     },
     'calendar-empty': { page: 'calendar', data: calendarEmpty },
     mine: { page: 'mine', data: mineFull },
-    'mine-rose-notebook': { page: 'mine', data: Object.assign({}, mineFull, { skinKey: 'notebook', myTheme: 'rose' }) },
+    'mine-rose-stickers': { page: 'mine', data: Object.assign({}, mineFull, { skinKey: 'stickers', myTheme: 'rose' }) },
     'mine-mist-fridge': { page: 'mine', data: Object.assign({}, mineFull, { skinKey: 'fridge', myTheme: 'mist' }) },
     'mine-local': { page: 'mine', data: mineLocal },
   },

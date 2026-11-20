@@ -878,10 +878,10 @@ async function runMainShell() {
 
   shell.onProfileChange(ev({}, {
     source: 'mine',
-    profile: { myRole: 'A', momoTheme: 'matcha', taTheme: 'mist', momoSkin: 'notebook' },
+    profile: { myRole: 'A', momoTheme: 'matcha', taTheme: 'mist', momoSkin: 'stickers' },
   }));
   check('资料变更后即时更新主壳皮肤与配套图标',
-    [shell.data.skinKey, shell.data.myTint, shell.data.taTint], ['notebook', 'matcha', 'caramel']);
+    [shell.data.skinKey, shell.data.myTint, shell.data.taTint], ['stickers', 'matcha', 'caramel']);
 
   shell.onProfileChange({ detail: {
     profile: { momoName: '木木', taName: '小弦', momoTheme: 'mist', momoSkin: 'press' },

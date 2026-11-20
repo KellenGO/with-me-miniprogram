@@ -14,7 +14,6 @@ const OUT = path.join(ROOT, 'images', 'journal');
 
 const ITEMS = [
   { src: 'pets/umbrella-pets.png', out: 'umbrella-pets.png', width: 260 },
-  { src: 'pets/corner-kitten.png', out: 'corner-kitten.png', width: 220 },
   { src: 'pets/back-to-back.png', out: 'back-to-back.png', width: 240 },
   { src: 'pets/envelope-kitten.png', out: 'envelope-kitten.png', width: 210 },
   { src: 'pets/ribbon-dog.png', out: 'ribbon-dog.png', width: 240 },
