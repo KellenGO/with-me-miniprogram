@@ -251,9 +251,11 @@ Component({
       });
 
       const best = infos[0];
+      const monthDay = best.info.dateText.match(/(\d+)月(\d+)日/);
       return {
         title: best.m.title,
         dateText: best.info.dateText,
+        shortDate: monthDay ? monthDay[1].padStart(2, '0') + '/' + monthDay[2].padStart(2, '0') : '',
         weekdayText: best.info.weekdayText,
         dirText: best.info.dirText || '就是',
         mainText: best.info.mainText,

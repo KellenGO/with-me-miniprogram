@@ -20,6 +20,7 @@ Component({
       { key: 'forward', text: '倒数' },
     ],
     counts: { all: 0, backward: 0, forward: 0 },
+    filtersOpen: false,
 
     editing: false,
     formId: '',
@@ -127,6 +128,10 @@ Component({
       const tab = e.currentTarget.dataset.tab;
       if (tab === this.data.tab) return;
       this.applyTab(tab);
+    },
+
+    toggleFilters: function () {
+      this.setData({ filtersOpen: !this.data.filtersOpen });
     },
 
     toggleFormPin: function () {

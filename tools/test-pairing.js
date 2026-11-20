@@ -432,7 +432,11 @@ async function main() {
       { start: 1015, end: 1060 },
     ];
     await clientA.store.saveProfile(profA1);
-    await clientA.store.saveProfile({ momoSkin: 'airmail' }, true);
+    for (const key of ['press', 'comic', 'fridge', 'village']) {
+      const saved = await clientA.store.saveProfile({ momoSkin: key }, true);
+      assert.strictEqual(saved.momoSkin, key);
+      assert.strictEqual(saved.momoTheme, 'rose');
+    }
 
     // B 设男生、作业本绿和自定义 6 节课
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
@@ -464,7 +468,7 @@ async function main() {
     const profA2 = await clientA.store.loadProfile();
     assert.strictEqual(profA2.momoGender, 'female');
     assert.strictEqual(profA2.momoTheme, 'rose');
-    assert.strictEqual(profA2.momoSkin, 'airmail');
+    assert.strictEqual(profA2.momoSkin, 'village');
     assert.strictEqual(profA2.scheduleMomo.length, 8);
     assert.strictEqual(profA2.taGender, 'male');
     assert.strictEqual(profA2.taTheme, 'matcha');

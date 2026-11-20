@@ -1,5 +1,6 @@
 <wxs src="./tabbar.wxs" module="tabAnim" />
-<view class="app-skin skin-{{skinKey}} main-shell" style="{{themeStyle}}" tapsignal="{{tapSignal}}" change:tapsignal="{{tabAnim.onProgrammaticSwitch}}">
+<view class="app-skin skin-{{skinKey}} tone-{{myTint}} main-shell {{conceptLayout ? 'concept-phone ' + (skinKey === 'press' ? 'press-paper' : skinKey) : ''}}" style="{{themeStyle}}" tapsignal="{{tapSignal}}" change:tapsignal="{{tabAnim.onProgrammaticSwitch}}">
+  <include src="./concept-header.wxml" />
   <swiper
     class="main-swiper"
     current="{{swiperCurrent}}"
@@ -21,6 +22,7 @@
         active="{{activeTab === 0}}"
         theme-style="{{themeStyle}}"
         skin-key="{{skinKey}}"
+        concept-layout="{{conceptLayout}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindswitchtab="onChildSwitchTab"
@@ -36,6 +38,7 @@
         active="{{activeTab === 1}}"
         theme-style="{{themeStyle}}"
         skin-key="{{skinKey}}"
+        concept-layout="{{conceptLayout}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindmodalchange="onModalChange"
@@ -83,25 +86,5 @@
     </swiper-item>
   </swiper>
 
-  <view class="tabbar-wrap {{tabBarHidden ? 'is-hidden' : ''}}">
-    <view class="tabbar">
-      <view class="tabbar__lens" style="transform: translate3d({{activeTab * 100}}%, 0, 0);"></view>
-      <view
-        wx:for="{{tabs}}"
-        wx:key="key"
-        class="tabbar__item {{activeTab === index ? 'is-on' : ''}}"
-        data-index="{{index}}"
-        data-current="{{activeTab}}"
-        bindtap="{{tabAnim.onTapTab}}"
-        aria-label="{{item.text}}"
-      >
-        <image
-          class="tabbar__ic"
-          src="/images/tab/{{item.key}}-{{activeTab === index ? myTint : 'grey'}}.png"
-          mode="aspectFit"
-        />
-        <text class="tabbar__text">{{item.text}}</text>
-      </view>
-    </view>
-  </view>
+  <include src="./tabbar.wxml" />
 </view>

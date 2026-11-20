@@ -1,0 +1,13 @@
+<view wx:if="{{conceptLayout}}" class="concept-header">
+  <view wx:if="{{skinKey === 'press'}}" class="press-header">
+    <view class="press-meta">
+      <text class="press-meta__names">{{coverNames}}</text>
+      <text>{{coverDate}}</text>
+    </view>
+    <view class="press-masthead">WITH ME</view>
+  </view>
+  <view wx:else class="{{skinKey === 'village' ? 'village-head' : skinKey === 'comic' ? 'comic-head' : 'fridge-head'}}">
+    <text class="concept-strong">With ME</text>
+    <text class="concept-time">{{coverDate}}</text>
+  </view>
+</view>

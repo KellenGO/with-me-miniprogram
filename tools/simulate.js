@@ -345,20 +345,20 @@ async function main() {
   check('主题色写入存储', afterCaramel.profile.momoTheme, 'caramel');
   check('页面立即应用焦糖色', mine2.data.themeStyle, theme.buildThemeStyle('caramel'));
 
-  await mine2.pickSkin(ev({ key: 'airmail' }));
+  await mine2.pickSkin(ev({ key: 'comic' }));
   const afterSkin = global.wx.getStorageSync('couple_local_state');
-  check('皮肤写入存储', afterSkin.profile.momoSkin, 'airmail');
+  check('皮肤写入存储', afterSkin.profile.momoSkin, 'comic');
   check('换皮肤保留之前选好的颜色', afterSkin.profile.momoTheme, 'caramel');
   check('换皮肤保留昵称', afterSkin.profile.momoName, afterCaramel.profile.momoName);
   await mine2.pickTheme(ev({ key: 'mist' }));
-  check('换色保留之前选好的皮肤', mine2.data.skinKey, 'airmail');
+  check('换色保留之前选好的皮肤', mine2.data.skinKey, 'comic');
 
   await mine2.pickGender(ev({ gender: 'male' }));
   await mine2.refresh();
   const afterGender = global.wx.getStorageSync('couple_local_state');
   check('性别改为男生', afterGender.profile.momoGender, 'male');
   check('改性别后重读仍保留所选颜色', mine2.data.myTint, 'mist');
-  check('改性别后重读仍保留所选皮肤', mine2.data.skinKey, 'airmail');
+  check('改性别后重读仍保留所选皮肤', mine2.data.skinKey, 'comic');
 
   // ---------- 11. 我的页增删节次自定义 ----------
   mine2.editSchedule(ev({ who: 'momo' }));
@@ -882,6 +882,12 @@ async function runMainShell() {
   }));
   check('资料变更后即时更新主壳皮肤与配套图标',
     [shell.data.skinKey, shell.data.myTint, shell.data.taTint], ['notebook', 'matcha', 'caramel']);
+
+  shell.onProfileChange({ detail: {
+    profile: { momoName: '木木', taName: '小弦', momoTheme: 'mist', momoSkin: 'press' },
+  } });
+  check('双人画报进入独立排版和报头', [shell.data.conceptLayout, shell.data.coverNames], [true, '木木 & 小弦']);
+  check('画报报头接管页面标题', navTitle, '');
 }
 
   await runHomeStatus();

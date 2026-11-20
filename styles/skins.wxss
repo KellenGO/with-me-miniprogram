@@ -40,7 +40,7 @@
   background-position: 0 0, 29rpx 29rpx;
 }
 
-.main-shell.app-skin:not(.skin-journal),
+.main-shell.app-skin:not(.skin-journal):not(.concept-phone),
 .page.app-skin:not(.skin-journal) {
   background-image: var(--skin-paper);
   background-size: var(--skin-paper-size);

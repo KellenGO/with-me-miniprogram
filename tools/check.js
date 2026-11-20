@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const theme = require('../utils/theme.js');
+const readWxml = require('./read-wxml.js');
 
 let problems = 0;
 
@@ -56,7 +57,7 @@ const allDynamic = [];
 function checkUnit(base, isComponent) {
   if (!fs.existsSync(base + '.wxml')) return;
 
-  const wxml = fs.readFileSync(base + '.wxml', 'utf8');
+  const wxml = readWxml(base + '.wxml');
   const js = fs.readFileSync(base + '.js', 'utf8');
   const usesBehavior = isComponent && /tab-behavior\.js/.test(js);
   const { staticIcons, dynamic } = scanIcons(wxml);

@@ -103,3 +103,88 @@ page {
   color: var(--primary-deep);
   font-weight: 700;
 }
+
+.main-shell.concept-phone {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.concept-phone .concept-header {
+  flex-shrink: 0;
+}
+
+.concept-phone .main-swiper {
+  order: 1;
+  flex: 1;
+  min-height: 0;
+  height: 0;
+}
+
+.concept-phone .main-swiper .fab {
+  bottom: 36rpx;
+}
+
+.concept-phone .concept-nav {
+  position: relative;
+  order: 2;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  flex-shrink: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.concept-phone .concept-nav.is-hidden {
+  visibility: hidden;
+  transform: none;
+}
+
+.concept-phone.press-paper .concept-nav {
+  order: 1;
+  padding-bottom: 0;
+}
+
+.concept-phone.press-paper .main-swiper {
+  order: 2;
+}
+
+.concept-phone.app-skin .concept-nav .tabbar {
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.concept-phone.app-skin.village .concept-nav .tabbar {
+  border-top: 2.3rpx solid #b5bb9d;
+  background: #e9edda;
+}
+
+.concept-phone.app-skin.press-paper .concept-nav .tabbar {
+  border-bottom: 2.3rpx solid #2e2a23;
+}
+
+.concept-phone.app-skin .concept-nav .tabbar .tabbar__item {
+  flex: 1;
+  flex-direction: row;
+  gap: 5rpx;
+  min-width: 0;
+  height: auto;
+  padding-left: 6rpx;
+  padding-right: 6rpx;
+  white-space: nowrap;
+}
+
+.concept-phone.app-skin .concept-nav .tabbar__ic {
+  width: 27rpx;
+  height: 27rpx;
+  flex-shrink: 0;
+}
+
+.concept-phone.app-skin .concept-nav .tabbar__item .tabbar__text {
+  font: inherit;
+  color: inherit;
+}

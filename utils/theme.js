@@ -198,12 +198,18 @@ const THEMES = {
 };
 
 const THEME_LIST = [THEMES.oat, THEMES.caramel, THEMES.matcha, THEMES.rose, THEMES.mist];
-const SKIN_LIST = [
+const NEW_SKINS = [
+  { key: 'village', name: '宠物村', art: '/images/journal/umbrella-pets.png' },
+  { key: 'press', name: '双人画报', art: '/images/journal/camera-dog.png' },
+  { key: 'comic', name: '猫狗漫画', art: '/images/journal/back-to-back.png' },
+  { key: 'fridge', name: '冰箱贴', art: '/images/journal/envelope-kitten.png' },
+];
+const SKIN_LIST = NEW_SKINS.concat([
   { key: 'journal', name: '暖纸手账', art: '/images/journal/corner-kitten.png' },
   { key: 'notebook', name: '方格作业簿', art: '/images/journal/book-nap-kitten.png' },
   { key: 'airmail', name: '航空邮局', art: '/images/journal/envelope-kitten.png' },
   { key: 'stickers', name: '猫狗贴纸册', art: '/images/journal/back-to-back.png' },
-];
+]);
 
 const LEGACY_THEME_MAP = {
   blue: 'mist',
@@ -252,6 +258,10 @@ function isValidSkin(key) {
   return SKIN_LIST.some(function (skin) { return skin.key === key; });
 }
 
+function hasConceptLayout(key) {
+  return NEW_SKINS.some(function (skin) { return skin.key === key; });
+}
+
 function readLocalChoice(storageKey, isValid) {
   try {
     if (typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function') {
@@ -284,8 +294,12 @@ function resolveProfileTheme(key) {
   return isValidTheme(key) ? key : readLocalTheme() || resolveTheme(key);
 }
 
-function resolveSkin(key) {
-  return isValidSkin(key) ? key : readLocalSkin() || DEFAULT_SKIN;
+function resolveSkin(key, legacyCloud) {
+  if (isValidSkin(key) && !legacyCloud) return key;
+  const local = readLocalSkin();
+  // 旧云函数会返回上一次同步的皮肤，四套新皮肤仍能从本机读取。
+  if (legacyCloud && hasConceptLayout(local)) return local;
+  return isValidSkin(key) ? key : local || DEFAULT_SKIN;
 }
 
 function buildThemeStyle(themeKey) {
@@ -369,6 +383,7 @@ module.exports = {
   THEME_LIST: THEME_LIST,
   isValidTheme: isValidTheme,
   isValidSkin: isValidSkin,
+  hasConceptLayout: hasConceptLayout,
   getTheme: getTheme,
   defaultThemeForGender: defaultThemeForGender,
   resolveTheme: resolveTheme,

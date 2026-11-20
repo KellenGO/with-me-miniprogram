@@ -523,13 +523,14 @@ ok('旧版云端数据兼容本机配色与皮肤，合法的云端值优先', f
   }
 });
 
-ok('四套皮肤分别兼容五种主题色，老资料保留旧配色与默认版式', function () {
+ok('八套皮肤分别兼容五种主题色，老资料保留旧配色与默认版式', function () {
   const themeMod = require('../utils/theme.js');
   const oldProfile = themeMod.applyFromProfile({ momoTheme: 'mist' });
   eq(oldProfile.myTheme, 'mist');
   eq(oldProfile.skinKey, 'journal');
   eq(themeMod.resolveSkin('mist'), 'journal');
-  eq(themeMod.SKIN_LIST.length, 4);
+  eq(themeMod.SKIN_LIST.map(function (skin) { return skin.key; }).join(','),
+    'village,press,comic,fridge,journal,notebook,airmail,stickers');
   themeMod.SKIN_LIST.forEach(function (skin) {
     themeMod.THEME_LIST.forEach(function (color) {
       const applied = themeMod.applyFromProfile({ momoTheme: color.key, momoSkin: skin.key });
@@ -538,6 +539,21 @@ ok('四套皮肤分别兼容五种主题色，老资料保留旧配色与默认�
       eq(applied.themeStyle, themeMod.buildThemeStyle(color.key));
     });
   });
+});
+
+ok('旧云函数保留本机新皮肤，新云函数同步有效选择', function () {
+  const themeMod = require('../utils/theme.js');
+  const savedWx = global.wx;
+  global.wx = { getStorageSync: function (key) { return key === 'withme_layout_v1' ? 'fridge' : ''; } };
+  try {
+    const legacy = store.normalizeProfile({ myRole: 'A', momoTheme: 'mist', momoSkin: 'airmail' });
+    eq(legacy.momoSkin, 'fridge');
+    eq(legacy.momoTheme, 'mist');
+    const current = store.normalizeProfile({ myRole: 'A', momoTheme: 'mist', momoSkin: 'airmail', skinVersion: 2 });
+    eq(current.momoSkin, 'airmail');
+  } finally {
+    global.wx = savedWx;
+  }
 });
 
 // 改资料是用户最常做的事，必须能存进去再读回来

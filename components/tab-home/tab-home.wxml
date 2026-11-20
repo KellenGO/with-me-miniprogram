@@ -1,3 +1,35 @@
+<template name="concept-avatar">
+  <view class="concept-avatar {{isTa ? 'concept-avatar--ta' : ''}}">
+    <image wx:if="{{avatar}}" class="concept-avatar__photo" src="{{avatar}}" mode="aspectFill" />
+    <text wx:else>{{name[0]}}</text>
+  </view>
+</template>
+
+<template name="concept-message">
+  <view class="concept-note-heading">
+    <text class="concept-bold concept-strong">{{message ? message.whoName + '的留言' : '留言'}}</text>
+    <text wx:if="{{unread > 0}}" class="concept-unread" aria-label="{{unread}}条未读">{{unread}}</text>
+  </view>
+  <view class="concept-paragraph">{{message ? message.text : '暂无留言'}}</view>
+</template>
+
+<template name="concept-recent">
+  <text class="concept-bold concept-strong">最近的时光</text>
+  <view wx:if="{{record}}" class="concept-paragraph">
+    <text wx:if="{{record.title}}">{{record.title}}{{record.previewText || record.text ? ' · ' : ''}}</text>
+    <text>{{record.previewText || record.text}}</text>
+  </view>
+  <view wx:else class="concept-paragraph">新增记录</view>
+</template>
+
+<template name="concept-next">
+  <view>
+    <text class="concept-small">{{item ? '下一个日子 · ' + item.dateText : '下一个日子'}}</text>
+    <text class="concept-strong">{{item ? item.title : '新增日子'}}</text>
+  </view>
+  <text wx:if="{{item}}" class="concept-bold">{{item.mainText}} <text class="concept-unit">{{item.unit}}</text></text>
+</template>
+
 <view class="tab-pane app-skin skin-{{skinKey}}">
   <scroll-view
     class="tab-scroll"
@@ -10,7 +42,7 @@
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
-    <view class="page">
+    <view class="{{conceptLayout ? 'concept-home' : 'page'}}">
       <view wx:if="{{loading}}" class="loading">加载中…</view>
 
       <view wx:elif="{{errorText}}" class="empty">
@@ -19,6 +51,10 @@
         </view>
         <text>{{errorText}}</text>
       </view>
+
+      <block wx:elif="{{conceptLayout}}">
+        <include src="./concepts.wxml" />
+      </block>
 
       <block wx:else>
         <!-- ============ 顶部：手账封面（在一起的天数） ============ -->
@@ -33,7 +69,7 @@
           <view class="hero__stage">
             <image class="hero__stars" src="/images/journal/tiny-stars.png" mode="aspectFit" />
             <view class="hero__main">
-              <text class="hero__num">{{daysTogether}}</text>
+                  <text class="hero__num">{{daysTogether}}</text>
               <text class="hero__unit">天</text>
             </view>
             <image wx:if="{{skinKey === 'notebook'}}" class="hero__kitten" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />

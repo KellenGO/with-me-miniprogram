@@ -31,7 +31,10 @@ const VALID_THEMES = {
   amber: true,
   berry: true,
 };
-const VALID_SKINS = ['journal', 'notebook', 'airmail', 'stickers'];
+const VALID_SKINS = [
+  'village', 'press', 'comic', 'fridge',
+  'journal', 'notebook', 'airmail', 'stickers',
+];
 
 function errRes(code, message) {
   return { ok: false, code: code, message: message };
@@ -117,6 +120,7 @@ function translateProfile(doc, role) {
     momoTheme: doc[myPrefix + 'Theme'] || '',
     taTheme: doc[taPrefix + 'Theme'] || '',
     momoSkin: doc[myPrefix + 'Skin'] || '',
+    skinVersion: 2,
     statusMomo: doc['status' + myCap] || { kind: 'idle', text: '', at: 0 },
     statusTa: doc['status' + taCap] || { kind: 'idle', text: '', at: 0 },
     statusAutoMomo: doc['statusAuto' + myCap] || null,

@@ -10,6 +10,7 @@ module.exports = Behavior({
     active: { type: Boolean, value: false },
     themeStyle: { type: String, value: '' },
     skinKey: { type: String, value: 'journal' },
+    conceptLayout: { type: Boolean, value: false },
     myTint: { type: String, value: 'oat' },
     taTint: { type: String, value: 'rose' },
   },

@@ -1,4 +1,5 @@
 @import "./styles/skins.wxss";
+@import "./styles/concept-skins.wxss";
 
 /* =====================================================================
    With ME · 全局样式与暖纸复古手账设计语言

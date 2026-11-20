@@ -10,7 +10,10 @@
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
-    <view class="page">
+    <block wx:if="{{conceptLayout}}">
+      <include src="./concepts.wxml" />
+    </block>
+    <view wx:else class="page">
       <!-- ============ 页头 ============ -->
       <view class="phead">
         <view class="phead__badge">
@@ -36,7 +39,7 @@
       <!-- ============ 列表 ============ -->
       <view wx:if="{{loading}}" class="loading">加载中…</view>
 
-      <block wx:elif="{{list.length > 0}}">
+      <view wx:elif="{{list.length > 0}}" class="day-list">
         <view wx:for="{{list}}" wx:key="_id"
           class="day day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}} {{item.bgImage ? 'day--has-bg' : ''}} {{item.pinnedAt ? 'day--pinned' : ''}}"
           data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById" hover-class="none">
@@ -76,7 +79,7 @@
 
           <view wx:if="{{item.note}}" class="day__note">{{item.note}}</view>
         </view>
-      </block>
+      </view>
 
       <view wx:elif="{{counts.all > 0}}" class="empty">
         <image class="empty__pet" src="/images/journal/ribbon-dog.png" mode="aspectFit" />

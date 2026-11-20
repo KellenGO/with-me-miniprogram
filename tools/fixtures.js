@@ -751,10 +751,41 @@ const SAMPLE_BG =
     '</svg>'
   );
 
+const conceptPreviews = {};
+const conceptHome = Object.assign({}, homeFull, {
+  daysTogether: 372,
+  startDateText: '2025年11月14日',
+  lastMessage: { who: 'ta', whoName: '小弦', text: '在上课，晚上找你。' },
+  unreadCount: 0,
+  nextMilestone: { title: '一起去看海', dateText: '1月20日', shortDate: '01/20', dirText: '还有', mainText: '61', unit: '天' },
+  recent: [{ previewText: '今天一起去吃了那家很辣的粉。' }],
+});
+const conceptCalendar = Object.assign({}, calendarFull, {
+  counts: { all: 3, backward: 1, forward: 2 },
+  list: [
+    { _id: 'sea', title: '一起去看海', dateText: '1月20日', info: { dir: 'forward', mainText: '61', unit: '天' } },
+    { _id: 'birthday', title: '她的生日', dateText: '3月14日', info: { dir: 'forward', mainText: '114', unit: '天' } },
+    { _id: 'together', title: '在一起', dateText: '11月14日', info: { dir: 'backward', mainText: '372', unit: '天' } },
+  ],
+});
+['village', 'press', 'comic', 'fridge'].forEach(function (skinKey) {
+  conceptPreviews['home-' + skinKey] = { page: 'home', data: Object.assign({}, conceptHome, { skinKey: skinKey }) };
+  conceptPreviews['calendar-' + skinKey] = { page: 'calendar', data: Object.assign({}, conceptCalendar, { skinKey: skinKey }) };
+});
+[
+  ['album', 'village', albumFull],
+  ['timeline', 'press', timelineFull],
+  ['schedule', 'comic', scheduleFull],
+  ['message', 'fridge', messageFull],
+].forEach(function ([page, skinKey, data]) {
+  conceptPreviews[page + '-' + skinKey] = { page: page, data: Object.assign({}, data, { skinKey: skinKey }) };
+});
+
 module.exports = {
   LIST: {
     pair: { page: 'pair', data: { loading: false, cloudReady: true, paired: false, joinCode: '' } },
     home: { page: 'home', data: homeFull },
+    ...conceptPreviews,
     'home-notebook': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'notebook' }) },
     'home-airmail': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'airmail' }) },
     'home-stickers': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'stickers' }) },
@@ -858,6 +889,7 @@ module.exports = {
     'calendar-empty': { page: 'calendar', data: calendarEmpty },
     mine: { page: 'mine', data: mineFull },
     'mine-rose-notebook': { page: 'mine', data: Object.assign({}, mineFull, { skinKey: 'notebook', myTheme: 'rose' }) },
+    'mine-mist-fridge': { page: 'mine', data: Object.assign({}, mineFull, { skinKey: 'fridge', myTheme: 'mist' }) },
     'mine-local': { page: 'mine', data: mineLocal },
   },
 };

@@ -295,7 +295,7 @@ function normalizeProfile(raw) {
   out.momoGender = theme.normalizeGender(src.momoGender);
   out.taGender = theme.normalizeGender(src.taGender);
   out.momoTheme = theme.resolveProfileTheme(src.momoTheme);
-  out.momoSkin = theme.resolveSkin(src.momoSkin);
+  out.momoSkin = theme.resolveSkin(src.momoSkin, Boolean(src.myRole && !src.skinVersion));
   out.taTheme = theme.resolveTheme(src.taTheme, '', theme.getTheme(out.momoTheme).taTint);
   out.scheduleMomo = periods.normalize(src.scheduleMomo, isRoleB ? 'ta' : 'momo');
   out.scheduleTa = periods.normalize(src.scheduleTa, isRoleB ? 'momo' : 'ta');

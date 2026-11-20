@@ -1,0 +1,22 @@
+<view class="tabbar-wrap {{conceptLayout ? 'concept-nav' : ''}} {{tabBarHidden ? 'is-hidden' : ''}}">
+  <view class="tabbar">
+    <view wx:if="{{!conceptLayout}}" class="tabbar__lens" style="transform: translate3d({{activeTab * 100}}%, 0, 0);"></view>
+    <view
+      wx:for="{{tabs}}"
+      wx:key="key"
+      class="tabbar__item {{activeTab === index ? 'is-on' : ''}}"
+      data-index="{{index}}"
+      data-current="{{activeTab}}"
+      bindtap="{{tabAnim.onTapTab}}"
+      aria-label="{{item.text + (activeTab === index ? '，当前页' : '')}}"
+    >
+      <image
+        wx:if="{{skinKey !== 'press' && skinKey !== 'comic'}}"
+        class="tabbar__ic"
+        src="/images/tab/{{item.key}}-{{activeTab === index ? myTint : 'grey'}}.png"
+        mode="aspectFit"
+      />
+      <text class="tabbar__text">{{item.text}}</text>
+    </view>
+  </view>
+</view>

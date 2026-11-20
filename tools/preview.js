@@ -14,6 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const readWxml = require('./read-wxml.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(__dirname, 'preview');
@@ -444,17 +445,23 @@ function build(name, fixture) {
   const wxmlPath = TAB_COMPONENTS[page]
     ? path.join(ROOT, 'components', 'tab-' + page, 'tab-' + page + '.wxml')
     : path.join(ROOT, 'pages', page, page + '.wxml');
-  const wxml = fs.readFileSync(wxmlPath, 'utf8');
+  const wxml = readWxml(wxmlPath);
   const tree = parseWxml(wxml);
 
   const skin = theme.applyFromProfile({ momoTheme: fixture.data.myTheme, momoSkin: fixture.data.skinKey });
-  const ctx = Object.assign({}, skin, fixture.data);
+  const conceptLayout = theme.hasConceptLayout(skin.skinKey);
+  const ctx = Object.assign({
+    conceptLayout: conceptLayout,
+    coverNames: '木木 & 小弦',
+    coverDate: skin.skinKey === 'press' ? '2026.11.20　周五' : '11月20日 · 周五',
+  }, skin, fixture.data);
 
   let body = renderChildren(tree.children, ctx);
 
   let css = fs.readFileSync(path.join(ROOT, 'app.wxss'), 'utf8');
-  css = css.replace(/@import "\.\/styles\/skins\.wxss";/,
-    fs.readFileSync(path.join(ROOT, 'styles', 'skins.wxss'), 'utf8'));
+  css = css.replace(/@import "(\.\/styles\/[^"]+\.wxss)";/g, function (_, file) {
+    return fs.readFileSync(path.join(ROOT, file), 'utf8');
+  });
   const pageCss = PAGE_CSS[page];
   if (pageCss && fs.existsSync(path.join(ROOT, pageCss))) {
     css += '\n' + fs.readFileSync(path.join(ROOT, pageCss), 'utf8');
@@ -467,26 +474,21 @@ function build(name, fixture) {
     const d = ctx;
     const hidden = Boolean(d.statusSheet || d.editing || d.editingSchedule || d.composing || d.viewing || d.naming);
     const activeTab = TAB_INDEX[page];
-    const itemsHtml = TAB_LIST.map(function (it, idx) {
-      const on = idx === activeTab;
-      const icon = it.key + '-' + (on ? d.myTint : 'grey') + '.png';
-      const icPath = path.relative(OUT, path.join(ROOT, 'images', 'tab', icon)).replace(/\\/g, '/');
-      return (
-        '<div class="tabbar__item ' + (on ? 'is-on' : '') + '">' +
-        '<img class="tabbar__ic" src="' + icPath + '" />' +
-        '<span class="tabbar__text">' + it.text + '</span>' +
-        '</div>'
-      );
-    }).join('');
-    body +=
-      '<div class="tabbar-wrap ' + (hidden ? 'is-hidden' : '') + '">' +
-      '<div class="tabbar">' +
-      '<div class="tabbar__lens" style="transform: translate3d(' + (activeTab * 100) + '%, 0, 0);"></div>' +
-      itemsHtml +
-      '</div></div>';
+    const shell = Object.assign({}, ctx, { tabs: TAB_LIST, activeTab: activeTab, tabBarHidden: hidden });
+    const nav = renderChildren(parseWxml(readWxml(path.join(ROOT, 'pages', 'main', 'tabbar.wxml'))).children, shell);
+    if (conceptLayout) {
+      const header = renderChildren(parseWxml(readWxml(path.join(ROOT, 'pages', 'main', 'concept-header.wxml'))).children, shell);
+      body = header + '<div class="main-swiper">' + body + '</div>' + nav;
+    } else {
+      body += nav;
+    }
     css += '\n' + fs.readFileSync(path.join(ROOT, 'pages', 'main', 'main.wxss'), 'utf8');
     css += '\nhtml,body,.tab-pane,.tab-scroll{height:auto!important;overflow:visible!important;}';
     css += '\nbody.main-shell{width:390px;}.tab-pane .fab{position:fixed;}';
+    css += '\nbody.main-shell.concept-phone{height:100vh!important;overflow:hidden!important;min-height:0;}' +
+      '.concept-phone .main-swiper{overflow:hidden;}' +
+      '.concept-phone .tab-pane{height:100%!important;overflow:hidden!important;}' +
+      '.concept-phone .tab-scroll{height:100%!important;overflow:auto!important;scrollbar-width:none;}';
   }
 
   const html =
@@ -517,7 +519,9 @@ function build(name, fixture) {
     convertCss(css) +
     '\n</style></head>\n<body' +
     (TAB_INDEX[page] !== undefined
-      ? ' class="main-shell app-skin skin-' + ctx.skinKey + '" style="' + ctx.themeStyle + '"'
+      ? ' class="main-shell app-skin skin-' + ctx.skinKey + ' tone-' + ctx.myTint +
+        (conceptLayout ? ' concept-phone ' + (ctx.skinKey === 'press' ? 'press-paper' : ctx.skinKey) : '') +
+        '" style="' + ctx.themeStyle + '"'
       : '') +
     '>' + body + '</body></html>';
 

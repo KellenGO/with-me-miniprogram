@@ -1,5 +1,6 @@
 const store = require('../../utils/store.js');
 const theme = require('../../utils/theme.js');
+const time = require('../../utils/time.js');
 
 const TABS = [
   { key: 'home', text: '首页', title: 'With ME' },
@@ -23,6 +24,9 @@ Page({
     skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
     taTint: 'rose',
+    conceptLayout: false,
+    coverDate: '',
+    coverNames: '',
   },
 
   onLoad: function (options) {
@@ -38,28 +42,9 @@ Page({
       swiperCurrent: initialTab,
       mounted: mounted,
     };
-    const app = getApp();
-    if (app && app.globalData && app.globalData.profile) {
-      const t = theme.applyFromProfile(app.globalData.profile);
-      Object.assign(patch, {
-        themeStyle: t.themeStyle,
-        skinKey: t.skinKey,
-        myTint: t.myTint,
-        taTint: t.taTint,
-      });
-      theme.syncNavBar(t.myTheme);
-    } else {
-      const t = theme.applyFromProfile(null);
-      Object.assign(patch, {
-        themeStyle: t.themeStyle,
-        skinKey: t.skinKey,
-        myTint: t.myTint,
-        taTint: t.taTint,
-      });
-      theme.syncNavBar(t.myTheme);
-    }
     this.setData(patch);
-    this.updateTitle(initialTab);
+    const app = getApp();
+    this.applyAppearance(app && app.globalData && app.globalData.profile);
     this.syncSessionAndTheme();
   },
 
@@ -110,14 +95,7 @@ Page({
       if (app && app.globalData) {
         app.globalData.profile = profile;
       }
-      const t = theme.applyFromProfile(profile);
-      this.setData({
-        themeStyle: t.themeStyle,
-        skinKey: t.skinKey,
-        myTint: t.myTint,
-        taTint: t.taTint,
-      });
-      theme.syncNavBar(t.myTheme);
+      this.applyAppearance(profile);
       if (forceRefreshOther) {
         for (let i = 0; i < TABS.length; i += 1) {
           if (i !== this.data.activeTab && this.data.mounted[i]) {
@@ -132,11 +110,29 @@ Page({
     }
   },
 
+  applyAppearance(profile) {
+    const t = theme.applyFromProfile(profile);
+    const conceptLayout = theme.hasConceptLayout(t.skinKey);
+    const now = new Date();
+    this.setData({
+      themeStyle: t.themeStyle,
+      skinKey: t.skinKey,
+      myTint: t.myTint,
+      taTint: t.taTint,
+      conceptLayout: conceptLayout,
+      coverDate: t.skinKey === 'press'
+        ? time.formatDate(now).replace(/-/g, '.') + '　' + time.weekdayText(now)
+        : time.monthDayText(time.formatDate(now)) + ' · ' + time.weekdayText(now),
+      coverNames: profile ? (profile.momoName || '我') + ' & ' + (profile.taName || 'Ta') : '',
+    }, () => this.updateTitle(this.data.activeTab));
+    theme.syncNavBar(t.myTheme);
+  },
+
   updateTitle(index) {
     const tab = TABS[index];
     if (!tab) return;
     if (typeof wx.setNavigationBarTitle === 'function') {
-      wx.setNavigationBarTitle({ title: tab.title });
+      wx.setNavigationBarTitle({ title: this.data.conceptLayout ? '' : tab.title });
     }
   },
 
@@ -225,14 +221,7 @@ Page({
   onProfileChange: function (e) {
     const profile = (e && e.detail && e.detail.profile) || (getApp().globalData && getApp().globalData.profile);
     if (profile) {
-      const t = theme.applyFromProfile(profile);
-      this.setData({
-        themeStyle: t.themeStyle,
-        skinKey: t.skinKey,
-        myTint: t.myTint,
-        taTint: t.taTint,
-      });
-      theme.syncNavBar(t.myTheme);
+      this.applyAppearance(profile);
     }
     // 同步通知首页与课表刷新（例如课表修改了作息后首页自动上课状态同步更新）
     const source = e && e.detail && e.detail.source;

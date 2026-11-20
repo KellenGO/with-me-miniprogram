@@ -1,0 +1,52 @@
+<view class="concept-date-page {{skinKey === 'press' ? 'press-dates' : skinKey + '-dates'}}">
+  <view class="concept-date-header">
+    <text class="concept-h3">{{skinKey === 'village' ? '日子散步路线' : skinKey === 'press' ? '日子专刊' : skinKey === 'comic' ? '日子分镜' : '日子磁贴'}}</text>
+    <view class="concept-date-actions">
+      <view wx:if="{{counts.all > 0}}" class="concept-date-action {{tab !== 'all' ? 'is-filtered' : ''}}" bindtap="toggleFilters" aria-label="{{filtersOpen ? '收起筛选' : '筛选日子'}}">
+        <image class="concept-date-action__icon" src="/images/ic/sliders-{{myTint}}.png" mode="aspectFit" />
+      </view>
+      <view class="concept-date-action" bindtap="openAdd" aria-label="新增日子">
+        <image class="concept-date-action__icon" src="/images/ic/plus-white.png" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{counts.all > 0 && filtersOpen}}" class="concept-filters" aria-label="日子筛选">
+    <view wx:for="{{tabs}}" wx:key="key" class="concept-filter {{tab === item.key ? 'is-on' : ''}}" data-tab="{{item.key}}" bindtap="switchTab" aria-label="{{item.text}}{{tab === item.key ? '，已选' : ''}}">
+      {{item.text}} {{item.key === 'all' ? counts.all : item.key === 'forward' ? counts.forward : counts.backward}}
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+  <view wx:elif="{{list.length}}" class="{{skinKey === 'village' ? 'village-path' : skinKey === 'press' ? 'edition-list' : skinKey === 'comic' ? 'comic-dates-list' : 'fridge-date-list'}}">
+    <view wx:for="{{list}}" wx:key="_id"
+      class="concept-event concept-hit {{skinKey === 'village' ? 'village-stop' : skinKey === 'press' ? (index === 0 ? 'edition-feature' : 'concept-li') : skinKey === 'comic' ? 'comic-panel comic-date' : 'fridge-date'}} {{item.bgImage ? 'concept-event--photo' : ''}} {{item.pinnedAt ? 'concept-event--pinned' : ''}}"
+      data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById">
+      <image wx:if="{{item.bgImage}}" class="concept-event__photo" src="{{item.bgImage}}" mode="aspectFill" />
+      <view wx:if="{{item.bgImage}}" class="concept-event__scrim"></view>
+      <image wx:if="{{item.pinnedAt && item.bgImage}}" class="concept-event__pin" src="/images/ic/pin-line-white.png" mode="aspectFit" aria-label="已置顶" />
+      <image wx:elif="{{item.pinnedAt}}" class="concept-event__pin" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
+
+      <view class="concept-event__text">
+        <text wx:if="{{skinKey === 'press' && index === 0}}" class="concept-bold">{{item.info.mainText}}<text class="concept-small">{{item.info.unit}}</text></text>
+        <text class="concept-strong concept-h4">{{item.title}}</text>
+        <text class="concept-time">{{item.dateText}} · {{item.info.isToday ? '今天' : item.info.dir === 'backward' ? '纪念' : '倒数'}}{{item.repeat ? ' · 每年' : ''}}</text>
+        <view wx:if="{{item.info.subText}}" class="concept-event__note">{{item.info.subText}}</view>
+        <view wx:if="{{item.note}}" class="concept-event__note">{{item.note}}</view>
+        <text wx:if="{{skinKey === 'comic'}}" class="concept-bold">{{item.info.mainText}}<text class="concept-small">{{item.info.unit}}</text></text>
+      </view>
+
+      <image wx:if="{{!item.bgImage && (skinKey === 'village' || skinKey === 'comic' || (skinKey === 'press' && index === 0))}}" class="concept-image concept-event__art"
+        src="{{index % 3 === 0 ? '/images/journal/camera-dog.png' : index % 3 === 1 ? (skinKey === 'comic' ? '/images/journal/ribbon-dog.png' : '/images/journal/flower-kitten.png') : (skinKey === 'comic' ? '/images/journal/back-to-back.png' : '/images/journal/heart-wax.png')}}" mode="aspectFit" />
+      <text wx:if="{{skinKey === 'village' || skinKey === 'fridge' || (skinKey === 'press' && index !== 0)}}" class="concept-bold">{{item.info.mainText}}<text class="concept-small">{{item.info.unit}}</text></text>
+    </view>
+  </view>
+
+  <view wx:else class="empty">
+    <image class="empty__pet" src="/images/journal/ribbon-dog.png" mode="aspectFit" />
+    <text>{{counts.all ? '暂无此类日子' : '暂无日子'}}</text>
+    <button wx:if="{{!counts.all}}" class="btn btn--small" bindtap="openAdd">新增日子</button>
+  </view>
+
+  <image wx:if="{{list.length && (skinKey === 'village' || skinKey === 'fridge')}}" class="{{skinKey === 'village' ? 'village-dates-pet' : 'fridge-dates-pet'}}" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
+</view>
