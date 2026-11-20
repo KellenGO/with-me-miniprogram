@@ -1,6 +1,6 @@
 /**
  * 独立沉浸式信笺页：支持写信（compose）、编辑（edit）、读信（view）与导出高清海报。
- * 整体视觉跟随所选信纸桌面色变化，与主壳 5 Tab 的冷灰玻璃风隔离。
+ * 桌面与导航栏跟随所选信纸配色。
  */
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
@@ -74,7 +74,7 @@ Page({
     activePanel: '', // '' | 'template' | 'font' | 'options'
     exporting: false,
     canvasHeight: 720,
-    themeStyle: theme.buildThemeStyle('blue', 'pink'),
+    themeStyle: theme.buildThemeStyle('oat'),
   },
 
   onLoad: function (query) {

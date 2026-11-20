@@ -9,6 +9,7 @@
 const periods = require('../utils/periods.js');
 const time = require('../utils/time.js');
 const courseColors = require('../utils/course-colors.js');
+const theme = require('../utils/theme.js');
 
 // ---------------- 首页 ----------------
 
@@ -677,6 +678,8 @@ const calendarForward = Object.assign({}, calendarFull, {
 const mineFull = {
   loading: false,
   cloudReady: true,
+  inviteCode: 'QM7X8P',
+  partnerJoined: true,
   daysTogether: 372,
   startDateText: '2025年11月9日',
   today: '2026-11-16',
@@ -688,10 +691,8 @@ const mineFull = {
   taBio: '晚风很温柔，记得早点睡',
   momoGender: 'male',
   taGender: 'female',
-  myTheme: 'blue',
-  taTheme: 'pink',
-  taThemeColor: require('../utils/theme.js').THEMES.pink.primary,
-  themeList: require('../utils/theme.js').THEME_LIST,
+  myTheme: 'oat',
+  themeList: theme.THEME_LIST,
   draftMomoName: '木木',
   draftTaName: '小弦',
   draftMomoBio: '今天也要好好生活',
@@ -750,6 +751,7 @@ const SAMPLE_BG =
 
 module.exports = {
   LIST: {
+    pair: { page: 'pair', data: { loading: false, cloudReady: true, paired: false, joinCode: '' } },
     home: { page: 'home', data: homeFull },
     'home-empty': { page: 'home', data: homeEmpty },
     'home-status': {
@@ -811,6 +813,7 @@ module.exports = {
     'album-empty': { page: 'album', data: albumEmpty },
     'album-detail': { page: 'album-detail', data: albumDetailEmpty },
     'status-history': { page: 'status-history', data: statusHistoryFull },
+    'status-history-empty': { page: 'status-history', data: { loading: false, groups: [] } },
     message: { page: 'message', data: messageFull },
     'message-empty': { page: 'message', data: messageEmpty },
     calendar: { page: 'calendar', data: calendarFull },

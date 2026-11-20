@@ -5,11 +5,17 @@
 }
 
 .daygroup__title {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-serif);
   font-size: var(--t-meta);
   font-weight: 700;
   color: var(--ink-mid);
   margin-bottom: 18rpx;
-  padding-left: 4rpx;
+  padding: 8rpx 18rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 999rpx;
 }
 
 .timeline {
@@ -32,6 +38,7 @@
 .hrow__time {
   width: 84rpx;
   flex-shrink: 0;
+  font-family: var(--font-serif);
   font-size: 23rpx;
   font-weight: 600;
   color: var(--ink-soft);
@@ -61,8 +68,7 @@
   left: calc(84rpx + 16rpx + 5rpx);
   top: 50%;
   height: calc(100% + 18rpx);
-  width: 2rpx;
-  background: var(--line);
+  border-left: 2rpx dashed var(--line-strong);
   z-index: 1;
 }
 
@@ -72,13 +78,11 @@
   display: flex;
   align-items: center;
   gap: 14rpx;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
-  border: 1rpx solid var(--glass-border);
+  background: var(--surface);
+  border: 2rpx solid var(--line);
   border-radius: 22rpx;
   padding: 16rpx 18rpx;
-  box-shadow: 0 6rpx 20rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
 .hrow__icon-wrap {
@@ -136,17 +140,21 @@
   padding: 4rpx 14rpx 4rpx 6rpx;
   border-radius: 999rpx;
   background: var(--bg);
-  flex-shrink: 0;
+  max-width: 37%;
 }
 
 .hrow__av {
   width: 30rpx;
   height: 30rpx;
   font-size: 15rpx;
+  flex-shrink: 0;
 }
 
 .hrow__who {
   font-size: 21rpx;
   font-weight: 600;
   color: var(--ink-mid);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

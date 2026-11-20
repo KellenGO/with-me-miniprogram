@@ -10,6 +10,8 @@
  */
 
 const path = require('path');
+const courseColors = require('../utils/course-colors.js');
+const theme = require('../utils/theme.js');
 
 // ======================================================================
 // 一、搭一个最小的微信运行时
@@ -226,7 +228,7 @@ async function main() {
   check('资料弹层保存后关闭', mine.data.editingProfile, false);
   check('资料弹层保存后签名更新', mine.data.momoBio, '天天开心');
   check('资料弹层保存后性别更新', mine.data.momoGender, 'female');
-  check('资料弹层选女生后默认主题同步切粉', mine.data.myTheme, 'pink');
+  check('资料弹层选女生后保留默认皮肤', mine.data.myTheme, 'oat');
   await mine.pickGender(ev({ gender: 'male' }));
   await tick();
   mine.onMomoBioInput(ev({}, { value: '早睡早起' }));
@@ -337,19 +339,17 @@ async function main() {
   await tick();
   check('我的页清除后恢复未设置', mine2.data.myStatus.text, '未设置');
 
-  // ---------- 10. 性别与主题色 ----------
-  await mine2.pickGender(ev({ gender: 'female' }));
-  await tick();
-  const afterFemale = global.wx.getStorageSync('couple_local_state');
-  check('选女生后保存性别', afterFemale.profile.momoGender, 'female');
-  check('选女生后默认主题变为粉色', afterFemale.profile.momoTheme, 'pink');
-  check('页面 myTheme 变为 pink', mine2.data.myTheme, 'pink');
+  // ---------- 10. 性别与主题皮肤 ----------
+  await mine2.pickTheme(ev({ key: 'caramel' }));
+  const afterCaramel = global.wx.getStorageSync('couple_local_state');
+  check('主题皮肤写入存储', afterCaramel.profile.momoTheme, 'caramel');
+  check('页面立即应用秋日焦糖', mine2.data.themeStyle, theme.buildThemeStyle('caramel'));
 
-  await mine2.pickTheme(ev({ key: 'lavender' }));
-  await tick();
-  const afterLavender = global.wx.getStorageSync('couple_local_state');
-  check('自定义主题色写入存储', afterLavender.profile.momoTheme, 'lavender');
-  check('页面 myTint 切换成 lavender', mine2.data.myTint, 'lavender');
+  await mine2.pickGender(ev({ gender: 'male' }));
+  await mine2.refresh();
+  const afterGender = global.wx.getStorageSync('couple_local_state');
+  check('性别改为男生', afterGender.profile.momoGender, 'male');
+  check('改性别后重读仍保留所选皮肤', mine2.data.myTint, 'caramel');
 
   // ---------- 11. 我的页增删节次自定义 ----------
   mine2.editSchedule(ev({ who: 'momo' }));
@@ -749,7 +749,9 @@ async function runSchedule() {
   check('第 4 节为结束格', Boolean(g[3][1] && g[3][1].isEnd), true);
   check('连续 3 节 span 为 3', g[1][1] && g[1][1].span, 3);
   check('跨 3 节合并高度为 308rpx', g[1][1] && g[1][1].blockHeight, 308);
-  check('课程颜色写进网格并生成半透明样式', Boolean(g[1][1] && g[1][1].color === 'lavender' && g[1][1].blockStyle.indexOf('rgba(139, 92, 246') >= 0), true);
+  const lavender = courseColors.getColor('lavender');
+  check('课程颜色写进网格并使用便签纸色', Boolean(g[1][1] && g[1][1].color === 'lavender' &&
+    g[1][1].blockStyle.includes('background: ' + lavender.bg + ';')), true);
 
   // 点击第 4 节也能打开编辑并回填 2-4 节
   sched.openEdit(ev({ day: 1, period: 3 }));
@@ -867,9 +869,9 @@ async function runMainShell() {
 
   shell.onProfileChange(ev({}, {
     source: 'mine',
-    profile: { myRole: 'A', momoTheme: 'lavender', taTheme: 'mint' },
+    profile: { myRole: 'A', momoTheme: 'matcha', taTheme: 'mist' },
   }));
-  check('资料变更后即时更新主壳主题色', [shell.data.myTint, shell.data.taTint], ['lavender', 'mint']);
+  check('资料变更后即时更新主壳皮肤与配套图标', [shell.data.myTint, shell.data.taTint], ['matcha', 'caramel']);
 }
 
   await runHomeStatus();

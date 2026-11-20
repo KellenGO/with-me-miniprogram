@@ -1,5 +1,5 @@
 /**
- * 我的页：两个人的资料、性别与主题色、各自的作息。
+ * 我的页：两个人的资料、主题皮肤和各自的作息。
  *
  * 交互原则：改了就是保存了（无保存按钮）。
  */
@@ -201,15 +201,19 @@ Page({
 
   async pickTheme(e) {
     const key = e.currentTarget.dataset.key;
-    if (!theme.isValidTheme(key)) return;
+    if (!theme.isValidTheme(key) || this._savingSkin) return;
     if (this.data.myTheme === key && this._profile && this._profile.momoTheme === key) return;
 
-    theme.writeLocalSkin(key);
-    theme.syncNavBar(key);
-    const profile = this._profile || (await store.loadProfile());
-    profile.momoTheme = key;
-    this.setData(this.applyThemeState(profile));
+    this._savingSkin = true;
+    let previous;
     try {
+      const current = this._profile || (await store.loadProfile());
+      previous = this.applyThemeState(current);
+      const profile = Object.assign({}, current, { momoTheme: key });
+      theme.writeLocalSkin(key);
+      theme.syncNavBar(key);
+      this.setData(this.applyThemeState(profile));
+
       const saved = await store.saveProfile(profile);
       const latest = saved || profile;
       this._profile = latest;
@@ -218,8 +222,15 @@ Page({
       theme.syncNavBar(themePatch.myTheme);
       this.setData(themePatch);
     } catch (error) {
+      if (previous) {
+        theme.writeLocalSkin(previous.myTheme);
+        theme.syncNavBar(previous.myTheme);
+        this.setData(previous);
+      }
       console.error('[mine] 保存主题皮肤失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
+    } finally {
+      this._savingSkin = false;
     }
   },
 

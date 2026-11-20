@@ -40,9 +40,7 @@
   </block>
 
   <view wx:else class="empty">
-    <view class="empty__halo">
-      <image class="empty__ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
-    </view>
+    <image class="empty__pet" src="/images/journal/steamy-coffee.png" mode="aspectFit" />
     <text>暂无状态记录</text>
   </view>
 </view>

@@ -475,28 +475,47 @@ ok('normalizeProfile 在 B 视角下不把 A 的默认课表当成自己的蓝�
   const pB = store.normalizeProfile({ myRole: 'B', scheduleMomo: null, scheduleTa: null });
   eq(pB.scheduleMomo.length, 10, 'B 自己的课表默认按 B 的作息');
   eq(pB.scheduleTa.length, 11, 'B 看到的 Ta 课表默认按 A 的作息');
-  eq(pB.momoTheme, 'pink', 'B 未设性别和主题色时默认为粉');
-  eq(pB.taTheme, 'blue', 'B 看到的 A 默认为蓝');
+  eq(pB.momoTheme, 'oat', 'B 使用相同的默认皮肤');
+  eq(pB.taTheme, 'rose', '默认皮肤使用玫瑰副色');
 });
 
-ok('theme 模块：性别默认色、自定义色、CSS 变量输出', function () {
+ok('主题皮肤迁移旧色，独立于性别，并提供整套纸面颜色', function () {
   const themeMod = require('../utils/theme.js');
-  eq(themeMod.THEME_LIST.length, 8);
-  eq(themeMod.defaultThemeForGender('male', 'pink'), 'blue');
-  eq(themeMod.defaultThemeForGender('female', 'blue'), 'pink');
-  eq(themeMod.resolveTheme('lavender', 'male', 'blue'), 'lavender');
-  eq(themeMod.resolveTheme('', 'female', 'blue'), 'pink');
-  const applied = themeMod.applyFromProfile({
-    myRole: 'A',
-    momoGender: 'female',
-    momoTheme: 'mint',
-    taGender: 'male',
-    taTheme: 'amber',
+  eq(themeMod.THEME_LIST.length, 5);
+  eq(themeMod.defaultThemeForGender('male'), 'oat');
+  eq(themeMod.defaultThemeForGender('female'), 'oat');
+  const legacy = { blue: 'mist', teal: 'mist', pink: 'rose', berry: 'rose',
+    mint: 'matcha', amber: 'caramel', peach: 'caramel', lavender: 'oat' };
+  Object.keys(legacy).forEach(function (key) {
+    eq(store.normalizeProfile({ momoTheme: key }).momoTheme, legacy[key]);
   });
-  eq(applied.myTint, 'mint');
-  eq(applied.taTint, 'amber');
-  assert.ok(applied.themeStyle.indexOf('--primary:#4eb393') >= 0);
-  assert.ok(applied.themeStyle.indexOf('--ta:#d89b3c') >= 0);
+  themeMod.THEME_LIST.forEach(function (skin) {
+    const applied = themeMod.applyFromProfile({ momoTheme: skin.key, taTheme: 'mist' });
+    eq(applied.myTint, skin.key);
+    eq(applied.taTint, skin.taTint);
+    assert.ok(applied.themeStyle.includes('--bg:' + skin.bg + ';'));
+    assert.ok(applied.themeStyle.includes('--surface:' + skin.surface + ';'));
+    assert.ok(applied.themeStyle.includes('--primary:' + skin.primary + ';'));
+    assert.ok(applied.themeStyle.includes('--ta:' + skin.ta + ';'));
+  });
+});
+
+ok('云端仍返回旧色时使用本机皮肤，云端新皮肤优先', function () {
+  const themeMod = require('../utils/theme.js');
+  const savedWx = global.wx;
+  const storage = {};
+  global.wx = {
+    getStorageSync: function (key) { return storage[key]; },
+    setStorageSync: function (key, value) { storage[key] = value; },
+  };
+  try {
+    themeMod.writeLocalSkin('caramel');
+    eq(store.normalizeProfile({ momoTheme: 'blue' }).momoTheme, 'caramel');
+    eq(themeMod.applyFromProfile(null).myTheme, 'caramel');
+    eq(store.normalizeProfile({ momoTheme: 'matcha' }).momoTheme, 'matcha');
+  } finally {
+    global.wx = savedWx;
+  }
 });
 
 // 改资料是用户最常做的事，必须能存进去再读回来
@@ -837,8 +856,10 @@ ok('同名课程自动同色，不同课程尽量错开不撞色', function () {
 ok('手动指定颜色优先于自动分配', function () {
   const map = courseColors.buildColorMap([{ name: '高等数学', color: 'amber' }, { name: '英语' }]);
   eq(courseColors.resolveCourseColor({ name: '高等数学', color: 'amber' }, map).key, 'amber');
-  const style = courseColors.blockStyleOf(courseColors.getColor('amber'), true);
-  assert.ok(style.indexOf('rgba(234, 179, 8') >= 0 && style.indexOf('border-color') >= 0);
+  const amber = courseColors.getColor('amber');
+  const style = courseColors.blockStyleOf(amber, true);
+  assert.ok(style.includes('background: ' + amber.bg + ';'));
+  assert.ok(style.includes('border-color: ' + amber.solid + ';'));
 });
 
 // ======================================================================

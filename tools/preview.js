@@ -387,21 +387,14 @@ function stripLoopAttrs(attrs) {
 /**
  * rpx -> px。390px 宽的屏，750rpx 对应 390px，所以 1rpx = 0.52px。
  *
- * 注意：只把**顶层**的 `page {` 换成 `body {`。
- * 用 /page\s*\{/ 会把 `.page {` 也改成 `.body {`，
- * 那样页面容器的 padding 就全没了（踩过一次）。
+ * 把微信的 page 元素选择器替换为 body，保留 .page 等类名。
  */
 function convertCss(css) {
   return css
     .replace(/([\d.]+)rpx/g, function (_, n) {
       return (parseFloat(n) * 0.52).toFixed(2) + 'px';
     })
-    .replace(/page\s*\{/g, function (match, offset, whole) {
-      const before = whole.slice(0, offset);
-      // 前面紧跟 . 或 - 的是类名/元素名的一部分，不能动
-      if (/[.\w-]$/.test(before)) return match;
-      return 'body {';
-    });
+    .replace(/(^|[\s,}])page(?=\s*[\s>{,.#:\[])/g, '$1body');
 }
 
 // ======================================================================
@@ -430,6 +423,7 @@ const PAGE_CSS = {
   album: 'components/tab-album/tab-album.wxss',
   'album-detail': 'pages/album-detail/album-detail.wxss',
   calendar: 'components/tab-calendar/tab-calendar.wxss',
+  pair: 'pages/pair/pair.wxss',
   mine: 'pages/mine/mine.wxss',
   message: 'pages/message/message.wxss',
   'status-history': 'pages/status-history/status-history.wxss',
@@ -453,14 +447,8 @@ function build(name, fixture) {
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const tree = parseWxml(wxml);
 
-  const ctx = Object.assign(
-    {
-      myTint: 'accent',
-      taTint: 'pink',
-      themeStyle: theme.buildThemeStyle('blue', 'pink'),
-    },
-    fixture.data
-  );
+  const skin = theme.applyFromProfile({ momoTheme: fixture.data.myTheme });
+  const ctx = Object.assign({}, skin, fixture.data);
 
   let body = renderChildren(tree.children, ctx);
 
@@ -479,7 +467,8 @@ function build(name, fixture) {
     const activeTab = TAB_INDEX[page];
     const itemsHtml = TAB_LIST.map(function (it, idx) {
       const on = idx === activeTab;
-      const icPath = '../images/tab/' + it.key + '-' + (on ? d.myTint : 'grey') + '.png';
+      const icon = it.key + '-' + (on ? d.myTint : 'grey') + '.png';
+      const icPath = path.relative(OUT, path.join(ROOT, 'images', 'tab', icon)).replace(/\\/g, '/');
       return (
         '<div class="tabbar__item ' + (on ? 'is-on' : '') + '">' +
         '<img class="tabbar__ic" src="' + icPath + '" />' +
@@ -495,6 +484,7 @@ function build(name, fixture) {
       '</div></div>';
     css += '\n' + fs.readFileSync(path.join(ROOT, 'pages', 'main', 'main.wxss'), 'utf8');
     css += '\nhtml,body,.tab-pane,.tab-scroll{height:auto!important;overflow:visible!important;}';
+    css += '\nbody.main-shell{width:390px;}.tab-pane .fab{position:fixed;}';
   }
 
   const html =
@@ -523,15 +513,24 @@ function build(name, fixture) {
     '.fake-switch.is-on{background:#5b8fd9;}\n' +
     '.fake-switch.is-on::after{left:20px;}\n' +
     convertCss(css) +
-    '\n</style></head>\n<body>' + body + '</body></html>';
+    '\n</style></head>\n<body' +
+    (TAB_INDEX[page] !== undefined ? ' class="main-shell" style="' + ctx.themeStyle + '"' : '') +
+    '>' + body + '</body></html>';
 
   fs.writeFileSync(path.join(OUT, name + '.html'), html);
   return html.length;
 }
 
 console.log('渲染预览：');
-Object.keys(FIXTURES.LIST).forEach(function (name) {
+const previews = Object.keys(FIXTURES.LIST);
+previews.forEach(function (name) {
   const size = build(name, FIXTURES.LIST[name]);
   console.log('  ' + name.padEnd(18) + ' ' + (size / 1024).toFixed(1) + ' KB');
 });
+const links = previews.map(function (name) {
+  return '<li><a href="' + name + '.html">' + name + '</a></li>';
+}).join('\n');
+fs.writeFileSync(path.join(OUT, 'index.html'),
+  '<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
+  '<title>With ME 页面预览</title><h1>With ME 页面预览</h1><ul>' + links + '</ul></html>');
 console.log('\n用浏览器打开 tools/preview/index.html 看总览');

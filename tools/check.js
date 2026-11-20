@@ -1,6 +1,6 @@
 /**
  * 静态自检：
- * 1. WXML 引用了不存在的图标（含多主题色动态路径）
+ * 1. WXML 引用了不存在的图标（含主题皮肤动态路径）
  * 2. 绑定的事件方法没在 JS 或 Behavior 里定义
  * 3. 图片目录里躺着没人用的图标
  *
@@ -190,7 +190,7 @@ app.pages.forEach(function (p) {
   }
 });
 
-// ---------- 状态图标必须在 8 套主题色下齐全 ----------
+// ---------- 状态图标必须覆盖所有皮肤色 ----------
 const statusSrc = fs.readFileSync('utils/status.js', 'utf8');
 const statusIcons = [];
 const iconRe = /icon:\s*'([^']+)'/g;
