@@ -505,7 +505,7 @@ page .letter-page--dark button.top-save:not([size='mini']) {
 
 /* 字体网格 */
 .font-scroll {
-  max-height: 480rpx;
+  max-height: 520rpx;
   width: 100%;
 }
 

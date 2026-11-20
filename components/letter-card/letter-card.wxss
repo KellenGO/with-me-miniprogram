@@ -1821,3 +1821,167 @@
   width: 52rpx;
   height: 44rpx;
 }
+
+/* ========== 13+. 便签 / 底板切片 ========== */
+.lc--cloudnote,
+.lc--pinknote,
+.lc--clipnote,
+.lc--indexnote,
+.lc--tapenote,
+.lc--listnote {
+  padding: 24rpx;
+}
+
+.lc--pinkcollage,
+.lc--bluenote,
+.lc--lilacvellum,
+.lc--envpage,
+.lc--pocketlist,
+.lc--openjournal,
+.lc--photojournal {
+  padding: 0;
+}
+
+.lc--cloudnote {
+  background-image: url('/images/paper/tex-mist-blue.jpg');
+  background-size: 256rpx 256rpx;
+}
+
+.lc--pinknote {
+  background-image: url('/images/paper/tex-blush.jpg');
+  background-size: 256rpx 256rpx;
+}
+
+.lc--clipnote {
+  background-image: url('/images/paper/tex-ivory.jpg');
+  background-size: 256rpx 256rpx;
+}
+
+.lc--indexnote {
+  background-image: url('/images/paper/tex-violet-gray.jpg');
+  background-size: 256rpx 256rpx;
+}
+
+.lc--tapenote {
+  background-image: url('/images/paper/tex-honey-kraft.jpg');
+  background-size: 256rpx 256rpx;
+}
+
+.lc--listnote {
+  background-image: url('/images/paper/tex-sage.jpg');
+  background-size: 256rpx 256rpx;
+}
+
+.sl {
+  position: relative;
+  width: 100%;
+}
+
+.sl__shell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.lc--cloudnote .sl__shell,
+.lc--pinknote .sl__shell,
+.lc--clipnote .sl__shell,
+.lc--indexnote .sl__shell,
+.lc--tapenote .sl__shell,
+.lc--listnote .sl__shell {
+  filter: drop-shadow(1px 3px 3px rgba(35, 53, 80, 0.15));
+}
+
+.sl__top,
+.sl__bot {
+  display: block;
+  width: 100%;
+  flex: none;
+}
+
+.sl__mid {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.sl__write {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 560rpx;
+}
+
+.sl__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding-bottom: 10rpx;
+  margin-bottom: 8rpx;
+  border-bottom: 1rpx solid rgba(82, 101, 131, 0.32);
+  font-family: Georgia, serif;
+  font-size: 22rpx;
+}
+
+.sl__meta--abs {
+  position: absolute;
+  top: 0;
+  padding: 0;
+  margin-bottom: 0;
+  border-bottom: none;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
+.sl__decor {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.sl__photo {
+  position: absolute;
+  top: 0;
+  height: 0;
+  box-sizing: border-box;
+  overflow: visible;
+  z-index: 1;
+}
+
+.sl__photo-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lc--compact .sl__write {
+  min-height: 0;
+}
+
+.lc--compact .sl__meta {
+  font-size: 13rpx;
+  padding-bottom: 4rpx;
+  margin-bottom: 4rpx;
+}
+
+.lc--compact .sl__meta--abs {
+  padding: 0;
+  margin-bottom: 0;
+}
+
+.lc--compact.lc--cloudnote,
+.lc--compact.lc--pinknote,
+.lc--compact.lc--clipnote,
+.lc--compact.lc--indexnote,
+.lc--compact.lc--tapenote,
+.lc--compact.lc--listnote {
+  padding: 10rpx;
+}

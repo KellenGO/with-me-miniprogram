@@ -1,0 +1,80 @@
+{
+  "cloud-blue-note": {
+    "label": "云蓝便签",
+    "width": 687,
+    "top_height": 286,
+    "bottom_height": 239,
+    "text_insets_percent_of_width": {
+      "left": 14,
+      "right": 14,
+      "top": 20,
+      "bottom": 15
+    },
+    "middle_height": 139
+  },
+  "pink-offset-note": {
+    "label": "粉色叠笺",
+    "width": 727,
+    "top_height": 359,
+    "bottom_height": 300,
+    "text_insets_percent_of_width": {
+      "left": 19,
+      "right": 16,
+      "top": 22,
+      "bottom": 17
+    },
+    "middle_height": 175
+  },
+  "clipped-tracing-note": {
+    "label": "纸夹描图纸",
+    "width": 728,
+    "top_height": 375,
+    "bottom_height": 314,
+    "text_insets_percent_of_width": {
+      "left": 16,
+      "right": 16,
+      "top": 22,
+      "bottom": 16
+    },
+    "middle_height": 182
+  },
+  "blue-index-note": {
+    "label": "蓝签索引纸",
+    "width": 746,
+    "top_height": 374,
+    "bottom_height": 313,
+    "text_insets_percent_of_width": {
+      "left": 14,
+      "right": 22,
+      "top": 20,
+      "bottom": 16
+    },
+    "middle_height": 183
+  },
+  "taped-pink-note": {
+    "label": "胶带信笺",
+    "width": 746,
+    "top_height": 342,
+    "bottom_height": 286,
+    "text_insets_percent_of_width": {
+      "left": 19,
+      "right": 15,
+      "top": 22,
+      "bottom": 16
+    },
+    "middle_height": 167
+  },
+  "bound-list-note": {
+    "label": "蓝边清单",
+    "width": 561,
+    "top_height": 359,
+    "bottom_height": 301,
+    "text_insets_percent_of_width": {
+      "left": 14,
+      "right": 15,
+      "top": 22,
+      "bottom": 17
+    },
+    "middle_height": 175
+  }
+}

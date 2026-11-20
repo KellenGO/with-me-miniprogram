@@ -23,16 +23,18 @@ const PACKAGE_LIMIT_BYTES = 2097152; // 2048 KB (2 MB)
 
 const EXPECTED_FONT_IDS = [
   'default',
-  'handwrite', 'cute', 'serif', 'brush', 'ballpoint', 'xiaowei',
-  'en-hand', 'en-script', 'en-serif', 'en-mono',
+  'cute', 'handwrite', 'xiaolai', 'kuaile', 'marker', 'ballpoint', 'serif',
+  'en-cute', 'en-doodle', 'en-bubble', 'en-cream', 'en-hand', 'en-script',
 ];
-const EXPECTED_CN_FONT_IDS = ['handwrite', 'cute', 'serif', 'brush', 'ballpoint', 'xiaowei'];
-const EXPECTED_EN_FONT_IDS = ['en-hand', 'en-script', 'en-serif', 'en-mono'];
+const EXPECTED_CN_FONT_IDS = ['cute', 'handwrite', 'xiaolai', 'kuaile', 'marker', 'ballpoint', 'serif'];
+const EXPECTED_EN_FONT_IDS = ['en-cute', 'en-doodle', 'en-bubble', 'en-cream', 'en-hand', 'en-script'];
 const EXPECTED_CLOUD_FONT_IDS = EXPECTED_CN_FONT_IDS.concat(EXPECTED_EN_FONT_IDS);
 
 const EXPECTED_TEMPLATE_IDS = [
   'envelope', 'calendar', 'lined', 'notebook', 'autumn', 'postcard',
   'grid', 'ticket', 'polaroid', 'botanical', 'night', 'scrapbook',
+  'cloudnote', 'pinknote', 'clipnote', 'indexnote', 'tapenote', 'listnote',
+  'pinkcollage', 'bluenote', 'lilacvellum', 'envpage', 'pocketlist', 'openjournal', 'photojournal',
 ];
 
 // ============================================================================
@@ -1330,10 +1332,10 @@ function restoreFontList(fontsMod, snap) {
 // --- F1: Expanded CN & EN SIL OFL fonts ---
 test('T1-F1-01', 1, 'F1', function () {
   const fonts = require('../utils/fonts.js');
-  assert.strictEqual(fonts.FONT_LIST.length, 11, 'FONT_LIST must have 11 slots');
+  assert.strictEqual(fonts.FONT_LIST.length, 14, 'FONT_LIST must have 14 slots');
   assert.deepStrictEqual(fonts.FONT_LIST.map(function (f) { return f.id; }), EXPECTED_FONT_IDS);
   const families = fonts.FONT_LIST.filter(function (f) { return f.id !== 'default'; }).map(function (f) { return f.family; });
-  assert.strictEqual(new Set(families).size, 10, 'All 10 cloud fonts must have unique non-empty family names');
+  assert.strictEqual(new Set(families).size, 13, 'All 13 cloud fonts must have unique non-empty family names');
   families.forEach(function (fam) { assert(fam && typeof fam === 'string'); });
 });
 
@@ -1388,12 +1390,10 @@ test('T1-F1-05', 1, 'F1', function () {
 // --- F2: Mixed CJK/Latin fallback stacks ---
 test('T1-F2-01', 1, 'F2', function () {
   const fonts = require('../utils/fonts.js');
-  ['en-hand', 'en-script'].forEach(function (id) {
+  ['en-hand', 'en-script', 'en-doodle'].forEach(function (id) {
     const css = fonts.getFont(id).cssFallback;
     assert(css.indexOf('STKaiti') >= 0 && css.indexOf('KaiTi') >= 0, id + ' must include Kaiti fallback');
   });
-  const serifCss = fonts.getFont('en-serif').cssFallback;
-  assert(serifCss.indexOf('Songti SC') >= 0 && serifCss.indexOf('SimSun') >= 0, 'en-serif must include Songti/SimSun');
   EXPECTED_EN_FONT_IDS.forEach(function (id) {
     const css = fonts.getFont(id).cssFallback;
     assert(css.indexOf('PingFang SC') >= 0 && css.indexOf('Microsoft YaHei') >= 0, id + ' missing PingFang SC / Microsoft YaHei');
@@ -1446,11 +1446,11 @@ test('T1-F2-05', 1, 'F2', async function () {
     const fonts = require('../utils/fonts.js');
     const snap = snapshotFontList(fonts);
     try {
-      const res = await fonts.preloadFonts(['brush', 'en-mono', 'brush']);
+      const res = await fonts.preloadFonts(['xiaolai', 'en-bubble', 'xiaolai']);
       assert.strictEqual(res.length, 2, 'Duplicate fontId must be deduplicated');
       assert.strictEqual(wxMock._state.loadFontFaceCalls.length, 2, 'wx.loadFontFace must be called exactly twice');
-      assert.strictEqual(fonts.getFontStatus('brush'), 'loaded');
-      assert.strictEqual(fonts.getFontStatus('en-mono'), 'loaded');
+      assert.strictEqual(fonts.getFontStatus('xiaolai'), 'loaded');
+      assert.strictEqual(fonts.getFontStatus('en-bubble'), 'loaded');
     } finally {
       restoreFontList(fonts, snap);
     }
@@ -1555,10 +1555,10 @@ test('T1-F4-05', 1, 'F4', function () {
 // --- F5: 12 Stationery templates & compressed PNG stickers ---
 test('T1-F5-01', 1, 'F5', function () {
   const stationery = require('../utils/stationery.js');
-  assert.strictEqual(stationery.TEMPLATES.length, 12, 'TEMPLATES must contain 12 templates');
+  assert.strictEqual(stationery.TEMPLATES.length, 25, 'TEMPLATES must contain 25 templates');
   const ids = stationery.TEMPLATES.map(function (t) { return t.id; });
   assert.deepStrictEqual(ids, EXPECTED_TEMPLATE_IDS);
-  assert.strictEqual(new Set(ids).size, 12);
+  assert.strictEqual(new Set(ids).size, 25);
 });
 
 test('T1-F5-02', 1, 'F5', function () {
@@ -1849,7 +1849,7 @@ test('T1-F8-01', 1, 'F8', function () {
   assert.strictEqual(strips.length, 1);
   assert.strictEqual(strips[0].tag, 'scroll-view');
   const thumbs = queryByClass(strips[0], 'tpl-thumb');
-  assert.strictEqual(thumbs.length, 12, 'Expected 12 .tpl-thumb items');
+  assert.strictEqual(thumbs.length, 25, 'Expected 25 .tpl-thumb items');
   const activeThumbs = thumbs.filter(function (t) { return hasClass(t, 'is-on'); });
   assert.strictEqual(activeThumbs.length, 1, 'Expected 1 active .tpl-thumb.is-on');
   const hasCheckBadge = queryElements(activeThumbs[0], function (el) {
@@ -1877,7 +1877,7 @@ test('T1-F8-02', 1, 'F8', function () {
     formText: '',
   });
   const thumbs = queryByClass(dom, 'tpl-thumb');
-  assert.strictEqual(thumbs.length, 12);
+  assert.strictEqual(thumbs.length, 25);
   const signatures = new Set();
   thumbs.forEach(function (thumb, idx) {
     const tpl = stationery.TEMPLATES[idx];
@@ -1893,7 +1893,7 @@ test('T1-F8-02', 1, 'F8', function () {
     assert(typeClasses.length > 0, 'Thumbnail for ' + tpl.id + ' must carry structured silhouette class for thumbType "' + tpl.thumbType + '"');
     signatures.add(tpl.thumbType);
   });
-  assert.strictEqual(signatures.size, 12);
+  assert.strictEqual(signatures.size, 25);
 });
 
 test('T1-F8-03', 1, 'F8', function () {
@@ -1920,7 +1920,7 @@ test('T1-F8-03', 1, 'F8', function () {
   });
   assert(scrollWrap.length > 0, '.font-grid must be wrapped inside a <scroll-view>');
   const chips = queryByClass(grids[0], 'font-chip');
-  assert.strictEqual(chips.length, 11, 'Expected 11 .font-chip items');
+  assert.strictEqual(chips.length, 14, 'Expected 14 .font-chip items');
   chips.forEach(function (chip, idx) {
     const f = fonts.FONT_LIST[idx];
     const txt = getTextContent(chip);
@@ -1947,13 +1947,13 @@ test('T1-F8-04', 1, 'F8', function () {
     templates: stationery.TEMPLATES,
     templateId: 'lined',
     fontList: fonts.FONT_LIST,
-    fontId: 'brush',
+    fontId: 'xiaolai',
     fontLoading: true,
     fontStatusMap: {
       default: 'fallback',
       handwrite: 'idle',
       cute: 'loaded',
-      brush: 'loading',
+      xiaolai: 'loading',
       'en-hand': 'failed',
     },
     moods: stationery.MOODS,
@@ -1963,7 +1963,7 @@ test('T1-F8-04', 1, 'F8', function () {
   const byId = {};
   chips.forEach(function (c) { byId[c.attrs['data-id']] = c; });
   const loadedSig = JSON.stringify(byId.cute);
-  const loadingSig = JSON.stringify(byId.brush);
+  const loadingSig = JSON.stringify(byId.xiaolai);
   const failedSig = JSON.stringify(byId['en-hand']);
   const idleSig = JSON.stringify(byId.handwrite);
   assert.notStrictEqual(failedSig, idleSig, 'failed status must be visually distinct from idle');

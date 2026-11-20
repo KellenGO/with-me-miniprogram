@@ -48,7 +48,7 @@
   </view>
 </template>
 
-<view class="lc lc--{{tid}} lc--{{mode}}" style="background:{{tpl.deskBg}};">
+<view class="lc lc--{{tid}} lc--{{mode}}" style="background-color:{{tpl.deskBg}};">
 
   <!-- ========== 1. 信封 ========== -->
   <view wx:if="{{tid === 'envelope'}}" class="env">
@@ -266,6 +266,35 @@
       <text class="scb__sign">With ME{{whoName ? ' · @' + whoName : ''}}</text>
       <image class="scb__heart" src="/images/stationery/scrapbook-heart.png" mode="aspectFit" />
     </view>
+  </view>
+
+  <!-- ========== 13+. 便签 / 底板切片（顶 + 可拉伸中段 + 底，叠贴纸） ========== -->
+  <view wx:elif="{{tid === 'cloudnote' || tid === 'pinknote' || tid === 'clipnote' || tid === 'indexnote' || tid === 'tapenote' || tid === 'listnote' || tid === 'pinkcollage' || tid === 'bluenote' || tid === 'lilacvellum' || tid === 'envpage' || tid === 'pocketlist' || tid === 'openjournal' || tid === 'photojournal'}}" class="sl">
+    <view class="sl__shell">
+      <image class="sl__top" src="/images/paper/{{tpl.slice.key}}-top.{{tpl.slice.ext}}" mode="widthFix" />
+      <image class="sl__mid" src="/images/paper/{{tpl.slice.key}}-middle.{{tpl.slice.ext}}" mode="scaleToFill" />
+      <image class="sl__bot" src="/images/paper/{{tpl.slice.key}}-bottom.{{tpl.slice.ext}}" mode="widthFix" />
+    </view>
+    <view wx:if="{{tpl.slice.photo && photoUrl}}" class="sl__photo" style="left:{{tpl.slice.photo.x}}%;margin-top:{{tpl.slice.photo.y}}%;width:{{tpl.slice.photo.w}}%;padding-top:{{tpl.slice.photo.h}}%;transform:rotate({{tpl.slice.photo.r}}deg);" catchtap="onPhotoTap" aria-label="查看大图">
+      <image class="sl__photo-img" src="{{photoUrl}}" mode="aspectFill" />
+      <view wx:if="{{mode === 'edit'}}" class="lc-photo__x" catchtap="onClearPhoto" aria-label="移除图片">
+        <image class="lc-photo__xic" src="/images/ic/close-ink.png" mode="aspectFit" />
+      </view>
+    </view>
+    <view wx:if="{{tpl.slice.metaY}}" class="sl__meta sl__meta--abs" style="margin-top:{{tpl.slice.metaY}}%;left:{{tpl.slice.left}}%;right:{{tpl.slice.right}}%;color:{{tpl.accentColor}};">
+      <text>WithME{{whoName ? ' · ' + whoName : ''}}</text>
+      <text>{{d.dotFullDate}}</text>
+    </view>
+    <view class="sl__write" style="padding:{{tpl.slice.top}}% {{tpl.slice.right}}% {{tpl.slice.bottom}}% {{tpl.slice.left}}%;">
+      <view wx:if="{{!tpl.slice.metaY}}" class="sl__meta" style="color:{{tpl.accentColor}};">
+        <text>WithME{{whoName ? ' · ' + whoName : ''}}</text>
+        <text>{{d.dotFullDate}}</text>
+      </view>
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: tpl.slice.photo ? '' : photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none', tpl: tpl, isDarkPaper: tpl.isDarkPaper, phStyle: ''}}" />
+    </view>
+    <image wx:for="{{tpl.slice.decor}}" wx:key="k" class="sl__decor" mode="widthFix"
+      src="/images/paper/s-{{item.k}}.png"
+      style="left:{{item.x}}%;{{item.a === 'b' ? 'bottom:0;margin-bottom:' : 'top:0;margin-top:'}}{{item.y}}%;width:{{item.w}}%;transform:rotate({{item.r}}deg);" />
   </view>
 
   <!-- ========== 未知模板回退到默认信纸 ========== -->

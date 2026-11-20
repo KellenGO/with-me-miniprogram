@@ -11,28 +11,34 @@
 const DEFAULT_FONT_ID = 'default';
 
 const FONT_LIST = [
-  // 系统默认无衬线
+  // 系统默认无衬线（保留 1 个系统字体）
   { id: 'default', name: '默认', family: '', script: 'both', sampleText: 'Aa 见字如晤', cssFallback: '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif', fileID: '', url: '' },
-  // 霞鹜文楷 LXGW WenKai Regular — lxgw/LxgwWenKai (SIL OFL 1.1)
-  { id: 'handwrite', name: '钢笔手写', family: 'WithMeHandwrite', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/handwrite.woff2', url: '' },
   // 悠哉字体 Yozai Regular — lxgw/yozai-font (SIL OFL 1.1)
   { id: 'cute', name: '可爱手写', family: 'WithMeCute', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/cute.woff2', url: '' },
-  // 思源宋体 Source Han Serif SC — adobe-fonts/source-han-serif (SIL OFL 1.1)
-  { id: 'serif', name: '复古宋体', family: 'WithMeSerif', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", Georgia, "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/serif.woff2', url: '' },
-  // 马善政毛笔楷书 Ma Shan Zheng Regular — google/fonts ofl/mashanzheng (SIL OFL 1.1)
-  { id: 'brush', name: '毛笔行楷', family: 'WithMeBrush', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/brush.woff2', url: '' },
+  // 霞鹜文楷 LXGW WenKai Regular — lxgw/LxgwWenKai (SIL OFL 1.1)
+  { id: 'handwrite', name: '钢笔手写', family: 'WithMeHandwrite', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/handwrite.woff2', url: '' },
+  // 小赖字体 Xiaolai Regular — lxgw/kose-font (SIL OFL 1.1)
+  { id: 'xiaolai', name: '小赖少女', family: 'WithMeXiaolai', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/xiaolai.woff2', url: '' },
+  // 站酷快乐体 ZCOOL KuaiLe Regular — google/fonts ofl/zcoolkuaile (SIL OFL 1.1)
+  { id: 'kuaile', name: '糖果快乐', family: 'WithMeKuaile', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/kuaile.woff2', url: '' },
+  // 霞鹜漫黑 LXGW Marker Gothic Regular — lxgw/LxgwMarkerGothic (SIL OFL 1.1)
+  { id: 'marker', name: '软萌马克', family: 'WithMeMarker', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/marker.woff2', url: '' },
   // 龙藏体 Long Cang Regular — google/fonts ofl/longcang (SIL OFL 1.1)
   { id: 'ballpoint', name: '清秀手札', family: 'WithMeBallpoint', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/ballpoint.woff2', url: '' },
-  // 站酷小薇体 ZCOOL XiaoWei Regular — google/fonts ofl/zcoolxiaowei (SIL OFL 1.1)
-  { id: 'xiaowei', name: '文艺小薇', family: 'WithMeXiaowei', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", Georgia, "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/xiaowei.woff2', url: '' },
+  // 思源宋体 Source Han Serif SC — adobe-fonts/source-han-serif (SIL OFL 1.1，保留 1 个正经宋体)
+  { id: 'serif', name: '复古宋体', family: 'WithMeSerif', script: 'zh', sampleText: 'Aa 见字如晤', cssFallback: '"Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", Georgia, "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/serif.woff2', url: '' },
+  // Patrick Hand Regular — google/fonts ofl/patrickhand，仅含拉丁字集，中文自然回退可爱/圆润字体 (SIL OFL 1.1)
+  { id: 'en-cute', name: '奶萌圆笔', family: 'WithMeEnCute', script: 'en', sampleText: 'Aa Letter', cssFallback: '"WithMeCute", "WithMeXiaolai", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-cute.woff2', url: '' },
+  // Indie Flower Regular — google/fonts ofl/indieflower，仅含拉丁字集，中文自然回退手写/楷体 (SIL OFL 1.1)
+  { id: 'en-doodle', name: '童趣涂鸦', family: 'WithMeEnDoodle', script: 'en', sampleText: 'Aa Letter', cssFallback: '"WithMeXiaolai", "WithMeCute", "STKaiti", "Kaiti SC", "KaiTi", "PingFang SC", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-doodle.woff2', url: '' },
+  // Fredoka Medium (wdth=100, wght=500) — google/fonts ofl/fredoka，仅含拉丁字集，中文自然回退萌圆体 (SIL OFL 1.1)
+  { id: 'en-bubble', name: '棉花糖体', family: 'WithMeEnBubble', script: 'en', sampleText: 'Aa Letter', cssFallback: '"WithMeKuaile", "WithMeMarker", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-bubble.woff2', url: '' },
+  // Pacifico Regular — google/fonts ofl/pacifico，仅含拉丁字集，中文自然回退可爱/手写体 (SIL OFL 1.1)
+  { id: 'en-cream', name: '奶油手刷', family: 'WithMeEnCream', script: 'en', sampleText: 'Aa Letter', cssFallback: '"WithMeCute", "WithMeHandwrite", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-cream.woff2', url: '' },
   // Caveat Regular (wght=400) — google/fonts ofl/caveat，仅含拉丁字集，中文自然回退楷体 (SIL OFL 1.1)
-  { id: 'en-hand', name: '英文手写', family: 'WithMeEnHand', script: 'en', sampleText: 'Aa Letter', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-hand.woff2', url: '' },
+  { id: 'en-hand', name: '随性手写', family: 'WithMeEnHand', script: 'en', sampleText: 'Aa Letter', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-hand.woff2', url: '' },
   // Dancing Script Medium (wght=500) — google/fonts ofl/dancingscript，仅含拉丁字集，中文自然回退楷体/宋体 (SIL OFL 1.1)
-  { id: 'en-script', name: '英文花体', family: 'WithMeEnScript', script: 'en', sampleText: 'Aa Letter', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", "Songti SC", "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-script.woff2', url: '' },
-  // Lora Regular (wght=400) — google/fonts ofl/lora，仅含拉丁字集，中文自然回退宋体 (SIL OFL 1.1)
-  { id: 'en-serif', name: '英文衬线', family: 'WithMeEnSerif', script: 'en', sampleText: 'Aa Letter', cssFallback: 'Georgia, "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-serif.woff2', url: '' },
-  // JetBrains Mono Regular (wght=400) — google/fonts ofl/jetbrainsmono，仅含拉丁字集，中文自然回退无衬线 (SIL OFL 1.1)
-  { id: 'en-mono', name: '英文打字机', family: 'WithMeEnMono', script: 'en', sampleText: 'Aa Letter', cssFallback: '"Menlo", "Consolas", "Courier New", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace, sans-serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-mono.woff2', url: '' },
+  { id: 'en-script', name: '浪漫花体', family: 'WithMeEnScript', script: 'en', sampleText: 'Aa Letter', cssFallback: '"STKaiti", "Kaiti SC", "KaiTi", "Songti SC", "PingFang SC", "Microsoft YaHei", serif', fileID: 'cloud://cloud1-d8gqi5is99e70295c.636c-cloud1-d8gqi5is99e70295c-1534753538/fonts/en-script.woff2', url: '' },
 ];
 
 const hasOwn = Object.prototype.hasOwnProperty;

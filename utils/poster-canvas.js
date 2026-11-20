@@ -41,6 +41,49 @@ const TEMPLATE_ASSETS = Object.assign(Object.create(null), {
   scrapbook: ['/images/stationery/scrapbook-tape.png', '/images/stationery/scrapbook-heart.png'],
 });
 
+const SLICE_CARD_W = 335;
+const SLICE_CARD_MARGIN = 20;
+
+/** 便签 / 底板切片模板的几何：按切片原图宽度缩放到海报逻辑宽度。 */
+function sliceGeometry(tpl) {
+  const sl = tpl.slice;
+  const noteW = sl.full ? POSTER_WIDTH : SLICE_CARD_W;
+  const margin = sl.full ? 0 : SLICE_CARD_MARGIN;
+  const scale = noteW / sl.width;
+  return {
+    noteW: noteW,
+    margin: margin,
+    topH: sl.topH * scale,
+    bottomH: sl.bottomH * scale,
+    padTop: noteW * sl.top / 100,
+    padBottom: noteW * sl.bottom / 100,
+    padLeft: noteW * sl.left / 100,
+    bodyWidth: noteW * (100 - sl.left - sl.right) / 100,
+  };
+}
+
+function slicePath(tpl, part) {
+  return '/images/paper/' + tpl.slice.key + '-' + part + '.' + tpl.slice.ext;
+}
+
+stationery.TEMPLATES.forEach(function (tpl) {
+  if (!tpl.slice) return;
+  const g = sliceGeometry(tpl);
+  const top = Math.round(g.margin + g.padTop + (tpl.slice.metaY ? 0 : 30));
+  const bottom = Math.round(g.margin + g.padBottom);
+  LAYOUT[tpl.id] = {
+    top: top,
+    bottom: bottom,
+    bodyWidth: Math.floor(g.bodyWidth),
+    padX: Math.round(g.margin + g.padLeft),
+    bodyMin: Math.max(120, Math.ceil(g.topH + g.bottomH + 2 * g.margin - top - bottom)),
+  };
+  const assets = [slicePath(tpl, 'top'), slicePath(tpl, 'middle'), slicePath(tpl, 'bottom')];
+  if (tpl.slice.tex) assets.push('/images/paper/tex-' + tpl.slice.tex + '.jpg');
+  tpl.slice.decor.forEach(function (d) { assets.push('/images/paper/s-' + d.k + '.png'); });
+  TEMPLATE_ASSETS[tpl.id] = assets;
+});
+
 function defaultMeasure(text) {
   let w = 0;
   const s = String(text || '');
@@ -260,10 +303,102 @@ function drawVerticalText(ctx, text, x, y, step, color) {
   ctx.restore();
 }
 
+function drawSliceShell(ctx, tpl, d, opts, H, imgs) {
+  const sl = tpl.slice;
+  const g = sliceGeometry(tpl);
+  const W = POSTER_WIDTH;
+  const x = g.margin;
+  const topY = g.margin;
+  const botY = H - g.margin - g.bottomH;
+
+  const tex = sl.tex && imgs['/images/paper/tex-' + sl.tex + '.jpg'];
+  if (tex) {
+    for (let ty = 0; ty < H; ty += 128) {
+      for (let tx = 0; tx < W; tx += 128) ctx.drawImage(tex, tx, ty, 128, 128);
+    }
+  }
+
+  ctx.save();
+  if (!sl.full) {
+    ctx.shadowColor = 'rgba(35, 53, 80, 0.16)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 3;
+  }
+  const mid = imgs[slicePath(tpl, 'middle')];
+  if (mid && botY > topY + g.topH) ctx.drawImage(mid, x, topY + g.topH - 1, g.noteW, botY - topY - g.topH + 2);
+  const top = imgs[slicePath(tpl, 'top')];
+  if (top) ctx.drawImage(top, x, topY, g.noteW, g.topH);
+  const bot = imgs[slicePath(tpl, 'bottom')];
+  if (bot) ctx.drawImage(bot, x, botY, g.noteW, g.bottomH);
+  ctx.restore();
+
+  // 照片嵌进底板里的相框（倾斜裁切）
+  const photo = imgs.__photo__;
+  if (sl.photo && photo && photo.width && typeof ctx.rotate === 'function' && typeof ctx.clip === 'function') {
+    const pw = sl.photo.w / 100 * g.noteW;
+    const ph = sl.photo.h / 100 * g.noteW;
+    const cx = x + sl.photo.x / 100 * g.noteW + pw / 2;
+    const cy = topY + sl.photo.y / 100 * g.noteW + ph / 2;
+    const r = Math.max(pw / photo.width, ph / photo.height);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(sl.photo.r * Math.PI / 180);
+    ctx.beginPath();
+    ctx.rect(-pw / 2, -ph / 2, pw, ph);
+    ctx.clip();
+    ctx.drawImage(photo, -photo.width * r / 2, -photo.height * r / 2, photo.width * r, photo.height * r);
+    ctx.restore();
+  }
+
+  // 抬头：底板自带横线时只写字；便签自己画线
+  const mx = x + g.padLeft;
+  const mw = g.bodyWidth;
+  const metaY = sl.metaY ? topY + sl.metaY / 100 * g.noteW : topY + g.padTop + 10;
+  ctx.fillStyle = tpl.accentColor;
+  ctx.font = '11px Georgia, serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText('WithME' + (opts.whoName ? ' · ' + opts.whoName : ''), mx, metaY);
+  ctx.textAlign = 'right';
+  ctx.fillText(d.dotFullDate, mx + mw, metaY);
+  if (!sl.metaY) {
+    ctx.strokeStyle = 'rgba(82, 101, 131, 0.32)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(mx, metaY + 10);
+    ctx.lineTo(mx + mw, metaY + 10);
+    ctx.stroke();
+  }
+
+  // 贴纸：先画在纸面上，正文随后叠上去
+  sl.decor.forEach(function (dec) {
+    const img = imgs['/images/paper/s-' + dec.k + '.png'];
+    if (!img || !img.width) return;
+    const dw = dec.w / 100 * g.noteW;
+    const dh = dw * img.height / img.width;
+    const dx = x + dec.x / 100 * g.noteW;
+    const dy = dec.a === 'b' ? H - g.margin - dec.y / 100 * g.noteW - dh : topY + dec.y / 100 * g.noteW;
+    ctx.save();
+    if (typeof ctx.rotate === 'function') {
+      ctx.translate(dx + dw / 2, dy + dh / 2);
+      ctx.rotate(dec.r * Math.PI / 180);
+      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    } else {
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+    ctx.restore();
+  });
+}
+
 function drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs) {
   const W = POSTER_WIDTH;
   ctx.fillStyle = tpl.deskBg;
   ctx.fillRect(0, 0, W, H);
+
+  if (tpl.slice) {
+    drawSliceShell(ctx, tpl, d, opts, H, imgs);
+    return;
+  }
 
   if (tid === 'envelope') {
     // 顶部卡其三角信封盖
@@ -667,7 +802,7 @@ async function renderLetterToCanvas(canvas, options) {
     templateId: tid,
     titleLines: titleLines,
     textLines: textLines,
-    photoUrl: photoImg ? opts.photoUrl : '',
+    photoUrl: photoImg && !(tpl.slice && tpl.slice.photo) ? opts.photoUrl : '',
     photoHeight: photoHeight,
   });
 
@@ -711,7 +846,7 @@ async function renderLetterToCanvas(canvas, options) {
   });
   ctx.restore();
 
-  if (photoImg) {
+  if (photoImg && !(tpl.slice && tpl.slice.photo)) {
     drawPolaroid(ctx, photoImg, m.padX, cursorY + 8, m.bodyWidth, 220);
   }
 

@@ -1,0 +1,58 @@
+{
+ "pink-blue-collage": {
+  "w": 1066,
+  "h": 1036,
+  "topEnd": 540,
+  "midFrom": 600,
+  "midTo": 680,
+  "botFrom": 790
+ },
+ "blue-notebook": {
+  "w": 1066,
+  "h": 956,
+  "topEnd": 440,
+  "midFrom": 460,
+  "midTo": 540,
+  "botFrom": 770
+ },
+ "lilac-vellum": {
+  "w": 1066,
+  "h": 1008,
+  "topEnd": 520,
+  "midFrom": 540,
+  "midTo": 640,
+  "botFrom": 700
+ },
+ "envelope-page": {
+  "w": 1066,
+  "h": 1018,
+  "topEnd": 400,
+  "midFrom": 420,
+  "midTo": 520,
+  "botFrom": 560
+ },
+ "pocket-list": {
+  "w": 1066,
+  "h": 904,
+  "topEnd": 450,
+  "midFrom": 450,
+  "midTo": 520,
+  "botFrom": 700
+ },
+ "open-journal": {
+  "w": 1066,
+  "h": 944,
+  "topEnd": 460,
+  "midFrom": 480,
+  "midTo": 580,
+  "botFrom": 700
+ },
+ "photo-journal": {
+  "w": 1066,
+  "h": 1192,
+  "topEnd": 680,
+  "midFrom": 700,
+  "midTo": 800,
+  "botFrom": 960
+ }
+}
