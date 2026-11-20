@@ -160,7 +160,7 @@
 }
 .village-head .concept-strong { font: bold 53.9rpx Georgia, serif; letter-spacing: -.035em; color: var(--deep); }
 .village-head .concept-time { color: #4c573d; font-size: 25.8rpx; white-space: nowrap; }
-.field {
+.village-field {
   position: relative; min-height: 731.3rpx; padding: 39.8rpx 30.5rpx;
   background:
     radial-gradient(ellipse 80% 56% at 13% 105%, #ced8ae 0 96%, transparent 97%),
@@ -168,7 +168,7 @@
     linear-gradient(180deg, var(--village-sky), #faf4db 75%);
   overflow: hidden;
 }
-.field::after {
+.village-field::after {
   content: ""; position: absolute; width: 135%; height: 290.6rpx; left: -16%; bottom: -107.8rpx;
   border-top: 35.2rpx solid #faf1d6; border-radius: 55%; transform: rotate(-15deg);
 }

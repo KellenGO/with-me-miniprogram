@@ -31,7 +31,7 @@
 </template>
 
 <view wx:if="{{skinKey === 'village'}}">
-  <view class="field">
+  <view class="village-field">
     <view class="field-counter concept-hit" bindtap="goMine" aria-label="在一起{{daysTogether}}天，打开我的">
       <text class="concept-small">在一起</text>
       <text class="concept-bold {{daysTogether >= 10000 ? 'concept-number--long' : ''}}">{{daysTogether}}</text><text class="concept-unit">天</text>
@@ -73,7 +73,7 @@
   </view>
   <view class="cover-date concept-hit" bindtap="goMine" aria-label="情侣资料与纪念日">
     <text>{{startDateText ? '始于 ' + startDateText : '纪念日'}}</text>
-    <text>{{momoName}} &amp; {{taName}}</text>
+    <text>{{momoName + ' & ' + taName}}</text>
   </view>
   <view class="dispatches">
     <view class="dispatch concept-hit" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">

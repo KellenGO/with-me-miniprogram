@@ -38,6 +38,9 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
   if (skin === 'village') {
     assert.match(home, /"class":"field-flower"[^}]*"mode":"widthFix"/, '抱花小猫应按原图比例贴在背景上');
   }
+  if (skin === 'press') {
+    assert.ok(home.includes('木木 & 小弦'), '画报封面的名字应使用 & 分隔');
+  }
   if (skin === 'village' || skin === 'fridge') {
     assert.ok(home.includes('concept-avatar__photo'), skin + ' 应显示自己的头像');
     assert.ok(home.includes('concept-avatar--ta'), skin + ' 应显示对方的头像或首字');
