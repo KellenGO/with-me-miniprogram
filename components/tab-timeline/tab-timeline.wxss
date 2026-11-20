@@ -1,10 +1,10 @@
-/* 时光页：冷灰玻璃桌面 + A2 双列信纸手账墙。 */
+/* 时光页：暖纸手账桌面 + A2 双列信纸手账墙。 */
 
 .timeline-page {
   padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
 }
 
-/* ---------- 月份切换 ---------- */
+/* ---------- 月份切换（日期印章胶囊） ---------- */
 .months {
   display: flex;
   justify-content: center;
@@ -16,21 +16,18 @@
   align-items: center;
   gap: 16rpx;
   padding: 8rpx 12rpx;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1rpx solid rgba(255, 255, 255, 0.92);
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
   border-radius: 999rpx;
-  box-shadow:
-    0 6rpx 22rpx rgba(24, 29, 38, 0.06),
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4rpx 0 var(--paper-shadow), 0 6rpx 16rpx var(--shadow);
 }
 
 .months__btn {
   width: 52rpx;
   height: 52rpx;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--surface-soft);
+  border: 1rpx solid var(--line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -46,9 +43,10 @@
 }
 
 .months__title {
+  font-family: var(--font-serif);
   font-size: 30rpx;
   font-weight: 700;
-  letter-spacing: 0.4rpx;
+  letter-spacing: 0.6rpx;
   min-width: 196rpx;
   text-align: center;
   color: var(--ink);
@@ -62,7 +60,7 @@
 .wall-section--pinned {
   margin-bottom: 28rpx;
   padding-bottom: 22rpx;
-  border-bottom: 1rpx solid var(--line);
+  border-bottom: 2rpx dashed var(--line-strong);
 }
 
 .wall-grid {
@@ -82,9 +80,10 @@
   width: 100%;
   border-radius: 18rpx;
   overflow: hidden;
+  border: 1.5rpx solid var(--line-strong);
   box-shadow:
-    0 10rpx 26rpx rgba(24, 29, 38, 0.085),
-    0 2rpx 6rpx rgba(24, 29, 38, 0.04);
+    0 6rpx 0 var(--paper-shadow),
+    0 10rpx 20rpx var(--shadow);
 }
 
 .wall-item__meta {

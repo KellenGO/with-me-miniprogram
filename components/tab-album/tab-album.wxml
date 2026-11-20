@@ -29,6 +29,7 @@
         <view wx:if="{{albums.length > 0}}" class="albums">
           <view wx:for="{{albums}}" wx:key="_id" class="ab press-soft" data-id="{{item._id}}"
             data-name="{{item.name}}" bindtap="openAlbum" bindlongpress="albumMenu" hover-class="none">
+            <image class="ab__tape {{index % 2 === 0 ? 'ab__tape--l' : 'ab__tape--r'}}" src="/images/journal/washi-tape.png" mode="aspectFit" />
             <view class="ab__cover">
               <block wx:if="{{item.preview.length > 0}}">
                 <image wx:if="{{item.preview.length === 1}}" class="ab__img" src="{{item.preview[0]}}"
@@ -62,9 +63,7 @@
 
         <!-- ============ 空状态 ============ -->
         <view wx:if="{{albums.length === 0 && totalPhotos === 0}}" class="empty">
-          <view class="empty__halo">
-            <image class="empty__ic" src="/images/ic/tab-album-{{myTint}}.png" mode="aspectFit" />
-          </view>
+          <image class="empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
           <text>暂无相册</text>
           <button class="btn btn--small" bindtap="openCreate">新建相册</button>
         </view>

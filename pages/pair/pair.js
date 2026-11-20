@@ -1,4 +1,5 @@
 const store = require('../../utils/store.js');
+const theme = require('../../utils/theme.js');
 
 Page({
   data: {
@@ -11,15 +12,25 @@ Page({
     inviteCode: '',
     joinCode: '',
     hasIncomingCode: false,
+    themeStyle: theme.buildThemeStyle('oat'),
+    myTint: 'oat',
   },
 
   onLoad: function (options) {
+    const t0 = theme.applyFromProfile(null);
+    const patch = {
+      themeStyle: t0.themeStyle,
+      myTint: t0.myTint,
+    };
     const raw = (options && (options.inviteCode || options.code)) || '';
     const code = decodeURIComponent(String(raw)).trim().toUpperCase();
     if (code) {
       this._incomingCode = code;
-      this.setData({ joinCode: code, hasIncomingCode: true });
+      patch.joinCode = code;
+      patch.hasIncomingCode = true;
     }
+    this.setData(patch);
+    theme.syncNavBar(t0.myTheme);
     this.initSession(false);
   },
 
@@ -48,6 +59,8 @@ Page({
         }
       }
 
+      const t = theme.applyFromProfile(session && session.profile);
+      theme.syncNavBar(t.myTheme);
       this.setData({
         loading: false,
         cloudReady: Boolean(session.cloudReady),
@@ -55,6 +68,8 @@ Page({
         paired: Boolean(session.paired),
         partnerJoined: Boolean(session.partnerJoined),
         inviteCode: session.inviteCode || '',
+        themeStyle: t.themeStyle,
+        myTint: t.myTint,
       });
     } catch (error) {
       console.error('[pair] 会话检查失败', error);
@@ -152,7 +167,7 @@ Page({
     wx.showModal({
       title: '退出空间？',
       confirmText: '退出',
-      confirmColor: '#b8607b',
+      confirmColor: '#944D53',
       success: async function (res) {
         if (!res.confirm) return;
         wx.showLoading({ title: '处理中', mask: true });

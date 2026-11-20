@@ -9,19 +9,21 @@
   <block wx:else>
     <!-- ============ 天数徽章 ============ -->
     <view class="couple-hero">
+      <image class="tape-top" src="/images/journal/washi-tape.png" mode="aspectFit" />
       <view class="couple-hero__pair">
         <view class="avatar avatar--momo couple-hero__av couple-hero__av--l">
           <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
           <text wx:else>{{momoName[0]}}</text>
         </view>
         <view class="couple-hero__heart">
-          <image class="couple-hero__heart-ic" src="/images/ic/heart-filled-pink.png" mode="aspectFit" />
+          <image class="couple-hero__heart-ic" src="/images/journal/heart-wax.png" mode="aspectFit" />
         </view>
         <view class="avatar avatar--ta couple-hero__av couple-hero__av--r">
           <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
           <text wx:else>{{taName[0]}}</text>
         </view>
       </view>
+      <image class="couple-hero__pets" src="/images/journal/back-to-back.png" mode="aspectFit" />
       <view class="couple-hero__stat">
         <view class="couple-hero__figures">
           <text class="couple-hero__num">{{daysTogether}}</text>
@@ -99,7 +101,6 @@
               <view wx:if="{{taGender}}" class="ta-badge">
                 <image class="ta-badge__ic" src="/images/ic/{{taGender === 'female' ? 'venus' : 'mars'}}-{{taTint}}.png" mode="aspectFit" />
               </view>
-              <view class="ta-color-dot" style="background: {{taThemeColor}};" aria-label="对方主题色"></view>
             </view>
             <view wx:if="{{taBio}}" class="person-bio">{{taBio}}</view>
           </view>
@@ -164,24 +165,35 @@
       </view>
     </view>
 
-    <!-- ============ 主题色 ============ -->
+    <!-- ============ 主题皮肤 ============ -->
     <view class="card">
       <view class="sect">
         <image class="sect__ic" src="/images/ic/palette-{{myTint}}.png" mode="aspectFit" />
-        <text class="sect__title">主题色</text>
+        <text class="sect__title">主题皮肤</text>
       </view>
 
-      <view class="swatches">
+      <view class="skin-grid">
         <view
           wx:for="{{themeList}}"
           wx:key="key"
-          class="swatch press-icon {{myTheme === item.key ? 'is-on' : ''}}"
-          style="background: {{item.primary}}; box-shadow: 0 4rpx 12rpx rgba({{item.rgb}}, 0.34);"
+          class="skin-card press {{myTheme === item.key ? 'is-on' : ''}}"
           data-key="{{item.key}}"
           bindtap="pickTheme"
           aria-label="{{item.name}}"
         >
-          <image wx:if="{{myTheme === item.key}}" class="swatch__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+          <view class="skin-card__desk" style="background: {{item.previewDesk}};">
+            <view class="skin-card__paper" style="background: {{item.previewPaper}}; border-color: {{item.previewAccent}};">
+              <view class="skin-card__rule" style="background: {{item.previewAccent}};"></view>
+              <view class="skin-card__dots">
+                <view class="skin-card__dot" style="background: {{item.previewAccent}};"></view>
+                <view class="skin-card__dot" style="background: {{item.previewSub}};"></view>
+              </view>
+            </view>
+            <view wx:if="{{myTheme === item.key}}" class="skin-card__badge" style="background: {{item.previewAccent}};">
+              <image class="skin-card__check" src="/images/ic/check-white.png" mode="aspectFit" />
+            </view>
+          </view>
+          <text class="skin-card__name">{{item.name}}</text>
         </view>
       </view>
     </view>

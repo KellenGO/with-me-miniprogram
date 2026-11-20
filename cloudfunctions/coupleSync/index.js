@@ -17,6 +17,11 @@ const DATA_COLS = {
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const HISTORY_MAX = 60;
 const VALID_THEMES = {
+  oat: true,
+  caramel: true,
+  matcha: true,
+  rose: true,
+  mist: true,
   blue: true,
   pink: true,
   mint: true,

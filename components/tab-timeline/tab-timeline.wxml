@@ -91,9 +91,7 @@
 
         <!-- ============ 空状态 ============ -->
         <view wx:else class="empty">
-          <view class="empty__halo">
-            <image class="empty__ic" src="/images/ic/tab-timeline-{{myTint}}.png" mode="aspectFit" />
-          </view>
+          <image class="empty__pet" src="/images/journal/flower-kitten.png" mode="aspectFit" />
           <text>暂无记录</text>
           <button class="btn btn--small" bindtap="openCompose">新增记录</button>
         </view>

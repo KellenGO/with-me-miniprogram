@@ -79,16 +79,12 @@
       </block>
 
       <view wx:elif="{{counts.all > 0}}" class="empty">
-        <view class="empty__halo">
-          <image class="empty__ic" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" />
-        </view>
+        <image class="empty__pet" src="/images/journal/ribbon-dog.png" mode="aspectFit" />
         <text>暂无此类日子</text>
       </view>
 
       <view wx:else class="empty">
-        <view class="empty__halo">
-          <image class="empty__ic" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" />
-        </view>
+        <image class="empty__pet" src="/images/journal/ribbon-dog.png" mode="aspectFit" />
         <text>暂无日子</text>
         <button class="btn btn--small" bindtap="openAdd">新增日子</button>
       </view>

@@ -210,7 +210,7 @@ statusIcons.forEach(function (name) {
 
 // ---------- 未被引用的图片 ----------
 let unused = 0;
-['images/tab', 'images/ic', 'images/st'].forEach(function (dir) {
+['images/tab', 'images/ic', 'images/st', 'images/journal'].forEach(function (dir) {
   if (!fs.existsSync(dir)) return;
   fs.readdirSync(dir).forEach(function (f) {
     if (!f.endsWith('.png')) return;

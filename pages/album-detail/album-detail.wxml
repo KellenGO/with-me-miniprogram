@@ -24,9 +24,7 @@
     </block>
 
     <view wx:else class="empty">
-      <view class="empty__halo">
-        <image class="empty__ic" src="/images/ic/tab-album-{{myTint}}.png" mode="aspectFit" />
-      </view>
+      <image class="empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
       <text>暂无照片</text>
       <button class="btn btn--small" bindtap="choose">
         <image class="btn__ic" src="/images/ic/plus-white.png" mode="aspectFit" />

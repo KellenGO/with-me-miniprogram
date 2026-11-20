@@ -53,6 +53,7 @@
         <view class="nowbar">
           <image class="nowbar__ic" src="/images/ic/clock-{{viewWho === 'ta' ? taTint : myTint}}.png" mode="aspectFit" />
           <text class="nowbar__text">{{stateText}}</text>
+          <image class="nowbar__clip" src="/images/journal/paperclip.png" mode="aspectFit" />
         </view>
 
         <!-- ============ 课表网格 ============ -->
@@ -108,7 +109,7 @@
         </view>
 
         <view wx:else class="card card--flat today-empty">
-          <image class="today-empty__ic" src="/images/ic/tab-schedule-{{viewWho === 'ta' ? taTint : myTint}}.png" mode="aspectFit" />
+          <image class="today-empty__pet" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
           <text>今天没课</text>
         </view>
 

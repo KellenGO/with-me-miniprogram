@@ -20,9 +20,7 @@
       </block>
 
       <view wx:else class="chat-empty">
-        <view class="empty__halo">
-          <image class="empty__ic" src="/images/ic/message-{{myTint}}.png" mode="aspectFit" />
-        </view>
+        <image class="empty__pet" src="/images/journal/envelope-kitten.png" mode="aspectFit" />
         <text>暂无留言</text>
       </view>
     </scroll-view>

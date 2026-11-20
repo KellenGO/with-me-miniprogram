@@ -9,8 +9,8 @@ module.exports = Behavior({
   properties: {
     active: { type: Boolean, value: false },
     themeStyle: { type: String, value: '' },
-    myTint: { type: String, value: 'accent' },
-    taTint: { type: String, value: 'pink' },
+    myTint: { type: String, value: 'oat' },
+    taTint: { type: String, value: 'rose' },
   },
 
   data: {

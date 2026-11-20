@@ -21,17 +21,21 @@ Page({
     list: [],
     urls: [],
     uploading: false,
-    themeStyle: theme.buildThemeStyle('blue', 'pink'),
-    myTint: 'accent',
+    themeStyle: theme.buildThemeStyle('oat'),
+    myTint: 'oat',
   },
 
   onLoad: function (query) {
+    const t0 = theme.applyFromProfile(null);
     const id = query && query.id ? decodeURIComponent(query.id) : '';
     const name = query && query.name ? decodeURIComponent(query.name) : '';
     this.setData({
       albumId: id,
       albumName: id === UNFILED ? '未分类' : name || '相册',
+      themeStyle: t0.themeStyle,
+      myTint: t0.myTint,
     });
+    theme.syncNavBar(t0.myTheme);
     wx.setNavigationBarTitle({ title: id === UNFILED ? '未分类' : name || '相册' });
     this.refresh();
   },
@@ -50,6 +54,7 @@ Page({
     try {
       const prof = (getApp() && getApp().globalData && getApp().globalData.profile) || null;
       const t = theme.applyFromProfile(prof);
+      theme.syncNavBar(t.myTheme);
       const photos = await store.fetchAll('photo');
       const albumId = this.data.albumId;
 

@@ -2,90 +2,106 @@
  * 课表课程配色方案（纯函数，不依赖 wx.*）。
  *
  * 目标：
- * 1. 采用带透明度的 Liquid Glass 彩色玻璃质感：柔和通透、色相清晰、深色文字高对比易读。
+ * 1. 采用柔和莫兰迪蜡笔手账色纸质感：低饱和哑光纸底、清晰色边、深墨文字高对比易读。
  * 2. 同名课程自动保持同色，不同课程尽量错开不撞色；支持编辑时手动指定或恢复「自动」。
  */
 
 const COURSE_COLORS = [
   {
     key: 'blue',
-    name: '海盐蓝',
-    rgb: '59, 130, 246',
-    solid: 'rgba(59, 130, 246, 0.84)',
-    gradA: 'rgba(59, 130, 246, 0.72)',
-    gradB: 'rgba(59, 130, 246, 0.88)',
-    text: '#1b4488',
-    roomText: '#2a569e',
+    name: '雾蓝',
+    rgb: '104, 134, 174',
+    bg: '#EAF0F6',
+    border: '#B8C9DF',
+    solid: '#6886AE',
+    gradA: '#809CC2',
+    gradB: '#6886AE',
+    text: '#2F4666',
+    roomText: '#496182',
   },
   {
     key: 'pink',
-    name: '樱桃粉',
-    rgb: '236, 72, 153',
-    solid: 'rgba(236, 72, 153, 0.82)',
-    gradA: 'rgba(236, 72, 153, 0.70)',
-    gradB: 'rgba(236, 72, 153, 0.86)',
-    text: '#8c194e',
-    roomText: '#a32860',
+    name: '樱粉',
+    rgb: '196, 117, 123',
+    bg: '#F8ECEC',
+    border: '#E5BEC1',
+    solid: '#C4757B',
+    gradA: '#D58C91',
+    gradB: '#C4757B',
+    text: '#7A383E',
+    roomText: '#914B51',
   },
   {
     key: 'mint',
-    name: '翡翠绿',
-    rgb: '16, 185, 129',
-    solid: 'rgba(16, 185, 129, 0.84)',
-    gradA: 'rgba(16, 185, 129, 0.72)',
-    gradB: 'rgba(16, 185, 129, 0.88)',
-    text: '#0d5940',
-    roomText: '#186e51',
+    name: '鼠尾草',
+    rgb: '96, 138, 102',
+    bg: '#EAF2EA',
+    border: '#B9D1BC',
+    solid: '#608A66',
+    gradA: '#78A17E',
+    gradB: '#608A66',
+    text: '#2E5133',
+    roomText: '#45684A',
   },
   {
     key: 'lavender',
-    name: '星云紫',
-    rgb: '139, 92, 246',
-    solid: 'rgba(139, 92, 246, 0.84)',
-    gradA: 'rgba(139, 92, 246, 0.72)',
-    gradB: 'rgba(139, 92, 246, 0.88)',
-    text: '#47248f',
-    roomText: '#5934a3',
+    name: '丁香紫',
+    rgb: '138, 118, 168',
+    bg: '#F1EEF7',
+    border: '#CDC0E0',
+    solid: '#8A76A8',
+    gradA: '#A08DBE',
+    gradB: '#8A76A8',
+    text: '#473663',
+    roomText: '#5F4D7D',
   },
   {
     key: 'peach',
-    name: '落日橘',
-    rgb: '249, 115, 22',
-    solid: 'rgba(249, 115, 22, 0.84)',
-    gradA: 'rgba(249, 115, 22, 0.72)',
-    gradB: 'rgba(249, 115, 22, 0.88)',
-    text: '#8c350d',
-    roomText: '#a34419',
+    name: '杏桃橘',
+    rgb: '196, 122, 82',
+    bg: '#F9EEE7',
+    border: '#E4C2AE',
+    solid: '#C47A52',
+    gradA: '#D5906A',
+    gradB: '#C47A52',
+    text: '#7A3E1D',
+    roomText: '#915230',
   },
   {
     key: 'teal',
-    name: '晴空青',
-    rgb: '6, 182, 212',
-    solid: 'rgba(6, 182, 212, 0.84)',
-    gradA: 'rgba(6, 182, 212, 0.72)',
-    gradB: 'rgba(6, 182, 212, 0.88)',
-    text: '#0d5466',
-    roomText: '#18677a',
+    name: '青瓷',
+    rgb: '82, 138, 146',
+    bg: '#E8F2F3',
+    border: '#B3D1D5',
+    solid: '#528A92',
+    gradA: '#6AA1A9',
+    gradB: '#528A92',
+    text: '#255057',
+    roomText: '#3C676E',
   },
   {
     key: 'amber',
-    name: '琥珀金',
-    rgb: '234, 179, 8',
-    solid: 'rgba(234, 179, 8, 0.88)',
-    gradA: 'rgba(234, 179, 8, 0.76)',
-    gradB: 'rgba(234, 179, 8, 0.92)',
-    text: '#704905',
-    roomText: '#87590c',
+    name: '蜂蜜黄',
+    rgb: '184, 138, 66',
+    bg: '#F8F2E4',
+    border: '#E0CD9E',
+    solid: '#B88A42',
+    gradA: '#CAA05C',
+    gradB: '#B88A42',
+    text: '#6A4B16',
+    roomText: '#825F26',
   },
   {
     key: 'moss',
-    name: '青草绿',
-    rgb: '101, 163, 13',
-    solid: 'rgba(101, 163, 13, 0.84)',
-    gradA: 'rgba(101, 163, 13, 0.72)',
-    gradB: 'rgba(101, 163, 13, 0.88)',
-    text: '#345c09',
-    roomText: '#447013',
+    name: '抹茶',
+    rgb: '124, 144, 78',
+    bg: '#EFF2E4',
+    border: '#C8D2A7',
+    solid: '#7C904E',
+    gradA: '#94A767',
+    gradB: '#7C904E',
+    text: '#42521D',
+    roomText: '#596A30',
   },
 ];
 
@@ -171,26 +187,16 @@ function resolveCourseColor(course, colorMap) {
 
 function blockStyleOf(color, isNow) {
   const c = color || COURSE_COLORS[0];
-  const a1 = isNow ? 0.28 : 0.19;
-  const a2 = isNow ? 0.36 : 0.27;
-  const borderAlpha = isNow ? 0.85 : 0.36;
+  const borderColor = isNow ? c.solid : c.border;
   const shadow = isNow
-    ? '0 6rpx 16rpx rgba(' + c.rgb + ', 0.24), inset 0 1.5rpx 2rpx rgba(255, 255, 255, 0.78)'
-    : '0 4rpx 12rpx rgba(' + c.rgb + ', 0.12), inset 0 1.5rpx 2rpx rgba(255, 255, 255, 0.72)';
+    ? '0 4rpx 0 rgba(' + c.rgb + ', 0.22), 0 6rpx 14rpx rgba(' + c.rgb + ', 0.16)'
+    : '0 2rpx 0 rgba(' + c.rgb + ', 0.14)';
   return (
-    'background: linear-gradient(155deg, rgba(' +
-    c.rgb +
-    ', ' +
-    a1 +
-    '), rgba(' +
-    c.rgb +
-    ', ' +
-    a2 +
-    ')); border-color: rgba(' +
-    c.rgb +
-    ', ' +
-    borderAlpha +
-    '); box-shadow: ' +
+    'background: ' +
+    c.bg +
+    '; border-color: ' +
+    borderColor +
+    '; box-shadow: ' +
     shadow +
     ';'
   );

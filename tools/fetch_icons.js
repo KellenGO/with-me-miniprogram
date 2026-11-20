@@ -18,10 +18,11 @@ const ROOT = path.resolve(__dirname, '..');
 const BASE_TABLER = 'https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/';
 const BASE_LUCIDE = 'https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/';
 
-const GREY = '#181d26';
-const PINK_DEEP = '#c25e7e';
-const INK = '#242b3a';
-const MUTED = '#99a3b8';
+const GREY = '#7A6C63';
+const PINK_DEEP = '#A85861';
+const PINK_MAIN = '#C4757B';
+const INK = '#3D312B';
+const MUTED = '#A39488';
 const WHITE = '#ffffff';
 
 const THEME_SIZES_64 = theme.THEME_LIST.map(function (t) {
@@ -96,11 +97,10 @@ const ICON_JOBS = [
   { name: 'eye-off', source: 'lucide', out: 'ic/eye-off', sizes: [[64, 'ink', INK], [64, 'pink', PINK_DEEP]] },
   { name: 'pin', source: 'lucide', style: 'filled', out: 'ic/pin', sizes: [[64, 'ink', INK]].concat(THEME_SIZES_64) },
   { name: 'pin', source: 'lucide', out: 'ic/pin-line', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
-  { name: 'hourglass', source: 'lucide', out: 'ic/hourglass', sizes: [[64, 'pink', PINK_DEEP]].concat(THEME_SIZES_64.filter(function (s) { return s[1] !== 'pink'; })) },
-  { name: 'heart', source: 'lucide', out: 'ic/heart', sizes: [[64, 'pink', theme.THEMES.pink.primary]] },
-  { name: 'heart', source: 'lucide', style: 'filled', out: 'ic/heart-filled', sizes: [[64, 'pink', theme.THEMES.pink.primary]] },
+  { name: 'hourglass', source: 'lucide', out: 'ic/hourglass', sizes: [[64, 'pink', PINK_DEEP]].concat(THEME_SIZES_64) },
+  { name: 'heart', source: 'lucide', out: 'ic/heart', sizes: [[64, 'pink', PINK_MAIN]] },
   { name: 'repeat', source: 'lucide', out: 'ic/repeat', sizes: THEME_SIZES_64 },
-  { name: 'sparkles', source: 'lucide', out: 'ic/sparkles', sizes: [[64, 'pink', theme.THEMES.pink.primary]] },
+  { name: 'sparkles', source: 'lucide', out: 'ic/sparkles', sizes: [[64, 'pink', PINK_MAIN]] },
   { name: 'trash', source: 'lucide', out: 'ic/trash', sizes: [[64, 'pink', PINK_DEEP]] },
   { name: 'pencil', source: 'lucide', out: 'ic/pencil', sizes: [[64, 'muted', MUTED], [64, 'white', WHITE]] },
   { name: 'eraser', source: 'lucide', out: 'ic/eraser', sizes: THEME_SIZES_64 },
@@ -154,7 +154,7 @@ function recolor(svg, color, job) {
   out = out.replace(/(<svg[^>]*?)\s*width="24"/, '$1');
   out = out.replace(/(<svg[^>]*?)\s*height="24"/, '$1');
   if (job && job.source === 'lucide') {
-    const sw = job.out && job.out.indexOf('tab/') === 0 ? '1.35' : '1.5';
+    const sw = job.out && job.out.indexOf('tab/') === 0 ? '1.45' : '1.55';
     out = out.replace(/stroke-width="[^"]*"/, 'stroke-width="' + sw + '"');
     if (job.style === 'filled') {
       out = out.replace(/fill="none"/, 'fill="' + color + '"');
@@ -163,7 +163,7 @@ function recolor(svg, color, job) {
   }
   out = out.replace(/(<svg[^>]*?)>/, function (m, head) {
     if (/stroke-width=/.test(head)) return m;
-    return head + ' stroke-width="1.4">';
+    return head + ' stroke-width="1.5">';
   });
   return out;
 }
@@ -173,6 +173,7 @@ function recolor(svg, color, job) {
   if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir);
 
   const cache = {};
+  const generated = Object.create(null);
   let ok = 0;
   let fail = 0;
 
@@ -207,7 +208,8 @@ function recolor(svg, color, job) {
       const size = spec[0];
       const suffix = spec[1];
       const color = spec[2];
-      const outPath = path.join(ROOT, 'images', job.out + '-' + suffix + '.png');
+      const relOut = (job.out + '-' + suffix + '.png').replace(/\\/g, '/');
+      const outPath = path.join(ROOT, 'images', relOut);
       const dir = path.dirname(outPath);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
       await sharp(Buffer.from(recolor(svg, color, job)))
@@ -217,9 +219,24 @@ function recolor(svg, color, job) {
         })
         .png({ compressionLevel: 9 })
         .toFile(outPath);
+      generated[relOut] = true;
       ok += 1;
     }
   }
 
-  console.log('生成 ' + ok + ' 个图标，失败 ' + fail);
+  let removed = 0;
+  ['tab', 'ic', 'st'].forEach(function (sub) {
+    const dir = path.join(ROOT, 'images', sub);
+    if (!fs.existsSync(dir)) return;
+    fs.readdirSync(dir).forEach(function (f) {
+      if (!f.endsWith('.png')) return;
+      const rel = (sub + '/' + f).replace(/\\/g, '/');
+      if (!generated[rel]) {
+        fs.unlinkSync(path.join(dir, f));
+        removed += 1;
+      }
+    });
+  });
+
+  console.log('生成 ' + ok + ' 个图标，清理旧图 ' + removed + ' 个，失败 ' + fail);
 })();

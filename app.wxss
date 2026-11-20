@@ -1,73 +1,71 @@
 /* =====================================================================
-   With ME · 全局样式与统一设计语言
+   With ME · 全局样式与暖纸复古手账设计语言
    ---------------------------------------------------------------------
-   蓝为主、粉为辅：
-   - 蓝（--primary）：我、倒数日、主操作、云端在线
-   - 粉（--pink）：Ta、纪念日、定时/特别时刻、删除警示
-   - 蓝粉融合：在一起的天数、就是今天
+   暖纸手账 × 可爱简笔小动物 × 5 套主题皮肤：
+   - --bg / --surface / --line / --ink 等语义变量随主题皮肤切换
+   - --primary：当前皮肤主色；--ta：搭档辅助色；--pink：复古玫瑰警示/纪念色
+   - --font-serif：编辑感衬线体，用于数字、日期与品牌字标
 
    结构与交互原则：
-   1. 用图形、色块、边框、控件状态和版式传达意义，不堆积小字说明。
-   2. 全站共用统一的卡片描边、底部弹层、分段开关与空状态容器。
-   3. 交互反馈柔和克制，不使用回弹/缩放抖动，遵循 prefers-reduced-motion。
+   1. 用图形、色块、贴纸、描边、控件状态和版式传达意义，不堆积小字说明。
+   2. 全站共用统一的暖纸卡片描边、底部弹层、分段开关与小动物空状态。
+   3. 交互反馈柔和克制，不使用整页或首屏卡片入场位移，遵循 prefers-reduced-motion。
    ===================================================================== */
 
 page {
-  /* ---------- 主色（我的主题色，可由个人主页自定义） ---------- */
-  --primary: #5b8fd9;
-  --primary-deep: #3d6399;
-  --primary-soft: #eef3fb;
-  --primary-line: #dce6f5;
-  --primary-rgb: 91, 143, 217;
-  --primary-grad-a: #7ca9ea;
-  --primary-grad-b: #5b8fd9;
-  --primary-btn-a: #6c9ee4;
-  --primary-btn-b: #5b8fd9;
-  --primary-shadow: rgba(91, 143, 217, 0.26);
-  --primary-glow: rgba(91, 143, 217, 0.085);
-  --primary-border: rgba(91, 143, 217, 0.44);
+  /* ---------- 字体 ---------- */
+  --font-serif: Georgia, "Songti SC", "STSong", "Times New Roman", serif;
 
-  /* ---------- 对方主题色（同步自 Ta 的设置） ---------- */
-  --ta: #e48ca5;
-  --ta-deep: #b8607b;
-  --ta-soft: #fbf1f5;
-  --ta-line: #f3dde5;
-  --ta-rgb: 228, 140, 165;
-  --ta-grad-a: #f5a8c0;
-  --ta-grad-b: #e48ca5;
-  --ta-shadow: rgba(228, 140, 165, 0.26);
-  --ta-glow: rgba(228, 140, 165, 0.08);
-  --ta-border: rgba(228, 140, 165, 0.44);
-
-  /* ---------- 语义情感/警示色：粉 ---------- */
-  --pink: #e48ca5;
-  --pink-deep: #b8607b;
-  --pink-soft: #fbf1f5;
-  --pink-line: #f3dde5;
+  /* ---------- 默认皮肤：奶油手账 (oat) ---------- */
+  --bg: #F5EFE4;
+  --bg-dot: rgba(140, 118, 98, 0.22);
+  --surface: #FFFDF7;
+  --surface-soft: #EFE7D8;
+  --surface-pink: #FBF2F2;
+  --line: #E3D9C8;
+  --line-strong: #CFC1AC;
+  --paper-shadow: rgba(116, 94, 72, 0.14);
+  --shadow: rgba(61, 49, 43, 0.06);
+  --shadow-deep: rgba(61, 49, 43, 0.14);
 
   /* ---------- 文字 ---------- */
-  --ink: #242b3a;
-  --ink-mid: #5a657a;
-  --ink-soft: #96a1b5;
+  --ink: #3D312B;
+  --ink-mid: #7A6C63;
+  --ink-soft: #A39488;
 
-  /* ---------- 底色与层级（干净低饱和，避免大面积彩色渲染） ---------- */
-  --bg: #f6f7fb;
-  --surface: #ffffff;
-  --surface-soft: #f2f4f9;
-  --surface-pink: #fdf8fa;
-  --line: #eaeef5;
+  /* ---------- 主色（随皮肤切换） ---------- */
+  --primary: #8C6249;
+  --primary-deep: #684531;
+  --primary-soft: #F3EAE0;
+  --primary-line: #DECBB7;
+  --primary-rgb: 140, 98, 73;
+  --primary-grad-a: #A4785E;
+  --primary-grad-b: #8C6249;
+  --primary-btn-a: #9B6F56;
+  --primary-btn-b: #8C6249;
+  --primary-shadow: rgba(140, 98, 73, 0.22);
+  --primary-glow: rgba(140, 98, 73, 0.08);
+  --primary-border: rgba(140, 98, 73, 0.44);
 
-  /* 阴影统一走中性冷灰浅影 */
-  --shadow: rgba(36, 43, 58, 0.045);
-  --shadow-deep: rgba(36, 43, 58, 0.11);
+  /* ---------- 搭档辅助色（随皮肤切换） ---------- */
+  --ta: #C4757B;
+  --ta-deep: #944D53;
+  --ta-soft: #F9ECEC;
+  --ta-line: #E8CCCE;
+  --ta-rgb: 196, 117, 123;
+  --ta-grad-a: #D68D93;
+  --ta-grad-b: #C4757B;
+  --ta-shadow: rgba(196, 117, 123, 0.22);
+  --ta-glow: rgba(196, 117, 123, 0.08);
+  --ta-border: rgba(196, 117, 123, 0.44);
 
-  /* ---------- Liquid Glass 材质 ---------- */
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-bg-strong: rgba(255, 255, 255, 0.84);
-  --glass-border: rgba(255, 255, 255, 0.92);
-  --glass-inset: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.96);
+  /* ---------- 语义情感/警示色：复古玫瑰 ---------- */
+  --pink: #C4757B;
+  --pink-deep: #944D53;
+  --pink-soft: #F9ECEC;
+  --pink-line: #E8CCCE;
 
-  /* ---------- 动效（无回弹抖动） ---------- */
+  /* ---------- 动效（柔和克制，无回弹抖动） ---------- */
   --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
   --dur: 180ms;
 
@@ -117,14 +115,13 @@ page button:not([size='mini'])::after {
   border: none;
 }
 
-/* ---------- 页面容器 ---------- */
+/* ---------- 页面容器（暖点阵手账纸底） ---------- */
 .page {
   min-height: 100vh;
-  padding: 12rpx 32rpx calc(176rpx + env(safe-area-inset-bottom));
-  background:
-    radial-gradient(circle at 10% 6%, var(--primary-glow), transparent 44%),
-    radial-gradient(circle at 90% 16%, var(--ta-glow), transparent 42%),
-    var(--bg);
+  padding: 20rpx 32rpx calc(176rpx + env(safe-area-inset-bottom));
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--bg-dot) 1.5rpx, transparent 1.5rpx);
+  background-size: 28rpx 28rpx;
 }
 
 .tab-pane {
@@ -140,10 +137,12 @@ page button:not([size='mini'])::after {
 }
 
 .tab-pane .page {
-  background: transparent;
+  background-color: transparent;
+  background-image: none;
 }
 
 .portal-theme {
+  --font-serif: Georgia, "Songti SC", "STSong", "Times New Roman", serif;
   --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
   --dur: 180ms;
   color: var(--ink);
@@ -152,25 +151,21 @@ page button:not([size='mini'])::after {
   line-height: 1.55;
 }
 
-/* ---------- 页头：图标 + 标题 + 主操作 ---------- */
+/* ---------- 页头：印章图标 + 标题 + 主操作 ---------- */
 .phead {
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 18rpx 0 28rpx;
+  padding: 14rpx 0 26rpx;
 }
 
 .phead__badge {
   width: 72rpx;
   height: 72rpx;
-  border-radius: 22rpx;
-  background: var(--primary-soft);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border: 1rpx solid var(--glass-border);
-  box-shadow:
-    0 4rpx 14rpx rgba(24, 29, 38, 0.05),
-    var(--glass-inset);
+  border-radius: 20rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -185,8 +180,9 @@ page button:not([size='mini'])::after {
 .phead__title {
   font-size: var(--t-h1);
   font-weight: 700;
-  letter-spacing: 0.5rpx;
+  letter-spacing: 1rpx;
   line-height: 1.2;
+  color: var(--ink);
 }
 
 .phead__tools {
@@ -201,18 +197,14 @@ page button:not([size='mini'])::after {
   margin-left: auto;
   width: 68rpx;
   height: 68rpx;
-  border-radius: 50%;
-  background: linear-gradient(145deg, var(--primary-btn-a), var(--primary-btn-b));
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  border: 1rpx solid rgba(255, 255, 255, 0.55);
+  border-radius: 22rpx;
+  background: var(--primary);
+  border: 2rpx solid var(--primary-deep);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow:
-    0 8rpx 20rpx var(--primary-shadow),
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.48);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
 .phead__tools .phead__action {
@@ -225,28 +217,24 @@ page button:not([size='mini'])::after {
 }
 
 .phead__action--quiet {
-  background: var(--glass-bg);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 4rpx 14rpx rgba(24, 29, 38, 0.06), var(--glass-inset);
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
-/* ---------- 卡片（Liquid Glass 柔雾白玻璃） ---------- */
+/* ---------- 卡片（哑光奶白手账纸卡） ---------- */
 .card {
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border-radius: 28rpx;
+  background: var(--surface);
+  border-radius: 26rpx;
   padding: 28rpx 30rpx;
   margin-bottom: 24rpx;
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
+  border: 2rpx solid var(--line);
+  box-shadow: 0 6rpx 0 var(--paper-shadow), 0 10rpx 24rpx var(--shadow);
 }
 
 .card--flat {
   box-shadow: none;
-  border: 1rpx solid var(--line);
+  border: 2rpx dashed var(--line-strong);
 }
 
 /* 区块标题：图标 + 文字 */
@@ -266,7 +254,8 @@ page button:not([size='mini'])::after {
 .sect__title {
   font-size: var(--t-h2);
   font-weight: 700;
-  letter-spacing: 0.3rpx;
+  letter-spacing: 0.4rpx;
+  color: var(--ink);
 }
 
 .sect__more {
@@ -276,11 +265,9 @@ page button:not([size='mini'])::after {
   gap: 4rpx;
   padding: 8rpx 16rpx 8rpx 20rpx;
   border-radius: 999rpx;
-  background: var(--glass-bg);
-  backdrop-filter: blur(16px) saturate(170%);
-  -webkit-backdrop-filter: blur(16px) saturate(170%);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 3rpx 12rpx rgba(24, 29, 38, 0.045), var(--glass-inset);
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
   font-size: 24rpx;
   font-weight: 600;
   color: var(--ink-mid);
@@ -289,10 +276,10 @@ page button:not([size='mini'])::after {
 .sect__more-ic {
   width: 22rpx;
   height: 22rpx;
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
-/* ---------- 按钮 ---------- */
+/* ---------- 按钮（手账印章钮） ---------- */
 .btn,
 page button.btn:not([size='mini']) {
   display: inline-flex;
@@ -304,16 +291,14 @@ page button.btn:not([size='mini']) {
   margin: 0;
   padding: 0 38rpx;
   height: 86rpx;
-  border-radius: 43rpx;
+  border-radius: 28rpx;
   font-size: var(--t-body);
   font-weight: 650;
-  background: linear-gradient(145deg, var(--primary-btn-a), var(--primary-btn-b));
+  background: var(--primary);
   color: #fff;
-  border: 1rpx solid rgba(255, 255, 255, 0.42);
+  border: 2rpx solid var(--primary-deep);
   line-height: 1;
-  box-shadow:
-    0 8rpx 20rpx var(--primary-shadow),
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.45);
+  box-shadow: 0 5rpx 0 var(--paper-shadow);
   transition: opacity var(--dur) var(--ease-out),
     background-color var(--dur) var(--ease-out);
 }
@@ -334,32 +319,26 @@ page button.btn:not([size='mini']) {
 
 .btn--ghost,
 page button.btn--ghost:not([size='mini']) {
-  background: var(--glass-bg);
-  backdrop-filter: blur(16px) saturate(165%);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  background: var(--surface);
   color: var(--primary-deep);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 3rpx 12rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
+  border: 2rpx solid var(--line-strong);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
 .btn--quiet,
 page button.btn--quiet:not([size='mini']) {
   background: var(--primary-soft);
-  backdrop-filter: blur(16px) saturate(165%);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
   color: var(--primary-deep);
-  border: 1rpx solid rgba(255, 255, 255, 0.9);
-  box-shadow: var(--glass-inset);
+  border: 2rpx solid var(--primary-line);
+  box-shadow: none;
 }
 
 .btn--danger,
 page button.btn--danger:not([size='mini']) {
-  background: rgba(251, 241, 245, 0.82);
-  backdrop-filter: blur(16px) saturate(165%);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  background: var(--pink-soft);
   color: var(--pink-deep);
-  border: 1rpx solid rgba(243, 221, 229, 0.92);
-  box-shadow: 0 3rpx 12rpx rgba(184, 96, 123, 0.08), var(--glass-inset);
+  border: 2rpx solid var(--pink-line);
+  box-shadow: 0 4rpx 0 rgba(148, 77, 83, 0.14);
 }
 
 .btn--small,
@@ -367,7 +346,7 @@ page button.btn--small:not([size='mini']) {
   height: 68rpx;
   padding: 0 30rpx;
   font-size: var(--t-meta);
-  border-radius: 34rpx;
+  border-radius: 22rpx;
 }
 
 .btn--block,
@@ -397,11 +376,11 @@ page button.btn--block:not([size='mini']) {
 
 .chip {
   padding: 14rpx 30rpx;
-  border-radius: 34rpx;
-  background: var(--bg);
+  border-radius: 24rpx;
+  background: var(--surface-soft);
   color: var(--ink-mid);
   font-size: var(--t-meta);
-  border: 1rpx solid var(--line);
+  border: 1.5rpx solid var(--line-strong);
   transition: background-color var(--dur) var(--ease-out),
     color var(--dur) var(--ease-out),
     border-color var(--dur) var(--ease-out),
@@ -415,7 +394,7 @@ page button.btn--block:not([size='mini']) {
 .chip--on {
   background: var(--primary);
   color: #fff;
-  border-color: var(--primary);
+  border-color: var(--primary-deep);
   font-weight: 600;
 }
 
@@ -436,12 +415,9 @@ page button.btn--block:not([size='mini']) {
   width: 100%;
   height: 86rpx;
   padding: 0 26rpx;
-  background: rgba(244, 246, 252, 0.68);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1rpx solid rgba(255, 255, 255, 0.88);
-  box-shadow: inset 0 1rpx 3rpx rgba(24, 29, 38, 0.03), 0 1rpx 2rpx rgba(255, 255, 255, 0.86);
-  border-radius: 20rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 18rpx;
   font-size: var(--t-body);
   color: var(--ink);
 }
@@ -450,12 +426,9 @@ page button.btn--block:not([size='mini']) {
   width: 100%;
   min-height: 150rpx;
   padding: 20rpx 26rpx;
-  background: rgba(244, 246, 252, 0.68);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1rpx solid rgba(255, 255, 255, 0.88);
-  box-shadow: inset 0 1rpx 3rpx rgba(24, 29, 38, 0.03), 0 1rpx 2rpx rgba(255, 255, 255, 0.86);
-  border-radius: 20rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 18rpx;
   font-size: var(--t-body);
   line-height: 1.65;
   color: var(--ink);
@@ -472,7 +445,7 @@ page button.btn--block:not([size='mini']) {
 .picker-value__ic {
   width: 30rpx;
   height: 30rpx;
-  opacity: 0.55;
+  opacity: 0.6;
   flex-shrink: 0;
 }
 
@@ -480,13 +453,11 @@ page button.btn--block:not([size='mini']) {
   color: var(--ink-soft);
 }
 
-/* ---------- 统一选项分组（Liquid Glass） ---------- */
+/* ---------- 统一选项分组（暖纸便签框） ---------- */
 .opt-group {
-  background: rgba(246, 248, 253, 0.72);
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 4rpx 16rpx rgba(24, 29, 38, 0.045), var(--glass-inset);
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
   border-radius: 22rpx;
   overflow: hidden;
   margin-bottom: 24rpx;
@@ -501,7 +472,7 @@ page button.btn--block:not([size='mini']) {
 }
 
 .opt-row + .opt-row {
-  border-top: 1rpx solid var(--line);
+  border-top: 1.5rpx dashed var(--line);
 }
 
 .opt-row__ic {
@@ -517,24 +488,20 @@ page button.btn--block:not([size='mini']) {
   color: var(--ink);
 }
 
-/* ---------- 统一底部弹层（Liquid Glass） ---------- */
+/* ---------- 统一底部弹层（暖纸手账页） ---------- */
 .sheet {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 100;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(249, 251, 255, 0.9) 100%);
-  backdrop-filter: blur(36px) saturate(185%);
-  -webkit-backdrop-filter: blur(36px) saturate(185%);
-  border-top: 1rpx solid rgba(255, 255, 255, 0.96);
-  border-radius: 38rpx 38rpx 0 0;
+  background: var(--surface);
+  border-top: 2rpx solid var(--line-strong);
+  border-radius: 36rpx 36rpx 0 0;
   padding: 16rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
   max-height: 88vh;
   overflow-y: auto;
-  box-shadow:
-    0 -14rpx 44rpx rgba(24, 29, 38, 0.12),
-    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.98);
+  box-shadow: 0 -10rpx 32rpx var(--shadow-deep);
   animation: sheet-up 200ms var(--ease-out) both;
 }
 
@@ -553,7 +520,7 @@ page button.btn--block:not([size='mini']) {
   width: 68rpx;
   height: 8rpx;
   border-radius: 4rpx;
-  background: var(--line);
+  background: var(--line-strong);
   margin: 0 auto 20rpx;
 }
 
@@ -568,6 +535,7 @@ page button.btn--block:not([size='mini']) {
 .sheet__title {
   font-size: var(--t-h2);
   font-weight: 700;
+  color: var(--ink);
 }
 
 .sheet__close {
@@ -575,11 +543,8 @@ page button.btn--block:not([size='mini']) {
   width: 60rpx;
   height: 60rpx;
   border-radius: 50%;
-  background: rgba(244, 247, 253, 0.78);
-  backdrop-filter: blur(16px) saturate(170%);
-  -webkit-backdrop-filter: blur(16px) saturate(170%);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 4rpx 12rpx rgba(24, 29, 38, 0.06), var(--glass-inset);
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -592,17 +557,15 @@ page button.btn--block:not([size='mini']) {
   opacity: 0.72;
 }
 
-/* ---------- 开关（iOS Liquid Glass 胶囊滑动开关） ---------- */
+/* ---------- 开关（暖纸胶囊滑动开关，保持 105x52 尺寸与位移不变） ---------- */
 .spring-switch {
   position: relative;
   width: 105rpx;
   height: 52rpx;
   border-radius: 999rpx;
-  background: rgba(210, 220, 236, 0.58);
-  border: 1rpx solid rgba(255, 255, 255, 0.85);
-  box-shadow:
-    inset 0 2rpx 5rpx rgba(24, 29, 38, 0.08),
-    0 2rpx 6rpx rgba(255, 255, 255, 0.75);
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  box-shadow: inset 0 2rpx 4rpx var(--shadow);
   flex-shrink: 0;
   transition: border-color 260ms cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 260ms cubic-bezier(0.25, 0.8, 0.25, 1);
 }
@@ -615,28 +578,24 @@ page button.btn--block:not([size='mini']) {
   bottom: 0;
   left: 0;
   border-radius: 999rpx;
-  background: linear-gradient(135deg, var(--primary-btn-a), var(--primary-btn-b));
-  box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.44);
+  background: var(--primary);
   opacity: 0;
   pointer-events: none;
   transition: opacity 260ms cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .spring-switch--pink::before {
-  background: linear-gradient(135deg, rgba(240, 156, 180, 0.94), rgba(228, 140, 165, 0.86));
+  background: var(--pink);
 }
 
 .spring-switch.is-on {
-  border-color: rgba(255, 255, 255, 0.65);
-  box-shadow:
-    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.44),
-    0 4rpx 12rpx var(--primary-shadow);
+  border-color: var(--primary-deep);
+  box-shadow: 0 3rpx 8rpx var(--primary-shadow);
 }
 
 .spring-switch--pink.is-on {
-  box-shadow:
-    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.44),
-    0 4rpx 12rpx rgba(228, 140, 165, 0.28);
+  border-color: var(--pink-deep);
+  box-shadow: 0 3rpx 8rpx rgba(196, 117, 123, 0.24);
 }
 
 .spring-switch.is-on::before {
@@ -651,11 +610,9 @@ page button.btn--block:not([size='mini']) {
   width: 48rpx;
   height: 42rpx;
   border-radius: 999rpx;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 247, 253, 0.9) 100%);
-  border: 1rpx solid rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 4rpx 12rpx rgba(24, 29, 38, 0.16),
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 1);
+  background: var(--surface);
+  border: 1.5rpx solid var(--line-strong);
+  box-shadow: 0 2rpx 6rpx var(--shadow-deep);
   transform: translate3d(0, 0, 0);
   will-change: transform;
   transition: transform 280ms cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -665,7 +622,7 @@ page button.btn--block:not([size='mini']) {
   transform: translate3d(47rpx, 0, 0);
 }
 
-/* ---------- 头像：我蓝 / Ta粉 ---------- */
+/* ---------- 头像：我 / Ta ---------- */
 .avatar {
   border-radius: 50%;
   display: flex;
@@ -693,14 +650,26 @@ page button.btn--block:not([size='mini']) {
   display: block;
 }
 
-/* ---------- 空状态 ---------- */
+/* ---------- 装饰胶带基类 ---------- */
+.tape-top {
+  position: absolute;
+  top: -18rpx;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 136rpx;
+  height: 44rpx;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ---------- 空状态（小动物简笔插画） ---------- */
 .empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 20rpx;
-  padding: 96rpx 40rpx;
-  color: var(--ink-soft);
+  padding: 80rpx 40rpx;
+  color: var(--ink-mid);
   font-size: var(--t-body);
   text-align: center;
 }
@@ -708,10 +677,10 @@ page button.btn--block:not([size='mini']) {
 .empty__halo {
   width: 132rpx;
   height: 132rpx;
-  border-radius: 40rpx;
+  border-radius: 36rpx;
   background: var(--surface);
-  border: 1rpx solid var(--line);
-  box-shadow: 0 4rpx 16rpx var(--shadow);
+  border: 2rpx dashed var(--line-strong);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -720,7 +689,13 @@ page button.btn--block:not([size='mini']) {
 .empty__ic {
   width: 64rpx;
   height: 64rpx;
-  opacity: 0.72;
+  opacity: 0.78;
+}
+
+.empty__pet {
+  width: 184rpx;
+  height: 184rpx;
+  display: block;
 }
 
 .loading {
@@ -749,7 +724,7 @@ page button.btn--block:not([size='mini']) {
 .chev {
   width: 24rpx;
   height: 24rpx;
-  opacity: 0.36;
+  opacity: 0.42;
   flex-shrink: 0;
 }
 
@@ -759,7 +734,7 @@ page button.btn--block:not([size='mini']) {
   right: 0;
   top: 0;
   bottom: 0;
-  background: rgba(36, 43, 58, 0.38);
+  background: rgba(45, 36, 30, 0.38);
   z-index: 90;
   animation: mask-in 180ms var(--ease-out) both;
 }
@@ -773,21 +748,19 @@ page button.btn--block:not([size='mini']) {
   }
 }
 
-/* ---------- 底部浮起的操作按钮（Liquid Glass，避让底部胶囊导航） ---------- */
+/* ---------- 底部浮起的操作按钮（手账印章钮） ---------- */
 .fab {
   position: fixed;
   right: 36rpx;
   bottom: calc(156rpx + env(safe-area-inset-bottom));
   width: 104rpx;
   height: 104rpx;
-  border-radius: 50%;
-  background: linear-gradient(145deg, var(--primary-btn-a), var(--primary-btn-b));
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  border: 1rpx solid rgba(255, 255, 255, 0.56);
+  border-radius: 34rpx;
+  background: var(--primary);
+  border: 2rpx solid var(--primary-deep);
   box-shadow:
-    0 12rpx 30rpx var(--primary-shadow),
-    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.54);
+    0 6rpx 0 var(--paper-shadow),
+    0 12rpx 24rpx var(--shadow-deep);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -874,17 +847,16 @@ page button.btn--block:not([size='mini']) {
   border-radius: 999rpx;
   background: var(--primary-soft);
   color: var(--primary-deep);
-  border: 1rpx solid var(--primary-line);
+  border: 1.5rpx solid var(--primary-line);
   font-size: 23rpx;
   font-weight: 650;
 }
 
 .sched-builder {
   padding: 18rpx 20rpx;
-  border-radius: 22rpx;
-  background: rgba(245, 247, 253, 0.78);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: var(--glass-inset);
+  border-radius: 20rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
   margin-bottom: 18rpx;
 }
 
@@ -928,10 +900,11 @@ page button.btn--block:not([size='mini']) {
   padding: 10rpx 18rpx;
   border-radius: 14rpx;
   background: var(--surface);
-  border: 1rpx solid var(--line);
+  border: 1.5rpx solid var(--line-strong);
   font-size: 25rpx;
   font-weight: 650;
   color: var(--ink);
+  font-family: var(--font-serif);
   font-variant-numeric: tabular-nums;
 }
 
@@ -941,7 +914,7 @@ page button.btn--block:not([size='mini']) {
   gap: 6rpx;
   margin-left: auto;
   background: var(--surface);
-  border: 1rpx solid var(--line);
+  border: 1.5rpx solid var(--line-strong);
   border-radius: 14rpx;
   padding: 4rpx 6rpx;
 }
@@ -950,7 +923,7 @@ page button.btn--block:not([size='mini']) {
   width: 44rpx;
   height: 44rpx;
   border-radius: 10rpx;
-  background: var(--bg);
+  background: var(--surface-soft);
   color: var(--ink);
   font-size: 28rpx;
   font-weight: 700;
@@ -973,7 +946,7 @@ page button.btn--block:not([size='mini']) {
   align-items: center;
   gap: 14rpx;
   padding: 14rpx 0;
-  border-bottom: 1rpx solid var(--line);
+  border-bottom: 1.5rpx dashed var(--line);
 }
 
 .pt:last-child {
@@ -985,15 +958,17 @@ page button.btn--block:not([size='mini']) {
   font-size: var(--t-meta);
   font-weight: 700;
   color: var(--ink-soft);
+  font-family: var(--font-serif);
   flex-shrink: 0;
 }
 
 .pt__time {
   padding: 12rpx 22rpx;
-  background: var(--bg);
-  border: 1rpx solid var(--line);
-  border-radius: 16rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  border-radius: 14rpx;
   font-size: var(--t-body);
+  font-family: var(--font-serif);
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -1007,7 +982,8 @@ page button.btn--block:not([size='mini']) {
   width: 48rpx;
   height: 48rpx;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1029,6 +1005,7 @@ page button.btn--block:not([size='mini']) {
   margin-top: 10rpx;
   border-radius: 18rpx;
   background: var(--primary-soft);
+  border: 1.5rpx dashed var(--primary-line);
   color: var(--primary-deep);
   font-size: 26rpx;
   font-weight: 650;
@@ -1046,12 +1023,9 @@ page button.btn--block:not([size='mini']) {
   gap: 14rpx;
   padding: 12rpx 14rpx;
   margin-bottom: 18rpx;
-  border-radius: 22rpx;
-  background: rgba(244, 246, 252, 0.74);
-  backdrop-filter: blur(16px) saturate(165%);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 4rpx 14rpx rgba(24, 29, 38, 0.04), var(--glass-inset);
+  border-radius: 20rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
 }
 
 .stcompose__tag {
@@ -1059,10 +1033,9 @@ page button.btn--block:not([size='mini']) {
   align-items: center;
   gap: 8rpx;
   padding: 10rpx 16rpx;
-  border-radius: 16rpx;
-  background: var(--glass-bg-strong);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 2rpx 8rpx rgba(24, 29, 38, 0.04), var(--glass-inset);
+  border-radius: 14rpx;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line-strong);
   flex-shrink: 0;
 }
 
@@ -1090,6 +1063,7 @@ page button.btn--block:not([size='mini']) {
   height: 44rpx;
   border-radius: 50%;
   background: var(--surface);
+  border: 1.5rpx solid var(--line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1144,12 +1118,9 @@ page button.btn--block:not([size='mini']) {
   justify-content: center;
   gap: 10rpx;
   padding: 20rpx 8rpx;
-  border-radius: 20rpx;
-  background: rgba(245, 247, 253, 0.72);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 2rpx solid rgba(255, 255, 255, 0.88);
-  box-shadow: 0 3rpx 10rpx rgba(24, 29, 38, 0.035), var(--glass-inset);
+  border-radius: 18rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line);
   transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
 }
 
@@ -1185,7 +1156,7 @@ page button.btn--block:not([size='mini']) {
 .sheet__foot {
   margin-top: 8rpx;
   padding-top: 16rpx;
-  border-top: 1rpx solid var(--line);
+  border-top: 1.5rpx dashed var(--line);
 }
 
 @keyframes breathe-theme {

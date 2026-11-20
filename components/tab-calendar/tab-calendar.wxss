@@ -1,18 +1,14 @@
-/* 日子页：纪念日（粉） + 倒数日（主题色）。 */
+/* 日子页：复古手账票根 + 纪念日 / 倒数日。 */
 
 .tabs {
   position: relative;
   display: flex;
   padding: 6rpx;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1rpx solid rgba(255, 255, 255, 0.92);
-  border-radius: 40rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 34rpx;
   margin-bottom: 24rpx;
-  box-shadow:
-    0 6rpx 22rpx rgba(24, 29, 38, 0.06),
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
 .tabs__thumb {
@@ -21,7 +17,7 @@
   top: 6rpx;
   bottom: 6rpx;
   width: calc((100% - 12rpx) / 3);
-  border-radius: 34rpx;
+  border-radius: 28rpx;
   background: var(--primary);
   transform: translateX(0);
   transition: transform 240ms var(--ease-out);
@@ -50,8 +46,8 @@
   justify-content: center;
   gap: 8rpx;
   height: 64rpx;
-  border-radius: 34rpx;
-  color: var(--ink-soft);
+  border-radius: 28rpx;
+  color: var(--ink-mid);
   font-size: var(--t-meta);
   font-weight: 600;
   transition: color 200ms var(--ease-out), opacity 160ms var(--ease-out);
@@ -62,6 +58,7 @@
 }
 
 .tabs__num {
+  font-family: var(--font-serif);
   font-size: 20rpx;
   opacity: 0.75;
   font-variant-numeric: tabular-nums;
@@ -75,20 +72,23 @@
   opacity: 0.92;
 }
 
-/* ---------- 日子卡片 ---------- */
+/* ---------- 日子卡片（复古票根） ---------- */
 .day {
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 26rpx 28rpx;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1rpx solid var(--glass-border);
-  border-radius: 28rpx;
+  padding: 24rpx 28rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line);
+  border-left: 10rpx solid var(--primary);
+  border-radius: 22rpx;
   margin-bottom: 18rpx;
-  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
+  box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
+}
+
+.day--backward {
+  border-left-color: var(--ta);
 }
 
 .day__bg {
@@ -102,7 +102,7 @@
 .day__scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(16, 22, 36, 0.56), rgba(16, 22, 36, 0.34));
+  background: linear-gradient(135deg, rgba(45, 34, 28, 0.62), rgba(45, 34, 28, 0.36));
   z-index: 1;
 }
 
@@ -116,6 +116,7 @@
   min-height: 204rpx;
   justify-content: center;
   padding: 30rpx 28rpx;
+  border-left-width: 2rpx;
   border-color: transparent;
 }
 
@@ -132,7 +133,7 @@
   width: 28rpx;
   height: 28rpx;
   z-index: 3;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .day__left {
@@ -162,16 +163,19 @@
 
 .day__kind--backward {
   background: var(--pink-soft);
+  border: 1rpx solid var(--pink-line);
   color: var(--pink-deep);
 }
 
 .day__kind--forward {
   background: var(--primary-soft);
+  border: 1rpx solid var(--primary-line);
   color: var(--primary-deep);
 }
 
 .day__kind--today {
-  background: linear-gradient(135deg, var(--primary-soft), var(--pink-soft));
+  background: var(--pink-soft);
+  border: 1rpx solid var(--pink-line);
   color: var(--pink-deep);
 }
 
@@ -196,7 +200,7 @@
 }
 
 .day__wd {
-  opacity: 0.85;
+  opacity: 0.88;
 }
 
 .day__tag {
@@ -206,7 +210,8 @@
   font-size: 20rpx;
   font-weight: 600;
   color: var(--ink-mid);
-  background: var(--bg);
+  background: var(--surface-soft);
+  border: 1rpx solid var(--line);
   border-radius: 999rpx;
   padding: 2rpx 12rpx 2rpx 10rpx;
 }
@@ -225,20 +230,22 @@
 .day__note {
   font-size: 24rpx;
   color: var(--ink-mid);
-  background: var(--bg);
-  border-radius: 16rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx dashed var(--line-strong);
+  border-radius: 14rpx;
   padding: 12rpx 18rpx;
   margin-top: 16rpx;
   line-height: 1.55;
 }
 
-/* ---------- 右侧数字 ---------- */
+/* ---------- 右侧数字（衬线票根） ---------- */
 .day__right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   flex-shrink: 0;
-  padding-left: 8rpx;
+  padding-left: 20rpx;
+  border-left: 2rpx dashed var(--line-strong);
 }
 
 .day--pinned .day__right {
@@ -259,8 +266,9 @@
 }
 
 .day__num {
-  font-size: 54rpx;
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-size: 56rpx;
+  font-weight: 700;
   line-height: 1;
   color: var(--primary-deep);
   font-variant-numeric: tabular-nums;
@@ -283,28 +291,33 @@
 .day--today {
   background: var(--surface);
   border-color: var(--pink-line);
+  border-left-color: var(--pink);
 }
 
 .day--today .day__num {
-  color: var(--primary-deep);
+  color: var(--pink-deep);
   font-size: 42rpx;
 }
 
+.day.day--has-bg .day__right {
+  border-left-color: rgba(255, 255, 255, 0.36);
+}
+
 .day.day--has-bg .day__kind--backward {
-  background: rgba(228, 140, 165, 0.34);
-  border: 1rpx solid rgba(228, 140, 165, 0.5);
-  color: #ffe3ec;
+  background: rgba(196, 117, 123, 0.42);
+  border: 1rpx solid rgba(248, 224, 226, 0.56);
+  color: #fff0f1;
 }
 
 .day.day--has-bg .day__kind--forward {
-  background: rgba(var(--primary-rgb, 91, 143, 217), 0.36);
-  border: 1rpx solid rgba(var(--primary-rgb, 91, 143, 217), 0.56);
-  color: #eef5ff;
+  background: rgba(var(--primary-rgb), 0.42);
+  border: 1rpx solid rgba(255, 255, 255, 0.45);
+  color: #fffaf5;
 }
 
 .day.day--has-bg .day__kind--today {
-  background: rgba(255, 255, 255, 0.24);
-  border: 1rpx solid rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.28);
+  border: 1rpx solid rgba(255, 255, 255, 0.46);
   color: #fff;
 }
 
@@ -321,18 +334,14 @@
 }
 
 .day.day--has-bg .day__tag {
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(14px) saturate(175%);
-  -webkit-backdrop-filter: blur(14px) saturate(175%);
-  border: 1rpx solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 253, 247, 0.88);
+  border: 1rpx solid rgba(255, 255, 255, 0.78);
   color: var(--ink);
 }
 
 .day.day--has-bg .day__note {
-  background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(16px) saturate(170%);
-  -webkit-backdrop-filter: blur(16px) saturate(170%);
-  border: 1rpx solid rgba(255, 255, 255, 0.28);
+  background: rgba(45, 34, 28, 0.38);
+  border: 1.5rpx dashed rgba(255, 255, 255, 0.44);
   color: #fff;
 }
 
@@ -349,12 +358,9 @@
   justify-content: center;
   gap: 12rpx;
   padding: 22rpx 20rpx;
-  border-radius: 22rpx;
-  background: rgba(245, 247, 253, 0.72);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 2rpx solid rgba(255, 255, 255, 0.88);
-  box-shadow: 0 3rpx 12rpx rgba(24, 29, 38, 0.045), var(--glass-inset);
+  border-radius: 20rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
 }
 
 .kind__ic {
@@ -370,8 +376,8 @@
 
 .kind--forward.kind--on {
   background: var(--primary-soft);
-  border-color: var(--primary-border);
-  box-shadow: 0 4rpx 14rpx var(--primary-shadow), var(--glass-inset);
+  border-color: var(--primary);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
 .kind--forward.kind--on .kind__name {
@@ -380,8 +386,8 @@
 
 .kind--backward.kind--on {
   background: var(--pink-soft);
-  border-color: rgba(228, 140, 165, 0.78);
-  box-shadow: 0 4rpx 14rpx rgba(228, 140, 165, 0.16), var(--glass-inset);
+  border-color: var(--pink);
+  box-shadow: 0 4rpx 0 rgba(148, 77, 83, 0.14);
 }
 
 .kind--backward.kind--on .kind__name {
@@ -406,7 +412,7 @@
 }
 
 .opt-group .repeat-group + .opt-row {
-  border-top: 1rpx solid var(--line);
+  border-top: 1.5rpx dashed var(--line);
 }
 
 .cal-scroll {
@@ -418,21 +424,22 @@
   position: relative;
   width: 640rpx;
   height: 420rpx;
-  border-radius: 26rpx;
+  border-radius: 22rpx;
   overflow: hidden;
   margin: 0 auto 24rpx;
   display: flex;
   flex-direction: column;
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 8rpx 24rpx rgba(24, 29, 38, 0.06), var(--glass-inset);
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  box-shadow: 0 6rpx 0 var(--paper-shadow);
 }
 
 .cal-hero--forward {
-  background: linear-gradient(155deg, var(--primary-soft), rgba(255, 255, 255, 0.92));
+  background: var(--surface);
 }
 
 .cal-hero--backward {
-  background: linear-gradient(155deg, var(--pink-soft), rgba(255, 255, 255, 0.92));
+  background: var(--surface);
 }
 
 .cal-hero--has-bg {
@@ -450,7 +457,7 @@
 .cal-hero__scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(16, 22, 36, 0.34) 0%, rgba(16, 22, 36, 0.56) 100%);
+  background: linear-gradient(180deg, rgba(45, 34, 28, 0.36) 0%, rgba(45, 34, 28, 0.62) 100%);
   z-index: 1;
 }
 
@@ -463,7 +470,14 @@
   align-items: center;
   justify-content: space-between;
   text-align: center;
-  padding: 28rpx 24rpx 26rpx;
+  margin: 22rpx 26rpx;
+  padding: 20rpx 16rpx;
+  border-top: 2rpx solid var(--line-strong);
+  border-bottom: 2rpx solid var(--line-strong);
+}
+
+.cal-hero--has-bg .cal-hero__body {
+  border-color: rgba(255, 255, 255, 0.45);
 }
 
 .cal-hero__heading {
@@ -484,8 +498,9 @@
 }
 
 .cal-hero__num {
+  font-family: var(--font-serif);
   font-size: 144rpx;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   color: var(--primary-deep);
   font-variant-numeric: tabular-nums;
@@ -497,6 +512,7 @@
 }
 
 .cal-hero__unit {
+  font-family: var(--font-serif);
   font-size: 30rpx;
   font-weight: 700;
   color: var(--ink-mid);
@@ -507,6 +523,7 @@
   align-items: center;
   justify-content: center;
   gap: 20rpx;
+  font-family: var(--font-serif);
   font-size: 23rpx;
   color: var(--ink-soft);
 }
@@ -519,7 +536,7 @@
 .cal-hero--has-bg .cal-hero__num,
 .cal-hero--has-bg .cal-hero__unit {
   color: #fff;
-  text-shadow: 0 2rpx 12rpx rgba(16, 22, 36, 0.28);
+  text-shadow: 0 2rpx 12rpx rgba(45, 34, 28, 0.34);
 }
 
 .cal-hero--has-bg .cal-hero__date {
@@ -533,5 +550,5 @@
 .cal-foot {
   margin-top: 14rpx;
   padding-top: 14rpx;
-  border-top: 1rpx solid var(--line);
+  border-top: 1.5rpx dashed var(--line);
 }

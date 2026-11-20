@@ -1,10 +1,10 @@
-/* 相册内页：顶部数量与添加条 + 三列密排网格。 */
+/* 相册内页：暖纸印章顶栏 + 拍立得白边网格。 */
 
 .detail-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12rpx 0 20rpx;
+  padding: 12rpx 0 22rpx;
 }
 
 .detail-bar__meta {
@@ -13,11 +13,9 @@
   gap: 10rpx;
   padding: 10rpx 20rpx;
   border-radius: 999rpx;
-  background: var(--glass-bg);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border: 1rpx solid var(--glass-border);
-  box-shadow: 0 4rpx 14rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
 }
 
 .detail-bar__ic {
@@ -26,8 +24,9 @@
 }
 
 .detail-bar__count {
+  font-family: var(--font-serif);
   font-size: 24rpx;
-  font-weight: 650;
+  font-weight: 700;
   color: var(--ink-mid);
   font-variant-numeric: tabular-nums;
 }
@@ -39,10 +38,8 @@
   padding: 12rpx 24rpx;
   border-radius: 999rpx;
   background: var(--primary-soft);
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  border: 1rpx solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4rpx 14rpx var(--primary-shadow), var(--glass-inset);
+  border: 2rpx solid var(--primary-line);
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
   color: var(--primary-deep);
   font-size: 24rpx;
   font-weight: 650;
@@ -56,16 +53,18 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10rpx;
+  gap: 14rpx;
 }
 
 .ph {
   position: relative;
   width: 100%;
   padding-top: 100%;
-  border-radius: 16rpx;
+  border-radius: 14rpx;
   overflow: hidden;
-  background: var(--primary-soft);
+  background: var(--surface-soft);
+  border: 5rpx solid #FFFDF7;
+  box-shadow: 0 4rpx 0 var(--paper-shadow), 0 6rpx 14rpx var(--shadow);
 }
 
 .ph__img {
@@ -84,7 +83,7 @@
   padding: 22rpx 10rpx 8rpx;
   font-size: 20rpx;
   color: #fff;
-  background: linear-gradient(transparent, rgba(36, 43, 58, 0.62));
+  background: linear-gradient(transparent, rgba(45, 34, 28, 0.68));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

@@ -270,8 +270,8 @@ const DEFAULT_PROFILE = {
   taBio: '',
   momoGender: '',
   taGender: '',
-  momoTheme: 'blue',
-  taTheme: 'pink',
+  momoTheme: 'oat',
+  taTheme: 'rose',
   statusMomo: { kind: 'idle', text: '', at: 0 },
   statusTa: { kind: 'idle', text: '', at: 0 },
   statusAutoMomo: status.defaultAutoConfig(),
@@ -294,8 +294,11 @@ function normalizeProfile(raw) {
   out.taName = src.taName ? String(src.taName) : 'Ta';
   out.momoGender = theme.normalizeGender(src.momoGender);
   out.taGender = theme.normalizeGender(src.taGender);
-  out.momoTheme = theme.resolveTheme(src.momoTheme, out.momoGender, isRoleB ? 'pink' : 'blue');
-  out.taTheme = theme.resolveTheme(src.taTheme, out.taGender, isRoleB ? 'blue' : 'pink');
+  const localSkin = theme.readLocalSkin();
+  out.momoTheme = theme.isValidTheme(src.momoTheme)
+    ? src.momoTheme
+    : localSkin || theme.resolveTheme(src.momoTheme, '', theme.DEFAULT_SKIN);
+  out.taTheme = theme.resolveTheme(src.taTheme, '', theme.getTheme(out.momoTheme).taTint);
   out.scheduleMomo = periods.normalize(src.scheduleMomo, isRoleB ? 'ta' : 'momo');
   out.scheduleTa = periods.normalize(src.scheduleTa, isRoleB ? 'momo' : 'ta');
   out.statusAutoMomo = status.normalizeAutoConfig(src.statusAutoMomo);

@@ -19,9 +19,9 @@ Page({
     modalOpen: false,
     tabBarHidden: false,
     tapSignal: null,
-    themeStyle: theme.buildThemeStyle('blue', 'pink'),
-    myTint: 'accent',
-    taTint: 'pink',
+    themeStyle: theme.buildThemeStyle('oat'),
+    myTint: 'oat',
+    taTint: 'rose',
   },
 
   onLoad: function (options) {
@@ -39,7 +39,21 @@ Page({
     };
     const app = getApp();
     if (app && app.globalData && app.globalData.profile) {
-      Object.assign(patch, theme.applyFromProfile(app.globalData.profile));
+      const t = theme.applyFromProfile(app.globalData.profile);
+      Object.assign(patch, {
+        themeStyle: t.themeStyle,
+        myTint: t.myTint,
+        taTint: t.taTint,
+      });
+      theme.syncNavBar(t.myTheme);
+    } else {
+      const t = theme.applyFromProfile(null);
+      Object.assign(patch, {
+        themeStyle: t.themeStyle,
+        myTint: t.myTint,
+        taTint: t.taTint,
+      });
+      theme.syncNavBar(t.myTheme);
     }
     this.setData(patch);
     this.updateTitle(initialTab);
@@ -99,6 +113,7 @@ Page({
         myTint: t.myTint,
         taTint: t.taTint,
       });
+      theme.syncNavBar(t.myTheme);
       if (forceRefreshOther) {
         for (let i = 0; i < TABS.length; i += 1) {
           if (i !== this.data.activeTab && this.data.mounted[i]) {
@@ -212,6 +227,7 @@ Page({
         myTint: t.myTint,
         taTint: t.taTint,
       });
+      theme.syncNavBar(t.myTheme);
     }
     // 同步通知首页与课表刷新（例如课表修改了作息后首页自动上课状态同步更新）
     const source = e && e.detail && e.detail.source;

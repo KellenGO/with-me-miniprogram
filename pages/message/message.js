@@ -38,11 +38,17 @@ Page({
     scrollTo: '',
     keyboardHeight: 0,
     today: '',
-    themeStyle: theme.buildThemeStyle('blue', 'pink'),
-    myTint: 'accent',
+    themeStyle: theme.buildThemeStyle('oat'),
+    myTint: 'oat',
   },
 
   onLoad: function () {
+    const t0 = theme.applyFromProfile(null);
+    this.setData({
+      themeStyle: t0.themeStyle,
+      myTint: t0.myTint,
+    });
+    theme.syncNavBar(t0.myTheme);
     this.refresh();
   },
 
@@ -106,6 +112,7 @@ Page({
       // 轮询时如果条数没变，就不 setData，省掉无谓的重渲染
       const changed = next.length !== this.data.list.length;
       const t = theme.applyFromProfile(profile);
+      theme.syncNavBar(t.myTheme);
       const patch = {
         loading: false,
         me: 'momo',

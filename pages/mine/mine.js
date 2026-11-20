@@ -22,12 +22,11 @@ Page({
     startDateText: '',
     today: '',
 
-    themeStyle: theme.buildThemeStyle('blue', 'pink'),
-    myTint: 'accent',
-    taTint: 'pink',
-    myTheme: 'blue',
-    taTheme: 'pink',
-    taThemeColor: theme.THEMES.pink.primary,
+    themeStyle: theme.buildThemeStyle('oat'),
+    myTint: 'oat',
+    taTint: 'rose',
+    myTheme: 'oat',
+    taTheme: 'rose',
     themeList: theme.THEME_LIST,
 
     momoName: '我',
@@ -75,7 +74,15 @@ Page({
   },
 
   onLoad: function () {
-    this.setData({ today: time.formatDate(new Date()) });
+    const t0 = theme.applyFromProfile(null);
+    this.setData(Object.assign({ today: time.formatDate(new Date()) }, {
+      themeStyle: t0.themeStyle,
+      myTint: t0.myTint,
+      taTint: t0.taTint,
+      myTheme: t0.myTheme,
+      taTheme: t0.taTheme,
+    }));
+    theme.syncNavBar(t0.myTheme);
     this.refresh();
   },
 
@@ -97,7 +104,6 @@ Page({
       taTint: t.taTint,
       myTheme: t.myTheme,
       taTheme: t.taTheme,
-      taThemeColor: theme.getTheme(t.taTheme).primary,
     };
   },
 
@@ -123,6 +129,7 @@ Page({
       this._profile = profile;
       this._courses = courses;
       const themePatch = this.applyThemeState(profile);
+      theme.syncNavBar(themePatch.myTheme);
 
       this.setData(Object.assign({
         loading: false,
@@ -168,35 +175,24 @@ Page({
     return periods.hhmm(first.start) + ' 起 · 每节 ' + lesson + ' 分钟';
   },
 
-  // ---------------- 性别与主题色 ----------------
-
-  resolveThemeForGender(curTheme, gender) {
-    if (!curTheme || curTheme === 'blue' || curTheme === 'pink') {
-      return theme.defaultThemeForGender(gender, curTheme || 'blue');
-    }
-    return curTheme;
-  },
+  // ---------------- 性别与主题皮肤 ----------------
 
   async pickGender(e) {
     const gender = e.currentTarget.dataset.gender;
     if (gender !== 'male' && gender !== 'female') return;
     const profile = this._profile || (await store.loadProfile());
-    const nextGender = profile.momoGender === gender ? profile.momoGender : gender;
-    const nextTheme = this.resolveThemeForGender(profile.momoTheme || '', nextGender);
-    if (profile.momoGender === nextGender && profile.momoTheme === nextTheme) return;
+    if (profile.momoGender === gender) return;
 
-    profile.momoGender = nextGender;
-    profile.momoTheme = nextTheme;
+    profile.momoGender = gender;
     try {
       const saved = await store.saveProfile(profile);
       const latest = saved || profile;
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      const themePatch = this.applyThemeState(latest);
-      this.setData(Object.assign({
+      this.setData({
         momoGender: latest.momoGender || '',
         draftMomoGender: latest.momoGender || '',
-      }, themePatch));
+      });
     } catch (error) {
       console.error('[mine] 保存性别失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
@@ -206,18 +202,23 @@ Page({
   async pickTheme(e) {
     const key = e.currentTarget.dataset.key;
     if (!theme.isValidTheme(key)) return;
-    const profile = this._profile || (await store.loadProfile());
-    if (profile.momoTheme === key) return;
+    if (this.data.myTheme === key && this._profile && this._profile.momoTheme === key) return;
 
+    theme.writeLocalSkin(key);
+    theme.syncNavBar(key);
+    const profile = this._profile || (await store.loadProfile());
     profile.momoTheme = key;
+    this.setData(this.applyThemeState(profile));
     try {
       const saved = await store.saveProfile(profile);
       const latest = saved || profile;
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      this.setData(this.applyThemeState(latest));
+      const themePatch = this.applyThemeState(latest);
+      theme.syncNavBar(themePatch.myTheme);
+      this.setData(themePatch);
     } catch (error) {
-      console.error('[mine] 保存主题色失败', error);
+      console.error('[mine] 保存主题皮肤失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
     }
   },
@@ -277,15 +278,11 @@ Page({
       : (this.data.momoGender || '');
 
     const profile = this._profile || (await store.loadProfile());
-    const nextTheme = nextGender
-      ? this.resolveThemeForGender(profile.momoTheme || '', nextGender)
-      : (profile.momoTheme || '');
 
     if (
       profile.momoName === momoName &&
       (profile.momoBio || '') === momoBio &&
-      (profile.momoGender || '') === nextGender &&
-      (profile.momoTheme || '') === nextTheme
+      (profile.momoGender || '') === nextGender
     ) {
       this.setData({ editingProfile: false });
       return;
@@ -294,7 +291,6 @@ Page({
     profile.momoName = momoName;
     profile.momoBio = momoBio;
     profile.momoGender = nextGender;
-    if (nextTheme) profile.momoTheme = nextTheme;
     try {
       const saved = await store.saveProfile(profile);
       const latest = saved || profile;
@@ -302,8 +298,7 @@ Page({
       this._draftMomo = momoName;
       this._draftMomoBio = momoBio;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      const themePatch = this.applyThemeState(latest);
-      this.setData(Object.assign({
+      this.setData({
         editingProfile: false,
         momoName: momoName,
         momoBio: momoBio,
@@ -311,7 +306,7 @@ Page({
         draftMomoName: momoName,
         draftMomoBio: momoBio,
         draftMomoGender: latest.momoGender || '',
-      }, themePatch));
+      });
     } catch (error) {
       console.error('[mine] 保存资料失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
@@ -669,7 +664,7 @@ Page({
       title: '解除配对？',
       content: '解除后可重新创建或输入匹配码加入空间',
       confirmText: '解除',
-      confirmColor: '#b8607b',
+      confirmColor: '#944D53',
       success: async function (res) {
         if (!res.confirm) return;
         wx.showLoading({ title: '处理中', mask: true });

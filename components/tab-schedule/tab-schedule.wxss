@@ -1,18 +1,14 @@
-/* 课表页：我（--primary）与 Ta（--ta）主题联动，网格分段、节次不溢出。 */
+/* 课表页：暖纸手账方格本 + 蜡笔课块。 */
 
 .seg {
   position: relative;
   display: flex;
   padding: 6rpx;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1rpx solid rgba(255, 255, 255, 0.92);
-  border-radius: 44rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 34rpx;
   margin-bottom: 18rpx;
-  box-shadow:
-    0 6rpx 22rpx rgba(24, 29, 38, 0.06),
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
 .seg__thumb {
@@ -21,7 +17,7 @@
   top: 6rpx;
   bottom: 6rpx;
   width: calc(50% - 6rpx);
-  border-radius: 36rpx;
+  border-radius: 28rpx;
   background: var(--primary);
   transform: translateX(0);
   transition: transform 240ms var(--ease-out), background-color 240ms var(--ease-out);
@@ -43,7 +39,7 @@
   align-items: center;
   justify-content: center;
   gap: 10rpx;
-  border-radius: 35rpx;
+  border-radius: 28rpx;
   font-size: 28rpx;
   font-weight: 650;
   color: var(--ink-mid);
@@ -63,22 +59,22 @@
   width: 38rpx;
   height: 38rpx;
   font-size: 18rpx;
-  border: 2rpx solid rgba(255, 255, 255, 0.85);
+  border: 2rpx solid rgba(255, 253, 247, 0.9);
 }
 
-/* ---------- 当前节课提示 ---------- */
+/* ---------- 当前节课提示（回形针便签条） ---------- */
 .nowbar {
+  position: relative;
+  overflow: visible;
   display: flex;
   align-items: center;
   gap: 12rpx;
-  padding: 18rpx 24rpx;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1rpx solid var(--glass-border);
-  border-radius: 22rpx;
+  padding: 18rpx 68rpx 18rpx 24rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 20rpx;
   margin-bottom: 18rpx;
-  box-shadow: 0 6rpx 22rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
 .nowbar__ic {
@@ -93,19 +89,28 @@
   font-weight: 600;
 }
 
-/* ---------- 网格 ---------- */
+.nowbar__clip {
+  position: absolute;
+  top: -16rpx;
+  right: 18rpx;
+  width: 44rpx;
+  height: 68rpx;
+  transform: rotate(10deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ---------- 网格（手账方格本） ---------- */
 .sched-wrap {
   margin: 0 -14rpx;
 }
 
 .sched {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1rpx solid var(--glass-border);
-  border-radius: 26rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 24rpx;
   padding: 16rpx 10rpx 14rpx;
-  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.055), var(--glass-inset);
+  box-shadow: 0 6rpx 0 var(--paper-shadow), 0 10rpx 22rpx var(--shadow);
 }
 
 .sched__row {
@@ -125,7 +130,7 @@
 .sched__row--gap {
   margin-top: 12rpx;
   padding-top: 9rpx;
-  border-top: 1rpx dashed var(--line);
+  border-top: 1.5rpx dashed var(--line-strong);
 }
 
 .sched__gutter {
@@ -141,15 +146,16 @@
 
 .sched__gutter--now {
   background: var(--primary-soft);
-  border: 1rpx solid var(--primary-border);
+  border: 1.5rpx solid var(--primary-line);
 }
 
 .sched-page--ta .sched__gutter--now {
   background: var(--ta-soft);
-  border-color: var(--ta-border);
+  border-color: var(--ta-line);
 }
 
 .sched__no {
+  font-family: var(--font-serif);
   font-size: 22rpx;
   font-weight: 700;
   color: var(--ink);
@@ -157,6 +163,7 @@
 }
 
 .sched__time {
+  font-family: var(--font-serif);
   font-size: 17rpx;
   font-weight: 500;
   color: var(--ink-mid);
@@ -180,12 +187,12 @@
   background: var(--primary);
   color: #fff;
   font-weight: 700;
-  box-shadow: 0 4rpx 12rpx var(--primary-shadow);
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
 }
 
 .sched-page--ta .sched__day--today {
   background: var(--ta);
-  box-shadow: 0 4rpx 12rpx var(--ta-shadow);
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
 }
 
 .sched__cell {
@@ -196,19 +203,23 @@
   height: 100rpx;
   box-sizing: border-box;
   border-radius: 8rpx;
-  background: rgba(242, 245, 251, 0.56);
+  background: var(--surface-soft);
+  border: 1rpx solid var(--line);
 }
 
 .sched__cell.is-today:not(.has) {
-  background: rgba(var(--primary-rgb), 0.085);
+  background: var(--primary-soft);
+  border-color: var(--primary-line);
 }
 
 .sched-page--ta .sched__cell.is-today:not(.has) {
-  background: rgba(var(--ta-rgb), 0.085);
+  background: var(--ta-soft);
+  border-color: var(--ta-line);
 }
 
 .sched__cell.has {
   background: transparent;
+  border-color: transparent;
 }
 
 .sched__cell.has.is-start {
@@ -225,11 +236,9 @@
   z-index: 3;
   box-sizing: border-box;
   border-radius: 12rpx;
-  background: rgba(var(--primary-rgb), 0.2);
-  backdrop-filter: blur(12px) saturate(165%);
-  -webkit-backdrop-filter: blur(12px) saturate(165%);
-  border: 1.5rpx solid rgba(var(--primary-rgb), 0.36);
-  box-shadow: 0 4rpx 12rpx rgba(var(--primary-rgb), 0.12), inset 0 1.5rpx 2rpx rgba(255, 255, 255, 0.72);
+  background: var(--primary-soft);
+  border: 1.5rpx solid var(--primary-line);
+  box-shadow: 0 2rpx 0 var(--paper-shadow);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -255,7 +264,7 @@
   height: 10rpx;
   border-radius: 50%;
   background: var(--primary);
-  box-shadow: 0 0 0 2.5rpx rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 2.5rpx rgba(255, 253, 247, 0.94);
 }
 
 .sched__block--multi .sched__name {
@@ -327,13 +336,11 @@
 }
 
 .today {
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1rpx solid var(--glass-border);
-  border-radius: 28rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line);
+  border-radius: 24rpx;
   overflow: hidden;
-  box-shadow: 0 8rpx 26rpx rgba(24, 29, 38, 0.05), var(--glass-inset);
+  box-shadow: 0 6rpx 0 var(--paper-shadow), 0 10rpx 20rpx var(--shadow);
 }
 
 .tc {
@@ -341,7 +348,7 @@
   align-items: center;
   gap: 16rpx;
   padding: 24rpx 26rpx;
-  border-bottom: 1rpx solid var(--line);
+  border-bottom: 1.5rpx dashed var(--line);
 }
 
 .tc:last-child {
@@ -356,6 +363,7 @@
 }
 
 .tc__time {
+  font-family: var(--font-serif);
   font-size: 23rpx;
   font-weight: 600;
   color: var(--ink-mid);
@@ -373,6 +381,7 @@
 .tc__name {
   font-size: var(--t-body);
   font-weight: 650;
+  color: var(--ink);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -388,7 +397,8 @@
   font-size: 22rpx;
   font-weight: 600;
   color: var(--ink-soft);
-  background: var(--bg);
+  background: var(--surface-soft);
+  border: 1rpx solid var(--line);
   border-radius: 999rpx;
   padding: 4rpx 14rpx;
   flex-shrink: 0;
@@ -407,7 +417,8 @@
 }
 
 .tc--now .tc__span {
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--surface);
+  border-color: var(--primary-line);
   color: var(--primary-deep);
 }
 
@@ -420,20 +431,25 @@
   color: var(--ta-deep);
 }
 
+.sched-page--ta .tc--now .tc__span {
+  border-color: var(--ta-line);
+}
+
 .today-empty {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14rpx;
-  padding: 40rpx 24rpx;
-  color: var(--ink-soft);
+  gap: 10rpx;
+  padding: 34rpx 24rpx;
+  color: var(--ink-mid);
   font-size: 27rpx;
 }
 
-.today-empty__ic {
-  width: 36rpx;
-  height: 36rpx;
-  opacity: 0.65;
+.today-empty__pet {
+  width: 148rpx;
+  height: 106rpx;
+  display: block;
 }
 
 /* ---------- 节次时间表（3 列整齐对齐） ---------- */
@@ -449,21 +465,23 @@
   justify-content: center;
   gap: 8rpx;
   padding: 12rpx 8rpx;
-  background: rgba(244, 247, 253, 0.72);
-  border: 1rpx solid rgba(255, 255, 255, 0.85);
-  box-shadow: var(--glass-inset);
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
   border-radius: 14rpx;
 }
 
 .ptable__item--now {
   background: var(--primary-soft);
+  border-color: var(--primary-line);
 }
 
 .sched-page--ta .ptable__item--now {
   background: var(--ta-soft);
+  border-color: var(--ta-line);
 }
 
 .ptable__no {
+  font-family: var(--font-serif);
   font-size: 22rpx;
   font-weight: 700;
   color: var(--ink-mid);
@@ -472,6 +490,7 @@
 }
 
 .ptable__time {
+  font-family: var(--font-serif);
   font-size: 21rpx;
   color: var(--ink-mid);
   font-variant-numeric: tabular-nums;
@@ -505,7 +524,7 @@
   padding: 0 20rpx;
   border-radius: 26rpx;
   background: var(--surface-soft);
-  border: 1.5rpx solid var(--line);
+  border: 1.5rpx solid var(--line-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -525,7 +544,7 @@
   width: 52rpx;
   height: 52rpx;
   border-radius: 50%;
-  border: 3rpx solid rgba(255, 255, 255, 0.94);
+  border: 3rpx solid var(--surface);
   display: flex;
   align-items: center;
   justify-content: center;

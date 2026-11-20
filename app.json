@@ -10,10 +10,10 @@
   ],
   "window": {
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#F6F8FD",
+    "navigationBarBackgroundColor": "#F5EFE4",
     "navigationBarTitleText": "With ME",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F6F8FD"
+    "backgroundColor": "#F5EFE4"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

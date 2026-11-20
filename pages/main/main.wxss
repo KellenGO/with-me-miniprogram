@@ -8,10 +8,9 @@ page {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 10% 6%, var(--primary-glow), transparent 44%),
-    radial-gradient(circle at 90% 16%, var(--ta-glow), transparent 42%),
-    var(--bg);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--bg-dot) 1.5rpx, transparent 1.5rpx);
+  background-size: 28rpx 28rpx;
 }
 
 .main-swiper {
@@ -47,16 +46,12 @@ page {
   align-items: center;
   height: 112rpx;
   padding: 8rpx;
-  border-radius: 56rpx;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, rgba(246, 248, 254, 0.68) 100%);
-  backdrop-filter: blur(28px) saturate(185%);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
-  border: 1rpx solid rgba(255, 255, 255, 0.92);
+  border-radius: 36rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
   box-shadow:
-    0 14rpx 38rpx rgba(24, 29, 38, 0.1),
-    0 2rpx 8rpx rgba(24, 29, 38, 0.04),
-    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.98),
-    inset 0 -2rpx 4rpx rgba(24, 29, 38, 0.04);
+    0 6rpx 0 var(--paper-shadow),
+    0 12rpx 28rpx var(--shadow-deep);
   box-sizing: border-box;
 }
 
@@ -66,12 +61,9 @@ page {
   top: 8rpx;
   bottom: 8rpx;
   width: calc((100% - 16rpx) / 5);
-  border-radius: 48rpx;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, var(--primary-soft) 100%);
-  border: 1rpx solid rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 4rpx 14rpx rgba(24, 29, 38, 0.08),
-    inset 0 2rpx 3rpx rgba(255, 255, 255, 1);
+  border-radius: 28rpx;
+  background: var(--primary-soft);
+  border: 1.5rpx solid var(--primary-line);
   will-change: transform;
   pointer-events: none;
   z-index: 0;
@@ -103,11 +95,11 @@ page {
   font-size: 20rpx;
   font-weight: 600;
   line-height: 1.1;
-  color: #181d26;
+  color: #7A6C63;
   transition: color 180ms ease;
 }
 
 .tabbar__item.is-on .tabbar__text {
-  color: var(--primary);
+  color: var(--primary-deep);
   font-weight: 700;
 }

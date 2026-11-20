@@ -21,16 +21,22 @@
       </view>
 
       <block wx:else>
-        <!-- ============ 顶部：在一起的天数 ============ -->
+        <!-- ============ 顶部：手账封面（在一起的天数） ============ -->
         <view class="hero press-soft" bindtap="goMine" hover-class="none" aria-label="设置情侣资料与纪念日">
+          <image class="tape-top" src="/images/journal/washi-tape.png" mode="aspectFit" />
+
           <view class="hero__top">
             <text class="hero__pill">从 {{startDateText}}</text>
             <text class="hero__pill">{{todayText}}</text>
           </view>
 
-          <view class="hero__main">
-            <text class="hero__num">{{daysTogether}}</text>
-            <text class="hero__unit">天</text>
+          <view class="hero__stage">
+            <image class="hero__stars" src="/images/journal/tiny-stars.png" mode="aspectFit" />
+            <view class="hero__main">
+              <text class="hero__num">{{daysTogether}}</text>
+              <text class="hero__unit">天</text>
+            </view>
+            <image class="hero__kitten" src="/images/journal/corner-kitten.png" mode="aspectFit" />
           </view>
 
           <view class="hero__foot">
@@ -41,7 +47,7 @@
                   <text wx:else>{{momoName[0]}}</text>
                 </view>
                 <view class="hero__heart-wrap">
-                  <image class="hero__heart" src="/images/ic/heart-filled-pink.png" mode="aspectFit" />
+                  <image class="hero__heart" src="/images/journal/heart-wax.png" mode="aspectFit" />
                 </view>
                 <view class="avatar avatar--ta hero__av hero__av--r">
                   <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
@@ -54,9 +60,9 @@
           </view>
         </view>
 
-        <!-- ============ 两个人此刻：双人并排状态卡 ============ -->
+        <!-- ============ 两个人此刻：双人便签状态卡 ============ -->
         <view class="duo">
-          <view class="duo__card press-soft" data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{momoName}}状态">
+          <view class="duo__card duo__card--me press-soft" data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{momoName}}状态">
             <view class="duo__head">
               <view class="avatar avatar--momo duo__av">
                 <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
@@ -88,7 +94,7 @@
             </view>
           </view>
 
-          <view class="duo__card">
+          <view class="duo__card duo__card--ta">
             <view class="duo__head">
               <view class="avatar avatar--ta duo__av">
                 <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
@@ -121,7 +127,7 @@
         </view>
 
         <!-- ============ 留言入口 ============ -->
-        <view class="msgcard press-soft" bindtap="goMessage" hover-class="none" aria-label="留言">
+        <view class="msgcard {{lastMessage && lastMessage.who === 'ta' ? 'msgcard--ta' : ''}} press-soft" bindtap="goMessage" hover-class="none" aria-label="留言">
           <view class="msgcard__ic-wrap {{lastMessage && lastMessage.who === 'ta' ? 'msgcard__ic-wrap--ta' : ''}}">
             <image wx:if="{{lastMessage && lastMessage.who === 'ta'}}" class="msgcard__ic" src="/images/ic/message-{{taTint}}.png" mode="aspectFit" />
             <image wx:else class="msgcard__ic" src="/images/ic/message-{{myTint}}.png" mode="aspectFit" />
@@ -136,7 +142,7 @@
           <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
 
-        <!-- ============ 下一个日子 ============ -->
+        <!-- ============ 下一个日子（票根便签） ============ -->
         <view class="card ms {{nextMilestone && nextMilestone.bgImage ? 'ms--has-bg' : ''}} press-soft" bindtap="goCalendar" hover-class="none" aria-label="日子">
           <image wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="ms__bg" src="{{nextMilestone.bgImage}}" mode="aspectFill" />
           <view wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="ms__scrim"></view>
@@ -198,7 +204,7 @@
         </view>
 
         <view wx:else class="card card--flat recent-empty press-soft" bindtap="goTimeline" hover-class="none">
-          <image class="recent-empty__ic" src="/images/ic/tab-timeline-{{myTint}}.png" mode="aspectFit" />
+          <image class="recent-empty__pet" src="/images/journal/flower-kitten.png" mode="aspectFit" />
           <text class="recent-empty__text">新增记录</text>
         </view>
       </block>

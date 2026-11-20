@@ -1,24 +1,23 @@
-<view class="page pair-page">
+<view class="page pair-page" style="{{themeStyle}}">
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
-    <!-- 顶部徽章 -->
+    <!-- 顶部手绘小动物徽章 -->
     <view class="pair-hero">
-      <view class="pair-hero__emblem">
-        <view class="pair-hero__dot pair-hero__dot--l"></view>
-        <view class="pair-hero__heart">
-          <image class="pair-hero__heart-ic" src="/images/ic/heart-filled-pink.png" mode="aspectFit" />
-        </view>
-        <view class="pair-hero__dot pair-hero__dot--r"></view>
+      <view class="pair-hero__art">
+        <image class="pair-hero__stars pair-hero__stars--l" src="/images/journal/tiny-stars.png" mode="aspectFit" />
+        <image class="pair-hero__pets" src="/images/journal/umbrella-pets.png" mode="aspectFit" />
+        <image class="pair-hero__stars pair-hero__stars--r" src="/images/journal/tiny-stars.png" mode="aspectFit" />
       </view>
       <text class="pair-hero__title">With ME</text>
     </view>
 
     <!-- 云端可用：未配对 -->
     <block wx:if="{{cloudReady && !paired}}">
-      <view class="card">
+      <view class="card pair-card--taped">
+        <image class="tape-top" src="/images/journal/washi-tape.png" mode="aspectFit" />
         <view class="sect">
-          <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
+          <image class="sect__ic" src="/images/ic/users-{{myTint}}.png" mode="aspectFit" />
           <text class="sect__title">创建空间</text>
         </view>
         <button class="pair-btn pair-btn--primary press" disabled="{{busy}}" bindtap="createSpace">
@@ -51,9 +50,10 @@
 
     <!-- 云端可用：已创建空间，等待或准备进入 -->
     <block wx:elif="{{cloudReady && paired}}">
-      <view class="card">
+      <view class="card pair-card--taped">
+        <image class="tape-top" src="/images/journal/washi-tape.png" mode="aspectFit" />
         <view class="sect">
-          <image class="sect__ic" src="/images/ic/users-accent.png" mode="aspectFit" />
+          <image class="sect__ic" src="/images/ic/users-{{myTint}}.png" mode="aspectFit" />
           <text class="sect__title">匹配码</text>
           <view class="pair-tag {{partnerJoined ? 'pair-tag--ok' : 'pair-tag--wait'}}">{{partnerJoined ? '已配对' : '等待加入'}}</view>
         </view>
@@ -66,7 +66,7 @@
             aria-label="更换匹配码"
             catchtap="regenerateCode"
           >
-            <image class="pair-refresh__ic" src="/images/ic/restore-accent.png" mode="aspectFit" />
+            <image class="pair-refresh__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
           </view>
         </view>
 
@@ -109,7 +109,8 @@
 
     <!-- 云端未就绪 -->
     <block wx:else>
-      <view class="card">
+      <view class="card pair-card--taped">
+        <image class="tape-top" src="/images/journal/washi-tape.png" mode="aspectFit" />
         <view class="pair-offline">
           <image class="pair-offline__ic" src="/images/ic/cloud-off-pink.png" mode="aspectFit" />
           <text class="pair-offline__title">{{cloudError || '云端未就绪'}}</text>
@@ -125,9 +126,12 @@
       </view>
     </block>
 
-    <!-- 底部云状态 -->
+    <!-- 底部脚印与云状态 -->
+    <view class="pair-trail">
+      <image class="pair-paws" src="/images/journal/ink-paw-trail.png" mode="aspectFit" />
+    </view>
     <view class="mode mode--{{cloudReady ? 'cloud' : 'local'}}">
-      <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/cloud-check-accent.png" mode="aspectFit" />
+      <image wx:if="{{cloudReady}}" class="mode__ic" src="/images/ic/cloud-check-{{myTint}}.png" mode="aspectFit" />
       <image wx:else class="mode__ic" src="/images/ic/cloud-off-pink.png" mode="aspectFit" />
       <view class="mode__body">
         <view class="mode__title">{{cloudReady ? '云端同步' : '仅本机 · 不同步'}}</view>
