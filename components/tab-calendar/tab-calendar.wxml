@@ -1,4 +1,4 @@
-<view class="tab-pane">
+<view class="tab-pane app-skin skin-{{skinKey}}">
   <scroll-view
     class="tab-scroll"
     scroll-y
@@ -93,7 +93,7 @@
 
   <!-- ============ 新加 / 编辑弹层 ============ -->
   <root-portal wx:if="{{editing}}" enable="{{true}}">
-    <view class="portal-theme" style="{{themeStyle}}">
+    <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
       <view class="mask" bindtap="closeForm" catchtouchmove="noop"></view>
       <view class="sheet">
         <view class="sheet__grab"></view>

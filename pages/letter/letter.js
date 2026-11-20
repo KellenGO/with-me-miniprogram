@@ -75,6 +75,7 @@ Page({
     exporting: false,
     canvasHeight: 720,
     themeStyle: theme.buildThemeStyle('oat'),
+    skinKey: theme.DEFAULT_SKIN,
   },
 
   onLoad: function (query) {
@@ -127,6 +128,7 @@ Page({
           whoInitial: ((profile && profile.momoName) || '我').slice(0, 1),
           startDate: startDate,
           themeStyle: t.themeStyle,
+          skinKey: t.skinKey,
         });
         this.loadSelectedFont(fid);
         return;
@@ -135,7 +137,7 @@ Page({
       const raw = await store.fetchAll('timeline');
       const item = raw.filter(function (x) { return x._id === q.id; })[0];
       if (!item) {
-        this.setData({ loading: false, notFound: true, themeStyle: t.themeStyle });
+        this.setData({ loading: false, notFound: true, themeStyle: t.themeStyle, skinKey: t.skinKey });
         return;
       }
 
@@ -215,6 +217,7 @@ Page({
       whoInitial: whoName.slice(0, 1),
       startDate: p.startDate || '',
       themeStyle: t ? t.themeStyle : this.data.themeStyle,
+      skinKey: t ? t.skinKey : this.data.skinKey,
     });
     this.loadSelectedFont(fid);
   },

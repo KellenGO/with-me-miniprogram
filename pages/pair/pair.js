@@ -13,6 +13,7 @@ Page({
     joinCode: '',
     hasIncomingCode: false,
     themeStyle: theme.buildThemeStyle('oat'),
+    skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
   },
 
@@ -20,6 +21,7 @@ Page({
     const t0 = theme.applyFromProfile(null);
     const patch = {
       themeStyle: t0.themeStyle,
+      skinKey: t0.skinKey,
       myTint: t0.myTint,
     };
     const raw = (options && (options.inviteCode || options.code)) || '';
@@ -69,6 +71,7 @@ Page({
         partnerJoined: Boolean(session.partnerJoined),
         inviteCode: session.inviteCode || '',
         themeStyle: t.themeStyle,
+        skinKey: t.skinKey,
         myTint: t.myTint,
       });
     } catch (error) {

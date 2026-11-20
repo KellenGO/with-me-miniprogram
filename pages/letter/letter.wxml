@@ -1,4 +1,4 @@
-<view class="letter-page {{isDarkDesk ? 'letter-page--dark' : ''}}" style="background:{{deskBg}};{{themeStyle}}">
+<view class="app-skin skin-{{skinKey}} letter-page {{isDarkDesk ? 'letter-page--dark' : ''}}" style="background:{{deskBg}};{{themeStyle}}">
   <view wx:if="{{loading}}" class="letter-loading">加载中…</view>
 
   <view wx:elif="{{notFound}}" class="empty">

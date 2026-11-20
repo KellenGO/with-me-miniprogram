@@ -1,4 +1,4 @@
-<view class="tab-pane">
+<view class="tab-pane app-skin skin-{{skinKey}}">
   <scroll-view
     class="tab-scroll"
     scroll-y
@@ -73,7 +73,7 @@
 
   <!-- ============ 命名弹层 ============ -->
   <root-portal wx:if="{{naming}}" enable="{{true}}">
-    <view class="portal-theme" style="{{themeStyle}}">
+    <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
       <view class="mask" bindtap="closeNaming" catchtouchmove="noop"></view>
       <view class="dialog">
         <view class="dialog__title">{{nameMode === 'rename' ? '重命名相册' : '新建相册'}}</view>

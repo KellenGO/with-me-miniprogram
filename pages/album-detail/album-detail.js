@@ -22,6 +22,7 @@ Page({
     urls: [],
     uploading: false,
     themeStyle: theme.buildThemeStyle('oat'),
+    skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
   },
 
@@ -33,6 +34,7 @@ Page({
       albumId: id,
       albumName: id === UNFILED ? '未分类' : name || '相册',
       themeStyle: t0.themeStyle,
+      skinKey: t0.skinKey,
       myTint: t0.myTint,
     });
     theme.syncNavBar(t0.myTheme);
@@ -68,18 +70,20 @@ Page({
           const db2 = String(b.date || '');
           if (da !== db2) return da < db2 ? 1 : -1;
           return (b._createdAt || 0) - (a._createdAt || 0);
-        })
-        .map(function (p) {
-          return Object.assign({}, p, { dateText: p.date || '' });
         });
+      const urls = await store.getAlbumPhotoUrls(list.map(function (p) { return p.fileID; }));
+      const displayList = list.map(function (p) {
+        return Object.assign({}, p, { dateText: p.date || '', imageSrc: urls.get(p.fileID) || p.fileID });
+      });
 
       this.setData({
         loading: false,
-        list: list,
-        urls: list.map(function (p) {
-          return p.fileID;
+        list: displayList,
+        urls: displayList.map(function (p) {
+          return p.imageSrc;
         }),
         themeStyle: t.themeStyle,
+        skinKey: t.skinKey,
         myTint: t.myTint,
       });
     } catch (error) {

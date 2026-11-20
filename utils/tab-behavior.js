@@ -1,6 +1,6 @@
 /**
  * 五个主标签组件的公共 Behavior：
- * - 统一的 themeStyle / myTint / taTint / active 属性
+ * - 统一的配色、皮肤、图标色和 active 属性
  * - 统一的弹窗通知（隐藏底部导航并锁住外层 swiper）
  * - 统一的下拉刷新与点击当前标签回顶
  */
@@ -9,6 +9,7 @@ module.exports = Behavior({
   properties: {
     active: { type: Boolean, value: false },
     themeStyle: { type: String, value: '' },
+    skinKey: { type: String, value: 'journal' },
     myTint: { type: String, value: 'oat' },
     taTint: { type: String, value: 'rose' },
   },

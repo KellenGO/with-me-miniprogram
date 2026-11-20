@@ -22,6 +22,7 @@ function createInMemoryCloudSdk() {
   let seq = 1;
   let currentOpenid = 'openid_default';
   const deletedFiles = [];
+  const photoUrlRequests = [];
 
   function clone(v) {
     return JSON.parse(JSON.stringify(v));
@@ -133,6 +134,15 @@ function createInMemoryCloudSdk() {
     getWXContext: function () {
       return { OPENID: currentOpenid };
     },
+    getTempFileURL: async function (opts) {
+      photoUrlRequests.push(opts.fileList.slice());
+      return {
+        fileList: opts.fileList.map(function (id) {
+          if (id.endsWith('/missing.jpg')) return { fileID: id, status: -1 };
+          return { fileID: id, status: 0, tempFileURL: 'https://example.test/' + id.slice(8) };
+        }),
+      };
+    },
     deleteFile: async function (opts) {
       const list = (opts && opts.fileList) || [];
       list.forEach(function (f) {
@@ -150,6 +160,7 @@ function createInMemoryCloudSdk() {
     sdk: sdk,
     tables: tables,
     deletedFiles: deletedFiles,
+    photoUrlRequests: photoUrlRequests,
     setOpenid: function (id) {
       currentOpenid = id;
     },
@@ -367,7 +378,38 @@ async function main() {
     assert.strictEqual(cloudEnv.deletedFiles.length, 1);
   });
 
-  await check('性别、主题皮肤与双方独立课表在 A / B 视角双向正确映射', async function () {
+  await check('相册照片由云函数为配对双方签名，另一对情侣和其他用途的文件不能换链', async function () {
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+    const datePath = 'couple-photos/2026-11-20/';
+    const photoId = await clientA.images.save('tmp/p.jpg', datePath + 'photo.jpg');
+    await clientA.store.addItem('photo', { fileID: photoId });
+    assert.ok((await clientA.store.getAlbumPhotoUrls([photoId])).has(photoId));
+
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    const photos = await clientB.store.fetchAll('photo');
+    assert.strictEqual(photos[0].fileID, photoId);
+    const photoDir = photoId.slice(0, photoId.lastIndexOf('/') + 1);
+    const missing = photoDir + 'missing.jpg';
+    const privatePhoto = photoId.replace('/couple-photos/', '/timeline/');
+    const traversal = photoDir + '../../timeline/private.jpg';
+    const urls = await clientB.store.getAlbumPhotoUrls([photoId, photoId, missing, privatePhoto, traversal, 'saved/p.jpg']);
+    assert.strictEqual(urls.size, 1);
+    assert.ok(urls.get(photoId).startsWith('https://'));
+    assert.deepStrictEqual(cloudEnv.photoUrlRequests[1], [photoId, missing]);
+    assert.strictEqual(cloudEnv.tables.photo[0].fileID, photoId);
+
+    const many = Array.from({ length: 51 }, function (_, i) { return photoDir + i + '.jpg'; });
+    assert.strictEqual((await clientB.store.getAlbumPhotoUrls(many)).size, 51);
+    assert.deepStrictEqual(cloudEnv.photoUrlRequests.slice(2).map(function (ids) { return ids.length; }), [50, 1]);
+
+    clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
+    await clientC.store.ensureSession();
+    assert.strictEqual((await clientC.store.getAlbumPhotoUrls([photoId])).size, 0);
+    assert.strictEqual(cloudEnv.photoUrlRequests.length, 4);
+  });
+
+  await check('性别、外观和课表可分别修改，A / B 两个人各自保存', async function () {
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
     const profB0 = await clientB.store.loadProfile();
     // 未自定义课表前，B 自己的课表(蓝方/momo)不能误用 A 的 11 节预设
@@ -390,12 +432,14 @@ async function main() {
       { start: 1015, end: 1060 },
     ];
     await clientA.store.saveProfile(profA1);
+    await clientA.store.saveProfile({ momoSkin: 'airmail' }, true);
 
     // B 设男生、作业本绿和自定义 6 节课
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
     const profB1 = await clientB.store.loadProfile();
     assert.strictEqual(profB1.taGender, 'female');
     assert.strictEqual(profB1.taTheme, 'rose');
+    assert.strictEqual(profB1.momoSkin, 'journal');
     assert.strictEqual(profB1.scheduleTa.length, 8);
 
     profB1.momoGender = 'male';
@@ -409,12 +453,18 @@ async function main() {
       { start: 1195, end: 1240 },
     ];
     await clientB.store.saveProfile(profB1);
+    const savedB = await clientB.store.saveProfile({ momoSkin: 'notebook' }, true);
+    assert.strictEqual(savedB.momoSkin, 'notebook');
+    assert.strictEqual(savedB.momoTheme, 'matcha');
+    const invalid = await clientB.store.saveProfile({ momoSkin: 'matcha' }, true);
+    assert.strictEqual(invalid.momoSkin, 'notebook');
 
     // 刷新后确认双方各自的性别、皮肤和课表。
     clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
     const profA2 = await clientA.store.loadProfile();
     assert.strictEqual(profA2.momoGender, 'female');
     assert.strictEqual(profA2.momoTheme, 'rose');
+    assert.strictEqual(profA2.momoSkin, 'airmail');
     assert.strictEqual(profA2.scheduleMomo.length, 8);
     assert.strictEqual(profA2.taGender, 'male');
     assert.strictEqual(profA2.taTheme, 'matcha');

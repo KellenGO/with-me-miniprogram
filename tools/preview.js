@@ -447,12 +447,14 @@ function build(name, fixture) {
   const wxml = fs.readFileSync(wxmlPath, 'utf8');
   const tree = parseWxml(wxml);
 
-  const skin = theme.applyFromProfile({ momoTheme: fixture.data.myTheme });
+  const skin = theme.applyFromProfile({ momoTheme: fixture.data.myTheme, momoSkin: fixture.data.skinKey });
   const ctx = Object.assign({}, skin, fixture.data);
 
   let body = renderChildren(tree.children, ctx);
 
   let css = fs.readFileSync(path.join(ROOT, 'app.wxss'), 'utf8');
+  css = css.replace(/@import "\.\/styles\/skins\.wxss";/,
+    fs.readFileSync(path.join(ROOT, 'styles', 'skins.wxss'), 'utf8'));
   const pageCss = PAGE_CSS[page];
   if (pageCss && fs.existsSync(path.join(ROOT, pageCss))) {
     css += '\n' + fs.readFileSync(path.join(ROOT, pageCss), 'utf8');
@@ -514,7 +516,9 @@ function build(name, fixture) {
     '.fake-switch.is-on::after{left:20px;}\n' +
     convertCss(css) +
     '\n</style></head>\n<body' +
-    (TAB_INDEX[page] !== undefined ? ' class="main-shell" style="' + ctx.themeStyle + '"' : '') +
+    (TAB_INDEX[page] !== undefined
+      ? ' class="main-shell app-skin skin-' + ctx.skinKey + '" style="' + ctx.themeStyle + '"'
+      : '') +
     '>' + body + '</body></html>';
 
   fs.writeFileSync(path.join(OUT, name + '.html'), html);

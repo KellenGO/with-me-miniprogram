@@ -31,6 +31,7 @@ const VALID_THEMES = {
   amber: true,
   berry: true,
 };
+const VALID_SKINS = ['journal', 'notebook', 'airmail', 'stickers'];
 
 function errRes(code, message) {
   return { ok: false, code: code, message: message };
@@ -115,6 +116,7 @@ function translateProfile(doc, role) {
     taGender: doc[taPrefix + 'Gender'] || '',
     momoTheme: doc[myPrefix + 'Theme'] || '',
     taTheme: doc[taPrefix + 'Theme'] || '',
+    momoSkin: doc[myPrefix + 'Skin'] || '',
     statusMomo: doc['status' + myCap] || { kind: 'idle', text: '', at: 0 },
     statusTa: doc['status' + taCap] || { kind: 'idle', text: '', at: 0 },
     statusAutoMomo: doc['statusAuto' + myCap] || null,
@@ -367,6 +369,9 @@ async function handleSaveProfile(openid, event) {
       patch[myPrefix + 'Theme'] = t;
     }
   }
+  if (VALID_SKINS.indexOf(incoming.momoSkin) >= 0) {
+    patch[myPrefix + 'Skin'] = incoming.momoSkin;
+  }
   if (incoming.statusMomo !== undefined) {
     patch['status' + myCap] = incoming.statusMomo;
   }
@@ -527,6 +532,23 @@ async function handleDeleteFiles(openid, event) {
   return { ok: true, fileList: res.fileList || [] };
 }
 
+async function handleGetAlbumPhotoUrls(openid, event) {
+  const found = await findSpaceByOpenid(openid);
+  if (!found) return errRes('NOT_PAIRED', '尚未配对');
+
+  const prefix = 'couples/' + found.doc._id + '/couple-photos/';
+  const requested = Array.isArray(event.fileList) ? event.fileList.slice(0, 50) : [];
+  const allowed = requested.filter(function (id) {
+    const match = typeof id === 'string' && /^cloud:\/\/[\w.-]+\/(.*)$/.exec(id);
+    if (!match || match[1].indexOf(prefix) !== 0) return false;
+    return /^\d{4}-\d{2}-\d{2}\/[a-z0-9]+\.[a-z0-9]+$/i.test(match[1].slice(prefix.length));
+  });
+  if (allowed.length === 0) return { ok: true, fileList: [] };
+
+  const res = await cloud.getTempFileURL({ fileList: allowed });
+  return { ok: true, fileList: res.fileList || [] };
+}
+
 async function handleGetFontUrls(event) {
   const rawList = Array.isArray(event && event.fileList) ? event.fileList : [];
   const allowed = rawList.filter(function (id) {
@@ -573,6 +595,8 @@ exports.main = async function (event) {
         return await handleRemoveItem(openid, event);
       case 'deleteFiles':
         return await handleDeleteFiles(openid, event);
+      case 'getAlbumPhotoUrls':
+        return await handleGetAlbumPhotoUrls(openid, event);
       case 'getFontUrls':
         return await handleGetFontUrls(event);
       default:

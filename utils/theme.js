@@ -1,18 +1,11 @@
 /**
- * 暖纸复古手账主题皮肤定义（纯函数为主，wx.* 调用均有环境兜底）。
- *
- * 5 套主题皮肤：
- * - oat（奶油手账，默认）
- * - caramel（秋日焦糖）
- * - matcha（作业本绿）
- * - rose（樱花信笺）
- * - mist（蓝灰信封）
- *
- * 兼容旧版 8 色主题键自动迁移至对应皮肤。
+ * 主题色提供配色，皮肤提供版式。旧主题键继续作为配色读取。
  */
 
-const DEFAULT_SKIN = 'oat';
-const LOCAL_SKIN_KEY = 'withme_skin_v1';
+const DEFAULT_THEME = 'oat';
+const DEFAULT_SKIN = 'journal';
+const LOCAL_THEME_KEY = 'withme_skin_v1'; // 保留已发布版本的本机配色
+const LOCAL_SKIN_KEY = 'withme_layout_v1';
 
 const PINK_SEMANTIC = {
   pink: '#C4757B',
@@ -21,10 +14,10 @@ const PINK_SEMANTIC = {
   pinkLine: '#E8CCCE',
 };
 
-const SKINS = {
+const THEMES = {
   oat: {
     key: 'oat',
-    name: '奶油手账',
+    name: '奶油',
     tint: 'oat',
     taTint: 'rose',
     navBg: '#F5EFE4',
@@ -57,14 +50,10 @@ const SKINS = {
     taRgb: '196, 117, 123',
     taGradA: '#D68D93',
     taGradB: '#C4757B',
-    previewDesk: '#F5EFE4',
-    previewPaper: '#FFFDF7',
-    previewAccent: '#8C6249',
-    previewSub: '#C4757B',
   },
   caramel: {
     key: 'caramel',
-    name: '秋日焦糖',
+    name: '焦糖',
     tint: 'caramel',
     taTint: 'rose',
     navBg: '#F4E5CE',
@@ -97,14 +86,10 @@ const SKINS = {
     taRgb: '196, 117, 107',
     taGradA: '#D58D84',
     taGradB: '#C4756B',
-    previewDesk: '#F4E5CE',
-    previewPaper: '#FFFBF2',
-    previewAccent: '#B56537',
-    previewSub: '#C4756B',
   },
   matcha: {
     key: 'matcha',
-    name: '作业本绿',
+    name: '抹茶',
     tint: 'matcha',
     taTint: 'caramel',
     navBg: '#ECF0E4',
@@ -137,14 +122,10 @@ const SKINS = {
     taRgb: '196, 125, 110',
     taGradA: '#D49487',
     taGradB: '#C47D6E',
-    previewDesk: '#ECF0E4',
-    previewPaper: '#FDFDF7',
-    previewAccent: '#557F5A',
-    previewSub: '#C47D6E',
   },
   rose: {
     key: 'rose',
-    name: '樱花信笺',
+    name: '玫瑰',
     tint: 'rose',
     taTint: 'mist',
     navBg: '#F6EAE8',
@@ -177,14 +158,10 @@ const SKINS = {
     taRgb: '106, 132, 164',
     taGradA: '#839CB9',
     taGradB: '#6A84A4',
-    previewDesk: '#F6EAE8',
-    previewPaper: '#FFFCF9',
-    previewAccent: '#B96F7B',
-    previewSub: '#6A84A4',
   },
   mist: {
     key: 'mist',
-    name: '蓝灰信封',
+    name: '雾蓝',
     tint: 'mist',
     taTint: 'rose',
     navBg: '#EAEFF4',
@@ -217,22 +194,18 @@ const SKINS = {
     taRgb: '194, 122, 134',
     taGradA: '#D3919C',
     taGradB: '#C27A86',
-    previewDesk: '#EAEFF4',
-    previewPaper: '#FFFDF8',
-    previewAccent: '#5E7EA4',
-    previewSub: '#C27A86',
   },
 };
 
+const THEME_LIST = [THEMES.oat, THEMES.caramel, THEMES.matcha, THEMES.rose, THEMES.mist];
 const SKIN_LIST = [
-  SKINS.oat,
-  SKINS.caramel,
-  SKINS.matcha,
-  SKINS.rose,
-  SKINS.mist,
+  { key: 'journal', name: '暖纸手账', art: '/images/journal/corner-kitten.png' },
+  { key: 'notebook', name: '方格作业簿', art: '/images/journal/book-nap-kitten.png' },
+  { key: 'airmail', name: '航空邮局', art: '/images/journal/envelope-kitten.png' },
+  { key: 'stickers', name: '猫狗贴纸册', art: '/images/journal/back-to-back.png' },
 ];
 
-const LEGACY_SKIN_MAP = {
+const LEGACY_THEME_MAP = {
   blue: 'mist',
   teal: 'mist',
   pink: 'rose',
@@ -244,42 +217,46 @@ const LEGACY_SKIN_MAP = {
 };
 
 function isValidTheme(key) {
-  return Boolean(key && Object.prototype.hasOwnProperty.call(SKINS, key));
+  return Boolean(key && Object.prototype.hasOwnProperty.call(THEMES, key));
 }
 
 function getTheme(key) {
-  return isValidTheme(key) ? SKINS[key] : SKINS[DEFAULT_SKIN];
+  return isValidTheme(key) ? THEMES[key] : THEMES[DEFAULT_THEME];
 }
 
 function defaultThemeForGender(_gender, fallback) {
   if (isValidTheme(fallback)) return fallback;
-  if (fallback && Object.prototype.hasOwnProperty.call(LEGACY_SKIN_MAP, fallback)) {
-    return LEGACY_SKIN_MAP[fallback];
+  if (fallback && Object.prototype.hasOwnProperty.call(LEGACY_THEME_MAP, fallback)) {
+    return LEGACY_THEME_MAP[fallback];
   }
-  return DEFAULT_SKIN;
+  return DEFAULT_THEME;
 }
 
 function resolveTheme(themeKey, _gender, fallback) {
   if (isValidTheme(themeKey)) return themeKey;
-  if (themeKey && Object.prototype.hasOwnProperty.call(LEGACY_SKIN_MAP, themeKey)) {
-    return LEGACY_SKIN_MAP[themeKey];
+  if (themeKey && Object.prototype.hasOwnProperty.call(LEGACY_THEME_MAP, themeKey)) {
+    return LEGACY_THEME_MAP[themeKey];
   }
   return defaultThemeForGender(_gender, fallback);
 }
 
 function tintOf(themeKey) {
-  return getTheme(resolveTheme(themeKey, '', DEFAULT_SKIN)).tint;
+  return getTheme(resolveTheme(themeKey, '', DEFAULT_THEME)).tint;
 }
 
 function normalizeGender(val) {
   return val === 'male' || val === 'female' ? val : '';
 }
 
-function readLocalSkin() {
+function isValidSkin(key) {
+  return SKIN_LIST.some(function (skin) { return skin.key === key; });
+}
+
+function readLocalChoice(storageKey, isValid) {
   try {
     if (typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function') {
-      const val = wx.getStorageSync(LOCAL_SKIN_KEY);
-      if (isValidTheme(val)) return val;
+      const val = wx.getStorageSync(storageKey);
+      if (isValid(val)) return val;
     }
   } catch (e) {
     /* 忽略本地读取异常 */
@@ -287,19 +264,32 @@ function readLocalSkin() {
   return '';
 }
 
-function writeLocalSkin(key) {
-  if (!isValidTheme(key)) return;
+function writeLocalChoice(storageKey, key, isValid) {
+  if (!isValid(key)) return;
   try {
     if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') {
-      wx.setStorageSync(LOCAL_SKIN_KEY, key);
+      wx.setStorageSync(storageKey, key);
     }
   } catch (e) {
     /* 忽略本地写入异常 */
   }
 }
 
-function buildThemeStyle(skinKey) {
-  const s = getTheme(resolveTheme(skinKey, '', DEFAULT_SKIN));
+function readLocalTheme() { return readLocalChoice(LOCAL_THEME_KEY, isValidTheme); }
+function writeLocalTheme(key) { writeLocalChoice(LOCAL_THEME_KEY, key, isValidTheme); }
+function readLocalSkin() { return readLocalChoice(LOCAL_SKIN_KEY, isValidSkin); }
+function writeLocalSkin(key) { writeLocalChoice(LOCAL_SKIN_KEY, key, isValidSkin); }
+
+function resolveProfileTheme(key) {
+  return isValidTheme(key) ? key : readLocalTheme() || resolveTheme(key);
+}
+
+function resolveSkin(key) {
+  return isValidSkin(key) ? key : readLocalSkin() || DEFAULT_SKIN;
+}
+
+function buildThemeStyle(themeKey) {
+  const s = getTheme(resolveTheme(themeKey));
   return [
     '--bg:' + s.bg,
     '--bg-dot:' + s.bgDot,
@@ -345,36 +335,25 @@ function buildThemeStyle(skinKey) {
 
 function applyFromProfile(profile) {
   const p = profile || {};
-  let skinKey = DEFAULT_SKIN;
-  if (isValidTheme(p.momoTheme)) {
-    skinKey = p.momoTheme;
-  } else {
-    const localSkin = readLocalSkin();
-    if (isValidTheme(localSkin)) {
-      skinKey = localSkin;
-    } else {
-      skinKey = resolveTheme(p.momoTheme, '', DEFAULT_SKIN);
-    }
-  }
-  const skin = getTheme(skinKey);
+  const palette = getTheme(resolveProfileTheme(p.momoTheme));
   return {
-    skinKey: skin.key,
-    myTheme: skin.key,
-    taTheme: skin.taTint,
-    myTint: skin.tint,
-    taTint: skin.taTint,
-    navBg: skin.navBg,
-    themeStyle: buildThemeStyle(skin.key),
+    skinKey: resolveSkin(p.momoSkin),
+    myTheme: palette.key,
+    taTheme: palette.taTint,
+    myTint: palette.tint,
+    taTint: palette.taTint,
+    navBg: palette.navBg,
+    themeStyle: buildThemeStyle(palette.key),
   };
 }
 
-function syncNavBar(skinKey) {
-  const skin = getTheme(resolveTheme(skinKey, '', DEFAULT_SKIN));
+function syncNavBar(themeKey) {
+  const palette = getTheme(resolveTheme(themeKey));
   try {
     if (typeof wx !== 'undefined' && typeof wx.setNavigationBarColor === 'function') {
       wx.setNavigationBarColor({
         frontColor: '#000000',
-        backgroundColor: skin.navBg,
+        backgroundColor: palette.navBg,
         animation: { duration: 160, timingFunc: 'easeIn' },
       });
     }
@@ -385,17 +364,19 @@ function syncNavBar(skinKey) {
 
 module.exports = {
   DEFAULT_SKIN: DEFAULT_SKIN,
-  SKINS: SKINS,
-  THEMES: SKINS,
+  THEMES: THEMES,
   SKIN_LIST: SKIN_LIST,
-  THEME_LIST: SKIN_LIST,
-  LEGACY_SKIN_MAP: LEGACY_SKIN_MAP,
+  THEME_LIST: THEME_LIST,
   isValidTheme: isValidTheme,
+  isValidSkin: isValidSkin,
   getTheme: getTheme,
   defaultThemeForGender: defaultThemeForGender,
   resolveTheme: resolveTheme,
   tintOf: tintOf,
   normalizeGender: normalizeGender,
+  resolveProfileTheme: resolveProfileTheme,
+  resolveSkin: resolveSkin,
+  writeLocalTheme: writeLocalTheme,
   readLocalSkin: readLocalSkin,
   writeLocalSkin: writeLocalSkin,
   buildThemeStyle: buildThemeStyle,

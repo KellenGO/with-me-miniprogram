@@ -1,5 +1,5 @@
 <wxs src="./tabbar.wxs" module="tabAnim" />
-<view class="main-shell" style="{{themeStyle}}" tapsignal="{{tapSignal}}" change:tapsignal="{{tabAnim.onProgrammaticSwitch}}">
+<view class="app-skin skin-{{skinKey}} main-shell" style="{{themeStyle}}" tapsignal="{{tapSignal}}" change:tapsignal="{{tabAnim.onProgrammaticSwitch}}">
   <swiper
     class="main-swiper"
     current="{{swiperCurrent}}"
@@ -20,6 +20,7 @@
         id="tab-0"
         active="{{activeTab === 0}}"
         theme-style="{{themeStyle}}"
+        skin-key="{{skinKey}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindswitchtab="onChildSwitchTab"
@@ -34,6 +35,7 @@
         id="tab-1"
         active="{{activeTab === 1}}"
         theme-style="{{themeStyle}}"
+        skin-key="{{skinKey}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindmodalchange="onModalChange"
@@ -46,6 +48,7 @@
         id="tab-2"
         active="{{activeTab === 2}}"
         theme-style="{{themeStyle}}"
+        skin-key="{{skinKey}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindmodalchange="onModalChange"
@@ -58,6 +61,7 @@
         id="tab-3"
         active="{{activeTab === 3}}"
         theme-style="{{themeStyle}}"
+        skin-key="{{skinKey}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindmodalchange="onModalChange"
@@ -70,6 +74,7 @@
         id="tab-4"
         active="{{activeTab === 4}}"
         theme-style="{{themeStyle}}"
+        skin-key="{{skinKey}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindmodalchange="onModalChange"

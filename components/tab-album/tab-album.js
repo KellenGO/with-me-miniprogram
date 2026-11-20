@@ -63,13 +63,22 @@ Component({
             return {
               _id: a._id,
               name: a.name || '未命名相册',
-              cover: list.length > 0 ? list[0].fileID : '',
               count: list.length,
               preview: list.slice(0, 3).map(function (p) {
                 return p.fileID;
               }),
             };
           });
+
+        const coverIds = [];
+        albums.forEach(function (a) {
+          a.preview.forEach(function (id) { coverIds.push(id); });
+        });
+        const urls = await store.getAlbumPhotoUrls(coverIds);
+        albums.forEach(function (a) {
+          a.preview = a.preview.map(function (id) { return urls.get(id) || id; });
+          a.cover = a.preview[0] || '';
+        });
 
         const unfiled = byAlbum[UNFILED] || [];
 

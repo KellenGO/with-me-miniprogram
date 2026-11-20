@@ -1,4 +1,4 @@
-<view class="page" style="{{themeStyle}}">
+<view class="page app-skin skin-{{skinKey}}" style="{{themeStyle}}">
   <!-- ============ 页头 ============ -->
   <view class="phead">
     <text class="phead__title">我的</text>
@@ -165,36 +165,54 @@
       </view>
     </view>
 
-    <!-- ============ 主题皮肤 ============ -->
+    <!-- ============ 外观 ============ -->
     <view class="card">
       <view class="sect">
         <image class="sect__ic" src="/images/ic/palette-{{myTint}}.png" mode="aspectFit" />
-        <text class="sect__title">主题皮肤</text>
+        <text class="sect__title">主题色</text>
+      </view>
+
+      <view class="theme-colors">
+        <button
+          wx:for="{{themeList}}"
+          wx:key="key"
+          class="theme-color press {{myTheme === item.key ? 'is-on' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="pickTheme"
+          disabled="{{savingAppearance}}"
+          aria-label="{{item.name + (myTheme === item.key ? '，已选' : '')}}"
+        >
+          <view class="theme-color__swatch" style="background: {{item.primary}}; border-color: {{item.deep}};">
+            <image wx:if="{{myTheme === item.key}}" class="theme-color__check" src="/images/ic/check-white.png" mode="aspectFit" />
+          </view>
+          <text>{{item.name}}</text>
+        </button>
+      </view>
+
+      <view class="sect appearance-card__skins">
+        <text class="sect__title">皮肤</text>
       </view>
 
       <view class="skin-grid">
-        <view
-          wx:for="{{themeList}}"
+        <button
+          wx:for="{{skinList}}"
           wx:key="key"
-          class="skin-card press {{myTheme === item.key ? 'is-on' : ''}}"
+          class="skin-card press {{skinKey === item.key ? 'is-on' : ''}}"
           data-key="{{item.key}}"
-          bindtap="pickTheme"
-          aria-label="{{item.name}}"
+          bindtap="pickSkin"
+          disabled="{{savingAppearance}}"
+          aria-label="{{item.name + (skinKey === item.key ? '，已选' : '')}}"
         >
-          <view class="skin-card__desk" style="background: {{item.previewDesk}};">
-            <view class="skin-card__paper" style="background: {{item.previewPaper}}; border-color: {{item.previewAccent}};">
-              <view class="skin-card__rule" style="background: {{item.previewAccent}};"></view>
-              <view class="skin-card__dots">
-                <view class="skin-card__dot" style="background: {{item.previewAccent}};"></view>
-                <view class="skin-card__dot" style="background: {{item.previewSub}};"></view>
-              </view>
+          <view class="skin-card__desk skin-{{item.key}}">
+            <view class="skin-card__paper">
+              <view class="skin-card__rule"></view>
+              <view class="skin-card__rule skin-card__rule--short"></view>
+              <image class="skin-card__art" src="{{item.art}}" mode="aspectFit" />
             </view>
-            <view wx:if="{{myTheme === item.key}}" class="skin-card__badge" style="background: {{item.previewAccent}};">
-              <image class="skin-card__check" src="/images/ic/check-white.png" mode="aspectFit" />
-            </view>
+            <image wx:if="{{skinKey === item.key}}" class="skin-card__check" src="/images/ic/check-white.png" mode="aspectFit" />
           </view>
           <text class="skin-card__name">{{item.name}}</text>
-        </view>
+        </button>
       </view>
     </view>
 

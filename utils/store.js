@@ -294,10 +294,8 @@ function normalizeProfile(raw) {
   out.taName = src.taName ? String(src.taName) : 'Ta';
   out.momoGender = theme.normalizeGender(src.momoGender);
   out.taGender = theme.normalizeGender(src.taGender);
-  const localSkin = theme.readLocalSkin();
-  out.momoTheme = theme.isValidTheme(src.momoTheme)
-    ? src.momoTheme
-    : localSkin || theme.resolveTheme(src.momoTheme, '', theme.DEFAULT_SKIN);
+  out.momoTheme = theme.resolveProfileTheme(src.momoTheme);
+  out.momoSkin = theme.resolveSkin(src.momoSkin);
   out.taTheme = theme.resolveTheme(src.taTheme, '', theme.getTheme(out.momoTheme).taTint);
   out.scheduleMomo = periods.normalize(src.scheduleMomo, isRoleB ? 'ta' : 'momo');
   out.scheduleTa = periods.normalize(src.scheduleTa, isRoleB ? 'momo' : 'ta');
@@ -380,6 +378,27 @@ async function leaveSpace() {
   return true;
 }
 
+async function getAlbumPhotoUrls(fileList) {
+  const urls = new Map();
+  if (!useCloudFn() || !isCloudReady()) return urls;
+
+  const ids = Array.from(new Set(fileList.filter(function (id) {
+    return typeof id === 'string' && id.indexOf('cloud://') === 0;
+  })));
+  const requests = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    requests.push(callCloud('getAlbumPhotoUrls', { fileList: ids.slice(i, i + 50) }).then(function (res) {
+      (res.fileList || []).forEach(function (file) {
+        if (file.status === 0 && file.tempFileURL) urls.set(file.fileID, file.tempFileURL);
+      });
+    }).catch(function (error) {
+      console.warn('[store] 获取相册照片链接失败：', error && error.message);
+    }));
+  }
+  await Promise.all(requests);
+  return urls;
+}
+
 async function deleteCloudFiles(fileList) {
   if (!Array.isArray(fileList) || fileList.length === 0) return;
   const cloud = await ensureMode();
@@ -442,8 +461,9 @@ async function loadProfile() {
  * 保存小屋文档。
  *
  * @param {any} profile
+ * @param {boolean} [partial] 只更新传入的字段
  */
-async function saveProfile(profile) {
+async function saveProfile(profile, partial) {
   const payload = Object.assign({}, profile, { _updatedAt: Date.now() });
   delete payload._id;
   delete payload._openid;
@@ -452,9 +472,9 @@ async function saveProfile(profile) {
 
   if (!cloud) {
     const local = localRead();
-    local.profile = payload;
+    local.profile = partial ? Object.assign({}, local.profile, payload) : payload;
     localWrite(local);
-    return normalizeProfile(payload);
+    return normalizeProfile(local.profile);
   }
 
   if (useCloudFn()) {
@@ -463,7 +483,7 @@ async function saveProfile(profile) {
       _session.profile = normalizeProfile(res.profile);
       return _session.profile;
     }
-    return normalizeProfile(payload);
+    return partial ? null : normalizeProfile(payload);
   }
 
   const col = db().collection('couple');
@@ -482,9 +502,9 @@ async function saveProfile(profile) {
       console.warn('[store] 云端保存失败，改存本地：', msg);
       _cloudOk = false;
       const local = localRead();
-      local.profile = payload;
+      local.profile = partial ? Object.assign({}, local.profile, payload) : payload;
       localWrite(local);
-      return normalizeProfile(payload);
+      return normalizeProfile(local.profile);
     }
     await col.add({ data: Object.assign({ _id: APP_ID }, payload) });
   }
@@ -664,6 +684,7 @@ module.exports = {
   joinSpace: joinSpace,
   regenerateCode: regenerateCode,
   leaveSpace: leaveSpace,
+  getAlbumPhotoUrls: getAlbumPhotoUrls,
   deleteCloudFiles: deleteCloudFiles,
   newId: newId,
   normalizeProfile: normalizeProfile,

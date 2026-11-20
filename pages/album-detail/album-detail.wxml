@@ -1,4 +1,4 @@
-<view class="page" style="{{themeStyle}}">
+<view class="app-skin skin-{{skinKey}} page" style="{{themeStyle}}">
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
@@ -16,7 +16,7 @@
 
       <view class="grid">
         <view wx:for="{{list}}" wx:key="_id" class="ph" data-id="{{item._id}}">
-          <image class="ph__img" src="{{item.fileID}}" mode="aspectFill" lazy-load
+          <image class="ph__img" src="{{item.imageSrc}}" mode="aspectFill" lazy-load
             data-index="{{index}}" data-id="{{item._id}}" bindtap="preview" bindlongpress="photoMenu" />
           <view wx:if="{{item.caption}}" class="ph__cap">{{item.caption}}</view>
         </view>

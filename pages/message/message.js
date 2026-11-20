@@ -39,6 +39,7 @@ Page({
     keyboardHeight: 0,
     today: '',
     themeStyle: theme.buildThemeStyle('oat'),
+    skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
   },
 
@@ -46,6 +47,7 @@ Page({
     const t0 = theme.applyFromProfile(null);
     this.setData({
       themeStyle: t0.themeStyle,
+      skinKey: t0.skinKey,
       myTint: t0.myTint,
     });
     theme.syncNavBar(t0.myTheme);
@@ -119,6 +121,7 @@ Page({
         momoName: profile.momoName || '我',
         taName: profile.taName || 'Ta',
         themeStyle: t.themeStyle,
+        skinKey: t.skinKey,
         myTint: t.myTint,
       };
       if (changed || !silent) {

@@ -21,13 +21,19 @@ Page({
     /** 按天分组：[{ key, title, items: [] }] */
     groups: [],
     themeStyle: theme.buildThemeStyle('oat'),
+    skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
     taTint: 'rose',
   },
 
   onLoad: function () {
     const t = theme.applyFromProfile(null);
-    this.setData({ themeStyle: t.themeStyle, myTint: t.myTint, taTint: t.taTint });
+    this.setData({
+      themeStyle: t.themeStyle,
+      skinKey: t.skinKey,
+      myTint: t.myTint,
+      taTint: t.taTint,
+    });
     theme.syncNavBar(t.myTheme);
     this.refresh();
   },
@@ -92,6 +98,7 @@ Page({
         loading: false,
         groups: groups,
         themeStyle: t.themeStyle,
+        skinKey: t.skinKey,
         myTint: t.myTint,
         taTint: t.taTint,
       });

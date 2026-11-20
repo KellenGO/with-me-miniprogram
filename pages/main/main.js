@@ -20,6 +20,7 @@ Page({
     tabBarHidden: false,
     tapSignal: null,
     themeStyle: theme.buildThemeStyle('oat'),
+    skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
     taTint: 'rose',
   },
@@ -42,6 +43,7 @@ Page({
       const t = theme.applyFromProfile(app.globalData.profile);
       Object.assign(patch, {
         themeStyle: t.themeStyle,
+        skinKey: t.skinKey,
         myTint: t.myTint,
         taTint: t.taTint,
       });
@@ -50,6 +52,7 @@ Page({
       const t = theme.applyFromProfile(null);
       Object.assign(patch, {
         themeStyle: t.themeStyle,
+        skinKey: t.skinKey,
         myTint: t.myTint,
         taTint: t.taTint,
       });
@@ -110,6 +113,7 @@ Page({
       const t = theme.applyFromProfile(profile);
       this.setData({
         themeStyle: t.themeStyle,
+        skinKey: t.skinKey,
         myTint: t.myTint,
         taTint: t.taTint,
       });
@@ -224,6 +228,7 @@ Page({
       const t = theme.applyFromProfile(profile);
       this.setData({
         themeStyle: t.themeStyle,
+        skinKey: t.skinKey,
         myTint: t.myTint,
         taTint: t.taTint,
       });

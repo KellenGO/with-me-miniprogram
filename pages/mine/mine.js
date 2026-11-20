@@ -27,7 +27,10 @@ Page({
     taTint: 'rose',
     myTheme: 'oat',
     taTheme: 'rose',
+    skinKey: theme.DEFAULT_SKIN,
     themeList: theme.THEME_LIST,
+    skinList: theme.SKIN_LIST,
+    savingAppearance: false,
 
     momoName: '我',
     taName: 'Ta',
@@ -74,14 +77,8 @@ Page({
   },
 
   onLoad: function () {
-    const t0 = theme.applyFromProfile(null);
-    this.setData(Object.assign({ today: time.formatDate(new Date()) }, {
-      themeStyle: t0.themeStyle,
-      myTint: t0.myTint,
-      taTint: t0.taTint,
-      myTheme: t0.myTheme,
-      taTheme: t0.taTheme,
-    }));
+    const t0 = this.applyThemeState(null);
+    this.setData(Object.assign({ today: time.formatDate(new Date()) }, t0));
     theme.syncNavBar(t0.myTheme);
     this.refresh();
   },
@@ -104,6 +101,7 @@ Page({
       taTint: t.taTint,
       myTheme: t.myTheme,
       taTheme: t.taTheme,
+      skinKey: t.skinKey,
     };
   },
 
@@ -199,38 +197,50 @@ Page({
     }
   },
 
-  async pickTheme(e) {
-    const key = e.currentTarget.dataset.key;
-    if (!theme.isValidTheme(key) || this._savingSkin) return;
-    if (this.data.myTheme === key && this._profile && this._profile.momoTheme === key) return;
+  pickTheme(e) {
+    return this.saveAppearance(e.currentTarget.dataset.key, false);
+  },
 
-    this._savingSkin = true;
+  pickSkin(e) {
+    return this.saveAppearance(e.currentTarget.dataset.key, true);
+  },
+
+  async saveAppearance(key, isSkin) {
+    const isValid = isSkin ? theme.isValidSkin : theme.isValidTheme;
+    const field = isSkin ? 'momoSkin' : 'momoTheme';
+    const selection = isSkin ? 'skinKey' : 'myTheme';
+    const writeLocal = isSkin ? theme.writeLocalSkin : theme.writeLocalTheme;
+    if (this.data.savingAppearance || !isValid(key) || this.data[selection] === key) return;
+
+    this.setData({ savingAppearance: true });
     let previous;
     try {
       const current = this._profile || (await store.loadProfile());
       previous = this.applyThemeState(current);
-      const profile = Object.assign({}, current, { momoTheme: key });
-      theme.writeLocalSkin(key);
-      theme.syncNavBar(key);
-      this.setData(this.applyThemeState(profile));
+      const patch = { [field]: key };
+      const profile = Object.assign({}, current, patch);
+      const next = this.applyThemeState(profile);
+      writeLocal(key);
+      if (!isSkin) theme.syncNavBar(next.myTheme);
+      this.setData(next);
 
-      const saved = await store.saveProfile(profile);
+      const saved = await store.saveProfile(patch, true);
       const latest = saved || profile;
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
       const themePatch = this.applyThemeState(latest);
-      theme.syncNavBar(themePatch.myTheme);
+      if (themePatch.myTheme !== next.myTheme) theme.syncNavBar(themePatch.myTheme);
       this.setData(themePatch);
     } catch (error) {
       if (previous) {
-        theme.writeLocalSkin(previous.myTheme);
-        theme.syncNavBar(previous.myTheme);
+        writeLocal(previous[selection]);
+        if (!isSkin) theme.syncNavBar(previous.myTheme);
         this.setData(previous);
       }
-      console.error('[mine] 保存主题皮肤失败', error);
+      console.error('[mine] 保存外观失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
     } finally {
-      this._savingSkin = false;
+      this.setData({ savingAppearance: false });
     }
   },
 

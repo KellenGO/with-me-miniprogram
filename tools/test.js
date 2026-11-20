@@ -500,7 +500,7 @@ ok('主题皮肤迁移旧色，独立于性别，并提供整套纸面颜色', f
   });
 });
 
-ok('云端仍返回旧色时使用本机皮肤，云端新皮肤优先', function () {
+ok('旧版云端数据兼容本机配色与皮肤，合法的云端值优先', function () {
   const themeMod = require('../utils/theme.js');
   const savedWx = global.wx;
   const storage = {};
@@ -509,13 +509,35 @@ ok('云端仍返回旧色时使用本机皮肤，云端新皮肤优先', functio
     setStorageSync: function (key, value) { storage[key] = value; },
   };
   try {
-    themeMod.writeLocalSkin('caramel');
-    eq(store.normalizeProfile({ momoTheme: 'blue' }).momoTheme, 'caramel');
+    themeMod.writeLocalTheme('caramel');
+    themeMod.writeLocalSkin('stickers');
+    const oldProfile = store.normalizeProfile({ momoTheme: 'blue' });
+    eq(oldProfile.momoTheme, 'caramel');
+    eq(oldProfile.momoSkin, 'stickers');
     eq(themeMod.applyFromProfile(null).myTheme, 'caramel');
-    eq(store.normalizeProfile({ momoTheme: 'matcha' }).momoTheme, 'matcha');
+    const current = store.normalizeProfile({ momoTheme: 'matcha', momoSkin: 'airmail' });
+    eq(current.momoTheme, 'matcha');
+    eq(current.momoSkin, 'airmail');
   } finally {
     global.wx = savedWx;
   }
+});
+
+ok('四套皮肤分别兼容五种主题色，老资料保留旧配色与默认版式', function () {
+  const themeMod = require('../utils/theme.js');
+  const oldProfile = themeMod.applyFromProfile({ momoTheme: 'mist' });
+  eq(oldProfile.myTheme, 'mist');
+  eq(oldProfile.skinKey, 'journal');
+  eq(themeMod.resolveSkin('mist'), 'journal');
+  eq(themeMod.SKIN_LIST.length, 4);
+  themeMod.SKIN_LIST.forEach(function (skin) {
+    themeMod.THEME_LIST.forEach(function (color) {
+      const applied = themeMod.applyFromProfile({ momoTheme: color.key, momoSkin: skin.key });
+      eq(applied.skinKey, skin.key);
+      eq(applied.myTint, color.tint);
+      eq(applied.themeStyle, themeMod.buildThemeStyle(color.key));
+    });
+  });
 });
 
 // 改资料是用户最常做的事，必须能存进去再读回来
