@@ -73,6 +73,11 @@
   color: rgba(80, 74, 68, 0.34);
 }
 
+.lc--night .lc-ph,
+.lc-ph--dark {
+  color: rgba(238, 242, 250, 0.52);
+}
+
 /* 严格 px 行高 + 等周期横线背景，避免不同机型 rpx 取整漂移 */
 .lc-body--dotted {
   background-image: radial-gradient(circle at 2px 30.5px, rgba(125, 135, 154, 0.42) 0.85px, transparent 1px);
@@ -86,24 +91,44 @@
   background-repeat: repeat;
 }
 
+.lc-body--grid {
+  background-image:
+    linear-gradient(to bottom, transparent 31px, rgba(74, 118, 184, 0.24) 31px, rgba(74, 118, 184, 0.24) 32px),
+    linear-gradient(to right, transparent 31px, rgba(74, 118, 184, 0.16) 31px, rgba(74, 118, 184, 0.16) 32px);
+  background-size: 32px 32px;
+  background-repeat: repeat;
+}
+
+.lc--botanical .lc-body--dotted {
+  background-image: radial-gradient(circle at 2px 30.5px, rgba(89, 130, 104, 0.38) 0.85px, transparent 1px);
+}
+
+.lc--scrapbook .lc-body--solid {
+  background-image: linear-gradient(to bottom, transparent 31px, rgba(184, 92, 118, 0.28) 31px, rgba(184, 92, 118, 0.28) 32px);
+}
+
 .lc-body--dotted .lc-body__title,
 .lc-body--dotted .lc-body__text,
 .lc-body--solid .lc-body__title,
-.lc-body--solid .lc-body__text {
+.lc-body--solid .lc-body__text,
+.lc-body--grid .lc-body__title,
+.lc-body--grid .lc-body__text {
   font-size: 15px;
   line-height: 32px;
   margin-bottom: 0;
 }
 
 .lc-body--dotted .lc-body__title--input,
-.lc-body--solid .lc-body__title--input {
+.lc-body--solid .lc-body__title--input,
+.lc-body--grid .lc-body__title--input {
   height: 32px;
   min-height: 32px;
   line-height: 32px;
 }
 
 .lc-body--dotted .lc-body__text--input,
-.lc-body--solid .lc-body__text--input {
+.lc-body--solid .lc-body__text--input,
+.lc-body--grid .lc-body__text--input {
   min-height: 192px;
   line-height: 32px;
 }
@@ -141,17 +166,35 @@
   background-size: 100% 18px;
 }
 
+.lc--compact .lc-body--grid {
+  background-image:
+    linear-gradient(to bottom, transparent 17px, rgba(74, 118, 184, 0.24) 17px, rgba(74, 118, 184, 0.24) 18px),
+    linear-gradient(to right, transparent 17px, rgba(74, 118, 184, 0.16) 17px, rgba(74, 118, 184, 0.16) 18px);
+  background-size: 18px 18px;
+}
+
+.lc--compact.lc--botanical .lc-body--dotted {
+  background-image: radial-gradient(circle at 2px 17px, rgba(89, 130, 104, 0.38) 0.65px, transparent 0.8px);
+}
+
+.lc--compact.lc--scrapbook .lc-body--solid {
+  background-image: linear-gradient(to bottom, transparent 17px, rgba(184, 92, 118, 0.28) 17px, rgba(184, 92, 118, 0.28) 18px);
+}
+
 .lc--compact .lc-body--dotted .lc-body__title,
 .lc--compact .lc-body--dotted .lc-body__text,
 .lc--compact .lc-body--solid .lc-body__title,
-.lc--compact .lc-body--solid .lc-body__text {
+.lc--compact .lc-body--solid .lc-body__text,
+.lc--compact .lc-body--grid .lc-body__title,
+.lc--compact .lc-body--grid .lc-body__text {
   font-size: 11px;
   line-height: 18px;
   margin-bottom: 0;
 }
 
 .lc--compact .lc-body--dotted .lc-body__text--clamp,
-.lc--compact .lc-body--solid .lc-body__text--clamp {
+.lc--compact .lc-body--solid .lc-body__text--clamp,
+.lc--compact .lc-body--grid .lc-body__text--clamp {
   -webkit-line-clamp: 3;
   max-height: 54px;
 }
@@ -1034,4 +1077,747 @@
 .lc--compact .pc__barcode {
   width: 80rpx;
   height: 30rpx;
+}
+
+/* ========== 7. 方格本 ========== */
+.lc--grid {
+  padding: 36rpx 24rpx 24rpx;
+}
+
+.grd {
+  position: relative;
+  padding: 52rpx 30rpx 26rpx;
+  border-radius: 6rpx;
+  border: 2rpx solid #C8D8EE;
+  box-shadow: 0 6rpx 20rpx rgba(43, 58, 78, 0.09);
+}
+
+.grd__clip {
+  position: absolute;
+  top: -22rpx;
+  right: 26rpx;
+  width: 124rpx;
+  height: 76rpx;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.grd__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+  color: #4A76B8;
+}
+
+.grd__brand {
+  font-family: Georgia, serif;
+  font-size: 24rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.grd__date {
+  font-size: 22rpx;
+  color: #8B9EB8;
+}
+
+.grd__rule {
+  height: 2rpx;
+  background: #4A76B8;
+  opacity: 0.45;
+  margin-bottom: 18rpx;
+}
+
+.grd__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 18rpx;
+}
+
+.grd__sign {
+  font-size: 20rpx;
+  color: #8B9EB8;
+}
+
+.grd__stamp {
+  width: 112rpx;
+  height: 98rpx;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.lc--compact.lc--grid {
+  padding: 16rpx 12rpx 12rpx;
+}
+
+.lc--compact .grd {
+  padding: 24rpx 14rpx 12rpx;
+}
+
+.lc--compact .grd__clip {
+  top: -10rpx;
+  right: 12rpx;
+  width: 62rpx;
+  height: 38rpx;
+}
+
+.lc--compact .grd__head {
+  margin-bottom: 6rpx;
+}
+
+.lc--compact .grd__brand {
+  font-size: 14rpx;
+}
+
+.lc--compact .grd__date {
+  font-size: 13rpx;
+}
+
+.lc--compact .grd__rule {
+  margin-bottom: 8rpx;
+}
+
+.lc--compact .grd__foot {
+  margin-top: 8rpx;
+}
+
+.lc--compact .grd__sign {
+  font-size: 13rpx;
+}
+
+.lc--compact .grd__stamp {
+  width: 56rpx;
+  height: 49rpx;
+}
+
+/* ========== 8. 车票 ========== */
+.lc--ticket {
+  padding: 24rpx;
+}
+
+.tkt {
+  position: relative;
+  border-radius: 10rpx;
+  border: 2rpx solid #DFC2C0;
+  box-shadow: 0 6rpx 20rpx rgba(66, 43, 41, 0.1);
+  overflow: hidden;
+}
+
+.tkt__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14rpx 28rpx;
+  background: #B84D52;
+  color: #FFF8F5;
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+}
+
+.tkt__band-l {
+  font-weight: 700;
+}
+
+.tkt__band-r {
+  font-family: Georgia, serif;
+}
+
+.tkt__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 28rpx 16rpx;
+}
+
+.tkt__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.tkt__date {
+  font-family: Georgia, serif;
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #422B29;
+  line-height: 1.05;
+}
+
+.tkt__sub {
+  font-size: 20rpx;
+  letter-spacing: 1rpx;
+  color: #A88284;
+}
+
+.tkt__seal {
+  width: 136rpx;
+  height: 108rpx;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.tkt__cut {
+  margin: 0 18rpx;
+  border-top: 2rpx dashed #D8B4B6;
+}
+
+.tkt__body {
+  padding: 24rpx 28rpx;
+}
+
+.tkt__stub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  padding: 16rpx 28rpx 20rpx;
+}
+
+.tkt__stub-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.tkt__who {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #B84D52;
+}
+
+.tkt__mood {
+  font-size: 20rpx;
+  color: #A88284;
+}
+
+.tkt__barcode {
+  width: 210rpx;
+  height: 64rpx;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.lc--compact.lc--ticket {
+  padding: 12rpx;
+}
+
+.lc--compact .tkt__band {
+  padding: 6rpx 14rpx;
+  font-size: 12rpx;
+}
+
+.lc--compact .tkt__head {
+  padding: 10rpx 14rpx 8rpx;
+}
+
+.lc--compact .tkt__date {
+  font-size: 22rpx;
+}
+
+.lc--compact .tkt__sub {
+  font-size: 12rpx;
+}
+
+.lc--compact .tkt__seal {
+  width: 66rpx;
+  height: 52rpx;
+}
+
+.lc--compact .tkt__cut {
+  margin: 0 10rpx;
+}
+
+.lc--compact .tkt__body {
+  padding: 12rpx 14rpx;
+}
+
+.lc--compact .tkt__stub {
+  padding: 8rpx 14rpx 10rpx;
+}
+
+.lc--compact .tkt__who {
+  font-size: 13rpx;
+}
+
+.lc--compact .tkt__mood {
+  display: none;
+}
+
+.lc--compact .tkt__barcode {
+  width: 104rpx;
+  height: 32rpx;
+}
+
+/* ========== 9. 拍立得 ========== */
+.lc--polaroid {
+  padding: 38rpx 26rpx 26rpx;
+}
+
+.plr {
+  position: relative;
+  padding: 36rpx 26rpx 26rpx;
+  border-radius: 6rpx;
+  box-shadow: 0 8rpx 24rpx rgba(45, 49, 56, 0.12);
+}
+
+.plr__tape {
+  position: absolute;
+  top: -20rpx;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 190rpx;
+  height: 50rpx;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.plr__mat {
+  padding: 24rpx 24rpx 26rpx;
+  background: #F6F8FB;
+  border: 1rpx solid #E2E6ED;
+  border-radius: 4rpx;
+}
+
+.plr__meta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+  font-size: 19rpx;
+  letter-spacing: 2rpx;
+  color: #909AA8;
+}
+
+.plr__chin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22rpx 8rpx 4rpx;
+}
+
+.plr__cap {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.plr__date {
+  font-family: Georgia, serif;
+  font-size: 24rpx;
+  color: #5B6C86;
+}
+
+.plr__who {
+  font-size: 20rpx;
+  color: #909AA8;
+}
+
+.plr__cam {
+  width: 108rpx;
+  height: 74rpx;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.lc--compact.lc--polaroid {
+  padding: 18rpx 12rpx 12rpx;
+}
+
+.lc--compact .plr {
+  padding: 18rpx 12rpx 12rpx;
+}
+
+.lc--compact .plr__tape {
+  top: -10rpx;
+  width: 96rpx;
+  height: 26rpx;
+}
+
+.lc--compact .plr__mat {
+  padding: 10rpx 12rpx 12rpx;
+}
+
+.lc--compact .plr__meta {
+  margin-bottom: 6rpx;
+  font-size: 12rpx;
+}
+
+.lc--compact .plr__chin {
+  padding: 10rpx 4rpx 0;
+}
+
+.lc--compact .plr__date {
+  font-size: 14rpx;
+}
+
+.lc--compact .plr__who {
+  display: none;
+}
+
+.lc--compact .plr__cam {
+  width: 54rpx;
+  height: 37rpx;
+}
+
+/* ========== 10. 花笺 ========== */
+.lc--botanical {
+  padding: 24rpx;
+}
+
+.bot {
+  padding: 14rpx;
+  border-radius: 6rpx;
+  box-shadow: 0 6rpx 20rpx rgba(46, 61, 52, 0.08);
+}
+
+.bot__frame {
+  padding: 24rpx 28rpx 22rpx;
+  border: 1.5rpx solid rgba(89, 130, 104, 0.42);
+  border-radius: 4rpx;
+}
+
+.bot__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.bot__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.bot__season {
+  font-family: Georgia, serif;
+  font-size: 24rpx;
+  letter-spacing: 2rpx;
+  color: #598268;
+}
+
+.bot__date {
+  font-size: 22rpx;
+  color: #8CA394;
+}
+
+.bot__sprig {
+  width: 140rpx;
+  height: 120rpx;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.bot__rule {
+  height: 1.5rpx;
+  background: rgba(89, 130, 104, 0.35);
+  margin-bottom: 16rpx;
+}
+
+.bot__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+
+.bot__sign {
+  font-size: 20rpx;
+  color: #8CA394;
+}
+
+.bot__seal {
+  width: 110rpx;
+  height: 80rpx;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.lc--compact.lc--botanical {
+  padding: 12rpx;
+}
+
+.lc--compact .bot {
+  padding: 8rpx;
+}
+
+.lc--compact .bot__frame {
+  padding: 10rpx 12rpx 10rpx;
+}
+
+.lc--compact .bot__head {
+  margin-bottom: 4rpx;
+}
+
+.lc--compact .bot__season {
+  font-size: 14rpx;
+}
+
+.lc--compact .bot__date {
+  font-size: 13rpx;
+}
+
+.lc--compact .bot__sprig {
+  width: 66rpx;
+  height: 56rpx;
+}
+
+.lc--compact .bot__rule {
+  margin-bottom: 6rpx;
+}
+
+.lc--compact .bot__foot {
+  margin-top: 8rpx;
+}
+
+.lc--compact .bot__sign {
+  font-size: 12rpx;
+}
+
+.lc--compact .bot__seal {
+  width: 54rpx;
+  height: 40rpx;
+}
+
+/* ========== 11. 夜信 ========== */
+.lc--night {
+  padding: 24rpx;
+}
+
+.ngt {
+  padding: 14rpx;
+  border-radius: 8rpx;
+  box-shadow: 0 8rpx 26rpx rgba(6, 10, 24, 0.42);
+}
+
+.ngt__frame {
+  padding: 24rpx 28rpx 22rpx;
+  border: 1.5rpx solid rgba(230, 196, 122, 0.32);
+  border-radius: 6rpx;
+}
+
+.ngt__head {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  margin-bottom: 12rpx;
+}
+
+.ngt__moon {
+  width: 112rpx;
+  height: 90rpx;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.ngt__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  min-width: 0;
+}
+
+.ngt__tag {
+  font-family: Georgia, serif;
+  font-size: 22rpx;
+  letter-spacing: 3rpx;
+  color: #E6C47A;
+}
+
+.ngt__date {
+  font-size: 22rpx;
+  color: #98A4C6;
+}
+
+.ngt__rule {
+  height: 1.5rpx;
+  background: rgba(230, 196, 122, 0.28);
+  margin-bottom: 20rpx;
+}
+
+.ngt__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8rpx;
+  margin-top: 20rpx;
+}
+
+.ngt__stars {
+  width: 100%;
+  height: 46rpx;
+  pointer-events: none;
+}
+
+.ngt__sign {
+  font-size: 20rpx;
+  color: #98A4C6;
+}
+
+.lc--compact.lc--night {
+  padding: 12rpx;
+}
+
+.lc--compact .ngt {
+  padding: 8rpx;
+}
+
+.lc--compact .ngt__frame {
+  padding: 12rpx 12rpx 10rpx;
+}
+
+.lc--compact .ngt__head {
+  gap: 8rpx;
+  margin-bottom: 6rpx;
+}
+
+.lc--compact .ngt__moon {
+  width: 54rpx;
+  height: 44rpx;
+}
+
+.lc--compact .ngt__tag {
+  font-size: 13rpx;
+}
+
+.lc--compact .ngt__date {
+  font-size: 12rpx;
+}
+
+.lc--compact .ngt__rule {
+  margin-bottom: 8rpx;
+}
+
+.lc--compact .ngt__foot {
+  margin-top: 8rpx;
+  gap: 4rpx;
+}
+
+.lc--compact .ngt__stars {
+  height: 22rpx;
+}
+
+.lc--compact .ngt__sign {
+  font-size: 12rpx;
+}
+
+/* ========== 12. 便利贴 ========== */
+.lc--scrapbook {
+  padding: 38rpx 24rpx 24rpx;
+}
+
+.scb {
+  position: relative;
+  padding: 46rpx 30rpx 24rpx;
+  border-radius: 6rpx;
+  border: 1.5rpx solid rgba(184, 92, 118, 0.24);
+  box-shadow: 0 8rpx 22rpx rgba(58, 52, 40, 0.12);
+}
+
+.scb__tape {
+  position: absolute;
+  top: -20rpx;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 200rpx;
+  height: 50rpx;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.scb__head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-bottom: 12rpx;
+  margin-bottom: 14rpx;
+  border-bottom: 2rpx dashed rgba(184, 92, 118, 0.32);
+}
+
+.scb__tag {
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(184, 92, 118, 0.14);
+  color: #B85C76;
+  font-size: 19rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.scb__mood {
+  font-size: 20rpx;
+  color: #B85C76;
+}
+
+.scb__date {
+  margin-left: auto;
+  font-size: 20rpx;
+  color: #A39478;
+}
+
+.scb__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+
+.scb__sign {
+  font-size: 20rpx;
+  color: #A39478;
+}
+
+.scb__heart {
+  width: 102rpx;
+  height: 88rpx;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.lc--compact.lc--scrapbook {
+  padding: 18rpx 12rpx 12rpx;
+}
+
+.lc--compact .scb {
+  padding: 22rpx 14rpx 12rpx;
+}
+
+.lc--compact .scb__tape {
+  top: -10rpx;
+  width: 100rpx;
+  height: 26rpx;
+}
+
+.lc--compact .scb__head {
+  gap: 6rpx;
+  padding-bottom: 6rpx;
+  margin-bottom: 6rpx;
+}
+
+.lc--compact .scb__tag {
+  padding: 1rpx 6rpx;
+  font-size: 12rpx;
+}
+
+.lc--compact .scb__mood {
+  display: none;
+}
+
+.lc--compact .scb__date {
+  font-size: 12rpx;
+}
+
+.lc--compact .scb__foot {
+  margin-top: 8rpx;
+}
+
+.lc--compact .scb__sign {
+  font-size: 12rpx;
+}
+
+.lc--compact .scb__heart {
+  width: 52rpx;
+  height: 44rpx;
 }

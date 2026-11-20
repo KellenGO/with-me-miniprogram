@@ -125,8 +125,8 @@
 }
 
 .wall-item__mark {
-  width: 24rpx;
-  height: 24rpx;
+  width: 28rpx;
+  height: 28rpx;
   flex-shrink: 0;
 }
 

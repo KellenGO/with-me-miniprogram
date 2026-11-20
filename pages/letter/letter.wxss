@@ -83,6 +83,8 @@
 .letter-meta__tags {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8rpx;
   flex-shrink: 0;
 }
@@ -115,8 +117,9 @@
 }
 
 .letter-pin {
-  width: 28rpx;
-  height: 28rpx;
+  width: 24rpx;
+  height: 24rpx;
+  display: block;
 }
 
 /* ---------- 阅读态底部操作栏 ---------- */
@@ -165,10 +168,6 @@ page button.dock-btn--danger:not([size='mini']) {
   background: rgba(251, 241, 245, 0.96);
 }
 
-.dock-btn--primary .dock-btn__ic {
-  filter: brightness(0) invert(1);
-}
-
 .dock-btn__ic {
   width: 30rpx;
   height: 30rpx;
@@ -208,8 +207,9 @@ page button.dock-btn--danger:not([size='mini']) {
   color: #ffffff;
 }
 
-.top-pill.is-on .top-pill__ic {
-  filter: brightness(0) invert(1);
+.top-pill.is-busy {
+  opacity: 0.48;
+  pointer-events: none;
 }
 
 .top-pill__ic {
@@ -230,6 +230,12 @@ page button.top-save:not([size='mini']) {
   font-size: 25rpx;
   font-weight: 700;
   box-shadow: 0 6rpx 16rpx rgba(24, 29, 38, 0.16);
+}
+
+.letter-page--dark .top-save,
+page .letter-page--dark button.top-save:not([size='mini']) {
+  background: #F5EFE2;
+  color: #1E2433;
 }
 
 /* ---------- 贴键盘工具栏 ---------- */
@@ -316,10 +322,6 @@ page button.top-save:not([size='mini']) {
   color: #ffffff;
 }
 
-.tpl-btn.is-on .tpl-btn__ic {
-  filter: brightness(0) invert(1);
-}
-
 .tpl-btn__ic {
   width: 28rpx;
   height: 28rpx;
@@ -397,6 +399,7 @@ page button.top-save:not([size='mini']) {
 }
 
 .tpl-thumb__desk {
+  position: relative;
   width: 132rpx;
   height: 168rpx;
   padding: 16rpx;
@@ -410,6 +413,25 @@ page button.top-save:not([size='mini']) {
   border-color: #2c2623;
 }
 
+.tpl-thumb__badge {
+  position: absolute;
+  right: 8rpx;
+  bottom: 8rpx;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  background: #2c2623;
+  box-shadow: 0 2rpx 8rpx rgba(24, 29, 38, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tpl-thumb__check {
+  width: 18rpx;
+  height: 18rpx;
+}
+
 .tpl-thumb__paper {
   flex: 1;
   border-radius: 6rpx;
@@ -418,6 +440,39 @@ page button.top-save:not([size='mini']) {
   display: flex;
   flex-direction: column;
   gap: 10rpx;
+  position: relative;
+  overflow: hidden;
+}
+
+.tpl-thumb__paper--grid {
+  background-image:
+    linear-gradient(to right, rgba(61, 139, 122, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(61, 139, 122, 0.16) 1px, transparent 1px);
+  background-size: 14rpx 14rpx;
+}
+
+.tpl-thumb__paper--ticket {
+  border-style: dashed;
+  border-radius: 10rpx;
+}
+
+.tpl-thumb__paper--polaroid {
+  padding: 8rpx 8rpx 20rpx;
+}
+
+.tpl-thumb__paper--polaroid .tpl-thumb__bar {
+  width: 100%;
+  height: 54rpx;
+  border-radius: 3rpx;
+  opacity: 0.24;
+}
+
+.tpl-thumb__paper--night {
+  border-color: rgba(232, 195, 110, 0.55);
+}
+
+.tpl-thumb__paper--scrapbook {
+  transform: rotate(-1.5deg);
 }
 
 .tpl-thumb__bar {
@@ -449,6 +504,11 @@ page button.top-save:not([size='mini']) {
 }
 
 /* 字体网格 */
+.font-scroll {
+  max-height: 480rpx;
+  width: 100%;
+}
+
 .font-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -460,7 +520,8 @@ page button.top-save:not([size='mini']) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 22rpx 24rpx;
+  gap: 10rpx;
+  padding: 18rpx 20rpx;
   border-radius: 20rpx;
   background: #f5f1e6;
   border: 2rpx solid transparent;
@@ -472,15 +533,60 @@ page button.top-save:not([size='mini']) {
   box-shadow: 0 4rpx 14rpx rgba(24, 29, 38, 0.08);
 }
 
-.font-chip__name {
+.font-chip__main {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.font-chip__sample {
   font-size: 28rpx;
-  font-weight: 650;
+  font-weight: 600;
   color: #2c2623;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.font-chip__meta {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.font-chip__name {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #6b6158;
+}
+
+.font-chip__script {
+  font-size: 18rpx;
+  font-weight: 700;
+  padding: 2rpx 8rpx;
+  border-radius: 6rpx;
+  background: rgba(44, 38, 35, 0.08);
+  color: #5c5147;
 }
 
 .font-chip__tag {
   font-size: 20rpx;
   color: #8b7e72;
+  flex-shrink: 0;
+}
+
+.font-chip__tag--ok {
+  color: #3d8b7a;
+}
+
+.font-chip__tag--loading {
+  color: #b5843a;
+}
+
+.font-chip__tag--fail {
+  color: #c25e7e;
 }
 
 /* 设置抽屉（心情 / 置顶 / 可见性 / 删除） */

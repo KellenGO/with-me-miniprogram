@@ -93,7 +93,6 @@ const ICON_JOBS = [
   { name: 'list', source: 'lucide', out: 'ic/list', sizes: THEME_SIZES_64 },
   { name: 'users', source: 'lucide', out: 'ic/users', sizes: THEME_SIZES_64 },
   { name: 'alert-circle', out: 'ic/alert', sizes: THEME_SIZES_64 },
-  { name: 'mood-smile', out: 'ic/mood', sizes: THEME_SIZES_64 },
   { name: 'eye-off', source: 'lucide', out: 'ic/eye-off', sizes: [[64, 'ink', INK], [64, 'pink', PINK_DEEP]] },
   { name: 'pin', source: 'lucide', style: 'filled', out: 'ic/pin', sizes: [[64, 'ink', INK]].concat(THEME_SIZES_64) },
   { name: 'pin', source: 'lucide', out: 'ic/pin-line', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
@@ -103,7 +102,7 @@ const ICON_JOBS = [
   { name: 'repeat', source: 'lucide', out: 'ic/repeat', sizes: THEME_SIZES_64 },
   { name: 'sparkles', source: 'lucide', out: 'ic/sparkles', sizes: [[64, 'pink', theme.THEMES.pink.primary]] },
   { name: 'trash', source: 'lucide', out: 'ic/trash', sizes: [[64, 'pink', PINK_DEEP]] },
-  { name: 'pencil', source: 'lucide', out: 'ic/pencil', sizes: [[64, 'muted', MUTED], [64, 'ink', INK]] },
+  { name: 'pencil', source: 'lucide', out: 'ic/pencil', sizes: [[64, 'muted', MUTED], [64, 'white', WHITE]] },
   { name: 'eraser', source: 'lucide', out: 'ic/eraser', sizes: THEME_SIZES_64 },
   { name: 'rotate-ccw', source: 'lucide', out: 'ic/restore', sizes: THEME_SIZES_64 },
   { name: 'wand-sparkles', source: 'lucide', out: 'ic/wand', sizes: THEME_SIZES_64 },
@@ -119,8 +118,8 @@ const ICON_JOBS = [
   { name: 'type', source: 'lucide', out: 'ic/font', sizes: [[64, 'ink', INK]] },
   { name: 'text-align-start', source: 'lucide', out: 'ic/align-left', sizes: [[64, 'ink', INK]] },
   { name: 'text-align-center', source: 'lucide', out: 'ic/align-center', sizes: [[64, 'ink', INK]] },
-  { name: 'layout-template', source: 'lucide', out: 'ic/template', sizes: [[64, 'ink', INK]] },
-  { name: 'eye', source: 'lucide', out: 'ic/eye', sizes: [[64, 'ink', INK]] },
+  { name: 'layout-template', source: 'lucide', out: 'ic/template', sizes: [[64, 'ink', INK], [64, 'white', WHITE]] },
+  { name: 'eye', source: 'lucide', out: 'ic/eye', sizes: [[64, 'ink', INK], [64, 'white', WHITE]] },
 ];
 
 const JOBS = [...tabJobs, ...ICON_JOBS, ...statusJobs];

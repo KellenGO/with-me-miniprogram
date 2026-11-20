@@ -1,6 +1,6 @@
 /**
  * 信纸卡片：时光列表（compact）、阅读页（full）、写信页（edit）共用。
- * 6 套模板见 utils/stationery.js。
+ * 12 套模板见 utils/stationery.js。
  */
 const stationery = require('../../utils/stationery.js');
 const fonts = require('../../utils/fonts.js');
@@ -29,6 +29,8 @@ Component({
     d: stationery.formatLetterDate(''),
     fontStyle: '',
     alignVal: 'left',
+    isDarkPaper: false,
+    phStyle: '',
   },
 
   observers: {
@@ -36,12 +38,16 @@ Component({
       const tid = stationery.resolveTemplateId(templateId);
       const tpl = stationery.getTemplate(tid);
       const fid = fonts.resolveFontId(fontId, tid);
+      const isDarkPaper = Boolean(tpl && tpl.isDarkPaper);
+      const phStyle = isDarkPaper && tpl && tpl.mutedColor ? 'color:' + tpl.mutedColor + ';' : '';
       this.setData({
         tid: tid,
         tpl: tpl,
         d: stationery.formatLetterDate(date, startDate),
         fontStyle: 'font-family:' + fonts.getFontFamilyCss(fid) + ';color:' + tpl.inkColor + ';',
         alignVal: stationery.resolveAlign(align),
+        isDarkPaper: isDarkPaper,
+        phStyle: phStyle,
       });
     },
   },

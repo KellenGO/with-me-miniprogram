@@ -15,15 +15,21 @@ const MOODS = [
 const DEFAULT_TEMPLATE_ID = 'lined';
 
 const TEMPLATES = [
-  { id: 'envelope', name: '信封', defaultFont: 'handwrite', deskBg: '#769DD0', navBg: '#769DD0', navText: '#ffffff', paperBg: '#FFF7DC', inkColor: '#3A2E2B', accentColor: '#5B4343', mutedColor: '#9C8A7A', ruled: 'none' },
-  { id: 'calendar', name: '日历', defaultFont: 'cute', deskBg: '#F4F1E8', navBg: '#F4F1E8', navText: '#000000', paperBg: '#FFFEF7', inkColor: '#4E373E', accentColor: '#5E3E4B', mutedColor: '#A79999', ruled: 'none' },
-  { id: 'lined', name: '信纸', defaultFont: 'cute', deskBg: '#E8DEC8', navBg: '#E8DEC8', navText: '#000000', paperBg: '#FFFCF2', inkColor: '#3B4559', accentColor: '#7D879A', mutedColor: '#9EA7B5', ruled: 'dotted', linePitchPx: 32 },
-  { id: 'notebook', name: '作业本', defaultFont: 'cute', deskBg: '#EDF2E6', navBg: '#EDF2E6', navText: '#000000', paperBg: '#FDFDF6', inkColor: '#3D463E', accentColor: '#3C7A47', mutedColor: '#7B9B7E', ruled: 'solid', linePitchPx: 32 },
-  { id: 'autumn', name: '手账', defaultFont: 'serif', deskBg: '#F2B46D', navBg: '#F2B46D', navText: '#000000', paperBg: '#FAF6EE', inkColor: '#6F3B20', accentColor: '#8B3E16', mutedColor: '#A97954', ruled: 'none' },
-  { id: 'postcard', name: '明信片', defaultFont: 'handwrite', deskBg: '#F4DFB0', navBg: '#F4DFB0', navText: '#000000', paperBg: '#FCE7B8', inkColor: '#1F1B18', accentColor: '#C45335', mutedColor: '#B39B74', ruled: 'none' },
+  { id: 'envelope', name: '信封', defaultFont: 'handwrite', deskBg: '#769DD0', navBg: '#769DD0', navText: '#ffffff', paperBg: '#FFF7DC', inkColor: '#3A2E2B', accentColor: '#5B4343', mutedColor: '#9C8A7A', ruled: 'none', linePitchPx: 32, thumbType: 'envelope', isDarkPaper: false },
+  { id: 'calendar', name: '日历', defaultFont: 'cute', deskBg: '#F4F1E8', navBg: '#F4F1E8', navText: '#000000', paperBg: '#FFFEF7', inkColor: '#4E373E', accentColor: '#5E3E4B', mutedColor: '#A79999', ruled: 'none', linePitchPx: 32, thumbType: 'calendar', isDarkPaper: false },
+  { id: 'lined', name: '信纸', defaultFont: 'cute', deskBg: '#E8DEC8', navBg: '#E8DEC8', navText: '#000000', paperBg: '#FFFCF2', inkColor: '#3B4559', accentColor: '#7D879A', mutedColor: '#9EA7B5', ruled: 'dotted', linePitchPx: 32, thumbType: 'lined', isDarkPaper: false },
+  { id: 'notebook', name: '作业本', defaultFont: 'cute', deskBg: '#EDF2E6', navBg: '#EDF2E6', navText: '#000000', paperBg: '#FDFDF6', inkColor: '#3D463E', accentColor: '#3C7A47', mutedColor: '#7B9B7E', ruled: 'solid', linePitchPx: 32, thumbType: 'notebook', isDarkPaper: false },
+  { id: 'autumn', name: '手账', defaultFont: 'serif', deskBg: '#F2B46D', navBg: '#F2B46D', navText: '#000000', paperBg: '#FAF6EE', inkColor: '#6F3B20', accentColor: '#8B3E16', mutedColor: '#A97954', ruled: 'none', linePitchPx: 32, thumbType: 'autumn', isDarkPaper: false },
+  { id: 'postcard', name: '明信片', defaultFont: 'handwrite', deskBg: '#F4DFB0', navBg: '#F4DFB0', navText: '#000000', paperBg: '#FCE7B8', inkColor: '#1F1B18', accentColor: '#C45335', mutedColor: '#B39B74', ruled: 'none', linePitchPx: 32, thumbType: 'postcard', isDarkPaper: false },
+  { id: 'grid', name: '方格本', defaultFont: 'cute', deskBg: '#DCE6F4', navBg: '#DCE6F4', navText: '#000000', paperBg: '#FBFCFF', inkColor: '#2B3A4E', accentColor: '#4A76B8', mutedColor: '#8B9EB8', ruled: 'grid', linePitchPx: 32, thumbType: 'grid', isDarkPaper: false },
+  { id: 'ticket', name: '车票', defaultFont: 'serif', deskBg: '#EEDAD6', navBg: '#EEDAD6', navText: '#000000', paperBg: '#FFF8F5', inkColor: '#422B29', accentColor: '#B84D52', mutedColor: '#A88284', ruled: 'none', linePitchPx: 32, thumbType: 'ticket', isDarkPaper: false },
+  { id: 'polaroid', name: '拍立得', defaultFont: 'handwrite', deskBg: '#DFE3E8', navBg: '#DFE3E8', navText: '#000000', paperBg: '#FFFFFF', inkColor: '#2D3138', accentColor: '#5B6C86', mutedColor: '#909AA8', ruled: 'none', linePitchPx: 32, thumbType: 'polaroid', isDarkPaper: false },
+  { id: 'botanical', name: '花笺', defaultFont: 'xiaowei', deskBg: '#DCE7DF', navBg: '#DCE7DF', navText: '#000000', paperBg: '#FCFBF7', inkColor: '#2E3D34', accentColor: '#598268', mutedColor: '#8CA394', ruled: 'dotted', linePitchPx: 32, thumbType: 'botanical', isDarkPaper: false },
+  { id: 'night', name: '夜信', defaultFont: 'serif', deskBg: '#151B2E', navBg: '#151B2E', navText: '#ffffff', paperBg: '#1E2640', inkColor: '#EEF2FA', accentColor: '#E6C47A', mutedColor: '#98A4C6', ruled: 'none', linePitchPx: 32, thumbType: 'night', isDarkPaper: true },
+  { id: 'scrapbook', name: '便利贴', defaultFont: 'ballpoint', deskBg: '#EAE1D2', navBg: '#EAE1D2', navText: '#000000', paperBg: '#FFF9D6', inkColor: '#3A3428', accentColor: '#B85C76', mutedColor: '#A39478', ruled: 'solid', linePitchPx: 32, thumbType: 'scrapbook', isDarkPaper: false },
 ];
 
-const TEMPLATE_MAP = {};
+const TEMPLATE_MAP = Object.create(null);
 TEMPLATES.forEach(function (t) { TEMPLATE_MAP[t.id] = t; });
 
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -37,7 +43,9 @@ const SEASONS = [
 ];
 
 function resolveTemplateId(id) {
-  return TEMPLATE_MAP[id] ? id : DEFAULT_TEMPLATE_ID;
+  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(TEMPLATE_MAP, id)
+    ? id
+    : DEFAULT_TEMPLATE_ID;
 }
 
 function getTemplate(id) {
@@ -50,6 +58,12 @@ function resolveAlign(align) {
 
 function pad2(n) {
   return (n < 10 ? '0' : '') + n;
+}
+
+function pad4(n) {
+  const s = String(Math.max(0, Math.floor(Number(n) || 0)));
+  if (s.length >= 4) return s;
+  return ('0000' + s).slice(-4);
 }
 
 function seasonOf(month0) {
@@ -89,14 +103,18 @@ function formatLetterDate(dateStr, startDate) {
     weekdayEnUpper: WEEK_EN[wd].toUpperCase(),
     slashDate: y + '/' + pad2(m0 + 1) + '/' + pad2(day),
     dotDate: y + '.' + pad2(m0 + 1) + pad2(day),
+    dotFullDate: y + '.' + pad2(m0 + 1) + '.' + pad2(day),
+    dashDate: y + '-' + pad2(m0 + 1) + '-' + pad2(day),
     envelopeDate: MONTH_EN[m0] + '.' + pad2(day) + '/' + y,
     cnMonthDay: (m0 + 1) + '月' + day + '日',
+    cnFullDate: y + '年' + (m0 + 1) + '月' + day + '日',
     seasonEn: season.en,
     seasonCn: season.cn,
     seasonLabel: season.label,
     weekdayIndex: time.weekdayIndex(d),
     ticketDays: ticketDays,
     daysTogether: together,
+    ticketNo: 'NO.' + pad4(together > 0 ? together : day),
   };
 }
 

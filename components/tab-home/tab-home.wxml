@@ -239,7 +239,7 @@
               <text class="stcompose__label">{{statusDraftLabel}}</text>
             </view>
             <input class="stcompose__input" value="{{statusNote}}" maxlength="24"
-              placeholder="说点什么" confirm-type="done"
+              placeholder="备注" confirm-type="done"
               bindinput="onStatusNoteInput" bindconfirm="saveStatus" />
             <view wx:if="{{statusNote}}" class="stcompose__clear press-icon" bindtap="clearStatusNote" aria-label="清空">
               <image class="stcompose__clear-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
@@ -334,7 +334,7 @@
 
               <view class="stauto-add__row stauto-add__row--foot">
                 <input class="stauto-note-input" value="{{ruleNote}}" maxlength="24"
-                  placeholder="说点什么" confirm-type="done"
+                  placeholder="备注" confirm-type="done"
                   bindinput="onRuleNoteInput" bindconfirm="addAutoRule" />
                 <button class="btn btn--small" bindtap="addAutoRule">添加</button>
               </view>

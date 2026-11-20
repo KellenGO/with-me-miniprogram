@@ -526,7 +526,7 @@ async function handleGetFontUrls(event) {
   const rawList = Array.isArray(event && event.fileList) ? event.fileList : [];
   const allowed = rawList.filter(function (id) {
     return typeof id === 'string' && /^cloud:\/\/[^/]+\/fonts\/[\w.-]+\.(?:woff2|ttf|otf)$/i.test(id);
-  }).slice(0, 8);
+  }).slice(0, 16);
   if (allowed.length === 0) return { ok: true, fileList: [] };
   const res = await cloud.getTempFileURL({ fileList: allowed });
   return { ok: true, fileList: (res && res.fileList) || [] };

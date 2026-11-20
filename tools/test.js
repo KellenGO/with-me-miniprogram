@@ -849,10 +849,21 @@ const stationery = require('../utils/stationery.js');
 const fontsMod = require('../utils/fonts.js');
 const posterCanvas = require('../utils/poster-canvas.js');
 
-ok('6 套信纸模板齐全且包含默认回退', function () {
+ok('12 套信纸模板与 11 款云端/系统字体齐全且包含默认回退', function () {
   assert.deepStrictEqual(
     stationery.TEMPLATES.map(function (t) { return t.id; }),
-    ['envelope', 'calendar', 'lined', 'notebook', 'autumn', 'postcard']
+    [
+      'envelope', 'calendar', 'lined', 'notebook', 'autumn', 'postcard',
+      'grid', 'ticket', 'polaroid', 'botanical', 'night', 'scrapbook',
+    ]
+  );
+  assert.deepStrictEqual(
+    fontsMod.FONT_LIST.map(function (f) { return f.id; }),
+    [
+      'default',
+      'handwrite', 'cute', 'serif', 'brush', 'ballpoint', 'xiaowei',
+      'en-hand', 'en-script', 'en-serif', 'en-mono',
+    ]
   );
   eq(stationery.resolveTemplateId('unknown'), 'lined');
   eq(stationery.resolveTemplateId(''), 'lined');

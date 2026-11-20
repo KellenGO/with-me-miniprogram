@@ -11,23 +11,35 @@ const LINE_HEIGHT_PX = 32;
 const BODY_FONT_PX = 15;
 const TITLE_FONT_PX = 16;
 
-const LAYOUT = {
-  envelope: { top: 232, bottom: 132, bodyWidth: 256, padX: 60, bodyMin: 170 },
-  calendar: { top: 158, bottom: 72, bodyWidth: 286, padX: 45, bodyMin: 240 },
-  lined: { top: 88, bottom: 108, bodyWidth: 288, padX: 44, bodyMin: 256 },
-  notebook: { top: 146, bottom: 92, bodyWidth: 294, padX: 40, bodyMin: 224 },
-  autumn: { top: 184, bottom: 112, bodyWidth: 266, padX: 48, bodyMin: 200 },
-  postcard: { top: 176, bottom: 88, bodyWidth: 274, padX: 44, bodyMin: 220 },
-};
+const LAYOUT = Object.assign(Object.create(null), {
+  envelope:  { top: 232, bottom: 132, bodyWidth: 256, padX: 60, bodyMin: 170 },
+  calendar:  { top: 158, bottom: 72,  bodyWidth: 286, padX: 45, bodyMin: 240 },
+  lined:     { top: 88,  bottom: 108, bodyWidth: 288, padX: 44, bodyMin: 256 },
+  notebook:  { top: 146, bottom: 92,  bodyWidth: 294, padX: 40, bodyMin: 224 },
+  autumn:    { top: 184, bottom: 112, bodyWidth: 266, padX: 48, bodyMin: 200 },
+  postcard:  { top: 176, bottom: 88,  bodyWidth: 274, padX: 44, bodyMin: 220 },
+  grid:      { top: 112, bottom: 84,  bodyWidth: 288, padX: 44, bodyMin: 324 },
+  ticket:    { top: 168, bottom: 124, bodyWidth: 288, padX: 44, bodyMin: 228 },
+  polaroid:  { top: 96,  bottom: 132, bodyWidth: 271, padX: 52, bodyMin: 292 },
+  botanical: { top: 134, bottom: 108, bodyWidth: 284, padX: 46, bodyMin: 278 },
+  night:     { top: 142, bottom: 96,  bodyWidth: 283, padX: 46, bodyMin: 282 },
+  scrapbook: { top: 138, bottom: 98,  bodyWidth: 287, padX: 44, bodyMin: 284 },
+});
 
-const TEMPLATE_ASSETS = {
-  envelope: ['/images/stationery/env-emblem.png', '/images/stationery/env-pet.png', '/images/stationery/env-pocket.png'],
-  calendar: [],
-  lined: ['/images/stationery/lined-pet.png'],
-  notebook: ['/images/stationery/note-duck.png', '/images/stationery/note-bar.png', '/images/stationery/note-footer.png'],
-  autumn: ['/images/stationery/autumn-stamp.png', '/images/stationery/autumn-strap.png'],
-  postcard: ['/images/stationery/post-stamp-left.png', '/images/stationery/post-stamp-right.png', '/images/stationery/post-twine.png', '/images/stationery/post-barcode.png'],
-};
+const TEMPLATE_ASSETS = Object.assign(Object.create(null), {
+  envelope:  ['/images/stationery/env-emblem.png', '/images/stationery/env-pet.png', '/images/stationery/env-pocket.png'],
+  calendar:  [],
+  lined:     ['/images/stationery/lined-pet.png'],
+  notebook:  ['/images/stationery/note-duck.png', '/images/stationery/note-bar.png', '/images/stationery/note-footer.png'],
+  autumn:    ['/images/stationery/autumn-stamp.png', '/images/stationery/autumn-strap.png'],
+  postcard:  ['/images/stationery/post-stamp-left.png', '/images/stationery/post-stamp-right.png', '/images/stationery/post-twine.png', '/images/stationery/post-barcode.png'],
+  grid:      ['/images/stationery/grid-clip.png', '/images/stationery/grid-stamp.png'],
+  ticket:    ['/images/stationery/ticket-seal.png', '/images/stationery/ticket-barcode.png'],
+  polaroid:  ['/images/stationery/polaroid-tape.png', '/images/stationery/polaroid-cam.png'],
+  botanical: ['/images/stationery/botanical-sprig.png', '/images/stationery/botanical-seal.png'],
+  night:     ['/images/stationery/night-moon.png', '/images/stationery/night-stars.png'],
+  scrapbook: ['/images/stationery/scrapbook-tape.png', '/images/stationery/scrapbook-heart.png'],
+});
 
 function defaultMeasure(text) {
   let w = 0;
@@ -53,7 +65,7 @@ function wrapTextLines(measureFn, text, maxWidth) {
     }
     let line = '';
     // 按连续 ASCII 词或单字切 token，兼顾英文整词和中文逐字折行
-    const tokens = para.match(/[A-Za-z0-9_'-]+|\s+|[^\sA-Za-z0-9_'-]/g) || [para];
+    const tokens = para.match(/[A-Za-z0-9_'-]+|\s+|[^\sA-Za-z0-9_'-]/gu) || [para];
     tokens.forEach(function (tok) {
       const next = line + tok;
       if (measure(next) <= limit) {
@@ -75,8 +87,9 @@ function wrapTextLines(measureFn, text, maxWidth) {
         out.push(line.replace(/\s+$/, ''));
         line = '';
       }
-      for (let i = 0; i < tok.length; i += 1) {
-        const ch = tok[i];
+      const chars = Array.from(tok);
+      for (let i = 0; i < chars.length; i += 1) {
+        const ch = chars[i];
         if (!line || measure(line + ch) <= limit) {
           line += ch;
         } else {
@@ -94,7 +107,7 @@ function wrapTextLines(measureFn, text, maxWidth) {
 function measurePosterHeight(options) {
   const opts = options || {};
   const tid = stationery.resolveTemplateId(opts.templateId);
-  const m = LAYOUT[tid] || LAYOUT.lined;
+  const m = Object.prototype.hasOwnProperty.call(LAYOUT, tid) ? LAYOUT[tid] : LAYOUT.lined;
   const measure = typeof opts.measureFn === 'function' ? opts.measureFn : defaultMeasure;
   const titleLines = Array.isArray(opts.titleLines)
     ? opts.titleLines
@@ -159,18 +172,18 @@ function drawPaperBox(ctx, x, y, w, h, bg, shadow) {
   ctx.restore();
 }
 
-function drawRuledLines(ctx, ruled, x, yStart, width, height) {
+function drawRuledLines(ctx, ruled, x, yStart, width, height, color) {
   if (ruled === 'none') return;
   ctx.save();
   if (ruled === 'dotted') {
-    ctx.fillStyle = 'rgba(125, 135, 154, 0.45)';
+    ctx.fillStyle = color || 'rgba(125, 135, 154, 0.45)';
     for (let y = yStart + LINE_HEIGHT_PX - 2; y <= yStart + height; y += LINE_HEIGHT_PX) {
       for (let px = x; px <= x + width; px += 5) {
         ctx.fillRect(px, y, 1.3, 1.3);
       }
     }
   } else if (ruled === 'solid') {
-    ctx.strokeStyle = 'rgba(123, 155, 126, 0.5)';
+    ctx.strokeStyle = color || 'rgba(123, 155, 126, 0.5)';
     ctx.lineWidth = 1;
     for (let y = yStart + LINE_HEIGHT_PX - 1; y <= yStart + height; y += LINE_HEIGHT_PX) {
       ctx.beginPath();
@@ -178,8 +191,47 @@ function drawRuledLines(ctx, ruled, x, yStart, width, height) {
       ctx.lineTo(x + width, y);
       ctx.stroke();
     }
+  } else if (ruled === 'grid') {
+    ctx.strokeStyle = color || 'rgba(74, 118, 184, 0.22)';
+    ctx.lineWidth = 1;
+    for (let y = yStart; y <= yStart + height; y += LINE_HEIGHT_PX) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + width, y);
+      ctx.stroke();
+    }
+    for (let gx = x; gx <= x + width + 0.5; gx += LINE_HEIGHT_PX) {
+      ctx.beginPath();
+      ctx.moveTo(gx, yStart);
+      ctx.lineTo(gx, yStart + height);
+      ctx.stroke();
+    }
   }
   ctx.restore();
+}
+
+function drawDashedLine(ctx, x1, y1, x2, y2, dash, gap) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len <= 0) return;
+  const ux = dx / len;
+  const uy = dy / len;
+  const d = dash || 6;
+  const g = gap || 4;
+  let pos = 0;
+  while (pos < len) {
+    const end = Math.min(len, pos + d);
+    ctx.beginPath();
+    ctx.moveTo(x1 + ux * pos, y1 + uy * pos);
+    ctx.lineTo(x1 + ux * end, y1 + uy * end);
+    ctx.stroke();
+    pos += d + g;
+  }
+}
+
+function drawDot(ctx, cx, cy, r) {
+  drawRoundedRect(ctx, cx - r, cy - r, r * 2, r * 2, r);
 }
 
 function drawPolaroid(ctx, img, x, y, maxW, maxH) {
@@ -338,18 +390,240 @@ function drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs) {
     return;
   }
 
-  // postcard
-  drawPaperBox(ctx, 16, 16, W - 32, H - 32, tpl.paperBg);
-  if (imgs['/images/stationery/post-stamp-left.png']) ctx.drawImage(imgs['/images/stationery/post-stamp-left.png'], 26, 26, 132, 95);
-  if (imgs['/images/stationery/post-stamp-right.png']) ctx.drawImage(imgs['/images/stationery/post-stamp-right.png'], W - 146, 24, 118, 100);
-  if (imgs['/images/stationery/post-twine.png']) ctx.drawImage(imgs['/images/stationery/post-twine.png'], 16, 124, W - 32, 18);
-  drawVerticalText(ctx, 'with me', W - 30, 164, 12, '#9E6B43');
-  ctx.strokeStyle = tpl.accentColor; ctx.lineWidth = 1;
-  drawRoundedRect(ctx, 38, H - 56, 76, 22, 11); ctx.stroke();
-  ctx.fillStyle = tpl.accentColor; ctx.textAlign = 'center'; ctx.font = '11px -apple-system, sans-serif';
-  ctx.fillText(d.dotDate, 76, H - 41);
-  if (opts.whoName) { ctx.fillStyle = tpl.mutedColor; ctx.textAlign = 'left'; ctx.fillText('@' + opts.whoName, 122, H - 41); }
-  if (imgs['/images/stationery/post-barcode.png']) ctx.drawImage(imgs['/images/stationery/post-barcode.png'], W - 122, H - 64, 88, 34);
+  if (tid === 'postcard') {
+    drawPaperBox(ctx, 16, 16, W - 32, H - 32, tpl.paperBg);
+    if (imgs['/images/stationery/post-stamp-left.png']) ctx.drawImage(imgs['/images/stationery/post-stamp-left.png'], 26, 26, 132, 95);
+    if (imgs['/images/stationery/post-stamp-right.png']) ctx.drawImage(imgs['/images/stationery/post-stamp-right.png'], W - 146, 24, 118, 100);
+    if (imgs['/images/stationery/post-twine.png']) ctx.drawImage(imgs['/images/stationery/post-twine.png'], 16, 124, W - 32, 18);
+    drawVerticalText(ctx, 'with me', W - 30, 164, 12, '#9E6B43');
+    ctx.strokeStyle = tpl.accentColor; ctx.lineWidth = 1;
+    drawRoundedRect(ctx, 38, H - 56, 76, 22, 11); ctx.stroke();
+    ctx.fillStyle = tpl.accentColor; ctx.textAlign = 'center'; ctx.font = '11px -apple-system, sans-serif';
+    ctx.fillText(d.dotDate, 76, H - 41);
+    if (opts.whoName) { ctx.fillStyle = tpl.mutedColor; ctx.textAlign = 'left'; ctx.fillText('@' + opts.whoName, 122, H - 41); }
+    if (imgs['/images/stationery/post-barcode.png']) ctx.drawImage(imgs['/images/stationery/post-barcode.png'], W - 122, H - 64, 88, 34);
+    return;
+  }
+
+  if (tid === 'grid') {
+    drawPaperBox(ctx, 18, 18, W - 36, H - 36, tpl.paperBg);
+    ctx.strokeStyle = '#C8D8EE';
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, 18, 18, W - 36, H - 36, 4);
+    ctx.stroke();
+    if (imgs['/images/stationery/grid-clip.png']) {
+      ctx.drawImage(imgs['/images/stationery/grid-clip.png'], W - 104, 8, 68, 42);
+    }
+    ctx.fillStyle = tpl.accentColor;
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('GRID NOTE', 44, 66);
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '11px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(d.slashDate + ' · ' + d.weekdayEnShort, W - 44, 66);
+    ctx.strokeStyle = 'rgba(74, 118, 184, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(44, 84);
+    ctx.lineTo(W - 44, 84);
+    ctx.stroke();
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('With ME' + (opts.whoName ? ' · @' + opts.whoName : ''), 44, H - 36);
+    if (imgs['/images/stationery/grid-stamp.png']) {
+      ctx.drawImage(imgs['/images/stationery/grid-stamp.png'], W - 104, H - 78, 60, 52);
+    }
+    return;
+  }
+
+  if (tid === 'ticket') {
+    drawPaperBox(ctx, 20, 22, W - 40, H - 44, tpl.paperBg);
+    ctx.strokeStyle = '#DFC2C0';
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, 20, 22, W - 40, H - 44, 4);
+    ctx.stroke();
+    ctx.fillStyle = tpl.accentColor;
+    drawRoundedRect(ctx, 20, 22, W - 40, 30, 4);
+    ctx.fill();
+    ctx.fillRect(20, 40, W - 40, 12);
+    ctx.fillStyle = '#FFF8F5';
+    ctx.font = 'bold 10px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('WITH ME · EXPRESS', 34, 41);
+    ctx.font = '11px Georgia, serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(d.ticketNo, W - 34, 41);
+    ctx.fillStyle = tpl.inkColor;
+    ctx.font = 'bold 20px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(d.monthEnUpper + ' ' + d.dayPad, 34, 86);
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.fillText(d.dotFullDate + ' · ' + d.weekdayEnUpper, 34, 108);
+    if (imgs['/images/stationery/ticket-seal.png']) {
+      ctx.drawImage(imgs['/images/stationery/ticket-seal.png'], W - 108, 62, 72, 58);
+    }
+    ctx.strokeStyle = '#D8B4B6';
+    ctx.lineWidth = 1;
+    drawDashedLine(ctx, 32, 148, W - 32, 148, 6, 4);
+    drawDashedLine(ctx, 32, H - 104, W - 32, H - 104, 6, 4);
+    ctx.fillStyle = tpl.deskBg;
+    drawDot(ctx, 20, 148, 8); ctx.fill();
+    drawDot(ctx, W - 20, 148, 8); ctx.fill();
+    drawDot(ctx, 20, H - 104, 8); ctx.fill();
+    drawDot(ctx, W - 20, H - 104, 8); ctx.fill();
+    ctx.fillStyle = tpl.accentColor;
+    ctx.font = 'bold 11px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(opts.whoName ? '@' + opts.whoName : 'WITH ME', 34, H - 64);
+    if (opts.moodText) {
+      ctx.fillStyle = tpl.mutedColor;
+      ctx.font = '10px -apple-system, sans-serif';
+      ctx.fillText(opts.moodText, 34, H - 46);
+    }
+    if (imgs['/images/stationery/ticket-barcode.png']) {
+      ctx.drawImage(imgs['/images/stationery/ticket-barcode.png'], W - 146, H - 84, 112, 34);
+    }
+    return;
+  }
+
+  if (tid === 'polaroid') {
+    drawPaperBox(ctx, 22, 22, W - 44, H - 44, tpl.paperBg);
+    ctx.fillStyle = '#F6F8FB';
+    ctx.fillRect(36, 44, W - 72, H - 156);
+    ctx.strokeStyle = '#E2E6ED';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(36, 44, W - 72, H - 156);
+    if (imgs['/images/stationery/polaroid-tape.png']) {
+      ctx.drawImage(imgs['/images/stationery/polaroid-tape.png'], 135, 10, 105, 28);
+    }
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('INSTANT', 52, 66);
+    ctx.textAlign = 'right';
+    ctx.fillText(d.slashDate, W - 52, 66);
+    ctx.fillStyle = tpl.accentColor;
+    ctx.font = '12px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(d.dotFullDate + ' ' + d.weekdayEnShort + '.', 38, H - 68);
+    if (opts.whoName) {
+      ctx.fillStyle = tpl.mutedColor;
+      ctx.font = '10px -apple-system, sans-serif';
+      ctx.fillText('@' + opts.whoName, 38, H - 48);
+    }
+    if (imgs['/images/stationery/polaroid-cam.png']) {
+      ctx.drawImage(imgs['/images/stationery/polaroid-cam.png'], W - 96, H - 92, 60, 42);
+    }
+    return;
+  }
+
+  if (tid === 'botanical') {
+    drawPaperBox(ctx, 18, 18, W - 36, H - 36, tpl.paperBg);
+    ctx.strokeStyle = 'rgba(89, 130, 104, 0.42)';
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, 26, 26, W - 52, H - 52, 3);
+    ctx.stroke();
+    ctx.fillStyle = tpl.accentColor;
+    ctx.font = '13px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(d.seasonCn + ' · ' + d.monthEnUpper, 46, 62);
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '11px -apple-system, sans-serif';
+    ctx.fillText(d.slashDate, 46, 84);
+    if (imgs['/images/stationery/botanical-sprig.png']) {
+      ctx.drawImage(imgs['/images/stationery/botanical-sprig.png'], W - 122, 34, 78, 68);
+    }
+    ctx.strokeStyle = 'rgba(89, 130, 104, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(46, 116);
+    ctx.lineTo(W - 46, 116);
+    ctx.stroke();
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(d.cnFullDate + (opts.whoName ? ' · @' + opts.whoName : ''), 46, H - 44);
+    if (imgs['/images/stationery/botanical-seal.png']) {
+      ctx.drawImage(imgs['/images/stationery/botanical-seal.png'], W - 108, H - 86, 62, 46);
+    }
+    return;
+  }
+
+  if (tid === 'night') {
+    drawPaperBox(ctx, 18, 18, W - 36, H - 36, tpl.paperBg);
+    ctx.strokeStyle = 'rgba(230, 196, 122, 0.32)';
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, 26, 26, W - 52, H - 52, 4);
+    ctx.stroke();
+    if (imgs['/images/stationery/night-moon.png']) {
+      ctx.drawImage(imgs['/images/stationery/night-moon.png'], 42, 40, 62, 50);
+    }
+    ctx.fillStyle = tpl.accentColor;
+    ctx.font = '11px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('NIGHT LETTER', 116, 60);
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '11px -apple-system, sans-serif';
+    ctx.fillText(d.envelopeDate + ' · ' + d.weekdayEnUpper, 116, 80);
+    ctx.strokeStyle = 'rgba(230, 196, 122, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(46, 118);
+    ctx.lineTo(W - 46, 118);
+    ctx.stroke();
+    if (imgs['/images/stationery/night-stars.png']) {
+      ctx.drawImage(imgs['/images/stationery/night-stars.png'], 46, H - 84, W - 92, 28);
+    }
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(d.dotFullDate + (opts.whoName ? ' · @' + opts.whoName : ''), 46, H - 40);
+    return;
+  }
+
+  if (tid === 'scrapbook') {
+    drawPaperBox(ctx, 18, 24, W - 36, H - 48, tpl.paperBg);
+    ctx.strokeStyle = 'rgba(184, 92, 118, 0.24)';
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, 18, 24, W - 36, H - 48, 4);
+    ctx.stroke();
+    if (imgs['/images/stationery/scrapbook-tape.png']) {
+      ctx.drawImage(imgs['/images/stationery/scrapbook-tape.png'], 128, 10, 120, 30);
+    }
+    ctx.fillStyle = 'rgba(184, 92, 118, 0.14)';
+    drawRoundedRect(ctx, 44, 62, 52, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = tpl.accentColor;
+    ctx.font = 'bold 10px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('MEMO', 70, 76);
+    if (opts.moodText) {
+      ctx.textAlign = 'left';
+      ctx.font = '10px -apple-system, sans-serif';
+      ctx.fillText(opts.moodText, 106, 76);
+    }
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(d.cnMonthDay + ' · ' + d.weekdayEnShort, W - 44, 76);
+    ctx.strokeStyle = 'rgba(184, 92, 118, 0.32)';
+    ctx.lineWidth = 1;
+    drawDashedLine(ctx, 44, 102, W - 44, 102, 5, 4);
+    ctx.fillStyle = tpl.mutedColor;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('With ME' + (opts.whoName ? ' · @' + opts.whoName : ''), 44, H - 42);
+    if (imgs['/images/stationery/scrapbook-heart.png']) {
+      ctx.drawImage(imgs['/images/stationery/scrapbook-heart.png'], W - 104, H - 86, 60, 52);
+    }
+    return;
+  }
+
+  // 未知模板 ID 统一回退到 lined（不再落入 postcard）
+  return drawTemplateShell(ctx, 'lined', stationery.getTemplate('lined'), d, opts, H, imgs);
 }
 
 /** 将整张信纸绘制到 Canvas 2D，返回实际逻辑尺寸 { width, height }。 */
@@ -361,14 +635,14 @@ async function renderLetterToCanvas(canvas, options) {
   const fontFamily = fonts.getCanvasFontFamily(fid);
   const align = stationery.resolveAlign(opts.align);
   const d = stationery.formatLetterDate(opts.date, opts.startDate);
-  const m = LAYOUT[tid] || LAYOUT.lined;
+  const m = Object.prototype.hasOwnProperty.call(LAYOUT, tid) ? LAYOUT[tid] : LAYOUT.lined;
 
-  const assetPaths = TEMPLATE_ASSETS[tid] || [];
+  const assetPaths = Object.prototype.hasOwnProperty.call(TEMPLATE_ASSETS, tid) ? TEMPLATE_ASSETS[tid] : [];
   const loadedEntries = await Promise.all(
     assetPaths.map(function (p) { return loadCanvasImage(canvas, p).then(function (img) { return [p, img]; }); })
       .concat([loadCanvasImage(canvas, opts.photoUrl).then(function (img) { return ['__photo__', img]; })])
   );
-  const imgs = {};
+  const imgs = Object.create(null);
   loadedEntries.forEach(function (pair) { imgs[pair[0]] = pair[1]; });
   const photoImg = imgs.__photo__ || null;
   let photoHeight = 0;
@@ -406,7 +680,12 @@ async function renderLetterToCanvas(canvas, options) {
   drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs);
 
   const bodyH = H - m.top - m.bottom;
-  drawRuledLines(ctx, tpl.ruled, m.padX, m.top, m.bodyWidth, bodyH);
+  const ruledColor = tid === 'botanical'
+    ? 'rgba(89, 130, 104, 0.38)'
+    : tid === 'scrapbook'
+      ? 'rgba(184, 92, 118, 0.28)'
+      : undefined;
+  drawRuledLines(ctx, tpl.ruled, m.padX, m.top, m.bodyWidth, bodyH, ruledColor);
 
   // 绘制标题与正文
   ctx.save();

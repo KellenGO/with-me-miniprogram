@@ -246,9 +246,9 @@
                 <view class="sched-builder__time">{{schedBuilder.morningStart}}</view>
               </picker>
               <view class="sched-stepper">
-                <view class="sched-stepper__btn" data-field="morningCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal">-</view>
+                <view class="sched-stepper__btn" data-field="morningCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="减少上午节数">-</view>
                 <text class="sched-stepper__val">{{schedBuilder.morningCount}}节</text>
-                <view class="sched-stepper__btn" data-field="morningCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal">+</view>
+                <view class="sched-stepper__btn" data-field="morningCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="增加上午节数">+</view>
               </view>
             </view>
 
@@ -258,9 +258,9 @@
                 <view class="sched-builder__time">{{schedBuilder.afternoonStart}}</view>
               </picker>
               <view class="sched-stepper">
-                <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal">-</view>
+                <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="减少下午节数">-</view>
                 <text class="sched-stepper__val">{{schedBuilder.afternoonCount}}节</text>
-                <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal">+</view>
+                <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="增加下午节数">+</view>
               </view>
             </view>
 
@@ -270,24 +270,24 @@
                 <view class="sched-builder__time">{{schedBuilder.eveningStart}}</view>
               </picker>
               <view class="sched-stepper">
-                <view class="sched-stepper__btn" data-field="eveningCount" data-delta="-1" data-min="0" data-max="6" bindtap="stepBuilderVal">-</view>
+                <view class="sched-stepper__btn" data-field="eveningCount" data-delta="-1" data-min="0" data-max="6" bindtap="stepBuilderVal" aria-label="减少晚上节数">-</view>
                 <text class="sched-stepper__val">{{schedBuilder.eveningCount}}节</text>
-                <view class="sched-stepper__btn" data-field="eveningCount" data-delta="1" data-min="0" data-max="6" bindtap="stepBuilderVal">+</view>
+                <view class="sched-stepper__btn" data-field="eveningCount" data-delta="1" data-min="0" data-max="6" bindtap="stepBuilderVal" aria-label="增加晚上节数">+</view>
               </view>
             </view>
 
             <view class="sched-builder__row">
               <text class="sched-builder__lbl">每节</text>
               <view class="sched-stepper" style="margin-left:0;">
-                <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="-5" data-min="20" data-max="120" bindtap="stepBuilderVal">-</view>
+                <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="-5" data-min="20" data-max="120" bindtap="stepBuilderVal" aria-label="减少每节时长">-</view>
                 <text class="sched-stepper__val">{{schedBuilder.lessonMinutes}}分</text>
-                <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="5" data-min="20" data-max="120" bindtap="stepBuilderVal">+</view>
+                <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="5" data-min="20" data-max="120" bindtap="stepBuilderVal" aria-label="增加每节时长">+</view>
               </view>
               <text class="sched-builder__lbl" style="width:62rpx;margin-left:8rpx;">课间</text>
               <view class="sched-stepper" style="margin-left:0;">
-                <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="-5" data-min="0" data-max="30" bindtap="stepBuilderVal">-</view>
+                <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="-5" data-min="0" data-max="30" bindtap="stepBuilderVal" aria-label="减少课间时长">-</view>
                 <text class="sched-stepper__val">{{schedBuilder.breakMinutes}}分</text>
-                <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="5" data-min="0" data-max="30" bindtap="stepBuilderVal">+</view>
+                <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="5" data-min="0" data-max="30" bindtap="stepBuilderVal" aria-label="增加课间时长">+</view>
               </view>
             </view>
 
