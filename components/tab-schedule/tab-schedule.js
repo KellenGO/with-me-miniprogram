@@ -27,27 +27,42 @@ function weekRangeText(now) {
 }
 
 /**
- * 概念版表格：把 grid 里每格压成视图需要的字段。
- * 课程色不再取每门课自己的颜色，而是按 (节次 + 星期) % 4 落进皮肤色板，
- * 只留一个 tint 槽位交给 styles/concept-schedule.wxss。
+ * 概念版表格：把同一门课连续占用的节次合成一个格子。
+ * 自动配色使用皮肤色板，手动选色沿用课程的颜色。
  */
 function buildConceptRows(grid) {
+  const coveredUntil = WEEK.map(function () { return 0; });
   return (grid || []).map(function (row, rowIndex) {
     return {
       key: 'r' + rowIndex,
       cells: (row || []).map(function (cell, dayIndex) {
+        if (rowIndex < coveredUntil[dayIndex]) return null;
+
+        let span = 1;
+        if (cell) {
+          for (let i = rowIndex + 1; i < cell.end; i += 1) {
+            const next = grid[i][dayIndex];
+            if (!next || next._id !== cell._id) break;
+            span += 1;
+          }
+          coveredUntil[dayIndex] = rowIndex + span;
+        }
+
+        const custom = cell && courseColors.isValidColor(cell.color) ? courseColors.getColor(cell.color) : null;
         return {
           key: dayIndex,
           filled: Boolean(cell),
+          span: span,
           // 有课才轮色：空格子保持纸色，四色按 (节次 + 星期) % 4
           tint: (rowIndex + dayIndex) % 4,
+          colorStyle: custom ? 'background: ' + custom.bg + '; color: ' + custom.text + ';' : '',
           name: cell ? cell.name : '',
           room: (cell && cell.room) || '',
           isNow: Boolean(cell && cell.isNow),
           day: dayIndex,
           period: rowIndex,
         };
-      }),
+      }).filter(Boolean),
     };
   });
 }
@@ -349,8 +364,8 @@ Component({
     },
 
     endOptionsFor(startIndex) {
-      return this.data.schedule.map(function (p, i) {
-        return i >= startIndex ? '第' + (i + 1) + '节 ' + periods.hhmm(p.end) : '';
+      return this.data.schedule.slice(startIndex).map(function (p, i) {
+        return '第' + (startIndex + i + 1) + '节 ' + periods.hhmm(p.end);
       });
     },
 
@@ -381,7 +396,7 @@ Component({
     },
 
     onEndChange: function (e) {
-      this.setData({ formEndIndex: Number(e.detail.value) });
+      this.setData({ formEndIndex: this.data.formStartIndex + Number(e.detail.value) });
     },
 
     pickCourseColor: function (e) {
@@ -390,6 +405,7 @@ Component({
     },
 
     async save() {
+      if (this._savingCourse) return;
       const name = String(this.data.formName || '').trim();
       if (name === '') return this.toast('请输入课程名称');
       if (this.data.formEndIndex < this.data.formStartIndex)
@@ -404,22 +420,39 @@ Component({
         end: this.data.formEndIndex + 1,
         color: this.data.formColor || '',
       };
+      if (!this.data.schedule[payload.start - 1] || !this.data.schedule[payload.end - 1]) {
+        return this.toast('请选择有效节次');
+      }
+      const id = this.data.formId;
+      const courses = this._courses || [];
+      const current = courses.find(function (course) { return course._id === id; });
+      const sameSlot = current && Number(current.day) === payload.day &&
+        Number(current.start) === payload.start && Number(current.end || current.start) === payload.end;
+      if (!sameSlot && courses.some(function (course) {
+        return course._id !== id && course.who === payload.who && Number(course.day) === payload.day &&
+          Number(course.start) <= payload.end && Number(course.end || course.start) >= payload.start;
+      })) {
+        return this.toast('所选节次已有课程');
+      }
 
+      this._savingCourse = true;
       wx.showLoading({ title: '保存中', mask: true });
       try {
-        if (this.data.formId) {
-          await store.updateItem('course', this.data.formId, payload);
+        if (id) {
+          await store.updateItem('course', id, payload);
         } else {
           await store.addItem('course', payload);
         }
         wx.hideLoading();
         this.syncTabBar(false);
         this.setData({ editing: false });
-        this.refresh();
+        await this.refresh();
       } catch (error) {
         wx.hideLoading();
         console.error('[schedule] 保存失败', error);
         this.toast('保存失败');
+      } finally {
+        this._savingCourse = false;
       }
     },
 
@@ -547,9 +580,9 @@ Component({
       wx.showLoading({ title: '保存中', mask: true });
       try {
         const profile = this._profile || (await store.loadProfile());
-        profile.scheduleMomo = check.schedule;
-        const saved = await store.saveProfile(profile);
-        const latest = saved || profile;
+        const patch = { scheduleMomo: check.schedule };
+        const saved = await store.saveProfile(patch, true);
+        const latest = saved || Object.assign({}, profile, patch);
         this._profile = latest;
         if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
         wx.hideLoading();

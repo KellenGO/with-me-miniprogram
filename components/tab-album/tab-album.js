@@ -56,9 +56,10 @@ Component({
         const rawAlbums = results[0];
         const photos = results[1];
 
-        const byAlbum = {};
+        const albumIds = new Set(rawAlbums.map(function (album) { return album._id; }));
+        const byAlbum = Object.create(null);
         photos.forEach(function (p) {
-          const id = p.albumId || UNFILED;
+          const id = albumIds.has(p.albumId) ? p.albumId : UNFILED;
           if (!byAlbum[id]) byAlbum[id] = [];
           byAlbum[id].push(p);
         });
@@ -222,6 +223,7 @@ Component({
             wx.hideLoading();
             console.error('[album] 删除相册失败', error);
             self.toast('删除失败');
+            self.refresh();
           }
         },
       });

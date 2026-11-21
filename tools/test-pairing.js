@@ -239,8 +239,14 @@ async function main() {
   let aTimelineId;
 
   await check('未配对时停留在引导门禁，创建空间生成 6 位匹配码', async function () {
-    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
-    const s0 = await clientA.store.ensureSession();
+    let probes = 0;
+    clientA = makeClientFor('openid_A', cloudEnv, function (event) {
+      if (event.action === 'getSession') probes += 1;
+      return coupleSync.main(event);
+    });
+    const [s0, second] = await Promise.all([clientA.store.ensureSession(), clientA.store.ensureSession()]);
+    assert.strictEqual(probes, 1);
+    assert.deepStrictEqual(second, s0);
     assert.strictEqual(s0.cloudReady, true);
     assert.strictEqual(s0.paired, false);
     assert.strictEqual(clientA.store.shouldShowPairGate(), true);
@@ -344,6 +350,7 @@ async function main() {
     assert.strictEqual(aMsgs[0].from, 'ta');
     assert.strictEqual(aMsgs[0].who, 'ta');
     assert.strictEqual(aCourses[0].who, 'ta');
+    await assert.rejects(clientA.store.removeItem('message', aMsgs[0]._id), /只能删除自己的记录/);
 
     // 另一对情侣 C + D 完全隔离，既看不到也不能删改情侣 1 的数据
     clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);

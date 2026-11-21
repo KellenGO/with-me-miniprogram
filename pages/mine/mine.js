@@ -222,10 +222,10 @@ Page({
     const profile = this._profile || (await store.loadProfile());
     if (profile.momoGender === gender) return;
 
-    profile.momoGender = gender;
     try {
-      const saved = await store.saveProfile(profile);
-      const latest = saved || profile;
+      const patch = { momoGender: gender };
+      const saved = await store.saveProfile(patch, true);
+      const latest = saved || Object.assign({}, profile, patch);
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
       this.setData({
@@ -350,12 +350,10 @@ Page({
       return;
     }
 
-    profile.momoName = momoName;
-    profile.momoBio = momoBio;
-    profile.momoGender = nextGender;
     try {
-      const saved = await store.saveProfile(profile);
-      const latest = saved || profile;
+      const patch = { momoName: momoName, momoBio: momoBio, momoGender: nextGender };
+      const saved = await store.saveProfile(patch, true);
+      const latest = saved || Object.assign({}, profile, patch);
       this._profile = latest;
       this._draftMomo = momoName;
       this._draftMomoBio = momoBio;
@@ -382,10 +380,10 @@ Page({
     const profile = this._profile || (await store.loadProfile());
     if ((profile.momoBio || '') === momoBio) return;
 
-    profile.momoBio = momoBio;
     try {
-      const saved = await store.saveProfile(profile);
-      const latest = saved || profile;
+      const patch = { momoBio: momoBio };
+      const saved = await store.saveProfile(patch, true);
+      const latest = saved || Object.assign({}, profile, patch);
       this._profile = latest;
       this._draftMomoBio = momoBio;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
@@ -404,11 +402,10 @@ Page({
     const profile = this._profile || (await store.loadProfile());
     if (profile.momoName === momoName && profile.taName === taName) return;
 
-    profile.momoName = momoName;
-    profile.taName = taName;
     try {
-      const saved = await store.saveProfile(profile);
-      const latest = saved || profile;
+      const patch = { momoName: momoName, taName: taName };
+      const saved = await store.saveProfile(patch, true);
+      const latest = saved || Object.assign({}, profile, patch);
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
       this.setData({ momoName: momoName, taName: taName });
@@ -442,10 +439,10 @@ Page({
     const profile = this._profile || (await store.loadProfile());
     if (profile.startDate === value) return;
 
-    profile.startDate = value;
     try {
-      const saved = await store.saveProfile(profile);
-      const latest = saved || profile;
+      const patch = { startDate: value };
+      const saved = await store.saveProfile(patch, true);
+      const latest = saved || Object.assign({}, profile, patch);
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
       this.setData({
@@ -474,9 +471,9 @@ Page({
     try {
       const cloudPath = 'avatars/me-' + store.newId() + '.jpg';
       const saved = await images.save(tempPath, cloudPath);
-      profile.momoAvatar = saved;
-      const updated = await store.saveProfile(profile);
-      this._profile = updated || profile;
+      const patch = { momoAvatar: saved };
+      const updated = await store.saveProfile(patch, true);
+      this._profile = updated || Object.assign({}, profile, patch);
       if (getApp() && getApp().globalData) getApp().globalData.profile = this._profile;
       wx.hideLoading();
       this.setData({ momoAvatar: saved });
@@ -713,9 +710,9 @@ Page({
     wx.showLoading({ title: '保存中', mask: true });
     try {
       const profile = this._profile || (await store.loadProfile());
-      profile[who === 'ta' ? 'scheduleTa' : 'scheduleMomo'] = check.schedule;
-      const saved = await store.saveProfile(profile);
-      this._profile = saved || profile;
+      const patch = { [who === 'ta' ? 'scheduleTa' : 'scheduleMomo']: check.schedule };
+      const saved = await store.saveProfile(patch, true);
+      this._profile = saved || Object.assign({}, profile, patch);
       if (getApp() && getApp().globalData) getApp().globalData.profile = this._profile;
       wx.hideLoading();
       this.setData({ editingSchedule: '' });

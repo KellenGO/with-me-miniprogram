@@ -6,14 +6,7 @@ const db = cloud.database();
 const _ = db.command;
 
 const COUPLE_COL = 'couple';
-const DATA_COLS = {
-  milestone: true,
-  timeline: true,
-  photo: true,
-  album: true,
-  course: true,
-  message: true,
-};
+const DATA_COLS = new Set(['milestone', 'timeline', 'photo', 'album', 'course', 'message']);
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const HISTORY_MAX = 60;
 const VALID_THEMES = {
@@ -45,7 +38,9 @@ function todayStr() {
 
 function validDateStr(s) {
   const str = String(s || '').trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(str) ? str : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return '';
+  const date = new Date(str + 'T00:00:00.000Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === str ? str : '';
 }
 
 function randomCode(len) {
@@ -180,6 +175,19 @@ function toStorageData(data, role) {
     out.from = toStorageWho(out.from, role);
   }
   return out;
+}
+
+function ownsRecord(collection, item, openid, role) {
+  const myStorageWho = role === 'A' ? 'momo' : 'ta';
+  if (collection === 'message') {
+    if (item._creatorOpenid) return item._creatorOpenid === openid;
+    const sender = item.from === 'ta' || item.who === 'ta' ? 'ta' : 'momo';
+    return sender === myStorageWho;
+  }
+  if (collection === 'timeline' || collection === 'course') {
+    return !item.who || item.who === myStorageWho;
+  }
+  return true;
 }
 
 function mergeStatusHistory(existingList, incomingList, role) {
@@ -403,7 +411,7 @@ async function handleSaveProfile(openid, event) {
 
 async function handleFetchAll(openid, event) {
   const colName = String((event && event.collection) || '');
-  if (!DATA_COLS[colName]) return errRes('INVALID_COLLECTION', '无效集合');
+  if (!DATA_COLS.has(colName)) return errRes('INVALID_COLLECTION', '无效集合');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
@@ -451,7 +459,7 @@ async function handleFetchAll(openid, event) {
 
 async function handleAddItem(openid, event) {
   const colName = String((event && event.collection) || '');
-  if (!DATA_COLS[colName]) return errRes('INVALID_COLLECTION', '无效集合');
+  if (!DATA_COLS.has(colName)) return errRes('INVALID_COLLECTION', '无效集合');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
@@ -461,6 +469,10 @@ async function handleAddItem(openid, event) {
     _creatorOpenid: openid,
     _createdAt: Date.now(),
   });
+  if (colName === 'message') {
+    payload.from = toStorageWho('momo', found.role);
+    payload.who = payload.from;
+  }
   const res = await db.collection(colName).add({ data: payload });
   return {
     ok: true,
@@ -471,7 +483,7 @@ async function handleAddItem(openid, event) {
 async function handleUpdateItem(openid, event) {
   const colName = String((event && event.collection) || '');
   const id = String((event && event.id) || '');
-  if (!DATA_COLS[colName] || !id) return errRes('INVALID_ARGS', '参数无效');
+  if (!DATA_COLS.has(colName) || !id) return errRes('INVALID_ARGS', '参数无效');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
@@ -482,16 +494,17 @@ async function handleUpdateItem(openid, event) {
     return errRes('FORBIDDEN', '无权修改该记录');
   }
 
-  if (colName === 'timeline' || colName === 'course') {
-    const myStorageWho = found.role === 'A' ? 'momo' : 'ta';
-    if (existing.who && existing.who !== myStorageWho) {
-      return errRes('FORBIDDEN', '只能修改自己的记录');
-    }
+  if (!ownsRecord(colName, existing, openid, found.role)) {
+    return errRes('FORBIDDEN', '只能修改自己的记录');
   }
 
   const payload = Object.assign(toStorageData(event && event.data, found.role), {
     _updatedAt: Date.now(),
   });
+  if (colName === 'message') {
+    delete payload.from;
+    delete payload.who;
+  }
   await db.collection(colName).doc(id).update({ data: payload });
   return { ok: true };
 }
@@ -499,7 +512,7 @@ async function handleUpdateItem(openid, event) {
 async function handleRemoveItem(openid, event) {
   const colName = String((event && event.collection) || '');
   const id = String((event && event.id) || '');
-  if (!DATA_COLS[colName] || !id) return errRes('INVALID_ARGS', '参数无效');
+  if (!DATA_COLS.has(colName) || !id) return errRes('INVALID_ARGS', '参数无效');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
@@ -510,11 +523,8 @@ async function handleRemoveItem(openid, event) {
     return errRes('FORBIDDEN', '无权删除该记录');
   }
 
-  if (colName === 'timeline' || colName === 'course') {
-    const myStorageWho = found.role === 'A' ? 'momo' : 'ta';
-    if (existing.who && existing.who !== myStorageWho) {
-      return errRes('FORBIDDEN', '只能删除自己的记录');
-    }
+  if (!ownsRecord(colName, existing, openid, found.role)) {
+    return errRes('FORBIDDEN', '只能删除自己的记录');
   }
 
   await db.collection(colName).doc(id).remove();

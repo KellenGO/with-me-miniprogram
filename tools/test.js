@@ -306,6 +306,20 @@ ok('parseDate 不会被时区坑', function () {
   eq(d.getMonth(), 10);
 });
 
+ok('日期拒绝不存在的月日，闰年的 2 月 29 日有效', function () {
+  eq(time.parseDate('2026-02-29'), undefined, '平年 2 月 29 日');
+  eq(time.parseDate('2026-04-31'), undefined, '4 月 31 日');
+  eq(time.formatDate(time.parseDate('2028-02-29')), '2028-02-29', '有效闰日');
+});
+
+ok('每年重复从原始日期起算，闰年恢复 2 月 29 日', function () {
+  const future = { date: '2027-11-20', repeat: true, dir: 'forward' };
+  const today = new Date(2026, 10, 20);
+  eq(time.dayInfo(future, today).days, 365, '起始日之前不能提前重复');
+  const leap = { date: '2020-02-29', repeat: true };
+  eq(time.formatDate(time.nextOccurrence(leap, new Date(2027, 2, 2)).next), '2028-02-29', '下一个闰年');
+});
+
 ok('nextOccurrence 每年重复的滚到今年', function () {
   const occ = time.nextOccurrence({ date: '2020-11-20', repeat: true }, new Date(2026, 10, 16));
   eq(occ.days, 4);

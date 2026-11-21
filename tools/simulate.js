@@ -167,6 +167,15 @@ async function main() {
   check('拿到默认的开始日期', mine.data.draftStartDate !== '', true);
 
   // ---------- 2. 改「在一起的第一天」 ----------
+  const originalDate = mine.data.draftStartDate;
+  const persist = wx.setStorageSync;
+  wx.setStorageSync = function () { throw new Error('storage unavailable'); };
+  try {
+    await mine.onStartDateChange(ev({}, { value: '2024-05-20' }));
+    check('日期保存失败时保留原值', mine.data.draftStartDate, originalDate);
+  } finally {
+    wx.setStorageSync = persist;
+  }
   await mine.onStartDateChange(ev({}, { value: '2024-05-20' }));
   await tick();
 
@@ -616,6 +625,17 @@ async function runMessage() {
     global.wx.getStorageSync('couple_local_state').message.length,
     beforeCount - 1
   );
+
+  msg.onShow();
+  await tick();
+  const old = msg.data.list[0];
+  const newAt = Date.now() + 1000;
+  await store2.removeItem('message', old._id);
+  await store2.addItem('message', { from: 'ta', text: '下课了', at: newAt });
+  await msg.refresh(true);
+  check('轮询能更新数量相同的新留言', msg.data.list[0].text, '下课了');
+  check('刷新成功后按已收到的留言更新时间标记已读', wx.getStorageSync('message_seen_at'), newAt);
+  msg.onHide();
 }
 
 
@@ -747,7 +767,8 @@ async function runSchedule() {
   sched.onNameInput(ev({}, { value: '机械设计基础' }));
   sched.onDayChange(ev({}, { value: 1 }));
   sched.onStartChange(ev({}, { value: 1 }));
-  sched.onEndChange(ev({}, { value: 3 }));
+  check('结束节次选择器从开始节次列出有效选项', sched.data.endOptions[0].startsWith('第2节'), true);
+  sched.onEndChange(ev({}, { value: 2 }));
   sched.pickCourseColor(ev({ key: 'lavender' }));
   await sched.save();
   await tick();
@@ -761,6 +782,22 @@ async function runSchedule() {
   const lavender = courseColors.getColor('lavender');
   check('课程颜色写进网格并使用便签纸色', Boolean(g[1][1] && g[1][1].color === 'lavender' &&
     g[1][1].blockStyle.includes('background: ' + lavender.bg + ';')), true);
+  const conceptRows = sched.data.conceptRows;
+  const conceptCourse = conceptRows[1].cells[1];
+  check('概念皮肤课表保留手动颜色', conceptCourse.colorStyle.includes(lavender.bg), true);
+  check('概念皮肤课表将第 2 至 4 节合成一个格子', [conceptCourse.name, conceptCourse.span], ['机械设计基础', 3]);
+  check('续节不重复显示课程名，其余星期保留原列号', [2, 3].map(function (i) {
+    return conceptRows[i].cells.map(function (cell) { return cell.key; });
+  }), [[0, 2, 3, 4, 5, 6], [0, 2, 3, 4, 5, 6]]);
+
+  sched.openAdd();
+  sched.onNameInput(ev({}, { value: '冲突课程' }));
+  sched.onDayChange(ev({}, { value: 1 }));
+  sched.onStartChange(ev({}, { value: 3 }));
+  await sched.save();
+  check('重叠课程保留表单供修改', sched.data.editing, true);
+  check('重叠课程不写入存储', wx.getStorageSync('couple_local_state').course.length, 1);
+  sched.closeForm();
 
   // 点击第 4 节也能打开编辑并回填 2-4 节
   sched.openEdit(ev({ day: 1, period: 3 }));

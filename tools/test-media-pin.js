@@ -212,6 +212,47 @@ async function main() {
     assert.strictEqual(r.toasts.length, 0);
   });
 
+  await check('照片记录删除失败时保留原图，失去所属相册的照片仍可在未分类打开', async function () {
+    const r = runtime();
+    const detail = r.page('album-detail');
+    detail.setData({ albumId: 'removed-album' });
+    await detail.upload([{ tempFilePath: 'tmp/a.jpg' }]);
+    await detail.refresh();
+    r.store.removeItem = async function () { throw new Error('delete failed'); };
+    detail.removeById(detail.data.list[0]._id);
+    await tick();
+    assert.ok(r.files.has('saved/tmp/a.jpg'));
+    assert.ok(r.toasts.includes('删除失败'));
+
+    const album = r.page('album');
+    await album.refresh();
+    assert.strictEqual(album.data.unfiledCount, 1);
+    detail.setData({ albumId: '__unfiled__' });
+    await detail.refresh();
+    assert.deepStrictEqual(detail.data.urls, ['saved/tmp/a.jpg']);
+  });
+
+  await check('相册删除前读取照片失败时，保留相册和照片', async function () {
+    let deleted = false;
+    const album = { _id: 'album-1', name: '相册' };
+    const cloud = { callFunction: async function (options) {
+      const req = options.data;
+      if (req.action === 'getSession') return { result: { ok: true, paired: true, coupleId: 'space-1' } };
+      if (req.action === 'fetchAll' && req.collection === 'album') return { result: { ok: true, list: [album] } };
+      if (req.action === 'fetchAll') throw new Error('network unavailable');
+      if (req.action === 'removeItem') deleted = true;
+      return { result: { ok: true } };
+    } };
+    const r = runtime(cloud);
+    const tab = r.page('album');
+    tab.setData({ albums: [album] });
+    tab.removeAlbum({ currentTarget: { dataset: { id: album._id } } });
+    await tick();
+    assert.strictEqual(deleted, false);
+    assert.strictEqual(tab.data.albums.length, 1);
+    assert.ok(r.toasts.includes('删除失败'));
+  });
+
   await check('云端图片记录写入失败必须向页面报错', async function () {
     const cloud = cloudWith(async function () { return { data: {} }; });
     const collection = cloud.database().collection;

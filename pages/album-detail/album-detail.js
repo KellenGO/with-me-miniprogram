@@ -59,12 +59,16 @@ Page({
       const prof = (getApp() && getApp().globalData && getApp().globalData.profile) || null;
       const t = theme.applyFromProfile(prof);
       theme.syncNavBar(t.myTheme);
-      const photos = await store.fetchAll('photo');
       const albumId = this.data.albumId;
+      const [photos, albums] = await Promise.all([
+        store.fetchAll('photo'),
+        albumId === UNFILED ? store.fetchAll('album') : [],
+      ]);
+      const albumIds = new Set(albums.map(function (album) { return album._id; }));
 
       const list = photos
         .filter(function (p) {
-          if (albumId === UNFILED) return !p.albumId;
+          if (albumId === UNFILED) return !albumIds.has(p.albumId);
           return p.albumId === albumId;
         })
         .sort(function (a, b) {
@@ -149,7 +153,7 @@ Page({
   },
 
   async upload(files) {
-    if (files.length === 0) return;
+    if (this.data.uploading || files.length === 0) return;
     this.setData({ uploading: true });
 
     const today = time.formatDate(new Date());
@@ -163,11 +167,12 @@ Page({
         title: '上传中 ' + (i + 1) + '/' + files.length,
         mask: true,
       });
+      let fileID;
       try {
         const ext = this.extOf(files[i].tempFilePath);
         const cloudPath =
           'couple-photos/' + today + '/' + store.newId() + ext;
-        const fileID = await images.save(files[i].tempFilePath, cloudPath);
+        fileID = await images.save(files[i].tempFilePath, cloudPath);
         await store.addItem('photo', {
           fileID: fileID,
           caption: '',
@@ -177,6 +182,11 @@ Page({
         });
         done += 1;
       } catch (error) {
+        if (fileID && fileID.indexOf('cloud://') !== 0) {
+          await images.remove(fileID).catch(function (cleanupError) {
+            console.warn('[album-detail] 清理图片失败', cleanupError);
+          });
+        }
         failed += 1;
         lastError = error;
         console.error('[album-detail] 单张上传失败', error);
@@ -289,8 +299,11 @@ Page({
         if (!res.confirm) return;
         wx.showLoading({ title: '删除中', mask: true });
         try {
-          await images.remove(item.fileID);
           await store.removeItem('photo', item._id);
+          await images.remove(item.fileID).catch(function (error) {
+            console.warn('[album-detail] 清理原图失败', error);
+            wx.showToast({ title: '照片已移除，原图清理失败', icon: 'none' });
+          });
           wx.hideLoading();
           self.refresh();
         } catch (error) {

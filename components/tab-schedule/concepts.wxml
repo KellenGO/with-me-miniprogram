@@ -30,20 +30,21 @@
 
   <view class="timetable" aria-label="本周课程">
     <view class="timetable__corner">节次</view>
-    <view wx:for="{{week}}" wx:key="*this" class="timetable__day">{{item}}</view>
+    <view wx:for="{{week}}" wx:key="*this" class="timetable__day {{index === week.length - 1 ? 'timetable__edge-right' : ''}}">{{item}}</view>
 
     <block wx:for="{{conceptRows}}" wx:for-item="row" wx:for-index="ri" wx:key="key">
-      <view class="timetable__rowhead">
+      <view class="timetable__rowhead {{ri === conceptRows.length - 1 ? 'timetable__edge-bottom' : ''}}"
+        style="grid-row: {{ri + 2}};">
         <text class="timetable__no">{{rows[ri].index}}</text>
         <text>{{rows[ri].startTime}}</text>
       </view>
       <view
         wx:for="{{row.cells}}"
         wx:for-item="cell"
-        wx:for-index="ci"
         wx:key="key"
-        class="timetable__cell timetable__cell--{{cell.tint}} {{cell.filled ? 'timetable__cell--course timetable__cell--hit' : ''}} {{cell.isNow ? 'timetable__cell--now' : ''}}"
-        data-day="{{ci}}"
+        class="timetable__cell timetable__cell--{{cell.tint}} {{cell.filled ? 'timetable__cell--course timetable__cell--hit' : ''}} {{cell.span > 1 ? 'timetable__cell--multi' : ''}} {{cell.isNow ? 'timetable__cell--now' : ''}} {{cell.key === week.length - 1 ? 'timetable__edge-right' : ''}} {{ri + cell.span === conceptRows.length ? 'timetable__edge-bottom' : ''}}"
+        style="grid-column: {{cell.key + 2}}; grid-row: {{ri + 2}} / span {{cell.span}}; {{cell.colorStyle}}"
+        data-day="{{cell.key}}"
         data-period="{{ri}}"
         bindtap="openEdit"
       >

@@ -847,8 +847,8 @@ const CONCEPT_SCHEDULE_PLAN = [
   [['高数'], null, ['英语'], null, ['设计'], null, null],
   [null, ['体育'], null, ['文学'], null, null, null],
   [null, null, ['高数'], null, ['英语'], null, null],
-  [['实验'], null, null, null, ['数据库'], null, null],
-  [['实验'], null, null, null, null, null, null],
+  [['实验', 2], null, null, null, ['数据库'], null, null],
+  [['实验', 0], null, null, null, null, null, null],
   [null, null, null, ['选修'], null, null, null],
 ];
 const CONCEPT_TODAY = [
@@ -878,15 +878,18 @@ function withConceptSchedule(out, skinKey) {
       key: 'r' + rowIndex,
       cells: line.map(function (course, dayIndex) {
         const name = course ? course[0] : '';
+        const span = course && course.length > 1 ? course[1] : 1;
+        if (span === 0) return null;
         return {
           key: dayIndex,
           filled: Boolean(name),
+          span: span,
           tint: (rowIndex + dayIndex) % 4,
           name: name,
           room: '',
           isNow: false,
         };
-      }),
+      }).filter(Boolean),
     };
   });
   out.todayCourses = CONCEPT_TODAY.map(function (pair, idx) {

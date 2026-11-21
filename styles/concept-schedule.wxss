@@ -8,7 +8,7 @@
 
    小程序没有 <table>，所以这里把 .timetable 改成 view + CSS grid
    手搓的 8 列（节次 + 一…日）× N 行（节次 + 开始时间两行）。
-   课程色只走 CSS 类，不用旧版每门课的内联 blockStyle。
+   自动配色沿用 CSS 色板，手动配色覆盖格子的底色与文字色。
 
    换算：参考稿手机列宽 320px ≙ 750rpx，px * 2.344 = rpx。
    ===================================================================== */
@@ -51,6 +51,7 @@
 
 /* 行首：节次 + 开始时间两行 */
 .timetable__rowhead {
+  grid-column: 1; min-height: 89rpx;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2.3rpx; padding: 2.3rpx 0; line-height: 1.15; color: var(--deep);
 }
@@ -105,8 +106,8 @@
   border-right: 2.3rpx solid var(--line-local);
   border-bottom: 2.3rpx solid var(--line-local);
 }
-.concept-phone.press-paper .timetable > :nth-child(8n) { border-right: 0; }
-.concept-phone.press-paper .timetable > :nth-last-child(-n+8) { border-bottom: 0; }
+.concept-phone.press-paper .timetable > .timetable__edge-right { border-right: 0; }
+.concept-phone.press-paper .timetable > .timetable__edge-bottom { border-bottom: 0; }
 .concept-phone.press-paper .timetable__corner,
 .concept-phone.press-paper .timetable__day { padding: 11.7rpx 0; }
 .concept-phone.press-paper .timetable__name { font-weight: 700; }
@@ -141,6 +142,7 @@
 }
 .concept-phone.fridge .timetable__cell--1 { transform: rotate(-1.2deg); }
 .concept-phone.fridge .timetable__cell--3 { transform: rotate(1.2deg); }
+.concept-phone.fridge .timetable__cell--multi { transform: none; }
 
 /* ---------------------------------------------------------------
    5. 各皮肤：小标题与「今天」区

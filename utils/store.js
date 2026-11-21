@@ -16,6 +16,7 @@ const PAIR_ENTERED_PREFIX = 'pair_entered_';
 const periods = require('./periods.js');
 const status = require('./status.js');
 const theme = require('./theme.js');
+const time = require('./time.js');
 
 /** @type {any} 懒加载 db 实例 */
 let _db = null;
@@ -24,6 +25,7 @@ let _db = null;
  * null = 还没探测过；true = 验证可用；false = 不可用，走本地。
  */
 let _cloudOk = null;
+let _modeProbe = null;
 let _cloudError = '';
 let _localBypass = false;
 let _session = {
@@ -136,8 +138,13 @@ function initCloud(env) {
  * @returns {Promise<boolean>}
  */
 async function ensureMode(force) {
+  if (_modeProbe) return _modeProbe;
   if (!force && _cloudOk !== null) return _cloudOk;
+  _modeProbe = probeMode().finally(function () { _modeProbe = null; });
+  return _modeProbe;
+}
 
+async function probeMode() {
   if (useCloudFn()) {
     try {
       const res = await callCloud('getSession');
@@ -263,7 +270,7 @@ function newId() {
 const DEFAULT_PROFILE = {
   momoName: '我',
   taName: 'Ta',
-  startDate: new Date().toISOString().slice(0, 10),
+  startDate: time.formatDate(new Date()),
   momoAvatar: '',
   taAvatar: '',
   momoBio: '',
@@ -292,6 +299,7 @@ function normalizeProfile(raw) {
   const out = Object.assign(base, src);
   out.momoName = src.momoName ? String(src.momoName) : '我';
   out.taName = src.taName ? String(src.taName) : 'Ta';
+  out.startDate = time.parseDate(src.startDate) ? src.startDate : time.formatDate(new Date());
   out.momoGender = theme.normalizeGender(src.momoGender);
   out.taGender = theme.normalizeGender(src.taGender);
   out.momoTheme = theme.resolveProfileTheme(src.momoTheme);
@@ -362,7 +370,8 @@ async function regenerateCode() {
 async function leaveSpace() {
   const oldCoupleId = getCoupleId();
   const cloud = await ensureMode();
-  if (cloud && useCloudFn()) {
+  if (useCloudFn()) {
+    if (!cloud) throw new Error(_cloudError || '云端未就绪');
     await callCloud('leaveSpace');
   }
   clearSpaceEntered(oldCoupleId);
@@ -432,10 +441,7 @@ async function loadProfile() {
       return normalizeProfile(res.profile);
     } catch (error) {
       if (error && error.code === 'NOT_PAIRED') {
-        _session.paired = false;
-        _session.coupleId = '';
-        _session.inviteCode = '';
-        _session.profile = null;
+        applySession(null);
       }
       throw error;
     }
@@ -447,13 +453,8 @@ async function loadProfile() {
     if (!data) return normalizeProfile(null);
     return normalizeProfile(data);
   } catch (error) {
-    const msg = String((error && (error.errMsg || error.message)) || '');
-    if (msg.indexOf('not exist') >= 0 || msg.indexOf('cannot find') >= 0) {
-      return normalizeProfile(null);
-    }
-    console.warn('[store] 读云端小屋失败，改用本地：', msg);
-    _cloudOk = false;
-    return normalizeProfile(localRead().profile);
+    if (isMissingDocument(error)) return normalizeProfile(null);
+    throw error;
   }
 }
 
@@ -472,7 +473,7 @@ async function saveProfile(profile, partial) {
 
   if (!cloud) {
     const local = localRead();
-    local.profile = partial ? Object.assign({}, local.profile, payload) : payload;
+    local.profile = partial ? Object.assign({}, local.profile || normalizeProfile(null), payload) : payload;
     localWrite(local);
     return normalizeProfile(local.profile);
   }
@@ -489,25 +490,11 @@ async function saveProfile(profile, partial) {
   const col = db().collection('couple');
   try {
     const res = await col.doc(APP_ID).update({ data: payload });
-    if (res && res.stats && res.stats.updated === 0) {
-      await col.add({ data: Object.assign({ _id: APP_ID }, payload) });
-    }
+    if (!res || !res.stats || res.stats.updated !== 0) return;
   } catch (error) {
-    const msg = String((error && (error.errMsg || error.message)) || '');
-    const notExist =
-      msg.indexOf('not exist') >= 0 ||
-      msg.indexOf('does not exist') >= 0 ||
-      msg.indexOf('-1') >= 0;
-    if (!notExist) {
-      console.warn('[store] 云端保存失败，改存本地：', msg);
-      _cloudOk = false;
-      const local = localRead();
-      local.profile = partial ? Object.assign({}, local.profile, payload) : payload;
-      localWrite(local);
-      return normalizeProfile(local.profile);
-    }
-    await col.add({ data: Object.assign({ _id: APP_ID }, payload) });
+    if (!isMissingDocument(error)) throw error;
   }
+  await col.add({ data: Object.assign({ _id: APP_ID }, payload) });
 }
 
 /**
@@ -528,13 +515,8 @@ async function fetchAll(name) {
   }
 
   if (useCloudFn()) {
-    try {
-      const res = await callCloud('fetchAll', { collection: name });
-      return res.list || [];
-    } catch (error) {
-      console.warn('[store] 读集合 ' + name + ' 失败：', error && error.message);
-      return [];
-    }
+    const res = await callCloud('fetchAll', { collection: name });
+    return res.list || [];
   }
 
   try {
@@ -557,7 +539,7 @@ async function fetchAll(name) {
     return out;
   } catch (error) {
     console.warn('[store] 读集合 ' + name + ' 失败：', error && (error.errMsg || error.message));
-    return [];
+    throw error;
   }
 }
 
@@ -613,7 +595,8 @@ async function updateItem(name, id, data) {
     const idx = list.findIndex(function (x) {
       return x._id === id;
     });
-    if (idx >= 0) list[idx] = Object.assign({}, list[idx], payload);
+    if (idx < 0) throw new Error('记录不存在');
+    list[idx] = Object.assign({}, list[idx], payload);
     local[name] = list;
     localWrite(local);
     return;
@@ -659,6 +642,7 @@ async function removeItem(name, id) {
     await db().collection(name).doc(id).remove();
   } catch (error) {
     console.warn('[store] 云端删除失败：', error && (error.errMsg || error.message));
+    throw error;
   }
 }
 

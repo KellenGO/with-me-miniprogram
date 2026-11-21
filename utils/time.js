@@ -10,7 +10,7 @@
 /**
  * 解析 YYYY-MM-DD 为本地时间的零点。
  *
- * 注意不能用 `new Date("2026-01-01")`，那样会被当成 UTC 零点，在东八区会差一天。
+ * `new Date("2026-01-01")` 会按 UTC 零点解析，和本地零点不同。
  *
  * @param {string} text
  * @returns {Date | undefined}
@@ -18,8 +18,13 @@
 function parseDate(text) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text == null ? '' : text).trim());
   if (m === null) return undefined;
-  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  if (isNaN(date.getTime())) return undefined;
+  const year = Number(m[1]);
+  const month = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const date = new Date(0);
+  date.setFullYear(year, month, day);
+  date.setHours(0, 0, 0, 0);
+  if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) return undefined;
   return date;
 }
 
@@ -65,15 +70,15 @@ function nextOccurrence(milestone, now) {
   const target = startOfDay(base);
   const repeat = Boolean(milestone && milestone.repeat);
 
-  if (!repeat) {
+  if (!repeat || target >= today) {
     const days = daysBetween(today, target);
     return { next: target, days: days, isToday: days === 0 };
   }
 
-  // 先落在今年，早于今天就往后滚，直到不早于今天。
+  // 每次从原始月日计算，避免平年的 3 月 1 日覆盖闰年的 2 月 29 日。
   target.setFullYear(today.getFullYear());
-  while (daysBetween(today, target) < 0) {
-    target.setFullYear(target.getFullYear() + 1);
+  if (target < today) {
+    target.setFullYear(today.getFullYear() + 1, base.getMonth(), base.getDate());
   }
   const days = daysBetween(today, target);
   return { next: target, days: days, isToday: days === 0 };
@@ -141,17 +146,10 @@ function dayInfo(item, now) {
   const passed = daysBetween(start, today);
 
   // 每年重复：下一次（含今天）落在哪天。
-  let next = null;
-  if (repeat) {
-    next = startOfDay(start);
-    next.setFullYear(today.getFullYear());
-    while (daysBetween(today, next) < 0) {
-      next.setFullYear(next.getFullYear() + 1);
-    }
-  }
+  const occurrence = repeat ? nextOccurrence(item, today) : null;
 
   const isToday = repeat
-    ? next !== null && daysBetween(today, next) === 0
+    ? occurrence.isToday
     : passed === 0;
 
   // 主数字往哪边算。
@@ -164,11 +162,11 @@ function dayInfo(item, now) {
       : passed > 0;
   if (backward && passed < 0) backward = false;
 
-  const forwardDays = repeat ? daysBetween(today, next) : -passed;
+  const forwardDays = repeat ? occurrence.days : -passed;
   const mainDays = Math.abs(backward ? passed : forwardDays);
 
   // 显示哪个日期、周几
-  const target = repeat ? next : start;
+  const target = repeat ? occurrence.next : start;
   const weekday = weekdayText(target);
 
   const out = {

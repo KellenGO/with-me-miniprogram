@@ -57,16 +57,21 @@ Page({
   },
 
   onShow: function () {
-    if (!this.data.loading) this.refresh();
+    this._visible = true;
+    if (this._shownOnce) this.refresh();
+    this._shownOnce = true;
     this.startPolling();
   },
 
   onHide: function () {
+    this._visible = false;
+    this._refreshSeq = (this._refreshSeq || 0) + 1;
+    this._refreshing = false;
     this.stopPolling();
   },
 
   onUnload: function () {
-    this.stopPolling();
+    this.onHide();
   },
 
   onPullDownRefresh: function () {
@@ -97,11 +102,16 @@ Page({
    * @param {boolean} [silent] 轮询调用时静默，不显示 loading、不弹错
    */
   async refresh(silent) {
+    if (silent && this._refreshing) return;
+    const seq = (this._refreshSeq || 0) + 1;
+    this._refreshSeq = seq;
+    this._refreshing = true;
     try {
       const results = await Promise.all([
         store.fetchAll('message'),
         store.loadProfile(),
       ]);
+      if (seq !== this._refreshSeq) return;
       const raw = results[0];
       const profile = results[1];
 
@@ -113,8 +123,10 @@ Page({
         })
         .map((item) => this.decorate(item, profile));
 
-      // 轮询时如果条数没变，就不 setData，省掉无谓的重渲染
-      const changed = next.length !== this.data.list.length;
+      const previous = this.data.list;
+      const changed = next.length !== previous.length || next.some(function (item, index) {
+        return Object.keys(item).some(function (key) { return item[key] !== previous[index][key]; });
+      });
       const t = theme.applyFromProfile(profile);
       theme.syncNavBar(t.myTheme);
       const patch = {
@@ -129,16 +141,33 @@ Page({
       };
       if (changed || !silent) {
         patch.list = next;
-        // 最后一条的 id 交给 scroll-view 滚到底
-        if (next.length > 0) patch.scrollTo = 'm' + next[next.length - 1]._id;
+        const last = next[next.length - 1];
+        const previousLast = previous[previous.length - 1];
+        if (!last || !silent || last._id !== (previousLast && previousLast._id)) {
+          patch.scrollTo = last ? 'm' + last._id : '';
+        }
       }
       this.setData(patch);
+      if (this._visible) {
+        const seenAt = raw.reduce(function (latest, item) {
+          return item.who === 'ta' || item.from === 'ta' ? Math.max(latest, Number(item.at) || 0) : latest;
+        }, 0);
+        try {
+          if (seenAt > (Number(wx.getStorageSync('message_seen_at')) || 0)) {
+            wx.setStorageSync('message_seen_at', seenAt);
+          }
+        } catch (error) {
+          console.warn('[message] 保存已读时间失败', error);
+        }
+      }
     } catch (error) {
-      if (!silent) {
+      if (!silent && seq === this._refreshSeq) {
         console.error('[message] 加载失败', error);
         this.setData({ loading: false });
         wx.showToast({ title: '加载失败', icon: 'none' });
       }
+    } finally {
+      if (seq === this._refreshSeq) this._refreshing = false;
     }
   },
 
@@ -191,7 +220,8 @@ Page({
   },
 
   async send() {
-    const text = String(this.data.draft || '').trim();
+    const draft = this.data.draft;
+    const text = String(draft || '').trim();
     if (text === '') return;
     if (this.data.sending) return;
 
@@ -202,9 +232,8 @@ Page({
         text: text,
         at: Date.now(),
       });
-      this.setData({ draft: '', sending: false });
-      this._lastAt = 0; // 重算时间分组
-      await this.refresh();
+      this.setData({ draft: this.data.draft === draft ? '' : this.data.draft, sending: false });
+      if (this._visible !== false) await this.refresh();
     } catch (error) {
       console.error('[message] 发送失败', error);
       this.setData({ sending: false });
@@ -243,7 +272,6 @@ Page({
         if (!res.confirm) return;
         try {
           await store.removeItem('message', id);
-          self._lastAt = 0;
           self.refresh();
         } catch (error) {
           console.error('[message] 删除失败', error);

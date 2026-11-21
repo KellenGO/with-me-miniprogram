@@ -95,10 +95,10 @@ Component({
         }
         const results = await Promise.all([
           store.loadProfile(),
-          store.fetchAll('milestone').catch(function () { return []; }),
-          store.fetchAll('course').catch(function () { return []; }),
-          store.fetchAll('timeline').catch(function () { return []; }),
-          store.fetchAll('message').catch(function () { return []; }),
+          store.fetchAll('milestone'),
+          store.fetchAll('course'),
+          store.fetchAll('timeline'),
+          store.fetchAll('message'),
         ]);
         this.render(results[0], results[1], results[2], results[3], results[4]);
         if (getApp() && getApp().globalData) {
@@ -323,12 +323,6 @@ Component({
     },
 
     goMessage: function () {
-      try {
-        wx.setStorageSync('message_seen_at', Date.now());
-      } catch (e) {
-        /* 忽略 */
-      }
-      this.setData({ unreadCount: 0 });
       wx.navigateTo({ url: '/pages/message/message' });
     },
 
