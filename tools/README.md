@@ -11,6 +11,10 @@
 | `test-media-pin.js` | 图片本地持久化、云端失败处理、日子与时光置顶回归 | 无 |
 | `preview.js` | 把 WXML 按 wx:if / wx:for / {{}} 渲染成 HTML | `fixtures.js` |
 | `shot.js` | 给 preview 出来的页面截图 | `npm i playwright` + Chromium |
+| `shot2.js` | 同上，但用 `playwright-core` + 本机缓存的 Chromium（本机只有 core） | 无额外安装 |
+| `ref-shot.js` | 从参考稿 HTML 里截出「四皮肤 × 每页」的标准答案到 `tools/ref/` | 无额外安装 |
+| `montage.js` | 把多张截图拼成一张对照大图（`ref` 或 `shots`） | 无额外安装 |
+| `diff.js` | 把参考稿和当前实现上下拼成一张图，逐页核对还原度 | 无额外安装 |
 
 ## 日常用法
 
@@ -19,6 +23,22 @@ node tools/check.js    # 改完代码先跑这个
 node tools/test.js     # 动了 utils/ 就跑这个
 node tools/simulate.js # 动了页面逻辑就跑这个
 ```
+
+## 核对四套概念皮肤的还原度
+
+四套皮肤（宠物村 / 双人画报 / 猫狗漫画 / 冰箱贴）是照参考稿 `with-me-all-pages.html`
+逐页复刻的。改完样式后这样核对：
+
+```bash
+node tools/preview.js                       # 渲染所有皮肤 × 所有页面
+node tools/shot2.js timeline-village timeline-press timeline-comic timeline-fridge
+node tools/diff.js timeline                 # 参考稿 vs 当前实现，上下拼一张
+```
+
+`tools/fixtures.js` 里已有完整的「皮肤 × 页面」矩阵（`<页面>-<皮肤>`）、
+各皮肤的空状态（`<页面>-empty-<皮肤>`）和主题色抽检（`<页面>-<皮肤>-<主题>`）。
+
+协作规范见 [docs/concept-skin-playbook.md](../docs/concept-skin-playbook.md)。
 
 ## 加图标
 

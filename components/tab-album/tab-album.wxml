@@ -10,7 +10,11 @@
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
-    <view class="page">
+    <view wx:if="{{conceptLayout}}" class="concept-scroll">
+      <include src="./concepts.wxml" />
+    </view>
+
+    <view wx:else class="page">
       <!-- ============ 页头 ============ -->
       <view class="phead">
         <view class="phead__badge">

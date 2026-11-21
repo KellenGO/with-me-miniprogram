@@ -1,0 +1,157 @@
+/* =====================================================================
+   课表 · 四套概念皮肤（schedule）
+
+   结构层复用 styles/concept-pages.wxss：
+   - screen-head / screen-back / screen-action / band / person-switch
+   - timetable / current-classes，以及课程四色 .timetable__cell--0…3
+     （(节次 + 星期) % 4 轮换，press 皮肤在那边已统一覆写成 --wash）
+
+   小程序没有 <table>，所以这里把 .timetable 改成 view + CSS grid
+   手搓的 8 列（节次 + 一…日）× N 行（节次 + 开始时间两行）。
+   课程色只走 CSS 类，不用旧版每门课的内联 blockStyle。
+
+   换算：参考稿手机列宽 320px ≙ 750rpx，px * 2.344 = rpx。
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 页头右侧动作：作息设置（纸色方钮）+ 新增课程（深色实钮）
+   --------------------------------------------------------------- */
+.schedule-actions { display: flex; align-items: center; gap: 11.7rpx; flex-shrink: 0; }
+.schedule-actions .screen-back,
+.schedule-actions .screen-action { flex-shrink: 0; }
+
+/* ---------------------------------------------------------------
+   2. 表格骨架
+   --------------------------------------------------------------- */
+.schedule-view {
+  /* 空格子：皮肤底色垫一层半透明纸，压淡到接近参考稿的浅色格 */
+  --sched-empty: #fffdf1aa;
+}
+.schedule-view .timetable__cell:not(.timetable__cell--course) { background: var(--sched-empty); }
+.schedule-view .timetable__cell--course { font-weight: 500; }
+
+.schedule-view .timetable {
+  display: grid;
+  grid-template-columns: 75rpx repeat(7, minmax(0, 1fr));
+  align-items: stretch;
+  table-layout: auto;
+  border-spacing: 0;
+  border-collapse: separate;
+  text-align: center;
+  font-size: 23.4rpx;
+}
+
+.timetable__corner,
+.timetable__day {
+  display: flex; align-items: center; justify-content: center;
+  padding: 7rpx 0; font-weight: 750;
+}
+.timetable__corner { font-size: 21.1rpx; }
+.timetable__day { font-size: 23.4rpx; }
+
+/* 行首：节次 + 开始时间两行 */
+.timetable__rowhead {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2.3rpx; padding: 2.3rpx 0; line-height: 1.15; color: var(--deep);
+}
+.timetable__rowhead .timetable__no { font-size: 21.1rpx; font-weight: 750; }
+.timetable__rowhead text { display: block; font-size: 18.8rpx; font-variant-numeric: tabular-nums; }
+
+/* 单元格：默认形态只定几何，底色交给 concept-pages 的
+   .timetable__cell（空格子）与 .timetable__cell--0…3（有课） */
+.schedule-view .timetable__cell {
+  display: flex; align-items: center; justify-content: center;
+  height: auto; min-height: 89rpx; padding: 2.3rpx;
+  border: 0; border-radius: 0;
+  vertical-align: middle; line-height: 1.12;
+}
+.timetable__name { font-size: 23.4rpx; line-height: 1.15; overflow-wrap: anywhere; }
+.timetable__cell--hit:active { opacity: .8; }
+.timetable__cell--now { outline: 4.7rpx solid var(--accent); outline-offset: -4.7rpx; }
+
+/* ---------------------------------------------------------------
+   3. 今天：标题 + 每行「课程名 …… 时间」
+   --------------------------------------------------------------- */
+.schedule-view .current-classes { margin-top: 28.1rpx; }
+.schedule-view .current-classes__title { font-size: 32.8rpx; font-weight: 700; }
+.schedule-view .current-classes__row { font-size: 28.1rpx; padding: 16.4rpx 2.3rpx; }
+.current-classes__empty { padding: 16.4rpx 2.3rpx; font-size: 28.1rpx; color: var(--deep); }
+
+/* ---------------------------------------------------------------
+   4. 各皮肤：表格形态
+   --------------------------------------------------------------- */
+
+/* 宠物村 · 课程花圃：绿底圆角容器，格子是圆角纸片 */
+.concept-phone.village .timetable {
+  gap: 4.7rpx; padding: 7rpx;
+  border: 2.3rpx solid #a5b086; border-radius: 32.8rpx 21.1rpx 39.8rpx 21.1rpx;
+  background: #e5ead1;
+}
+.concept-phone.village .timetable__corner,
+.concept-phone.village .timetable__day,
+.concept-phone.village .timetable__rowhead { color: var(--deep); }
+.concept-phone.village .timetable__cell { border-radius: 7rpx 14.1rpx 7rpx 11.7rpx; }
+
+/* 双人画报 · 本周课表：上下双线（base 已有），全实线格，课程统一铺 --wash */
+.concept-phone.press-paper .timetable {
+  gap: 0;
+  border-left: 2.3rpx solid var(--line-local);
+  border-right: 2.3rpx solid var(--line-local);
+}
+.concept-phone.press-paper .timetable__corner,
+.concept-phone.press-paper .timetable__day,
+.concept-phone.press-paper .timetable__rowhead,
+.concept-phone.press-paper .timetable__cell {
+  border-right: 2.3rpx solid var(--line-local);
+  border-bottom: 2.3rpx solid var(--line-local);
+}
+.concept-phone.press-paper .timetable > :nth-child(8n) { border-right: 0; }
+.concept-phone.press-paper .timetable > :nth-last-child(-n+8) { border-bottom: 0; }
+.concept-phone.press-paper .timetable__corner,
+.concept-phone.press-paper .timetable__day { padding: 11.7rpx 0; }
+.concept-phone.press-paper .timetable__name { font-weight: 700; }
+
+/* 猫狗漫画 · 课表分镜：粗黑外框 + 硬投影，每格独立黑细框 */
+.concept-phone.comic .schedule-view { --sched-empty: var(--paper); }
+.concept-phone.comic .timetable {
+  gap: 4.7rpx; padding: 4.7rpx;
+  border: 4.7rpx solid var(--line-local);
+  box-shadow: 4.7rpx 4.7rpx var(--line-local);
+  background: var(--paper);
+}
+.concept-phone.comic .timetable__corner,
+.concept-phone.comic .timetable__day { font-weight: 900; color: var(--ink-local); }
+.concept-phone.comic .timetable__rowhead { color: var(--ink-local); }
+.concept-phone.comic .timetable__cell { border: 2.3rpx solid #28231e8a; }
+.concept-phone.comic .timetable__name { font-weight: 700; }
+.concept-phone.comic .timetable__cell--now { outline-color: #28231e; }
+
+/* 冰箱贴 · 本周磁贴课表：每格独立圆角小卡，有课的再加描边和微投影 */
+.concept-phone.fridge .schedule-view { --sched-empty: var(--paper); }
+.concept-phone.fridge .timetable { gap: 7rpx; }
+.concept-phone.fridge .timetable__cell {
+  border: 2.3rpx solid #b9b4983d; border-radius: 9.4rpx;
+}
+.concept-phone.fridge .timetable__cell--0,
+.concept-phone.fridge .timetable__cell--1,
+.concept-phone.fridge .timetable__cell--2,
+.concept-phone.fridge .timetable__cell--3 {
+  border: 2.3rpx solid #7c8c7d;
+  box-shadow: 2.3rpx 2.3rpx 0 #33493d55;
+}
+.concept-phone.fridge .timetable__cell--1 { transform: rotate(-1.2deg); }
+.concept-phone.fridge .timetable__cell--3 { transform: rotate(1.2deg); }
+
+/* ---------------------------------------------------------------
+   5. 各皮肤：小标题与「今天」区
+   --------------------------------------------------------------- */
+.concept-phone.comic .band__title,
+.concept-phone.fridge .band__title { font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+.concept-phone.comic .band__title { font-weight: 800; }
+.concept-phone.fridge .band__title { font-weight: 750; }
+
+.concept-phone.village .current-classes__title { font-family: Georgia, "Songti SC", serif; color: var(--deep); }
+.concept-phone.press-paper .current-classes__title { font: bold 32.8rpx/1.2 "Songti SC", "SimSun", serif; }
+.concept-phone.press-paper .current-classes__row { font-weight: 700; }
+.concept-phone.comic .current-classes__row { border-bottom: 4.7rpx solid var(--line-local); font-weight: 700; }
+.concept-phone.fridge .current-classes__row { border-bottom-style: dashed; }

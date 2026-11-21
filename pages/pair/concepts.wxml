@@ -1,0 +1,95 @@
+<!-- 配对 · 四套皮肤的概念版版式。
+     数据沿用 pair.js 的 cloudReady / paired / partnerJoined / inviteCode，
+     只有页头、插画与两个 detail-block 随皮肤换形态；
+     创建、加入、已有匹配码三条真实分支照旧。 -->
+<view class="ext-view pair-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+        <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <text class="screen-head__title">配对</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <block wx:else>
+    <image class="pairing-art" src="{{pairArt}}" mode="aspectFit" />
+
+    <!-- 云端可用：未配对 —— 创建空间 + 加入空间 -->
+    <block wx:if="{{cloudReady && !paired}}">
+      <view class="detail-block detail-block--create">
+        <text class="detail-block__title">创建空间</text>
+        <view class="screen-action" bindtap="createSpace" aria-label="创建空间">创建</view>
+      </view>
+
+      <view class="detail-block detail-block--join">
+        <text class="detail-block__title">加入空间</text>
+        <view class="join-form">
+          <input
+            class="pair-code-input"
+            value="{{joinCode}}"
+            maxlength="12"
+            placeholder="匹配码"
+            confirm-type="go"
+            bindinput="onCodeInput"
+            bindconfirm="joinByCode"
+          />
+          <view class="screen-submit" bindtap="joinByCode" aria-label="加入空间">加入</view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 云端可用：已创建空间 —— 匹配码 + 状态 + 进入 / 退出 -->
+    <block wx:elif="{{cloudReady && paired}}">
+      <view class="detail-block detail-block--code">
+        <text class="detail-block__title">匹配码</text>
+        <view class="pair-code-box" bindtap="copyCode" aria-label="复制匹配码">
+          <text class="pair-code">{{inviteCode}}</text>
+          <view
+            wx:if="{{!partnerJoined}}"
+            class="pair-refresh"
+            aria-label="更换匹配码"
+            catchtap="regenerateCode"
+          >
+            <image class="pair-refresh__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
+          </view>
+        </view>
+        <text class="pairing-state">{{partnerJoined ? '已配对' : '等待加入'}}</text>
+        <view class="pair-form-actions">
+          <view class="screen-submit" bindtap="enterHome" aria-label="进入小屋">进入小屋</view>
+          <view wx:if="{{!partnerJoined}}" class="screen-link" bindtap="leaveSpace" aria-label="退出空间">退出</view>
+        </view>
+      </view>
+
+      <!-- 带着别人的匹配码点开分享卡片时，允许直接加入 -->
+      <view wx:if="{{!partnerJoined && hasIncomingCode}}" class="detail-block detail-block--join">
+        <text class="detail-block__title">加入空间</text>
+        <view class="join-form">
+          <input
+            class="pair-code-input"
+            value="{{joinCode}}"
+            maxlength="12"
+            placeholder="匹配码"
+            confirm-type="go"
+            bindinput="onCodeInput"
+            bindconfirm="joinByCode"
+          />
+          <view class="screen-submit" bindtap="joinByCode" aria-label="加入空间">加入</view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 云端未就绪 -->
+    <block wx:else>
+      <view class="detail-block detail-block--offline">
+        <text class="detail-block__title">{{cloudError || '云端未就绪'}}</text>
+        <view class="pair-form-actions">
+          <view class="screen-submit" bindtap="retryCloud" aria-label="重试">重试</view>
+          <view class="screen-link" bindtap="enterLocal" aria-label="本地试用">本地试用</view>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

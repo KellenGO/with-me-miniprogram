@@ -1,0 +1,215 @@
+<!-- 我的 · 三个编辑弹层（作息 / 状态 / 资料）。
+     概念版与旧版式都要能弹出来，所以抽成一份、两边各 include 一次。 -->
+  <!-- ============ 作息编辑弹层 ============ -->
+  <block wx:if="{{editingSchedule}}">
+    <view class="mask" bindtap="closeSchedule"></view>
+    <view class="sheet">
+      <view class="sheet__grab"></view>
+      <view class="sheet__head">
+        <text class="sheet__title">{{momoName}}的作息</text>
+        <view class="sheet__close press-icon" bindtap="closeSchedule" aria-label="关闭">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="sched-presets">
+        <view wx:for="{{schedPresets}}" wx:key="key" class="sched-preset press"
+          data-key="{{item.key}}" bindtap="pickSchedPreset">{{item.label}}</view>
+      </view>
+
+      <view class="sched-builder">
+        <view class="sched-builder__toggle press" bindtap="toggleSchedBuilder">
+          <image class="sched-builder__ic" src="/images/ic/sliders-{{myTint}}.png" mode="aspectFit" />
+          <text>按节数与时长生成</text>
+          <image class="chev" style="margin-left:auto;" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+        </view>
+
+        <view wx:if="{{schedBuilderOpen}}" class="sched-builder__grid">
+          <view class="sched-builder__row">
+            <text class="sched-builder__lbl">上午</text>
+            <picker mode="time" value="{{schedBuilder.morningStart}}" data-field="morningStart" bindchange="onBuilderTime">
+              <view class="sched-builder__time">{{schedBuilder.morningStart}}</view>
+            </picker>
+            <view class="sched-stepper">
+              <view class="sched-stepper__btn" data-field="morningCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="减少上午节数">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.morningCount}}节</text>
+              <view class="sched-stepper__btn" data-field="morningCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="增加上午节数">+</view>
+            </view>
+          </view>
+
+          <view class="sched-builder__row">
+            <text class="sched-builder__lbl">下午</text>
+            <picker mode="time" value="{{schedBuilder.afternoonStart}}" data-field="afternoonStart" bindchange="onBuilderTime">
+              <view class="sched-builder__time">{{schedBuilder.afternoonStart}}</view>
+            </picker>
+            <view class="sched-stepper">
+              <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="减少下午节数">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.afternoonCount}}节</text>
+              <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="增加下午节数">+</view>
+            </view>
+          </view>
+
+          <view class="sched-builder__row">
+            <text class="sched-builder__lbl">晚上</text>
+            <picker mode="time" value="{{schedBuilder.eveningStart}}" data-field="eveningStart" bindchange="onBuilderTime">
+              <view class="sched-builder__time">{{schedBuilder.eveningStart}}</view>
+            </picker>
+            <view class="sched-stepper">
+              <view class="sched-stepper__btn" data-field="eveningCount" data-delta="-1" data-min="0" data-max="6" bindtap="stepBuilderVal" aria-label="减少晚上节数">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.eveningCount}}节</text>
+              <view class="sched-stepper__btn" data-field="eveningCount" data-delta="1" data-min="0" data-max="6" bindtap="stepBuilderVal" aria-label="增加晚上节数">+</view>
+            </view>
+          </view>
+
+          <view class="sched-builder__row">
+            <text class="sched-builder__lbl">每节</text>
+            <view class="sched-stepper" style="margin-left:0;">
+              <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="-5" data-min="20" data-max="120" bindtap="stepBuilderVal" aria-label="减少每节时长">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.lessonMinutes}}分</text>
+              <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="5" data-min="20" data-max="120" bindtap="stepBuilderVal" aria-label="增加每节时长">+</view>
+            </view>
+            <text class="sched-builder__lbl" style="width:62rpx;margin-left:8rpx;">课间</text>
+            <view class="sched-stepper" style="margin-left:0;">
+              <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="-5" data-min="0" data-max="30" bindtap="stepBuilderVal" aria-label="减少课间时长">-</view>
+              <text class="sched-stepper__val">{{schedBuilder.breakMinutes}}分</text>
+              <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="5" data-min="0" data-max="30" bindtap="stepBuilderVal" aria-label="增加课间时长">+</view>
+            </view>
+          </view>
+
+          <button class="btn btn--small btn--block" bindtap="applyScheduleBuilder">生成作息</button>
+        </view>
+      </view>
+
+      <scroll-view class="sched-sheet__scroll" scroll-y>
+        <view wx:for="{{scheduleRows}}" wx:key="index" class="pt">
+          <text class="pt__no">{{item.index}}</text>
+          <picker mode="time" value="{{item.startText}}" data-i="{{index}}" bindchange="onPeriodStart">
+            <view class="pt__time">{{item.startText}}</view>
+          </picker>
+          <text class="pt__dash">—</text>
+          <picker mode="time" value="{{item.endText}}" data-i="{{index}}" bindchange="onPeriodEnd">
+            <view class="pt__time">{{item.endText}}</view>
+          </picker>
+          <view wx:if="{{scheduleRows.length > 1}}" class="pt__del press-icon" data-i="{{index}}" bindtap="removePeriodRow" aria-label="删除节次">
+            <image class="pt__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+
+        <view class="sched-add-row press" bindtap="addPeriodRow">
+          <image class="sched-add-row__ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
+          <text>添加一节</text>
+        </view>
+      </scroll-view>
+
+      <view class="btn-row" style="margin-top: 24rpx;">
+        <button class="btn grow" bindtap="saveSchedule">保存</button>
+        <button class="btn btn--ghost" bindtap="resetSchedule">
+          <image class="btn__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
+          <text>恢复默认</text>
+        </button>
+      </view>
+    </view>
+  </block>
+
+  <!-- ============ 状态编辑弹层 ============ -->
+  <block wx:if="{{editingStatus}}">
+    <view class="mask" bindtap="closeStatusSheet"></view>
+    <view class="sheet">
+      <view class="sheet__grab"></view>
+      <view class="sheet__head">
+        <view class="avatar avatar--momo sheet__av">
+          <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+          <text wx:else>{{momoName[0]}}</text>
+        </view>
+        <text class="sheet__title">当前状态</text>
+        <view class="sheet__close press-icon" bindtap="closeStatusSheet" aria-label="关闭">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="stcompose">
+        <view class="stcompose__tag">
+          <image class="stcompose__ic" src="/images/st/{{statusDraftIcon}}-{{myTint}}.png" mode="aspectFit" />
+          <text class="stcompose__label">{{statusDraftLabel}}</text>
+        </view>
+        <input class="stcompose__input" value="{{statusDraftNote}}" maxlength="24"
+          placeholder="备注" confirm-type="done"
+          bindinput="onStatusNoteInput" bindconfirm="saveStatus" />
+        <view wx:if="{{statusDraftNote}}" class="stcompose__clear press-icon" bindtap="clearStatusNote" aria-label="清空">
+          <image class="stcompose__clear-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <scroll-view class="stscroll" scroll-y>
+        <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stgroup">
+          <view class="stgroup__title">
+            <view class="stgroup__dot"></view>
+            <text>{{grp.title}}</text>
+          </view>
+          <view class="stgrid">
+            <view wx:for="{{grp.items}}" wx:for-item="it" wx:key="kind"
+              class="stgrid__item {{statusDraftKind === it.kind ? 'is-on' : ''}}"
+              data-kind="{{it.kind}}" bindtap="selectStatus">
+              <image class="stgrid__ic" src="/images/st/{{it.icon}}-{{myTint}}.png" mode="aspectFit" />
+              <text class="stgrid__text">{{it.text}}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="sheet__foot btn-row">
+        <button class="btn grow" bindtap="saveStatus">保存</button>
+        <button wx:if="{{myStatus.isManual}}" class="btn btn--ghost" bindtap="clearStatus" aria-label="清除状态">
+          <image class="btn__ic" src="/images/ic/eraser-{{myTint}}.png" mode="aspectFit" />
+          <text>清除</text>
+        </button>
+      </view>
+    </view>
+  </block>
+
+  <!-- ============ 资料编辑弹层 ============ -->
+  <block wx:if="{{editingProfile}}">
+    <view class="mask" bindtap="closeProfileSheet"></view>
+    <view class="sheet">
+      <view class="sheet__grab"></view>
+      <view class="sheet__head">
+        <text class="sheet__title">编辑资料</text>
+        <view class="sheet__close press-icon" bindtap="closeProfileSheet" aria-label="关闭">
+          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="field">
+        <view class="field__label">昵称</view>
+        <input class="input" type="nickname" value="{{draftMomoName}}" maxlength="12"
+          placeholder="昵称" bindinput="onMomoNameInput" />
+      </view>
+
+      <view class="field">
+        <view class="field__label">个性签名</view>
+        <input class="input" value="{{draftMomoBio}}" maxlength="32"
+          placeholder="个性签名" confirm-type="done"
+          bindinput="onMomoBioInput" bindconfirm="saveProfileSheet" />
+      </view>
+
+      <view class="field">
+        <view class="field__label">性别</view>
+        <view class="gender-pills">
+          <view class="gender-pill press {{draftMomoGender === 'male' ? 'is-on' : ''}}"
+            data-gender="male" bindtap="pickDraftGender" aria-label="男生">
+            <image class="gender-pill__ic" src="/images/ic/mars-{{draftMomoGender === 'male' ? 'white' : 'ink'}}.png" mode="aspectFit" />
+            <text>男</text>
+          </view>
+          <view class="gender-pill press {{draftMomoGender === 'female' ? 'is-on' : ''}}"
+            data-gender="female" bindtap="pickDraftGender" aria-label="女生">
+            <image class="gender-pill__ic" src="/images/ic/venus-{{draftMomoGender === 'female' ? 'white' : 'ink'}}.png" mode="aspectFit" />
+            <text>女</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="btn-row" style="margin-top: 8rpx;">
+        <button class="btn grow" bindtap="saveProfileSheet">保存</button>
+      </view>
+    </view>
+  </block>

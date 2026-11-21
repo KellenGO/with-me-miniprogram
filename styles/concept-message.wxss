@@ -1,0 +1,85 @@
+/* =====================================================================
+   四套概念皮肤 · 留言页（pages/message）
+
+   结构来自 styles/concept-pages.wxss：
+   screen-head / screen-back / chat-log / chat-time / chat-row /
+   concept-avatar / chat-bubble / chat-compose / screen-submit。
+   气泡的四套形态那边已经写好（comic 粗描边硬投影、press 只留左侧竖线、
+   fridge 便签微旋转加圆点磁钉），这里只补留言页自己的三点：
+
+   1. 独立页的皮肤外壳：聊天流要撑满页头与底栏之间的高度；
+   2. 聊天流可滚动，输入条作为它的兄弟节点固定在下方
+      （scroll-view 内部的 sticky 在真机上不可靠）；
+   3. 空状态的落位。
+
+   换算沿用 px * 2.344 = rpx。参考稿的 chat-compose / 输入框在四套皮肤里
+   用的是同一套几何（只有发送按钮随皮肤变），所以这里不写皮肤差异。
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 独立页外壳
+   参考稿里「留言」这类独立页同样落在皮肤外框里（village 圆角描边、
+   press 报纸边框、comic 粗黑框、fridge 金属门），
+   .main-shell.<skin> 已写好外框与内距，这里只补高度约束。
+   --------------------------------------------------------------- */
+.main-shell.concept-phone.message-concept {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* 页头之上留出参考稿 .detail-view 的 9px 顶距 */
+.message-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding-top: 21.1rpx;
+}
+
+/* ---------------------------------------------------------------
+   2. 聊天流：占满页头与底栏之间的高度，内部滚动
+   chat-log / chat-time / chat-row / chat-bubble 的间距与字号沿用
+   concept-pages.wxss，这里不改。
+   --------------------------------------------------------------- */
+.message-scroll {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+}
+
+/* fridge 的磁钉是绝对定位，气泡要能给锚点 */
+.message-view .chat-bubble { position: relative; }
+
+/* ---------------------------------------------------------------
+   3. 底部输入条
+   参考稿：一条上分隔线 + 输入框 + 发送，四套皮肤共用；
+   padding 7px 0 4px，输入框 min-height 33px，发送 stretch 到同样高度。
+   --------------------------------------------------------------- */
+.message-view .chat-compose {
+  padding: 16.4rpx 0 9.4rpx;
+}
+
+.message-view .chat-compose__input {
+  min-height: 77.3rpx;
+  height: 77.3rpx;
+  line-height: 77.3rpx;
+  padding: 0 16.4rpx;
+}
+
+.message-view .chat-compose__send {
+  flex: 0 0 auto;
+  min-height: 77.3rpx;
+}
+
+/* ---------------------------------------------------------------
+   4. 空状态：居中放在聊天流里
+   --------------------------------------------------------------- */
+.message-view .ext-empty {
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  padding: 60rpx 0;
+}

@@ -8,6 +8,50 @@ const tabBehavior = require('../../utils/tab-behavior.js');
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
 const CELL_HEIGHT = 100;
 
+/** 概念版皮肤：标题与每格课程的色板槽位 */
+const CONCEPT_META = {
+  village: { title: '课程花圃' },
+  press: { title: '本周课表' },
+  comic: { title: '课表分镜' },
+  fridge: { title: '本周磁贴课表' },
+};
+
+/** 概念版「今天」下拉到的日期区间：本周一到周日 */
+function weekRangeText(now) {
+  const base = now || new Date();
+  const offset = (base.getDay() + 6) % 7;
+  const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() - offset);
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+  return monday.getMonth() + 1 + '月' + monday.getDate() + '日 – ' +
+    (sunday.getMonth() + 1) + '月' + sunday.getDate() + '日';
+}
+
+/**
+ * 概念版表格：把 grid 里每格压成视图需要的字段。
+ * 课程色不再取每门课自己的颜色，而是按 (节次 + 星期) % 4 落进皮肤色板，
+ * 只留一个 tint 槽位交给 styles/concept-schedule.wxss。
+ */
+function buildConceptRows(grid) {
+  return (grid || []).map(function (row, rowIndex) {
+    return {
+      key: 'r' + rowIndex,
+      cells: (row || []).map(function (cell, dayIndex) {
+        return {
+          key: dayIndex,
+          filled: Boolean(cell),
+          // 有课才轮色：空格子保持纸色，四色按 (节次 + 星期) % 4
+          tint: (rowIndex + dayIndex) % 4,
+          name: cell ? cell.name : '',
+          room: (cell && cell.room) || '',
+          isNow: Boolean(cell && cell.isNow),
+          day: dayIndex,
+          period: rowIndex,
+        };
+      }),
+    };
+  });
+}
+
 Component({
   behaviors: [tabBehavior],
 
@@ -61,12 +105,28 @@ Component({
       breakMinutes: 10,
       bigBreakMinutes: 20,
     },
+
+    // 概念版（四套皮肤）派生字段
+    conceptTitle: CONCEPT_META.village.title,
+    conceptRange: '',
+    conceptRows: [],
   },
 
   lifetimes: {
     attached: function () {
       this.setData({ todayDay: time.weekdayIndex(new Date()) });
       this.refresh();
+    },
+  },
+
+  observers: {
+    skinKey: function (skinKey) {
+      // 概念版标题随皮肤切换；表格格子的色板槽位也按新皮肤重算
+      const meta = CONCEPT_META[skinKey];
+      this.setData({
+        conceptTitle: meta ? meta.title : CONCEPT_META.village.title,
+        conceptRows: buildConceptRows(this.data.grid),
+      });
     },
   },
 
@@ -130,6 +190,7 @@ Component({
         viewWho: who,
         todayDay: todayDay,
         schedule: schedule,
+        conceptRange: weekRangeText(now),
         rows: schedule.map(function (p, i) {
           return {
             index: i + 1,
@@ -156,6 +217,9 @@ Component({
           return '第' + (i + 1) + '节 ' + periods.hhmm(p.start);
         }),
       });
+
+      // 概念版表格由 grid 派生，需要在 grid 落地后再算一次
+      this.setData({ conceptRows: buildConceptRows(this.data.grid) });
 
       if (this.data.editing) this.setData({ endOptions: this.endOptionsFor(this.data.formStartIndex) });
     },

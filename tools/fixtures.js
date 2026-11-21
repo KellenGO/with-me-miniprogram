@@ -17,7 +17,7 @@ const homeFull = {
   loading: false,
   errorText: '',
   daysTogether: 372,
-  startDateText: '2025年11月9日',
+  startDateText: '2025年11月14日',
   todayText: '11月16日 · 周一',
   weekdayText: '周一',
   momoName: '木木',
@@ -476,6 +476,19 @@ const letterViewFull = {
   },
 };
 
+const letterFull = letterViewFull;
+
+/** 信笺概念版：与参考稿同一份信（11月20日 · 木木 / 路过那家小店 / 一行正文） */
+const letterConceptView = Object.assign({}, letterViewFull, {
+  viewItem: Object.assign({}, letterViewFull.viewItem, {
+    _id: 'e1',
+    date: '2026-11-20',
+    dateFormatted: '2026年11月20日',
+    title: '路过那家小店',
+    text: '今天一起去吃了那家很辣的粉。',
+  }),
+});
+
 const letterEditFull = {
   loading: false,
   notFound: false,
@@ -534,6 +547,21 @@ const albumFull = {
   renameId: '',
 };
 
+/** 概念版相册：与参考稿一一对应的两个相册 + 未分类，封面用示意照片 */
+const albumConcept = {
+  loading: false,
+  albums: [
+    { _id: 'a1', name: '日常', cover: '', count: 24, preview: [] },
+    { _id: 'a2', name: '路上', cover: '', count: 18, preview: [] },
+  ],
+  unfiledCount: 3,
+  totalPhotos: 45,
+  naming: false,
+  nameMode: 'create',
+  nameValue: '',
+  renameId: '',
+};
+
 const albumEmpty = {
   loading: false,
   albums: [],
@@ -545,7 +573,38 @@ const albumEmpty = {
   renameId: '',
 };
 
-const albumDetailEmpty = { loading: false, list: [] };
+const albumDetailEmpty = { loading: false, albumName: '日常', list: [] };
+
+/** 两张冷调静物示意图，用于相册/相册内页的版式核对 */
+function samplePhoto(id, c1, c2, c3) {
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">' +
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="' + c1 + '"/><stop offset="60%" stop-color="' + c2 + '"/>' +
+      '<stop offset="100%" stop-color="' + c3 + '"/></linearGradient></defs>' +
+      '<rect width="480" height="360" fill="url(#' + id + ')"/>' +
+      '<ellipse cx="300" cy="230" rx="130" ry="92" fill="#fff" fill-opacity="0.16"/>' +
+      '<ellipse cx="150" cy="150" rx="86" ry="64" fill="#fff" fill-opacity="0.10"/>' +
+    '</svg>'
+  );
+}
+const SAMPLE_PHOTO_A = samplePhoto('pa', '#7f8f96', '#b7c2c4', '#dfd3c6');
+const SAMPLE_PHOTO_B = samplePhoto('pb', '#8c9aa0', '#c2cbc9', '#e2d9cd');
+
+// 概念版相册的封面：两张示意静物，与参考稿的「两杯茶 / 雏菊」位置对应
+albumConcept.albums[0].preview = [SAMPLE_PHOTO_A];
+albumConcept.albums[0].cover = SAMPLE_PHOTO_A;
+albumConcept.albums[1].preview = [SAMPLE_PHOTO_B];
+albumConcept.albums[1].cover = SAMPLE_PHOTO_B;
+
+const albumDetailFull = {
+  loading: false,
+  albumName: '日常',
+  list: [
+    { _id: 'p1', fileID: 'p1', imageSrc: SAMPLE_PHOTO_A, date: '2026-11-16', dateText: '11月16日', caption: '11月16日' },
+    { _id: 'p2', fileID: 'p2', imageSrc: SAMPLE_PHOTO_B, date: '2026-11-18', dateText: '11月18日', caption: '11月18日' },
+  ],
+};
 
 // ---------------- 状态记录 ----------------
 
@@ -553,20 +612,22 @@ const statusHistoryFull = {
   loading: false,
   groups: [
     {
-      key: '2026-11-17',
-      title: '今天 · 周二',
+      key: '2026-11-20',
+      title: '今天 · 周五',
+      dateText: '11月20日 · 周五',
       items: [
-        { at: 1, who: 'momo', whoName: '木木', initial: '木', icon: 'soup', text: '吃饭', note: '楼下牛肉面', timeText: '12:30' },
-        { at: 2, who: 'ta', whoName: '小弦', initial: '小', icon: 'school', text: '上课', note: '', timeText: '10:10' },
-        { at: 3, who: 'momo', whoName: '木木', initial: '木', icon: 'book', text: '学习', note: '图书馆三楼', timeText: '09:05' },
+        { at: 1, who: 'ta', whoName: '小弦', initial: '小', icon: 'heart', text: '想你', note: '', timeText: '12:30' },
+        { at: 2, who: 'momo', whoName: '木木', initial: '木', icon: 'school', text: '上课', note: '', timeText: '10:15' },
+        { at: 3, who: 'ta', whoName: '小弦', initial: '小', icon: 'walk', text: '在路上', note: '', timeText: '08:05' },
       ],
     },
     {
-      key: '2026-11-16',
-      title: '昨天 · 周一',
+      key: '2026-11-19',
+      title: '昨天 · 周四',
+      dateText: '11月19日 · 周四',
       items: [
-        { at: 4, who: 'ta', whoName: '小弦', initial: '小', icon: 'heart', text: '想你', timeText: '22:40' },
-        { at: 5, who: 'momo', whoName: '木木', initial: '木', icon: 'zzz', text: '睡觉', timeText: '23:50' },
+        { at: 4, who: 'momo', whoName: '木木', initial: '木', icon: 'zzz', text: '睡觉', note: '', timeText: '22:40' },
+        { at: 5, who: 'ta', whoName: '小弦', initial: '小', icon: 'soup', text: '吃饭', note: '', timeText: '18:50' },
       ],
     },
   ],
@@ -681,7 +742,7 @@ const mineFull = {
   inviteCode: 'QM7X8P',
   partnerJoined: true,
   daysTogether: 372,
-  startDateText: '2025年11月9日',
+  startDateText: '2025年11月14日',
   today: '2026-11-16',
   momoName: '木木',
   taName: '小弦',
@@ -699,7 +760,7 @@ const mineFull = {
   draftTaName: '小弦',
   draftMomoBio: '今天也要好好生活',
   draftMomoGender: 'male',
-  draftStartDate: '2025-11-09',
+  draftStartDate: '2025-11-14',
   momoMeta: '8:00 起 · 每节 50 分钟',
   taMeta: '8:10 起 · 每节 45 分钟',
   myStatus: {
@@ -752,6 +813,219 @@ const SAMPLE_BG =
   );
 
 const conceptPreviews = {};
+/**
+ * 四皮肤 × 全部页面的对照矩阵。
+ * 每页都给概念版版式提供与原组件同名的数据，只换 skinKey，
+ * 这样 tools/preview.js 就能一次把所有皮肤×页面渲染出来逐页核对。
+ */
+const skinMatrix = {};
+const MATRIX_PAGES = [
+  ['timeline', timelineFull],
+  ['album', albumConcept],
+  ['schedule', scheduleFull],
+  ['mine', mineFull],
+  ['message', messageFull],
+  ['pair', { loading: false, cloudReady: true, paired: false, joinCode: '' }],
+  ['album-detail', albumDetailFull],
+  ['status-history', statusHistoryFull],
+  ['letter', letterConceptView],
+  // 写信态与信笺阅读态同属 pages/letter，第三个元素指定真正的页面与 fixture 前缀
+  ['compose', letterEditFull, { page: 'letter' }],
+];
+const CONCEPT_ARTS = ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'];
+/** 配对页页头插画：每套皮肤一固定张 */
+const PAIR_ARTS = {
+  village: '/images/journal/umbrella-pets.png',
+  press: '/images/journal/camera-dog.png',
+  comic: '/images/journal/back-to-back.png',
+  fridge: '/images/journal/envelope-kitten.png',
+};
+
+/** 概念版课表：与参考稿同一份样例（6 节 × 7 天，含今天的三节课） */
+const CONCEPT_PERIODS = ['08:00', '09:55', '11:00', '14:00', '15:55', '19:00'];
+const CONCEPT_SCHEDULE_PLAN = [
+  [['高数'], null, ['英语'], null, ['设计'], null, null],
+  [null, ['体育'], null, ['文学'], null, null, null],
+  [null, null, ['高数'], null, ['英语'], null, null],
+  [['实验'], null, null, null, ['数据库'], null, null],
+  [['实验'], null, null, null, null, null, null],
+  [null, null, null, ['选修'], null, null, null],
+];
+const CONCEPT_TODAY = [
+  ['设计', '08:00'],
+  ['英语', '11:00'],
+  ['数据库', '14:00'],
+];
+
+/** 给课表补概念版要用的派生字段：标题、日期区间、视图用的行 */
+function withConceptSchedule(out, skinKey) {
+  const scheduleTitles = { village: '课程花圃', press: '本周课表', comic: '课表分镜', fridge: '本周磁贴课表' };
+  out.conceptTitle = scheduleTitles[skinKey] || scheduleTitles.village;
+  out.conceptRange = '11月16日 – 22日';
+  out.week = ['一', '二', '三', '四', '五', '六', '日'];
+  out.rows = CONCEPT_PERIODS.map(function (hhmm, idx) {
+    return {
+      index: idx + 1,
+      startTime: hhmm,
+      endTime: hhmm,
+      timeText: hhmm,
+      gapBefore: false,
+      isNow: false,
+    };
+  });
+  out.conceptRows = CONCEPT_SCHEDULE_PLAN.map(function (line, rowIndex) {
+    return {
+      key: 'r' + rowIndex,
+      cells: line.map(function (course, dayIndex) {
+        const name = course ? course[0] : '';
+        return {
+          key: dayIndex,
+          filled: Boolean(name),
+          tint: (rowIndex + dayIndex) % 4,
+          name: name,
+          room: '',
+          isNow: false,
+        };
+      }),
+    };
+  });
+  out.todayCourses = CONCEPT_TODAY.map(function (pair, idx) {
+    return { _id: 't' + idx, name: pair[0], room: '', timeText: pair[1], start: 1, end: 1, status: 'next' };
+  });
+}
+
+/** 给时光记录补上概念版要用的字段，并按皮肤轮换插画 */
+function withConceptArt(data, skinKey) {
+  const out = Object.assign({}, data);
+  function fill(items) {
+    return (items || []).map(function (item, index) {
+      return Object.assign({}, item, {
+        title: item.title || (item.text || '').slice(0, 10),
+        previewText: item.previewText || String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
+        artSrc: '/images/journal/' + CONCEPT_ARTS[index % CONCEPT_ARTS.length] + '.png',
+      });
+    });
+  }
+  if (out.list) out.list = fill(out.list);
+  if (out.groups) out.groups = out.groups.map(function (g) { return Object.assign({}, g, { items: fill(g.items) }); });
+  if (out.displayGroups) out.displayGroups = out.displayGroups.map(function (g) { return Object.assign({}, g, { items: fill(g.items) }); });
+  // 时光页：以 displayGroups / groups 为准。不能只看 list —— 相册内页和
+  // 状态记录也有 list / groups，误判会把「小径上的时光」塞进它们的标题。
+  const isTimeline = Boolean(out.displayGroups);
+  const titles = { village: '小径上的时光', press: '时光专栏', comic: '时光分镜', fridge: '回忆磁贴' };
+  if (isTimeline && titles[skinKey]) out.conceptTitle = titles[skinKey];
+  // 相册概念版：标题与「未分类」的空相册插画（与 tab-album.js 的派生逻辑一致）
+  if (out.albums) {
+    const albumTitles = { village: '小径相簿', press: '摄影版', comic: '照片分镜', fridge: '照片磁贴' };
+    out.conceptTitle = albumTitles[skinKey] || albumTitles.village;
+    out.conceptArt = '/images/journal/camera-dog.png';
+  }
+  // 信笺概念版：阅读态信纸的派生字段（与 letter.js 的 conceptLetterFields 一致）
+  if (out.viewItem && out.mode === 'view') {
+    const vi = out.viewItem;
+    const day = time.monthDayText(vi.date) || String(vi.date || '');
+    out.conceptTimeText = vi.whoName ? day + ' · ' + vi.whoName : day;
+    out.conceptTitle = vi.title || '';
+    out.conceptText = vi.text || '';
+    out.conceptPet = '/images/journal/' + CONCEPT_ARTS[0] + '.png';
+    out.conceptPhoto = vi.photoUrl || '';
+  }
+  out.pairArt = PAIR_ARTS[skinKey] || PAIR_ARTS.village;
+  // 写信概念版：信纸三选一与可见范围的派生字段（与 letter.js 的 conceptPaperOf 一致）。
+  // 参考稿打开时默认选中「信封」素纸，可见范围「两个人」。
+  if (out.mode === 'edit') {
+    const NOTE = ['lined', 'notebook', 'grid', 'botanical', 'scrapbook'];
+    out.templateId = 'envelope';
+    out.conceptPaper = out.templateId === 'night'
+      ? 'night'
+      : NOTE.indexOf(out.templateId) >= 0 ? 'note' : 'letter';
+    out.conceptPapers = [
+      { key: 'letter', name: '信封', templateId: 'envelope' },
+      { key: 'note', name: '便签', templateId: 'lined' },
+      { key: 'night', name: '夜信', templateId: 'night' },
+    ];
+    out.conceptVisibilityOptions = ['两个人', '仅自己'];
+    out.formTitle = '';
+    out.formText = '';
+    out.formMood = '';
+    out.formMoodText = '';
+    out.formVisibility = 'both';
+    out.formVisibleAt = 0;
+    out.formVisibleAtText = '';
+    out.hasOptionsDot = false;
+  }
+  // 我的概念版：页头标题固定「我的」，作息行与状态行按 mine.js 的派生规则给值
+  if (out.momoMeta) {
+    out.conceptTitle = '我的';
+    out.conceptMomoMeta = '08:00 · 50 分钟';
+    out.conceptTaMeta = '08:10 · 45 分钟';
+    out.conceptMomoState = '上课 · 高数';
+    out.conceptTaState = '想你';
+  }
+  // 课表概念版：换成与参考稿同一份 6 节样例，并按皮肤取标题
+  if (out.grid) withConceptSchedule(out, skinKey);
+  return out;
+}
+['village', 'press', 'comic', 'fridge'].forEach(function (skinKey) {
+  MATRIX_PAGES.forEach(function (pair) {
+    const page = pair[0];
+    const data = pair[1];
+    const target = pair[2] || null;
+    skinMatrix[page + '-' + skinKey] = {
+      page: target && target.page ? target.page : page,
+      data: Object.assign(withConceptArt(data, skinKey), { skinKey: skinKey }),
+    };
+  });
+});
+/**
+ * 主题色 × 皮肤 的抽查组合：五种主题色必须都能搭任意皮肤，
+ * 缺一个就可能出现「强调色跟纸色撞在一起」的难读画面。
+ */
+const THEME_PROBES = [
+  ['timeline', 'village', 'caramel', timelineFull],
+  ['timeline', 'press', 'matcha', timelineFull],
+  ['timeline', 'comic', 'mist', timelineFull],
+  ['timeline', 'fridge', 'rose', timelineFull],
+  ['schedule', 'village', 'rose', scheduleFull],
+  ['schedule', 'press', 'mist', scheduleFull],
+  ['schedule', 'comic', 'caramel', scheduleFull],
+  ['schedule', 'fridge', 'matcha', scheduleFull],
+  ['mine', 'village', 'mist', mineFull],
+  ['mine', 'press', 'rose', mineFull],
+  ['mine', 'comic', 'matcha', mineFull],
+  ['mine', 'fridge', 'caramel', mineFull],
+  ['album', 'village', 'mist', albumConcept],
+  ['album', 'press', 'rose', albumConcept],
+  ['album', 'comic', 'caramel', albumConcept],
+  ['album', 'fridge', 'matcha', albumConcept],
+];
+THEME_PROBES.forEach(function (probe) {
+  skinMatrix[probe[0] + '-' + probe[1] + '-' + probe[2]] = {
+    page: probe[0],
+    data: Object.assign(withConceptArt(probe[3], probe[1]), {
+      skinKey: probe[1],
+      myTheme: probe[2],
+    }),
+  };
+});
+
+const EMPTY_MATRIX_PAGES = [
+  ['timeline', timelineEmpty],
+  ['album', albumEmpty],
+  ['schedule', scheduleEmpty],
+  ['status-history', { loading: false, groups: [] }],
+  ['message', messageEmpty],
+  ['album-detail', albumDetailEmpty],
+];
+['village', 'press', 'comic', 'fridge'].forEach(function (skinKey) {
+  EMPTY_MATRIX_PAGES.forEach(function (pair) {
+    skinMatrix[pair[0] + '-empty-' + skinKey] = {
+      page: pair[0],
+      data: Object.assign(withConceptArt(pair[1], skinKey), { skinKey: skinKey }),
+    };
+  });
+});
+
 const conceptHome = Object.assign({}, homeFull, {
   daysTogether: 372,
   startDateText: '2025年11月14日',
@@ -772,13 +1046,35 @@ const conceptCalendar = Object.assign({}, calendarFull, {
   conceptPreviews['home-' + skinKey] = { page: 'home', data: Object.assign({}, conceptHome, { skinKey: skinKey }) };
   conceptPreviews['calendar-' + skinKey] = { page: 'calendar', data: Object.assign({}, conceptCalendar, { skinKey: skinKey }) };
 });
+
+/* 首页也要验证「主题色换掉之后仍然读得清」，所以补四组换色抽检 */
 [
-  ['album', 'village', albumFull],
+  ['village', 'matcha'],
+  ['press', 'caramel'],
+  ['comic', 'rose'],
+  ['fridge', 'mist'],
+].forEach(function (pair) {
+  const key = 'home-' + pair[0] + '-' + pair[1];
+  skinMatrix[key] = {
+    page: 'home',
+    data: Object.assign({}, conceptHome, { skinKey: pair[0], myTheme: pair[1] }),
+  };
+  conceptPreviews[key] = skinMatrix[key];
+});
+[
+  ['album', 'village', albumConcept],
   ['timeline', 'press', timelineFull],
   ['schedule', 'comic', scheduleFull],
   ['message', 'fridge', messageFull],
 ].forEach(function ([page, skinKey, data]) {
   conceptPreviews[page + '-' + skinKey] = { page: page, data: Object.assign({}, data, { skinKey: skinKey }) };
+});
+// 配对已建空间：验证「匹配码 + 进入 / 退出」分支在概念版里也成立
+['village', 'press', 'comic', 'fridge'].forEach(function (skinKey) {
+  conceptPreviews['pair-code-' + skinKey] = {
+    page: 'pair',
+    data: { loading: false, cloudReady: true, paired: true, partnerJoined: false, inviteCode: 'QM7X8P', joinCode: '', skinKey: skinKey },
+  };
 });
 
 module.exports = {
@@ -786,6 +1082,8 @@ module.exports = {
     pair: { page: 'pair', data: { loading: false, cloudReady: true, paired: false, joinCode: '' } },
     home: { page: 'home', data: homeFull },
     ...conceptPreviews,
+    // 四套皮肤 × 全部页面的对照矩阵（用于逐页核对还原度）
+    ...skinMatrix,
     'home-stickers': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'stickers' }) },
     'home-empty': { page: 'home', data: homeEmpty },
     'home-status': {
@@ -832,6 +1130,15 @@ module.exports = {
     },
     'timeline-empty': { page: 'timeline', data: timelineEmpty },
     'letter-view': { page: 'letter', data: letterViewFull },
+    // 概念版信纸带照片的分支（参考稿没有，只验证 letter-paper__photo 不破版）
+    'letter-photo': {
+      page: 'letter',
+      data: Object.assign({}, withConceptArt(letterConceptView, 'village'), {
+        skinKey: 'village',
+        viewItem: Object.assign({}, letterConceptView.viewItem, { photoUrl: SAMPLE_BG }),
+        conceptPhoto: SAMPLE_BG,
+      }),
+    },
     'letter-edit': { page: 'letter', data: letterEditFull },
     'letter-edit-self': {
       page: 'letter',
@@ -849,6 +1156,11 @@ module.exports = {
     'album-detail': { page: 'album-detail', data: albumDetailEmpty },
     'status-history': { page: 'status-history', data: statusHistoryFull },
     'status-history-empty': { page: 'status-history', data: { loading: false, groups: [] } },
+    // 概念版的空状态（时钟图标 + 一句说明），皮肤随便挑一套即可
+    'status-history-empty-comic': {
+      page: 'status-history',
+      data: { loading: false, groups: [], skinKey: 'comic' },
+    },
     message: { page: 'message', data: messageFull },
     'message-empty': { page: 'message', data: messageEmpty },
     calendar: { page: 'calendar', data: calendarFull },
@@ -885,5 +1197,14 @@ module.exports = {
     'mine-rose-stickers': { page: 'mine', data: Object.assign({}, mineFull, { skinKey: 'stickers', myTheme: 'rose' }) },
     'mine-mist-fridge': { page: 'mine', data: Object.assign({}, mineFull, { skinKey: 'fridge', myTheme: 'mist' }) },
     'mine-local': { page: 'mine', data: mineLocal },
+    // 弹层回归对照：旧版式里的状态弹层（皮肤 hoist 前后应完全一致）
+    'mine-sheet-stickers': {
+      page: 'mine',
+      data: Object.assign({}, mineFull, { skinKey: 'stickers', editingStatus: true }),
+    },
+    'mine-sheet-fridge': {
+      page: 'mine',
+      data: Object.assign({}, mineFull, { skinKey: 'fridge', editingStatus: true }),
+    },
   },
 };

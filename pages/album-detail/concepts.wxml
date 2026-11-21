@@ -1,0 +1,51 @@
+<!-- 相册内页 · 四套皮肤的概念版版式。
+     数据沿用 album-detail.js 的 albumName / list / dateText，
+     结构和参考稿一致：页头（返回 + 相册名）→「N 张照片」→ 两列照片网格。
+     网格与四套皮肤的差异形态（白边方图 / 首图通栏 / 粗描边 / 拍立得磁钉）
+     全部复用 styles/concept-pages.wxss 里的 photo-grid / photo-tile，
+     点击预览与长按菜单沿用旧版的 preview / photoMenu。 -->
+<view class="ext-view album-detail-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+        <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <text class="screen-head__title">{{albumName}}</text>
+    </view>
+    <view wx:if="{{list.length > 0}}" class="screen-action" bindtap="choose" aria-label="添加照片">
+      <image class="screen-action__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+      <text>添加照片</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <block wx:elif="{{list.length > 0}}">
+    <view class="band">
+      <text class="band__title">{{list.length}} 张照片</text>
+    </view>
+
+    <view class="photo-grid">
+      <view
+        wx:for="{{list}}"
+        wx:key="_id"
+        class="photo-tile photo-tile--hit"
+        data-id="{{item._id}}"
+        data-index="{{index}}"
+        aria-label="照片 {{item.dateText}}"
+        bindtap="preview"
+        bindlongpress="photoMenu"
+        hover-class="none"
+      >
+        <image class="photo-tile__img" src="{{item.imageSrc}}" mode="aspectFill" lazy-load />
+        <text class="photo-tile__meta">{{item.dateText}}</text>
+      </view>
+    </view>
+  </block>
+
+  <view wx:else class="ext-empty">
+    <image class="ext-empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+    <text class="ext-empty__text">暂无照片</text>
+    <view class="screen-action" bindtap="choose" aria-label="添加照片">添加照片</view>
+  </view>
+</view>

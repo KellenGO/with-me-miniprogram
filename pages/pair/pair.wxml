@@ -1,4 +1,14 @@
-<view class="app-skin skin-{{skinKey}} page pair-page" style="{{themeStyle}}">
+<!-- 概念版：独立页也要落在皮肤外壳里（圆角描边 / 报框投影 / 分镜粗框 / 冰箱金属门），
+     所以复用 styles/concept-skins.wxss 里 .main-shell.<skin> 的外框规则。 -->
+<view
+  wx:if="{{conceptLayout}}"
+  class="app-skin skin-{{skinKey}} concept-phone main-shell tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}} pair-concept"
+  style="{{themeStyle}}"
+>
+  <include src="./concepts.wxml" />
+</view>
+
+<view wx:else class="app-skin skin-{{skinKey}} page pair-page" style="{{themeStyle}}">
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>

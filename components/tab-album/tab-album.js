@@ -3,6 +3,14 @@ const tabBehavior = require('../../utils/tab-behavior.js');
 
 const UNFILED = '__unfiled__';
 
+/** 概念版皮肤：页面标题与「未分类」的空相册插画 */
+const CONCEPT_META = {
+  village: { title: '小径相簿', art: 'camera-dog' },
+  press: { title: '摄影版', art: 'camera-dog' },
+  comic: { title: '照片分镜', art: 'camera-dog' },
+  fridge: { title: '照片磁贴', art: 'camera-dog' },
+};
+
 Component({
   behaviors: [tabBehavior],
 
@@ -16,11 +24,25 @@ Component({
     nameMode: 'create',
     nameValue: '',
     renameId: '',
+
+    conceptTitle: CONCEPT_META.village.title,
+    conceptArt: '/images/journal/' + CONCEPT_META.village.art + '.png',
   },
 
   lifetimes: {
     attached: function () {
       this.refresh();
+    },
+  },
+
+  observers: {
+    skinKey: function (skinKey) {
+      // 概念版标题与空相册插画随皮肤切换；封面沿用各自第一张照片，不需要重算
+      const meta = CONCEPT_META[skinKey] || CONCEPT_META.village;
+      this.setData({
+        conceptTitle: meta.title,
+        conceptArt: '/images/journal/' + meta.art + '.png',
+      });
     },
   },
 

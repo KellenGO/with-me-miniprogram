@@ -1,0 +1,113 @@
+<!-- 我的 · 四套皮肤的概念版版式。
+     数据沿用 mine.js 的 momoName / taName / daysTogether / startDateText /
+     momoMeta / taMeta / myStatus / taStatus / themeList / skinList，
+     区块顺序固定：我们俩 → 在一起的第一天 → 作息 → 主题色 → 皮肤 → 配对空间。
+     主题色与皮肤只在概念版重排了样子，点击仍走旧版的 pickTheme / pickSkin。 -->
+<view class="ext-view mine-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+        <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <text class="screen-head__title">{{conceptTitle}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <view wx:else class="mine-blocks">
+    <!-- ============ 我们俩：两个人 + 两个快捷入口 ============ -->
+    <view class="detail-block">
+      <text class="detail-block__title">我们俩</text>
+      <view class="profile-people">
+        <view class="profile-person" data-who="momo" bindtap="openStatusSheet" aria-label="{{momoName}}，{{myStatus.text}}，编辑状态">
+          <view class="concept-avatar">
+            <image wx:if="{{momoAvatar}}" class="concept-avatar__photo" src="{{momoAvatar}}" mode="aspectFill" />
+            <text wx:else>{{momoName[0]}}</text>
+          </view>
+          <view class="profile-person__body">
+            <text class="profile-person__name">{{momoName}}</text>
+            <text class="profile-person__state">{{conceptMomoState}}</text>
+          </view>
+        </view>
+        <view class="profile-person profile-person--ta" aria-label="{{taName}}，{{taStatus.text}}">
+          <view class="concept-avatar concept-avatar--ta">
+            <image wx:if="{{taAvatar}}" class="concept-avatar__photo" src="{{taAvatar}}" mode="aspectFill" />
+            <text wx:else>{{taName[0]}}</text>
+          </view>
+          <view class="profile-person__body">
+            <text class="profile-person__name">{{taName}}</text>
+            <text class="profile-person__state">{{conceptTaState}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="profile-quick">
+        <view class="screen-link" bindtap="goStatusHistory" aria-label="状态记录">状态记录</view>
+        <view class="screen-link" bindtap="goMessage" aria-label="留言">留言</view>
+      </view>
+    </view>
+
+    <!-- ============ 在一起的第一天 ============ -->
+    <view class="detail-block">
+      <text class="detail-block__title">在一起的第一天</text>
+      <view class="detail-block__text">{{startDateText || '未设置'}} · {{daysTogether}} 天</view>
+    </view>
+
+    <!-- ============ 作息 ============ -->
+    <view class="detail-block">
+      <text class="detail-block__title">作息</text>
+      <view class="mine-lines">
+        <view class="mine-line" data-who="momo" bindtap="editSchedule" aria-label="{{momoName}}的作息">
+          <text class="mine-line__name">{{momoName}}</text>
+          <text class="mine-line__meta">{{conceptMomoMeta}}</text>
+        </view>
+        <view class="mine-line">
+          <text class="mine-line__name">{{taName}}</text>
+          <text class="mine-line__meta">{{conceptTaMeta}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 主题色 ============ -->
+    <view class="detail-block">
+      <text class="detail-block__title">主题色</text>
+      <view class="preview-swatches">
+        <view
+          wx:for="{{themeList}}"
+          wx:key="key"
+          class="preview-swatches__item {{myTheme === item.key ? 'preview-swatches__item--on' : ''}}"
+          style="--sample: {{item.primary}}"
+          data-key="{{item.key}}"
+          bindtap="pickTheme"
+          aria-label="{{item.name + (myTheme === item.key ? '，已选' : '')}}"
+        >
+          <view class="preview-swatches__dot"></view>
+          <text>{{item.name}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 皮肤 ============ -->
+    <view class="detail-block">
+      <text class="detail-block__title">皮肤</text>
+      <view class="skin-options">
+        <view
+          wx:for="{{skinList}}"
+          wx:key="key"
+          class="skin-options__item {{skinKey === item.key ? 'skin-options__item--on' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="pickSkin"
+          aria-label="{{item.name + (skinKey === item.key ? '，已选' : '')}}"
+        >{{item.name}}</view>
+      </view>
+    </view>
+
+    <!-- ============ 配对空间 ============ -->
+    <view class="detail-block">
+      <text class="detail-block__title">配对空间</text>
+      <view class="profile-quick">
+        <view class="profile-quick__action screen-action" bindtap="goPair" aria-label="配对">配对</view>
+      </view>
+    </view>
+  </view>
+</view>

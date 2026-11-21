@@ -1,0 +1,67 @@
+<!-- 相册 · 四套皮肤的概念版版式。
+     数据沿用 tab-album.js 的 albums / unfiledCount，封面取 item.preview[0]，
+     无照片时用 album-tile__blank 显示空相册；「未分类」排在同一个格子里，
+     这样小径的左右交替、磁贴的第三个缩进都按序号自然生效。 -->
+<view class="ext-view album-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <text class="screen-head__title">{{conceptTitle}}</text>
+    </view>
+    <view class="screen-action" bindtap="openCreate" aria-label="新建相册">
+      <image class="screen-action__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+      <text>新建相册</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <view
+    wx:elif="{{albums.length > 0 || unfiledCount > 0}}"
+    class="{{skinKey === 'village' ? 'village-albums' : skinKey === 'press' ? 'press-albums' : skinKey === 'comic' ? 'comic-albums' : 'fridge-albums'}}"
+  >
+    <view
+      wx:for="{{albums}}"
+      wx:key="_id"
+      class="album-tile album-tile--hit"
+      data-id="{{item._id}}"
+      data-name="{{item.name}}"
+      bindtap="openAlbum"
+      bindlongpress="albumMenu"
+      hover-class="none"
+    >
+      <view class="album-tile__cover">
+        <image wx:if="{{item.preview.length > 0}}" class="album-tile__img" src="{{item.preview[0]}}"
+          mode="aspectFill" lazy-load />
+        <view wx:else class="album-tile__blank">
+          <image class="album-tile__blank-ic" src="/images/ic/photo-ink.png" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="album-tile__caption">
+        <text class="album-tile__name">{{item.name}}</text>
+        <text class="album-tile__count">{{item.count}} 张</text>
+      </view>
+    </view>
+
+    <view
+      wx:if="{{unfiledCount > 0}}"
+      class="album-tile album-tile--hit album-tile--unfiled"
+      data-id="__unfiled__"
+      data-name=""
+      bindtap="openAlbum"
+      hover-class="none"
+    >
+      <view class="album-tile__cover">
+        <image class="album-tile__img album-tile__img--art" src="{{conceptArt}}" mode="aspectFit" />
+      </view>
+      <view class="album-tile__caption">
+        <text class="album-tile__name">未分类</text>
+        <text class="album-tile__count">{{unfiledCount}} 张</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="ext-empty">
+    <image class="ext-empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+    <text class="ext-empty__text">暂无相册</text>
+  </view>
+</view>

@@ -148,6 +148,16 @@
 .fridge .concept-time { display: block; }
 .concept-phone .concept-number--long { font-size: 97rpx; letter-spacing: -.06em; }
 
+/* 四套皮肤的外壳。
+   主壳页（首页/日子/时光/相册/课表）挂在 <body>/page 上，但「我的 / 留言 /
+   配对 / 相册内页 / 状态记录 / 信笺」这些独立页把外壳挂在自己的 view 上——
+   view 在真机上默认是 static，而外壳里的冰箱把手（.fridge::before）、
+   磁钉（.detail-block::before）都是绝对定位，没有定位上下文就会跑到视口上。
+   所以这里显式给出 position: relative，两种挂载方式都成立。 */
+.concept-phone.main-shell {
+  position: relative;
+}
+
 /* 宠物村 */
 .main-shell.village {
   display: flex; flex-direction: column;

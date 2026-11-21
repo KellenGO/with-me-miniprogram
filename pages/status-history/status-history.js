@@ -24,6 +24,8 @@ Page({
     skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
     taTint: 'rose',
+    /** 四套概念皮肤的新版式开关，旧版式（皮肤 stickers）仍是默认实现 */
+    conceptLayout: false,
   },
 
   onLoad: function () {
@@ -33,6 +35,7 @@ Page({
       skinKey: t.skinKey,
       myTint: t.myTint,
       taTint: t.taTint,
+      conceptLayout: theme.hasConceptLayout(t.skinKey),
     });
     theme.syncNavBar(t.myTheme);
     this.refresh();
@@ -46,6 +49,16 @@ Page({
     this.refresh().then(function () {
       wx.stopPullDownRefresh();
     });
+  },
+
+  /** 概念版页头返回：有上一页就退，直接从分享进来时回到小屋 */
+  onConceptBack: function () {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages && pages.length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.reLaunch({ url: '/pages/main/main' });
   },
 
   async refresh() {
@@ -82,10 +95,12 @@ Page({
       list.forEach(function (item) {
         if (index[item.dayKey] === undefined) {
           index[item.dayKey] = groups.length;
+          const week = time.weekdayText(time.parseDate(item.dayKey));
           groups.push({
             key: item.dayKey,
-            title: time.relativeDayText(item.dayKey, new Date()) +
-              ' · ' + time.weekdayText(time.parseDate(item.dayKey)),
+            title: time.relativeDayText(item.dayKey, new Date()) + ' · ' + week,
+            // 概念版的日期标题照参考稿：「11月20日 · 周五」（不用「今天 / 昨天」）
+            dateText: time.monthDayText(item.dayKey) + ' · ' + week,
             items: [],
           });
         }
@@ -101,6 +116,7 @@ Page({
         skinKey: t.skinKey,
         myTint: t.myTint,
         taTint: t.taTint,
+        conceptLayout: theme.hasConceptLayout(t.skinKey),
       });
     } catch (error) {
       console.error('[status-history] 加载失败', error);

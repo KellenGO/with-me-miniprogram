@@ -41,6 +41,7 @@ Page({
     themeStyle: theme.buildThemeStyle('oat'),
     skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
+    conceptLayout: false,
   },
 
   onLoad: function () {
@@ -49,6 +50,7 @@ Page({
       themeStyle: t0.themeStyle,
       skinKey: t0.skinKey,
       myTint: t0.myTint,
+      conceptLayout: theme.hasConceptLayout(t0.skinKey),
     });
     theme.syncNavBar(t0.myTheme);
     this.refresh();
@@ -123,6 +125,7 @@ Page({
         themeStyle: t.themeStyle,
         skinKey: t.skinKey,
         myTint: t.myTint,
+        conceptLayout: theme.hasConceptLayout(t.skinKey),
       };
       if (changed || !silent) {
         patch.list = next;
@@ -207,6 +210,16 @@ Page({
       this.setData({ sending: false });
       wx.showToast({ title: '发送失败', icon: 'none' });
     }
+  },
+
+  /** 概念版页头的返回：没有上一页时回到首页标签 */
+  onConceptBack: function () {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages && pages.length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.reLaunch({ url: '/pages/main/main' });
   },
 
   /** 长按删除自己发的。 */

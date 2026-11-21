@@ -1,0 +1,261 @@
+/* =====================================================================
+   四套概念皮肤 · 信笺（阅读态，pages/letter）
+
+   结构来自 styles/concept-pages.wxss：
+   screen-head / screen-head__main / screen-back / screen-head__title /
+   screen-action（页头「编辑」），以及 .letter-paper 那一组信纸类
+   （letter-paper__time / __title / __text / __photo / __pet）。
+
+   参考稿里四套皮肤的信纸本身就一模一样 —— cream 纸 #fff9e4、
+   2px 茶色描边 #c1ab82、同一组字号（抬头 25.8 / 标题 44.5 衬线 /
+   正文 32.8 衬线），墨色只是跟着各皮肤的 --ink-local 走。
+   所以这里**不硬造差异**，只补三件 .letter-paper 没覆盖的事：
+
+   1. 独立页的皮肤外壳（圆角描边 / 报框 / 分镜粗框 / 冰箱金属门）；
+   2. 阅读态信纸的高度：参考稿 555rpx，比写信态矮一截，
+      而 .letter-paper 的 min-height 是给写信态留的，所以在 .letter-view 里收窄；
+   3. 信纸右下角小动物插画的尺寸（参考稿 ink 约 146×155rpx）。
+
+   换算沿用 px * 2.344 = rpx（参考稿 320px 设计宽 = 750rpx）。
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 皮肤外壳：独立页没有 main 页的 swiper，让内容自己撑开
+   --------------------------------------------------------------- */
+.main-shell.letter-concept {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+/* 阅读态内容很短，四套皮肤都从参考稿的同一处起步。
+   注意 .ext-view 的 padding 简写是 3 个类名，这里必须同样写满，
+   否则 village 的 padding-top 会被它盖回 0。参考稿里信纸顶端
+   village / press / comic / fridge 分别落在 175 / 204 / 206 / 191rpx。 */
+.letter-view { padding-top: 9.4rpx; }
+.concept-phone.village .letter-view { padding-top: 9.4rpx; }
+.concept-phone.press-paper .letter-view { padding-top: 14.1rpx; }
+.concept-phone.comic .letter-view { padding-top: 9.4rpx; }
+.concept-phone.fridge .letter-view { padding-top: 7rpx; }
+
+/* ---------------------------------------------------------------
+   2. 信纸：形态四套一致，只把高度收到阅读态的一屏
+   --------------------------------------------------------------- */
+.letter-view .letter-paper { min-height: 552rpx; }
+
+/* 抬头「11月20日 · 木木」与标题、正文的间距沿用 concept-pages.wxss，
+   这里只保证长正文能正常换行、不被右下角的插画挤成窄条。
+   参考稿三段墨迹的顶端落在 39 / 97 / 176rpx，比默认行距更紧一点。 */
+.letter-view .letter-paper__time { margin-bottom: 16.4rpx; }
+.letter-view .letter-paper__title { margin-bottom: 14.1rpx; }
+.letter-view .letter-paper__text { padding-right: 23.4rpx; }
+
+/* 正文之后有照片时，照片与插画之间留一行呼吸 */
+.letter-view .letter-paper__photo { margin-top: 7rpx; border-radius: 4.7rpx; }
+
+/* ---------------------------------------------------------------
+   3. 右下角的小动物插画
+   参考稿 ink 约 146×155rpx，离纸右边 40rpx、离纸底 133rpx；
+   journal 里的图带约 3% 透明边，所以盒取 151×162rpx 并靠右。
+   --------------------------------------------------------------- */
+.letter-view .letter-paper__pet {
+  width: 151rpx;
+  height: 162rpx;
+  margin-top: 7rpx;
+  margin-bottom: 7rpx;
+  margin-left: auto;
+  margin-right: 4.7rpx;
+  display: block;
+  object-fit: contain;
+}
+
+/* 参考稿里插画不跟着皮肤变形；press 的报纸排版会把它压到正文右侧，
+   comic / fridge 保持同样的落位，所以四套只统一这一处。 */
+.concept-phone.press-paper .letter-view .letter-paper__pet { margin-top: 9.4rpx; }
+.concept-phone.fridge .letter-view .letter-paper__pet { margin-top: 4.7rpx; }
+
+/* ---------------------------------------------------------------
+   4. 页头动作：四套皮肤都只有一颗「编辑」，
+   形态交给 concept-pages.wxss 的 .screen-action（comic 粗描边硬投影、
+   press 方正、village 胶囊、fridge 便签微旋转），这里不动。
+   --------------------------------------------------------------- */
+.letter-view .screen-action { flex-shrink: 0; }
+
+/* =====================================================================
+   四套概念皮肤 · 写信（编辑态，pages/letter）—— .letter-compose
+   ---------------------------------------------------------------------
+   与上面的阅读态（.letter-concept）共用一个文件，但选择器全部限定在
+   .letter-compose 之下，互不覆盖。
+
+   参考稿（with-me-all-pages.html 的 compose()）实测，337.5px 手机宽 = 750rpx：
+   信纸 pad 15px 13px、min-height 250px，内容撑到 294.8px；
+   纸内自顶端 20 / 36 / 73 / 89 / 197 / 205px 依次是标题、输入框、
+   正文、文本域、小动物，与 concept-pages.wxss 已有的 .letter-paper
+   那一组完全同源 —— 所以这里**不重定义纸面与控件本身**，
+   只补结构差：参考稿把 label 包住 input（同一行盒），
+   本页是 label / input 平级，需要显式补上行高与段距。
+
+   换算沿用项目里既有的 px * 2.345 = rpx（参考稿 320px 设计宽 = 750rpx）。
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 皮肤外壳：独立页没有 main 页的 swiper，让内容自己撑开
+   --------------------------------------------------------------- */
+.main-shell.letter-compose {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+/* 页头顶距：参考稿 .detail-view 给 9px，四套皮肤各自微调 */
+.letter-compose__view { padding-top: 11.7rpx; }
+.concept-phone.village .letter-compose__view { padding-top: 11.7rpx; }
+.concept-phone.press-paper .letter-compose__view { padding-top: 7rpx; }
+.concept-phone.comic .letter-compose__view { padding-top: 4.7rpx; }
+.concept-phone.fridge .letter-compose__view { padding-top: 16.4rpx; }
+
+/* ---------------------------------------------------------------
+   2. 信纸块：标题 → 输入框 → 正文 → 文本域 → 小动物
+   参考稿 label 是「文字 + 控件」一个盒，这里平级铺开，
+   用 36rpx 行高（11px）对齐文字基线，段距 9.4rpx（4px）。
+   --------------------------------------------------------------- */
+.letter-compose .letter-editor__label {
+  display: block;
+  margin: 9.4rpx 0 0;
+  line-height: 36rpx;
+  font-size: 25.8rpx;
+  font-weight: 700;
+}
+
+/* 输入框 33px = 77.3rpx，紧跟标签文字（参考稿无额外间距） */
+.letter-compose .letter-editor__input {
+  display: block;
+  margin: 0;
+  height: 77.3rpx;
+  min-height: 77.3rpx;
+  padding: 0 16.4rpx;
+  line-height: 77.3rpx;
+}
+
+/* 文本域 108px = 253.1rpx，紧跟「正文」标签 */
+.letter-compose .letter-editor__textarea {
+  display: block;
+  margin: 0;
+  height: 253.1rpx;
+  min-height: 253.1rpx;
+  padding: 11.7rpx 16.4rpx;
+  line-height: 40.8rpx;
+}
+
+/* 输入框 / 文本域的描边形态跟着皮肤走（village 圆角、press 方角、
+   comic 粗描边、fridge 便签弱圆角），几何四套一致 */
+.concept-phone.village .letter-compose .letter-editor__input,
+.concept-phone.village .letter-compose .letter-editor__textarea { border-radius: 16.4rpx; }
+.concept-phone.press-paper .letter-compose .letter-editor__input,
+.concept-phone.press-paper .letter-compose .letter-editor__textarea { border-radius: 0; }
+.concept-phone.comic .letter-compose .letter-editor__input,
+.concept-phone.comic .letter-compose .letter-editor__textarea { border-width: 4.7rpx; border-radius: 4.7rpx; }
+.concept-phone.fridge .letter-compose .letter-editor__input,
+.concept-phone.fridge .letter-compose .letter-editor__textarea { border-radius: 9.4rpx; }
+
+/* 夜信纸：深底浅墨，控件跟着反过来 */
+.letter-compose .letter-paper--night .letter-editor__input,
+.letter-compose .letter-paper--night .letter-editor__textarea {
+  background: #3b4155;
+  color: #fff1cc;
+  border-color: #ae9361;
+}
+.letter-compose .letter-paper--night .letter-editor__label { color: #fff1cc; }
+
+/* ---------------------------------------------------------------
+   3. 右下角小动物：参考稿 75×74px = 175.8×173.4rpx，
+   文本域之下留 17rpx，靠右（margin-left:auto），离纸右 30.5rpx。
+   --------------------------------------------------------------- */
+.letter-compose .letter-paper__pet {
+  display: block;
+  width: 175.8rpx;
+  height: 173.4rpx;
+  margin: 16.4rpx 2.3rpx 0 auto;
+  object-fit: contain;
+}
+
+/* ---------------------------------------------------------------
+   4. 信纸三选一 + 可见范围
+   参考稿：纸底到按钮 10px = 23.4rpx；按钮 32px = 75rpx 高、
+   内距 4px 8px、字号 12px、间隔 5px = 11.7rpx；
+   再往下 10px 是「可见范围」行，下拉 34px = 79.7rpx 高、字号 13px。
+   当前项 = --wash 底 + 加粗（参考稿 [aria-pressed=true]）。
+   --------------------------------------------------------------- */
+.letter-compose .letter-tools {
+  gap: 11.7rpx;
+  margin-top: 23.4rpx;
+  align-items: center;
+}
+.letter-compose .letter-tools .screen-link {
+  min-height: 75rpx;
+  padding: 9.4rpx 18.8rpx;
+  font-size: 28.1rpx;
+  /* 未选中的信纸钮在参考稿里就是纸色底（comic 会被下面 .screen-link 的
+     --light 底盖掉，所以这里显式压回 --paper） */
+  background: var(--paper);
+  color: var(--ink-local);
+}
+.letter-compose .letter-tools .screen-link.is-on {
+  background: var(--wash);
+  font-weight: 750;
+}
+/* comic 的未选中钮保持纸色（参考稿 ink 是 --light 底，但 compose 里是纸色） */
+.concept-phone.comic .letter-compose .letter-tools .screen-link { background: var(--paper); }
+.concept-phone.comic .letter-compose .letter-tools .screen-link.is-on { background: var(--light); }
+
+/* 可见范围：标签 + 下拉 */
+.letter-compose .letter-compose__visibility {
+  gap: 4.7rpx;
+  margin-top: 23.4rpx;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.letter-compose__label {
+  font-size: 25.8rpx;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.letter-compose .screen-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 9.4rpx;
+  min-height: 79.7rpx;
+  padding: 9.4rpx 18.8rpx;
+  border: 2.3rpx solid #aaa192;
+  border-radius: 16.4rpx;
+  background: #fffdf8;
+  color: var(--ink-local);
+  font-size: 30.5rpx;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.letter-compose .screen-select__ic {
+  width: 30.5rpx;
+  height: 30.5rpx;
+  flex-shrink: 0;
+  opacity: .75;
+  /* 项目只有指向右侧的 chevron，参考稿这里是向下箭头，转 90° */
+  transform: rotate(90deg);
+}
+/* 下拉的描边跟皮肤：press 方角、comic 粗描边硬投影、fridge 便签弱圆角微旋转 */
+.concept-phone.press-paper .letter-compose .screen-select { border-radius: 0; border-color: var(--line-local); }
+.concept-phone.comic .letter-compose .screen-select {
+  border-width: 4.7rpx;
+  border-radius: 4.7rpx;
+  border-color: var(--line-local);
+  box-shadow: 4.7rpx 4.7rpx 0 var(--line-local);
+}
+.concept-phone.fridge .letter-compose .screen-select {
+  border-radius: 9.4rpx;
+  border-color: #b2b6a6;
+  box-shadow: 2.3rpx 4.7rpx 4.7rpx #243a2e35;
+  transform: rotate(1deg);
+}

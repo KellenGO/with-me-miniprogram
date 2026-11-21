@@ -1,0 +1,76 @@
+/* =====================================================================
+   四套概念皮肤 · 状态记录（pages/status-history）
+
+   参考稿 statusHistory() 的版式极简：
+     screen-head（返回 + 状态记录）
+     → 每组 history-date（11月20日 · 周五）
+     → 每条 history-row：左时间 / 中状态加粗 / 右人名。
+
+   行的四套形态（village 圆角描边卡片、press 只留底边无圆角、
+   comic 粗黑描边 + 硬投影 + 米黄底、fridge 便签纸 + 圆点磁钉 + 微旋转）
+   已经在 styles/concept-pages.wxss 的 .history-row 里写好，这里不重复，
+   只补三件事：
+   1. 独立页的皮肤外壳（复用 .main-shell.<skin> 的圆角描边 / 报框 /
+      分镜粗框 / 冰箱金属门），页高由内容撑开；
+   2. 参考稿 .detail-view 的 9px 页头顶距，四套皮肤各自的内距；
+   3. 中间那段状态文字的字重与不吃挤的写法。
+
+   换算沿用 px * 2.344 = rpx。
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 皮肤外壳：独立页没有 main 页的 swiper，内容多时整页滚动
+   --------------------------------------------------------------- */
+.main-shell.concept-phone.status-history-concept {
+  position: relative;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+/* ---------------------------------------------------------------
+   2. 内容层内距：参考稿 section 的 padding 是 9px 顶 + 各皮肤自己的
+      左右下距（`.village .ext-view` 等已写在 concept-pages.wxss 里）。
+      那几条规则是 3 个 class，比单个 .history-view 更具体，
+      所以这里按皮肤各写一条同具体度的，靠加载顺序压过去。
+   --------------------------------------------------------------- */
+.concept-phone.village .history-view,
+.concept-phone.press-paper .history-view,
+.concept-phone.comic .history-view,
+.concept-phone.fridge .history-view { padding-top: 21.1rpx; }
+
+/* 日期分组本身不再额外留白，间距全部由 .history-date 的上下 margin 管 */
+.history-group { display: block; }
+
+/* ---------------------------------------------------------------
+   3. 行内的三段：时间 / 状态 / 人名
+   参考稿是 <time> + <strong> + <small>，flex 里靠 space-between 摊开；
+   状态那段用加粗表示「这是谁的状态」，别被两端挤到换行。
+   --------------------------------------------------------------- */
+.history-view .history-row__time { flex: 0 0 auto; white-space: nowrap; }
+.history-view .history-row__state {
+  min-width: 0;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.history-view .history-row__who { flex: 0 0 auto; white-space: nowrap; }
+
+/* 参考稿的名人名列没有加粗，press 用衬线拉开层级 */
+.concept-phone.press-paper .history-view .history-row__who {
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+/* ---------------------------------------------------------------
+   4. 空状态：时钟图标 + 一句必要说明
+   --------------------------------------------------------------- */
+.history-view .ext-empty__ic {
+  width: 132rpx;
+  height: 132rpx;
+  object-fit: contain;
+  opacity: .78;
+}
+
+/* 加载态居中即可（.loading 自带 120rpx 内距） */
+.history-view .loading { padding: 120rpx 0; }

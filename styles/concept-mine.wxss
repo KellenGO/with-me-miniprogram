@@ -1,0 +1,96 @@
+/* =====================================================================
+   四套概念皮肤 · 我的（pages/mine）
+
+   结构来自 styles/concept-pages.wxss 的 screen-head / screen-back /
+   screen-action / screen-link / detail-block / profile-people /
+   profile-quick / preview-swatches / skin-options，
+   这里只补「我的」页自己的三件事：
+   1. 独立页的皮肤外壳：复用 .main-shell.<skin> 的圆角描边 / 报框 /
+      分镜粗框 / 冰箱金属门，但去掉 100vh 限制，让整页能正常滚动；
+   2. 六个 detail-block 包一层，让 nth-of-type(even) 的隔块配色
+      回到「我们俩 / 在一起的第一天 / 作息 / 主题色 / 皮肤 / 配对空间」的
+      奇偶顺序（和参考稿一致：2 / 4 / 6 换底色）；
+   3. 作息两行的排版。
+
+   换算沿用 px * 2.344 = rpx。
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 皮肤外壳：独立页没有 main 页的 swiper，直接把内容撑开
+   --------------------------------------------------------------- */
+.main-shell.mine-concept {
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+/* 各皮肤顶部留白（参考稿内侧 5 ~ 12px） */
+.mine-view { padding-top: 11.7rpx; }
+.concept-phone.village .mine-view { padding-top: 11.7rpx; }
+.concept-phone.press-paper .mine-view { padding-top: 0; }
+.concept-phone.comic .mine-view { padding-top: 4.7rpx; }
+.concept-phone.fridge .mine-view { padding-top: 16.4rpx; }
+
+/* ---------------------------------------------------------------
+   2. 六个区块
+   --------------------------------------------------------------- */
+.mine-blocks { display: block; }
+.mine-blocks .detail-block:last-child { margin-bottom: 11.7rpx; }
+
+/* 「我们俩」：名字大、状态小，两行紧贴 */
+.profile-person__body { display: flex; flex-direction: column; min-width: 0; }
+.profile-person__name {
+  display: block; font-size: 28.1rpx; font-weight: 750; line-height: 1.25;
+}
+.profile-person__state {
+  display: block; font-size: 25.8rpx; line-height: 1.35; opacity: .9;
+  overflow-wrap: anywhere;
+}
+
+/* 名字行用头像 65.6rpx 对齐参考稿 28px 圆 */
+.mine-view .concept-avatar { flex-basis: 65.6rpx; width: 65.6rpx; height: 65.6rpx; }
+
+/* 快捷入口：纸色描边钮，左对齐，宽度随文字 */
+.profile-quick { align-items: center; }
+.profile-quick .screen-link,
+.profile-quick .screen-action { width: fit-content; }
+
+/* ---------------------------------------------------------------
+   3. 作息：木木 08:00 · 50 分钟 / 小弦 08:10 · 45 分钟
+   --------------------------------------------------------------- */
+.mine-lines { display: grid; gap: 2.3rpx; }
+.mine-line {
+  display: flex; align-items: baseline; gap: 11.7rpx;
+  font-size: 28.1rpx; line-height: 1.55; min-width: 0;
+}
+.mine-line__name { flex-shrink: 0; font-weight: 650; }
+.mine-line__meta { min-width: 0; overflow-wrap: anywhere; }
+
+/* 只有自己的作息可点，按下给一点反馈 */
+.mine-line[data-who] { border-radius: 9.4rpx; }
+.mine-line[data-who]:active { opacity: .75; }
+
+/* ---------------------------------------------------------------
+   4. 皮肤差异
+   --------------------------------------------------------------- */
+
+/* 宠物村：田野纸张上六张同宽卡片，只把快捷钮的圆角收小一点 */
+.concept-phone.village .profile-quick .screen-link { border-radius: 16.4rpx; }
+
+/* 双人画报：没有卡片，靠分隔线与长号数字排版 */
+.concept-phone.press-paper .mine-view .detail-block { padding: 16.4rpx 2.3rpx 21.1rpx; }
+.concept-phone.press-paper .mine-view .detail-block:last-child { border-bottom: 0; }
+.concept-phone.press-paper .mine-view .detail-block__title { font-size: 32.8rpx; }
+.concept-phone.press-paper .mine-view .profile-quick .screen-link { padding: 7rpx 16.4rpx; }
+.concept-phone.press-paper .mine-view .skin-options__item { padding: 7rpx 9.4rpx; }
+
+/* 皮肤网格：参考稿是两列，第五套旧皮肤（猫狗贴纸册）自然落在第三行左格，
+   保留它是为了随时能退回旧版式。 */
+.mine-view .skin-options__item { min-height: 61rpx; display: flex; align-items: center; }
+
+/* 猫狗漫画：分镜格，标题更粗 */
+.concept-phone.comic .mine-view .detail-block__title { font-weight: 900; }
+.concept-phone.comic .mine-view .profile-quick .screen-link { font-weight: 700; }
+
+/* 冰箱贴：笔记纸条 */
+.concept-phone.fridge .mine-view .profile-quick .screen-link { border-radius: 9.4rpx; }

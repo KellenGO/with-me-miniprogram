@@ -1,4 +1,14 @@
-<view class="app-skin skin-{{skinKey}} page msg-page" style="{{themeStyle}}">
+<!-- 概念版：四套皮肤也落在皮肤外壳里（圆角描边 / 报框 / 分镜粗框 / 冰箱门），
+     所以复用 styles/concept-skins.wxss 里 .main-shell.<skin> 的外框规则。 -->
+<view
+  wx:if="{{conceptLayout}}"
+  class="app-skin skin-{{skinKey}} concept-phone main-shell tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}} message-concept"
+  style="{{themeStyle}}"
+>
+  <include src="./concepts.wxml" />
+</view>
+
+<view wx:else class="app-skin skin-{{skinKey}} page msg-page" style="{{themeStyle}}">
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>

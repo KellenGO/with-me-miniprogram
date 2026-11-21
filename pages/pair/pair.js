@@ -1,6 +1,18 @@
 const store = require('../../utils/store.js');
 const theme = require('../../utils/theme.js');
 
+/** 概念版皮肤：页头插画（配对页的四种形态来自参考稿） */
+const CONCEPT_ART = {
+  village: '/images/journal/umbrella-pets.png',
+  press: '/images/journal/camera-dog.png',
+  comic: '/images/journal/back-to-back.png',
+  fridge: '/images/journal/envelope-kitten.png',
+};
+
+function conceptArtOf(skinKey) {
+  return CONCEPT_ART[skinKey] || CONCEPT_ART.village;
+}
+
 Page({
   data: {
     loading: true,
@@ -15,6 +27,8 @@ Page({
     themeStyle: theme.buildThemeStyle('oat'),
     skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
+    conceptLayout: false,
+    pairArt: CONCEPT_ART.village,
   },
 
   onLoad: function (options) {
@@ -23,6 +37,8 @@ Page({
       themeStyle: t0.themeStyle,
       skinKey: t0.skinKey,
       myTint: t0.myTint,
+      conceptLayout: theme.hasConceptLayout(t0.skinKey),
+      pairArt: conceptArtOf(t0.skinKey),
     };
     const raw = (options && (options.inviteCode || options.code)) || '';
     const code = decodeURIComponent(String(raw)).trim().toUpperCase();
@@ -73,6 +89,8 @@ Page({
         themeStyle: t.themeStyle,
         skinKey: t.skinKey,
         myTint: t.myTint,
+        conceptLayout: theme.hasConceptLayout(t.skinKey),
+        pairArt: conceptArtOf(t.skinKey),
       });
     } catch (error) {
       console.error('[pair] 会话检查失败', error);
@@ -197,6 +215,16 @@ Page({
 
   enterLocal: function () {
     store.setLocalBypass(true);
+    wx.reLaunch({ url: '/pages/main/main' });
+  },
+
+  /** 概念版页头的返回：没有上一页时回到首页标签 */
+  onConceptBack: function () {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages && pages.length > 1) {
+      wx.navigateBack();
+      return;
+    }
     wx.reLaunch({ url: '/pages/main/main' });
   },
 });

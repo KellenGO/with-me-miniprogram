@@ -24,6 +24,7 @@ Page({
     themeStyle: theme.buildThemeStyle('oat'),
     skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
+    conceptLayout: false,
   },
 
   onLoad: function (query) {
@@ -36,6 +37,7 @@ Page({
       themeStyle: t0.themeStyle,
       skinKey: t0.skinKey,
       myTint: t0.myTint,
+      conceptLayout: theme.hasConceptLayout(t0.skinKey),
     });
     theme.syncNavBar(t0.myTheme);
     wx.setNavigationBarTitle({ title: id === UNFILED ? '未分类' : name || '相册' });
@@ -73,7 +75,10 @@ Page({
         });
       const urls = await store.getAlbumPhotoUrls(list.map(function (p) { return p.fileID; }));
       const displayList = list.map(function (p) {
-        return Object.assign({}, p, { dateText: p.date || '', imageSrc: urls.get(p.fileID) || p.fileID });
+        return Object.assign({}, p, {
+          dateText: p.date ? time.monthDayText(p.date) : '',
+          imageSrc: urls.get(p.fileID) || p.fileID,
+        });
       });
 
       this.setData({
@@ -85,12 +90,22 @@ Page({
         themeStyle: t.themeStyle,
         skinKey: t.skinKey,
         myTint: t.myTint,
+        conceptLayout: theme.hasConceptLayout(t.skinKey),
       });
     } catch (error) {
       console.error('[album-detail] 加载失败', error);
       this.setData({ loading: false });
       wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });
     }
+  },
+
+  onConceptBack: function () {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages && pages.length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.reLaunch({ url: '/pages/main/main' });
   },
 
   // ---------------- 上传 ----------------

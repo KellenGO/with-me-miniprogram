@@ -23,6 +23,8 @@ tools/_svg/
 # 预览渲染出来的 HTML 和截图
 tools/preview/
 tools/shots/
+# 从参考稿截下来的四皮肤标准答案（本地核对用，不用提交）
+tools/ref/
 
 # ============ 日志与备份 ============
 *.log

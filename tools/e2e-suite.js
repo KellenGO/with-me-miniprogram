@@ -2242,9 +2242,31 @@ test('T1-F11-01', 1, 'F11', function () {
 });
 
 test('T1-F11-02', 1, 'F11', function () {
+  // 页面把弹层抽到了同目录的 sheets.wxml，用 <include> 引进来。
+  // 这里要跟着 include 展开，否则拆分文件就会让这条护栏误报。
+  function collectWithIncludes(rel, seen) {
+    if (seen.indexOf(rel) >= 0) return [];
+    seen.push(rel);
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) return [];
+    const src = fs.readFileSync(abs, 'utf8');
+    let list = [src];
+    const inc = /<include\s+src="([^"]+)"\s*\/?>/g;
+    let m;
+    while ((m = inc.exec(src)) !== null) {
+      const target = m[1].charAt(0) === '/'
+        ? m[1].slice(1)
+        : path.posix.join(path.posix.dirname(rel.replace(/\\/g, '/')), m[1]);
+      list = list.concat(collectWithIncludes(target, seen));
+    }
+    return list;
+  }
+
   ['components/tab-schedule/tab-schedule.wxml', 'pages/mine/mine.wxml'].forEach(function (rel) {
-    const ast = parseWxml(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
-    const steppers = queryByClass(ast, 'sched-stepper__btn');
+    const steppers = [];
+    collectWithIncludes(rel, []).forEach(function (src) {
+      queryByClass(parseWxml(src), 'sched-stepper__btn').forEach(function (el) { steppers.push(el); });
+    });
     assert.strictEqual(steppers.length, 10, rel + ' expected 10 .sched-stepper__btn elements');
     steppers.forEach(function (el, idx) {
       const lbl = el.attrs['aria-label'];

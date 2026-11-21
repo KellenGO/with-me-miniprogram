@@ -1,0 +1,73 @@
+<!-- 留言 · 四套皮肤的概念版版式。
+
+     数据沿用 message.js 的 list（已有 mine / showTime / timeText / initial /
+     avatar 这些展示字段），只用 skinKey 决定气泡落在哪套形态里。
+
+     结构照参考稿：页头（返回 + 留言）→ 可滚动的聊天流（时间戳居中、对方带
+     小头像、自己靠右）→ 底部输入条。气泡形态已经写在
+     styles/concept-pages.wxss 的 .chat-bubble 里（comic 粗描边硬投影 /
+     press 只留左侧竖线 / fridge 便签微旋转加圆点磁钉），这里只负责排列。
+
+     输入条用 chat-compose 的 sticky 贴底：消息少时紧跟在最后一条下面，
+     消息多时固定在底部不挡住聊天流。 -->
+<view class="ext-view message-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+        <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <text class="screen-head__title">留言</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <scroll-view
+    wx:else
+    class="message-scroll"
+    scroll-y
+    enhanced
+    show-scrollbar="{{false}}"
+    scroll-into-view="{{scrollTo}}"
+    scroll-with-animation
+  >
+    <view class="chat-log">
+      <block wx:if="{{list.length > 0}}">
+        <block wx:for="{{list}}" wx:key="_id">
+          <text wx:if="{{item.showTime}}" class="chat-time">{{item.timeText}}</text>
+
+          <view id="m{{item._id}}" class="chat-row {{item.mine ? 'chat-row--mine' : ''}}">
+            <view wx:if="{{!item.mine}}" class="concept-avatar concept-avatar--{{item.avatarClass}}">
+              <image wx:if="{{item.avatar}}" class="concept-avatar__photo" src="{{item.avatar}}" mode="aspectFill" />
+              <text wx:else>{{item.initial}}</text>
+            </view>
+            <view class="chat-bubble" data-id="{{item._id}}" bindlongpress="deleteMsg">{{item.text}}</view>
+          </view>
+        </block>
+      </block>
+
+      <view wx:else class="ext-empty">
+        <image class="ext-empty__pet" src="/images/journal/envelope-kitten.png" mode="aspectFit" />
+        <text class="ext-empty__text">暂无留言</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 输入条放在 scroll-view 外面：scroll-view 里的 sticky 在真机上不可靠，
+       旧版留言页也是把它作为兄弟节点固定在底部的。 -->
+  <view class="chat-compose" style="{{keyboardHeight > 0 ? 'padding-bottom:calc(16.4rpx + ' + keyboardHeight + 'px);' : ''}}">
+    <input
+      class="chat-compose__input"
+      value="{{draft}}"
+      placeholder="留言"
+      maxlength="200"
+      adjust-position="{{false}}"
+      confirm-type="send"
+      bindinput="onInput"
+      bindconfirm="send"
+      bindkeyboardheightchange="onKeyboardHeight"
+      bindblur="onInputBlur"
+    />
+    <view class="screen-submit chat-compose__send {{draft ? 'is-on' : ''}}" bindtap="send" aria-label="发送">发送</view>
+  </view>
+</view>

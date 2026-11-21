@@ -6,6 +6,14 @@ const fonts = require('../../utils/fonts.js');
 
 const MOODS = stationery.MOODS;
 
+/** 概念版皮肤：标题与每条记录的小动物插画 */
+const CONCEPT_META = {
+  village: { title: '小径上的时光', arts: ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'] },
+  press: { title: '时光专栏', arts: ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'] },
+  comic: { title: '时光分镜', arts: ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'] },
+  fridge: { title: '回忆磁贴', arts: ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'] },
+};
+
 Component({
   behaviors: [tabBehavior],
 
@@ -24,6 +32,8 @@ Component({
     momoAvatar: '',
     taAvatar: '',
     today: '',
+
+    conceptTitle: CONCEPT_META.village.title,
   },
 
   lifetimes: {
@@ -33,7 +43,38 @@ Component({
     },
   },
 
+  observers: {
+    skinKey: function (skinKey) {
+      // 概念版标题随皮肤切换；插画按皮肤 meta 里的顺序轮换
+      const meta = CONCEPT_META[skinKey];
+      this.setData({ conceptTitle: meta ? meta.title : CONCEPT_META.village.title });
+      const list = this.data.list;
+      if (list && list.length) this.setData({ list: this.applyArt(list, skinKey) });
+      const groups = this.data.groups;
+      if (groups && groups.length) {
+        this.setData({
+          groups: groups.map((g) => Object.assign({}, g, { items: this.applyArt(g.items, skinKey) })),
+        });
+        const displayGroups = this.data.displayGroups.map((g) =>
+          Object.assign({}, g, { items: this.applyArt(g.items, skinKey) })
+        );
+        this.setData({ displayGroups: displayGroups });
+      }
+    },
+  },
+
   methods: {
+    /** 给每条记录配上当前皮肤的小动物插画（按顺序轮换） */
+    applyArt(items, skinKey) {
+      const meta = CONCEPT_META[skinKey] || CONCEPT_META.village;
+      const arts = meta.arts;
+      return (items || []).map(function (item, index) {
+        return Object.assign({}, item, {
+          artSrc: '/images/journal/' + arts[index % arts.length] + '.png',
+        });
+      });
+    },
+
     async refresh() {
       try {
         const results = await Promise.all([
@@ -93,9 +134,10 @@ Component({
 
         this.setData({
           loading: false,
-          list: list,
-          groups: groups,
-          displayGroups: (pinned.length ? [{ key: 'pinned', isPinned: true, items: pinned }] : []).concat(groups),
+          list: this.applyArt(list, this.data.skinKey),
+          groups: groups.map((g) => Object.assign({}, g, { items: this.applyArt(g.items, this.data.skinKey) })),
+          displayGroups: (pinned.length ? [{ key: 'pinned', isPinned: true, items: pinned }] : []).concat(groups)
+            .map((g) => Object.assign({}, g, { items: this.applyArt(g.items, this.data.skinKey) })),
           monthIndex: monthIndex,
           monthTitle: groups.length > 0 ? groups[monthIndex].title : '',
         });
@@ -166,6 +208,13 @@ Component({
 
     openCompose: function () {
       wx.navigateTo({ url: '/pages/letter/letter?mode=compose' });
+    },
+
+    /** 概念版页头的返回：回到首页标签 */
+    onConceptBack: function () {
+      if (typeof this.triggerEvent === 'function') {
+        this.triggerEvent('switchtab', { index: 0 });
+      }
     },
 
     openEntry: function (e) {

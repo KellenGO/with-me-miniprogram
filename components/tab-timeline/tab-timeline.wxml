@@ -10,7 +10,10 @@
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
-    <view class="page timeline-page">
+    <view wx:if="{{conceptLayout}}" class="concept-scroll">
+      <include src="./concepts.wxml" />
+    </view>
+    <view wx:else class="page timeline-page">
       <!-- ============ 页头 ============ -->
       <view class="phead">
         <view class="phead__badge">
@@ -99,8 +102,8 @@
     </view>
   </scroll-view>
 
-  <!-- ============ 写一封信：悬浮按钮 ============ -->
-  <view wx:if="{{!loading}}" class="fab" bindtap="openCompose" aria-label="新增记录">
+  <!-- ============ 写一封信：悬浮按钮（概念版用页头动作，不重复悬浮球） ============ -->
+  <view wx:if="{{!loading && !conceptLayout}}" class="fab" bindtap="openCompose" aria-label="新增记录">
     <image class="fab__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
   </view>
 </view>

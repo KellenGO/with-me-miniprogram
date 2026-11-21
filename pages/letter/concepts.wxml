@@ -1,0 +1,35 @@
+<!-- 信笺 · 四套皮肤的概念版阅读态。
+
+     参考稿里四套皮肤的信纸形态几乎一致：页头（返回 + 信笺 + 编辑动作）之下
+     一张 cream 信纸，纸上是「月日 · 谁」、标题、衬线正文，右下角一只小动物插画。
+     只有外框（圆角描边 / 报框 / 分镜粗框 / 冰箱门）和页头按钮跟着皮肤走，
+     所以这里不硬造差异，信纸一律复用 styles/concept-pages.wxss 的 .letter-paper。
+
+     数据由 letter.js 派生：conceptTimeText / conceptTitle / conceptText /
+     conceptPet / conceptPhoto。旧版富文本信纸（letter-card）仍留在主 wxml 里。 -->
+<view class="ext-view letter-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+        <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <text class="screen-head__title">信笺</text>
+    </view>
+    <view wx:if="{{isMine}}" class="screen-action" bindtap="enterEdit" aria-label="编辑">编辑</view>
+  </view>
+
+  <view class="letter-paper">
+    <text class="letter-paper__time">{{conceptTimeText}}</text>
+    <view wx:if="{{conceptTitle}}" class="letter-paper__title">{{conceptTitle}}</view>
+    <view class="letter-paper__text">{{conceptText}}</view>
+    <image
+      wx:if="{{conceptPhoto}}"
+      class="letter-paper__photo"
+      src="{{conceptPhoto}}"
+      mode="aspectFill"
+      bindtap="previewPhoto"
+      aria-label="查看照片"
+    />
+    <image class="letter-paper__pet" src="{{conceptPet}}" mode="aspectFit" aria-label="小动物插画" />
+  </view>
+</view>

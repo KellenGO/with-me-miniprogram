@@ -1,0 +1,78 @@
+<!-- 写信 / 编辑 · 四套皮肤的概念版版式（只在 mode 为 edit 时分接入）。
+     结构照参考稿：页头（返回 + 写信 + 保存）→ 信纸块（标题 + 正文 + 小动物）
+     → 信纸三选一 → 可见范围。
+     复用 styles/concept-pages.wxss 的 screen-head / screen-back / screen-action /
+     letter-paper / letter-paper--note / letter-paper--night / letter-tools /
+     letter-editor__label / letter-editor__input / letter-editor__textarea，
+     皮肤差异（圆角 / 方角 / 粗描边 / 便签旋转）全部由那边已有的规则给出，
+     这里只补本页自己的几处几何，写在 styles/concept-letter.wxss 的 .letter-compose 下。
+     三个信纸按钮走真实的 pickTemplate，可见范围写 formVisibility，保存走 submit。 -->
+<view
+  class="app-skin skin-{{skinKey}} concept-phone main-shell letter-compose tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}}"
+  style="{{themeStyle}}"
+>
+  <view class="ext-view letter-compose__view">
+    <view class="screen-head">
+      <view class="screen-head__main">
+        <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+          <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+        </view>
+        <text class="screen-head__title">写信</text>
+      </view>
+      <view class="screen-action" bindtap="submit" aria-label="保存">保存</view>
+    </view>
+
+    <!-- 信纸：默认「信封」素纸；「便签」叠横线、「夜信」换深色纸 -->
+    <view class="letter-paper letter-paper--{{conceptPaper}}">
+      <view class="letter-editor__label">标题</view>
+      <input
+        class="letter-editor__input"
+        value="{{formTitle}}"
+        maxlength="32"
+        aria-label="标题"
+        bindinput="onTitleInput"
+      />
+
+      <view class="letter-editor__label">正文</view>
+      <textarea
+        class="letter-editor__textarea"
+        value="{{formText}}"
+        maxlength="300"
+        aria-label="正文"
+        bindinput="onTextInput"
+        bindblur="onEditorBlur"
+      />
+
+      <image class="letter-paper__pet" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
+    </view>
+
+    <!-- 信纸选择：当前项高亮（aria-pressed 与视觉状态同源） -->
+    <view class="letter-tools" role="group" aria-label="信纸">
+      <view
+        wx:for="{{conceptPapers}}"
+        wx:key="key"
+        class="screen-link {{conceptPaper === item.key ? 'is-on' : ''}}"
+        data-id="{{item.templateId}}"
+        aria-label="{{item.name}}"
+        aria-pressed="{{conceptPaper === item.key}}"
+        bindtap="pickTemplate"
+      >{{item.name}}</view>
+    </view>
+
+    <!-- 可见范围：两个人 / 仅自己 -->
+    <view class="letter-tools letter-compose__visibility">
+      <text class="letter-compose__label">可见范围</text>
+      <picker
+        mode="selector"
+        range="{{conceptVisibilityOptions}}"
+        value="{{formVisibility === 'self' ? 1 : 0}}"
+        bindchange="onConceptVisibility"
+      >
+        <view class="screen-select" aria-label="可见范围">
+          <text>{{formVisibility === 'self' ? '仅自己' : '两个人'}}</text>
+          <image class="screen-select__ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+        </view>
+      </picker>
+    </view>
+  </view>
+</view>

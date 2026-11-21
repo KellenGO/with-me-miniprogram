@@ -1,0 +1,64 @@
+<!-- 课表 · 四套皮肤的概念版版式。
+     数据沿用 tab-schedule.js 的 conceptRows / conceptRange / todayCourses：
+     页头用 screen-head 起步，副行放日期区间与「木木 / 小弦」切换，
+     主体是 view + CSS grid 手搓的 8 列表格（小程序没有 table），
+     表格下方「今天」区由各皮肤换成对应的分隔形态。 -->
+<view class="ext-view schedule-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <text class="screen-head__title">{{conceptTitle}}</text>
+    </view>
+    <view wx:if="{{viewWho === 'momo'}}" class="schedule-actions">
+      <view class="screen-back" bindtap="openScheduleEditor" aria-label="作息设置">
+        <image class="screen-back__ic" src="/images/ic/sliders-{{myTint}}.png" mode="aspectFit" />
+      </view>
+      <view class="screen-action" bindtap="openAdd" aria-label="新增课程">
+        <image class="screen-action__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+
+  <view class="band">
+    <text class="band__title">{{conceptRange}}</text>
+    <view class="person-switch">
+      <view class="person-switch__item {{viewWho === 'momo' ? 'person-switch__item--on' : ''}}"
+        data-who="momo" bindtap="switchWho">{{momoName}}</view>
+      <view class="person-switch__item {{viewWho === 'ta' ? 'person-switch__item--on' : ''}}"
+        data-who="ta" bindtap="switchWho">{{taName}}</view>
+    </view>
+  </view>
+
+  <view class="timetable" aria-label="本周课程">
+    <view class="timetable__corner">节次</view>
+    <view wx:for="{{week}}" wx:key="*this" class="timetable__day">{{item}}</view>
+
+    <block wx:for="{{conceptRows}}" wx:for-item="row" wx:for-index="ri" wx:key="key">
+      <view class="timetable__rowhead">
+        <text class="timetable__no">{{rows[ri].index}}</text>
+        <text>{{rows[ri].startTime}}</text>
+      </view>
+      <view
+        wx:for="{{row.cells}}"
+        wx:for-item="cell"
+        wx:for-index="ci"
+        wx:key="key"
+        class="timetable__cell timetable__cell--{{cell.tint}} {{cell.filled ? 'timetable__cell--course timetable__cell--hit' : ''}} {{cell.isNow ? 'timetable__cell--now' : ''}}"
+        data-day="{{ci}}"
+        data-period="{{ri}}"
+        bindtap="openEdit"
+      >
+        <text wx:if="{{cell.filled}}" class="timetable__name">{{cell.name}}</text>
+      </view>
+    </block>
+  </view>
+
+  <view class="current-classes">
+    <view class="current-classes__title">今天</view>
+    <view wx:for="{{todayCourses}}" wx:key="_id" class="current-classes__row"
+      data-day="{{todayDay}}" data-period="{{item.start - 1}}" bindtap="openEdit">
+      <text>{{item.name}}</text>
+      <text class="current-classes__time">{{item.timeText}}</text>
+    </view>
+    <view wx:if="{{todayCourses.length === 0}}" class="current-classes__empty">今天没课</view>
+  </view>
+</view>

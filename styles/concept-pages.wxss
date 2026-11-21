@@ -1,0 +1,402 @@
+/* =====================================================================
+   四套概念皮肤 · 其余页面（时光 / 相册 / 课表 / 我的 / 留言 / 配对 /
+   相册内页 / 状态记录 / 信笺）共用的一层结构与皮肤覆写。
+
+   换算：参考稿手机列宽 320px（338 去掉边框）对应小程序 750rpx，
+   所以 px * 2.344 = rpx。数值都按这个比例换算，和
+   concept-skins.wxss 里首页/日子的写法保持一致。
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 页头：返回 + 标题 + 右侧动作，四套皮肤只换边框与按钮形态
+   --------------------------------------------------------------- */
+.ext-view {
+  --line-local: #c7bea9;
+  --ink-local: #2e2b23;
+  color: var(--ink-local);
+}
+.concept-phone.village .ext-view { --line-local: #a9af8d; --ink-local: #35412e; padding: 0 32.8rpx 35.2rpx; }
+.concept-phone.press-paper .ext-view { --line-local: #554d41; --ink-local: #241d17; padding: 0 0 30.5rpx; }
+.concept-phone.comic .ext-view { --line-local: #28231e; --ink-local: #28231e; padding: 0 4.7rpx 30.5rpx 0; }
+.concept-phone.fridge .ext-view { --line-local: #92a398; --ink-local: #34403c; padding: 0 7rpx 35.2rpx; }
+
+.screen-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 16.4rpx;
+  margin: 11.7rpx 0 30.5rpx; padding: 16.4rpx 0 21.1rpx;
+  border-bottom: 2.3rpx solid var(--line-local);
+}
+.screen-head__main { display: flex; align-items: center; gap: 14.1rpx; min-width: 0; }
+.screen-head__title { margin: 0; min-width: 0; font-size: 51.6rpx; letter-spacing: -.035em; font-weight: 700; }
+.screen-action, .screen-back, .screen-link, .screen-submit {
+  min-height: 75rpx; border: 2.3rpx solid var(--line-local); border-radius: 16.4rpx;
+  background: var(--paper); color: var(--ink-local); padding: 9.4rpx 18.8rpx;
+  font-size: 28.1rpx; font-weight: 650; line-height: 1.2;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.screen-action, .screen-submit { color: var(--paper); background: var(--deep); border-color: var(--deep); white-space: nowrap; }
+.screen-action__ic { width: 35.2rpx; height: 35.2rpx; object-fit: contain; }
+.screen-action__ic + text { margin-left: 9.4rpx; }
+.screen-back { display: inline-grid; place-items: center; width: 75rpx; padding: 9.4rpx; flex-shrink: 0; }
+.screen-back__ic { width: 39.8rpx; height: 39.8rpx; object-fit: contain; }
+
+.concept-phone.village .screen-head__title { font-family: Georgia, "Songti SC", serif; color: var(--deep); }
+.concept-phone.village .screen-action,
+.concept-phone.village .screen-submit,
+.concept-phone.village .screen-back { border-radius: 42.2rpx; }
+.concept-phone.press-paper .screen-head { border-bottom: 9.4rpx double var(--line-local); margin-top: 7rpx; }
+.concept-phone.press-paper .screen-head__title { font: bold 53.9rpx/1.18 "Songti SC", "SimSun", serif; }
+.concept-phone.press-paper .screen-action,
+.concept-phone.press-paper .screen-submit,
+.concept-phone.press-paper .screen-back,
+.concept-phone.press-paper .screen-link { border-radius: 0; }
+.concept-phone.comic .screen-head { border-bottom: 4.7rpx solid var(--line-local); }
+.concept-phone.comic .screen-head__title { font-weight: 900; }
+.concept-phone.comic .screen-action,
+.concept-phone.comic .screen-back,
+.concept-phone.comic .screen-submit,
+.concept-phone.comic .screen-link {
+  background: var(--light); color: var(--ink-local);
+  border: 4.7rpx solid var(--line-local); border-radius: 4.7rpx;
+  box-shadow: 4.7rpx 4.7rpx 0 var(--line-local);
+}
+.concept-phone.comic .screen-action__ic,
+.concept-phone.comic .screen-submit__ic { filter: brightness(0); }
+.concept-phone.fridge .screen-head { border-bottom: 7rpx double var(--line-local); }
+.concept-phone.fridge .screen-head__title {
+  background: #fffbec; box-shadow: 2.3rpx 4.7rpx 4.7rpx #243a2e35;
+  padding: 7rpx 16.4rpx; border-radius: 9.4rpx; transform: rotate(-2deg);
+}
+.concept-phone.fridge .screen-action,
+.concept-phone.fridge .screen-submit { box-shadow: 2.3rpx 4.7rpx 4.7rpx #243a2e45; transform: rotate(2deg); }
+
+/* 小标题行：左标题 + 右切换/操作 */
+.band {
+  display: flex; align-items: center; justify-content: space-between; gap: 18.8rpx;
+  padding: 7rpx 2.3rpx 18.8rpx; font-size: 25.8rpx;
+}
+.band__title { font: bold 35.2rpx Georgia, "Songti SC", serif; white-space: nowrap; }
+.band .screen-link { min-height: 65.6rpx; padding: 7rpx 16.4rpx; font-size: 25.8rpx; }
+
+/* ---------------------------------------------------------------
+   2. 通用内容块：entry / album-tile / photo-tile / detail-block
+   --------------------------------------------------------------- */
+.entry, .album-tile, .photo-tile {
+  position: relative; text-align: left; color: inherit; font: inherit; background: none;
+  margin: 0; border: 0; padding: 0; min-width: 0; width: 100%;
+}
+.entry--hit:active, .album-tile--hit:active, .photo-tile--hit:active { opacity: .8; }
+.entry__title, .album-tile__name { display: block; font-size: 32.8rpx; font-weight: 750; margin-bottom: 7rpx; }
+.entry__text { margin: 7rpx 0 11.7rpx; font-size: 28.1rpx; line-height: 1.52; overflow-wrap: anywhere; }
+.entry__meta, .album-tile__count, .photo-tile__meta { font-size: 25.8rpx; color: var(--deep); }
+.entry__copy { min-width: 0; }
+.entry__art { width: 164.1rpx; height: 140.6rpx; object-fit: contain; flex-shrink: 0; }
+
+/* 时光：宠物村 · 小径上的记录 */
+.village-records { display: grid; gap: 30.5rpx; position: relative; padding: 16.4rpx 4.7rpx 16.4rpx 46.9rpx; }
+.village-records::before {
+  content: ""; position: absolute; top: 35.2rpx; bottom: 18.8rpx; left: 21.1rpx;
+  border-left: 4.7rpx dashed #a2ad82; width: 18%; border-radius: 40%;
+}
+.village-records .entry {
+  background: #fffdf0; border: 2.3rpx solid var(--line-local);
+  border-radius: 21.1rpx 39.8rpx 30.5rpx 16.4rpx; box-shadow: 0 7rpx 0 #a5b28a44;
+  padding: 23.4rpx 18.8rpx; display: flex; gap: 11.7rpx; align-items: center;
+}
+.village-records .entry:nth-child(2) { margin-left: 4%; width: 96%; background: #f6f4dd; }
+.village-records .entry__art { flex: 0 0 107.8rpx; width: 107.8rpx; height: 112.5rpx; }
+.village-records .entry::before {
+  content: ""; position: absolute; left: -37.5rpx; top: 46.9rpx;
+  width: 14.1rpx; height: 14.1rpx; border: 2.3rpx solid var(--deep);
+  border-radius: 50%; background: var(--wash);
+}
+
+/* 时光：双人画报 · 时光专栏 */
+.press-records { display: grid; grid-template-columns: 1fr 1fr; border-top: 4.7rpx solid var(--line-local); }
+.press-records .entry { border-bottom: 2.3rpx solid var(--line-local); padding: 23.4rpx 16.4rpx 25.8rpx; }
+.press-records .entry:first-child {
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 168.8rpx;
+  gap: 11.7rpx; align-items: center; border-bottom: 7rpx double var(--line-local);
+}
+.press-records .entry:first-child .entry__title { font: bold 49.2rpx/1.18 "Songti SC", "SimSun", serif; }
+.press-records .entry:nth-child(3) { border-left: 2.3rpx solid var(--line-local); }
+.press-records .entry:not(:first-child) .entry__art { display: none; }
+.press-records .entry__art { width: 168.8rpx; height: 145.3rpx; }
+
+/* 时光：猫狗漫画 · 时光分镜 */
+.comic-records { display: grid; grid-template-columns: 1fr 1fr; gap: 18.8rpx; }
+.comic-records .entry {
+  padding: 18.8rpx 16.4rpx 23.4rpx; border: 4.7rpx solid var(--line-local);
+  box-shadow: 4.7rpx 4.7rpx var(--line-local); background: #e2eddf;
+}
+.comic-records .entry:first-child {
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 185.2rpx;
+  gap: 16.4rpx; align-items: center;
+  background: repeating-linear-gradient(-40deg, #fff9 0 9.4rpx, transparent 9.4rpx 18.8rpx), var(--wash);
+}
+.comic-records .entry:nth-child(3) { background: #f5d8dc; }
+.comic-records .entry__art { width: 173.4rpx; height: 152.3rpx; margin-left: auto; }
+.comic-records .entry:not(:first-child) .entry__copy { display: flex; flex-direction: column; min-height: 229.7rpx; }
+.comic-records .entry:not(:first-child) .entry__meta { margin-top: auto; }
+
+/* 时光：冰箱贴 · 回忆磁贴 */
+.fridge-records { display: grid; gap: 37.5rpx; padding: 16.4rpx 7rpx; }
+.fridge-records .entry {
+  width: 94%; padding: 23.4rpx 23.4rpx;
+  background: repeating-linear-gradient(#fffbed 0 44.5rpx, #e0dac5 44.5rpx 46.9rpx);
+  border: 2.3rpx solid #b7b09b; box-shadow: 2.3rpx 7rpx 7rpx #243a2e44;
+  border-radius: 9.4rpx 14.1rpx 23.4rpx 9.4rpx; transform: rotate(-2deg);
+  display: flex; align-items: center; gap: 11.7rpx;
+}
+.fridge-records .entry:nth-child(even) { justify-self: end; background: #f7dfe5; transform: rotate(2deg); }
+.fridge-records .entry::before {
+  content: ""; position: absolute; z-index: 1; top: -11.7rpx; right: 56.3rpx;
+  width: 25.8rpx; height: 25.8rpx; border: 2.3rpx solid var(--deep);
+  border-radius: 50%; background: var(--accent); box-shadow: 2.3rpx 4.7rpx 0 #55493955;
+}
+.fridge-records .entry__art { flex: 0 0 112.5rpx; width: 112.5rpx; height: 117.2rpx; }
+
+/* ---------------------------------------------------------------
+   3. 相册列表：四套皮肤的排布在 styles/concept-album.wxss
+   （按页面拆分，避免和其它页面改同一个文件；此处不再重复定义）
+   --------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------
+   4. 课表：person-switch + timetable
+   --------------------------------------------------------------- */
+.schedule-view .band { margin-bottom: 9.4rpx; }
+.person-switch { display: flex; gap: 11.7rpx; }
+.person-switch__item {
+  padding: 7rpx 21.1rpx; min-height: 63.3rpx; border: 2.3rpx solid var(--line-local);
+  border-radius: 11.7rpx; background: var(--paper); color: var(--ink-local);
+  font-size: 25.8rpx; display: inline-flex; align-items: center; justify-content: center;
+}
+.person-switch__item--on { color: var(--paper); background: var(--deep); border-color: var(--deep); font-weight: 750; }
+
+.timetable { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 4.7rpx; font-size: 23.4rpx; text-align: center; }
+.timetable__corner { width: 75rpx; }
+.timetable__day { font-weight: 750; padding: 7rpx 0; }
+.timetable__rowhead { line-height: 1.2; font-size: 21.1rpx; color: var(--deep); }
+.timetable__rowhead text { display: block; font-size: 18.8rpx; }
+.timetable__cell {
+  height: 89rpx; vertical-align: middle; line-height: 1.12; padding: 2.3rpx;
+  border: 2.3rpx solid #b9b49855; background: #fffdf1aa; overflow-wrap: anywhere;
+}
+.timetable__cell--0 { background: #e8ead9; }
+.timetable__cell--1 { background: #f3dedf; }
+.timetable__cell--2 { background: #e1e9ee; }
+.timetable__cell--3 { background: #f0e2c0; }
+
+.concept-phone.village .timetable {
+  border-radius: 32.8rpx 21.1rpx 39.8rpx 21.1rpx; background: #e5ead1;
+  padding: 7rpx; border: 2.3rpx solid #a5b086;
+}
+.concept-phone.village .timetable__cell { border-radius: 7rpx 14.1rpx 7rpx 11.7rpx; }
+.concept-phone.press-paper .timetable {
+  border-collapse: collapse;
+  border-top: 7rpx double var(--line-local); border-bottom: 7rpx double var(--line-local);
+}
+.concept-phone.press-paper .timetable__day,
+.concept-phone.press-paper .timetable__rowhead,
+.concept-phone.press-paper .timetable__cell { border: 2.3rpx solid #928677; }
+.concept-phone.press-paper .timetable__cell { background: transparent; }
+.concept-phone.press-paper .timetable__cell--0,
+.concept-phone.press-paper .timetable__cell--1,
+.concept-phone.press-paper .timetable__cell--2,
+.concept-phone.press-paper .timetable__cell--3 { background: var(--wash); font-weight: 700; }
+.concept-phone.comic .timetable {
+  border: 4.7rpx solid var(--line-local); box-shadow: 4.7rpx 4.7rpx var(--line-local); background: #fff7dc;
+}
+.concept-phone.comic .timetable__cell { border-color: #28231e8a; }
+.concept-phone.fridge .timetable__cell { border-radius: 9.4rpx; }
+.concept-phone.fridge .timetable__cell--0,
+.concept-phone.fridge .timetable__cell--1,
+.concept-phone.fridge .timetable__cell--2,
+.concept-phone.fridge .timetable__cell--3 {
+  border: 2.3rpx solid #7c8c7d; box-shadow: 2.3rpx 2.3rpx 0 #33493d55;
+}
+
+.current-classes { margin-top: 28.1rpx; }
+.current-classes__title { margin: 0 0 14.1rpx; font-size: 32.8rpx; font-weight: 700; }
+.current-classes__row {
+  display: flex; justify-content: space-between; gap: 11.7rpx; align-items: center;
+  border-bottom: 2.3rpx solid var(--line-local); padding: 16.4rpx 2.3rpx; font-size: 28.1rpx;
+}
+.current-classes__time { color: var(--deep); white-space: nowrap; font-size: 25.8rpx; }
+
+/* ---------------------------------------------------------------
+   5. 我的 / 相册内页 / 状态记录 / 配对：detail-block 与相关块
+   --------------------------------------------------------------- */
+.detail-block { position: relative; padding: 23.4rpx 21.1rpx; margin-bottom: 25.8rpx; font-size: 28.1rpx; min-width: 0; }
+.detail-block__title { margin: 0 0 14.1rpx; font-size: 32.8rpx; font-weight: 700; }
+.detail-block__text { line-height: 1.6; overflow-wrap: anywhere; }
+
+.concept-phone.village .detail-block {
+  border: 2.3rpx solid var(--line-local); border-radius: 21.1rpx 37.5rpx 28.1rpx 16.4rpx;
+  background: #fffdf0; box-shadow: 0 7rpx 0 #a5b28a41;
+}
+.concept-phone.press-paper .detail-block { border-bottom: 2.3rpx solid var(--line-local); padding-inline: 2.3rpx; }
+.concept-phone.press-paper .detail-block__title { font-family: "Songti SC", "SimSun", serif; }
+.concept-phone.comic .detail-block {
+  border: 4.7rpx solid var(--line-local); background: #fffaf0; box-shadow: 4.7rpx 4.7rpx 0 var(--line-local);
+}
+.concept-phone.comic .detail-block:nth-of-type(even) { background: #e7eddf; }
+.concept-phone.fridge .detail-block {
+  padding-top: 30.5rpx; margin-top: 23.4rpx; border: 2.3rpx solid #b2b6a6; background: #fffaed;
+  border-radius: 7rpx 11.7rpx 16.4rpx 7rpx; transform: rotate(-1deg); box-shadow: 2.3rpx 7rpx 7rpx #243a2e30;
+}
+.concept-phone.fridge .detail-block:nth-of-type(even) { transform: rotate(1deg); background: #f7e2e5; }
+.concept-phone.fridge .detail-block::before {
+  content: ""; position: absolute; z-index: 1; top: -11.7rpx; right: 56.3rpx;
+  width: 25.8rpx; height: 25.8rpx; border: 2.3rpx solid var(--deep);
+  border-radius: 50%; background: var(--accent); box-shadow: 2.3rpx 4.7rpx 0 #55493955;
+}
+
+/* 我的：两个人 */
+.profile-people { display: grid; gap: 18.8rpx; }
+.profile-person { display: flex; align-items: center; gap: 16.4rpx; }
+.profile-person__name { display: block; }
+.profile-person__state { margin: 0; font-size: 25.8rpx; }
+.profile-quick { display: flex; gap: 11.7rpx; flex-wrap: wrap; padding-top: 16.4rpx; }
+.concept-phone.press-paper .profile-people { grid-template-columns: 1fr 1fr; }
+.concept-phone.press-paper .profile-person + .profile-person { border-left: 2.3rpx solid var(--line-local); padding-left: 16.4rpx; }
+
+/* 我的：主题色与皮肤选择 */
+.preview-swatches { display: flex; flex-wrap: wrap; gap: 11.7rpx; margin-bottom: 18.8rpx; }
+.preview-swatches__item {
+  display: inline-flex; align-items: center; gap: 11.7rpx;
+  font-size: 23.4rpx; min-height: 61rpx; padding: 4.7rpx 9.4rpx;
+  border: 2.3rpx solid transparent; border-radius: 16.4rpx; background: transparent; color: #514a40;
+}
+.preview-swatches__dot { width: 21.1rpx; height: 21.1rpx; border-radius: 50%; background: var(--sample); }
+.preview-swatches__item--on {
+  color: #272017; background: #fffdf8; border-color: #aaa192;
+  box-shadow: 2.3rpx 2.3rpx 0 #d4cec2; font-weight: 650;
+}
+.skin-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11.7rpx; }
+.skin-options__item { font-size: 25.8rpx; border: 2.3rpx solid var(--line-local); padding: 9.4rpx; }
+.skin-options__item--on { background: var(--wash); border-color: var(--deep); font-weight: 750; }
+
+/* 相册内页：照片网格 */
+.photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 21.1rpx; }
+.photo-tile { padding: 9.4rpx; background: var(--paper); border: 2.3rpx solid var(--line-local); }
+.photo-tile__img { width: 100%; height: 234.4rpx; object-fit: cover; }
+.photo-tile__meta { display: block; padding-top: 9.4rpx; }
+.concept-phone.village .photo-tile { border-radius: 16.4rpx 30.5rpx 16.4rpx 25.8rpx; }
+.concept-phone.press-paper .photo-tile { border: 0; border-bottom: 2.3rpx solid var(--line-local); padding: 0 0 9.4rpx; }
+.concept-phone.press-paper .photo-tile:first-child { grid-column: 1 / -1; }
+.concept-phone.press-paper .photo-tile:first-child .photo-tile__img { height: 407.8rpx; }
+.concept-phone.comic .photo-tile { border: 4.7rpx solid var(--line-local); box-shadow: 4.7rpx 4.7rpx var(--line-local); }
+.concept-phone.fridge .photo-tile { transform: rotate(-4deg); box-shadow: 2.3rpx 7rpx 4.7rpx #243a2e44; }
+.concept-phone.fridge .photo-tile::before {
+  content: ""; position: absolute; z-index: 1; top: -7rpx; right: 46.9rpx;
+  width: 18.8rpx; height: 18.8rpx; border-radius: 50%; background: var(--partner); box-shadow: 2.3rpx 4.7rpx 0 #55493955;
+}
+.concept-phone.fridge .photo-tile:nth-child(even) { transform: rotate(4deg); }
+
+/* 状态记录 */
+.history-date { font: 750 37.5rpx Georgia, "Songti SC", serif; margin: 21.1rpx 0 18.8rpx; }
+.history-row {
+  position: relative; display: flex; gap: 14.1rpx; justify-content: space-between; align-items: center;
+  border-bottom: 2.3rpx solid var(--line-local); padding: 21.1rpx 9.4rpx; font-size: 28.1rpx;
+}
+.history-row__time { color: var(--deep); font-size: 25.8rpx; }
+.history-row__who { font-size: 25.8rpx; }
+.concept-phone.village .history-row {
+  border: 2.3rpx solid var(--line-local); border-radius: 16.4rpx 30.5rpx 21.1rpx 21.1rpx;
+  padding-inline: 16.4rpx; background: #fffdf1; margin-bottom: 16.4rpx;
+}
+.concept-phone.comic .history-row {
+  border: 4.7rpx solid var(--line-local); box-shadow: 4.7rpx 4.7rpx var(--line-local);
+  margin-bottom: 14.1rpx; background: #f9ecd2;
+}
+.concept-phone.fridge .history-row {
+  border: 2.3rpx solid #b2b6a6; background: #fffaed; transform: rotate(-1deg);
+  padding-inline: 16.4rpx; margin: 21.1rpx 0;
+}
+.concept-phone.fridge .history-row::before {
+  content: ""; position: absolute; z-index: 1; top: -7rpx; right: 35.2rpx;
+  width: 18.8rpx; height: 18.8rpx; border: 2.3rpx solid var(--deep);
+  border-radius: 50%; background: var(--accent); box-shadow: 2.3rpx 4.7rpx 0 #55493955;
+}
+.concept-phone.village .history-view { background: linear-gradient(#edf0d7, transparent 562.5rpx); }
+
+/* 配对 */
+.join-form { display: flex; gap: 14.1rpx; align-items: center; }
+.pairing-art { width: 276.6rpx; height: 262.5rpx; object-fit: contain; margin: 11.7rpx auto 35.2rpx; }
+.concept-phone.press-paper .pairing-art { margin-inline: 0; margin-right: auto; }
+.concept-phone.comic .pairing-art { border: 4.7rpx solid var(--line-local); background: var(--wash); width: 100%; }
+.concept-phone.fridge .pairing-art { filter: drop-shadow(4.7rpx 7rpx 0 #fffaf0); transform: rotate(-6deg); }
+.pairing-state { font-size: 25.8rpx; color: var(--deep); margin: 16.4rpx 0; }
+
+/* ---------------------------------------------------------------
+   6. 留言：气泡按皮肤换形态
+   --------------------------------------------------------------- */
+.chat-log { display: flex; flex-direction: column; gap: 25.8rpx; padding: 4.7rpx 0 25.8rpx; }
+.chat-time { align-self: center; font-size: 23.4rpx; color: var(--deep); }
+.chat-row { display: flex; align-items: flex-end; gap: 14.1rpx; }
+.chat-row--mine { justify-content: flex-end; }
+.chat-row .concept-avatar { width: 53.9rpx; height: 53.9rpx; flex-basis: 53.9rpx; font-size: 23.4rpx; }
+.chat-bubble {
+  padding: 14.1rpx 21.1rpx; max-width: 80%;
+  border: 2.3rpx solid var(--line-local); border-radius: 23.4rpx 23.4rpx 23.4rpx 9.4rpx;
+  background: var(--paper); font-size: 28.1rpx; line-height: 1.5; overflow-wrap: anywhere;
+}
+.chat-row--mine .chat-bubble { background: var(--wash); border-radius: 23.4rpx 23.4rpx 9.4rpx 23.4rpx; }
+.concept-phone.comic .chat-bubble { border-width: 4.7rpx; border-radius: 28.1rpx 32.8rpx 28.1rpx 9.4rpx; box-shadow: 2.3rpx 4.7rpx var(--line-local); }
+.concept-phone.press-paper .chat-bubble { border: 0; border-left: 4.7rpx solid var(--line-local); border-radius: 0; }
+.concept-phone.fridge .chat-bubble {
+  transform: rotate(-1deg); box-shadow: 2.3rpx 4.7rpx 4.7rpx #243a2e33; border-radius: 9.4rpx;
+}
+.concept-phone.fridge .chat-bubble::before {
+  content: ""; position: absolute; width: 16.4rpx; height: 16.4rpx; border-radius: 50%;
+  background: var(--partner); right: 14.1rpx; top: -9.4rpx;
+}
+.concept-phone.fridge .chat-row--mine .chat-bubble::before { background: var(--accent); }
+
+/* 输入条是 scroll-view 的兄弟节点（scroll-view 里的 sticky 在真机不可靠），
+   靠 padding 和分隔线与聊天流分开，不参与滚动。 */
+.chat-compose {
+  flex: 0 0 auto; display: flex; gap: 14.1rpx; align-items: center;
+  padding: 16.4rpx 0 9.4rpx; background: var(--paper); border-top: 2.3rpx solid var(--line-local);
+}
+.chat-compose__input {
+  flex: 1; min-width: 0; min-height: 77.3rpx; padding: 11.7rpx 16.4rpx;
+  border: 2.3rpx solid var(--line-local); border-radius: 11.7rpx;
+  background: var(--paper); color: var(--ink-local); font-size: 28.1rpx;
+}
+
+/* ---------------------------------------------------------------
+   7. 信笺与写信
+   --------------------------------------------------------------- */
+.letter-paper {
+  position: relative; padding: 35.2rpx 30.5rpx; min-height: 586rpx;
+  background: #fff9e4; border: 2.3rpx solid #c1ab82; box-shadow: 0 4.7rpx 9.4rpx #42372a22;
+}
+.letter-paper__time { display: block; font-size: 25.8rpx; margin-bottom: 23.4rpx; }
+.letter-paper__title { margin: 0 0 18.8rpx; font: bold 44.5rpx/1.3 "Songti SC", "SimSun", serif; }
+.letter-paper__text {
+  font: 32.8rpx/1.9 "Songti SC", "SimSun", serif; margin: 0 0 37.5rpx;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.letter-paper__pet { width: 175.8rpx; height: 173.4rpx; object-fit: contain; margin-left: auto; display: block; }
+.letter-paper__photo { width: 100%; height: 234.4rpx; object-fit: cover; margin-bottom: 18.8rpx; }
+
+.letter-tools { display: flex; gap: 11.7rpx; margin-top: 23.4rpx; flex-wrap: wrap; }
+.letter-editor__label { display: block; font-size: 25.8rpx; font-weight: 700; margin: 9.4rpx 0; }
+.letter-editor__input,
+.letter-editor__textarea {
+  width: 100%; min-height: 77.3rpx; padding: 11.7rpx 16.4rpx;
+  border: 2.3rpx solid var(--line-local); border-radius: 11.7rpx;
+  background: var(--paper); color: var(--ink-local); font-size: 28.1rpx;
+}
+.letter-editor__textarea { min-height: 253.1rpx; }
+.letter-paper--note { background: repeating-linear-gradient(#fff8e0 0 56.3rpx, #e2cda0 56.3rpx 58.6rpx); }
+.letter-paper--night { color: #fff1cc; background: #303547; border-color: #ae9361; }
+.letter-paper--night .letter-editor__label { color: #fff1cc; }
+
+/* ---------------------------------------------------------------
+   8. 空状态：图标 + 一句必要说明 + 可选动作
+   --------------------------------------------------------------- */
+.ext-empty { display: flex; flex-direction: column; align-items: center; gap: 18.8rpx; padding: 75rpx 0 60rpx; }
+.ext-empty__pet { width: 220rpx; height: 200rpx; object-fit: contain; }
+.ext-empty__text { font-size: 28.1rpx; color: var(--deep); }

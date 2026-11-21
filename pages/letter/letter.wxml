@@ -1,4 +1,25 @@
-<view class="app-skin skin-{{skinKey}} letter-page {{isDarkDesk ? 'letter-page--dark' : ''}}" style="background:{{deskBg}};{{themeStyle}}">
+<!-- 概念版阅读态：四套皮肤落在皮肤外壳里（圆形描边 / 报框 / 分镜粗框 / 冰箱门），
+     复用 styles/concept-skins.wxss 里 .main-shell.<skin> 的外框规则；
+     旧版富文本信纸（letter-card）仍走下面的 wx:else 分支。 -->
+<view
+  wx:if="{{conceptLayout && mode === 'view' && !loading && !notFound && viewItem}}"
+  class="app-skin skin-{{skinKey}} concept-phone main-shell letter-concept tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}}"
+  style="{{themeStyle}}"
+>
+  <include src="./concepts.wxml" />
+</view>
+
+<!-- 概念版写信 / 编辑态：内容在 concept-compose.wxml，样式前缀 .letter-compose，
+     与阅读态（.letter-concept）互不影响；下面的旧写作态分支原样保留。 -->
+<view
+  wx:elif="{{conceptLayout && mode === 'edit' && !loading && !notFound}}"
+  class="app-skin skin-{{skinKey}} concept-phone main-shell letter-compose tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}}"
+  style="{{themeStyle}}"
+>
+  <include src="./concept-compose.wxml" />
+</view>
+
+<view wx:else class="app-skin skin-{{skinKey}} letter-page {{isDarkDesk ? 'letter-page--dark' : ''}}" style="background:{{deskBg}};{{themeStyle}}">
   <view wx:if="{{loading}}" class="letter-loading">加载中…</view>
 
   <view wx:elif="{{notFound}}" class="empty">

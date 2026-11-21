@@ -23,6 +23,53 @@ function moodTextOf(keyOrText) {
   return m ? m.text : String(keyOrText || '');
 }
 
+/**
+ * 概念版写信的三张信纸。参考稿只分「信封 / 便签 / 夜信」三类，
+ * 这里映射到已有的信纸模板 id —— 点击仍走 pickTemplate，模板、字体、
+ * 桌面底色和保存逻辑都沿用旧版，不新增任何存储字段。
+ */
+const CONCEPT_PAPERS = [
+  { key: 'letter', name: '信封', templateId: 'envelope' },
+  { key: 'note', name: '便签', templateId: 'lined' },
+  { key: 'night', name: '夜信', templateId: 'night' },
+];
+/** 概念版写信的初始信纸：参考稿打开时选中的是「信封」 */
+const CONCEPT_DEFAULT_TEMPLATE = 'envelope';
+/** 带横线的纸面在概念版里都归到「便签」 */
+const CONCEPT_NOTE_TEMPLATES = ['lined', 'notebook', 'grid', 'botanical', 'scrapbook'];
+
+function conceptPaperOf(templateId) {
+  if (templateId === 'night') return 'night';
+  if (CONCEPT_NOTE_TEMPLATES.indexOf(templateId) >= 0) return 'note';
+  return 'letter';
+}
+
+/** 概念版信纸右下角的小动物插画：按记录上记的 art 挑，拿不到就用 camera-dog 兜底。 */
+const CONCEPT_PETS = ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'];
+const DEFAULT_CONCEPT_PET = 'camera-dog';
+
+function conceptPetOf(item) {
+  const src = item || {};
+  const raw = String(src.art || src.artSrc || '');
+  const art = raw.replace(/^.*\//, '').replace(/\.png$/i, '');
+  const picked = CONCEPT_PETS.indexOf(art) >= 0 ? art : DEFAULT_CONCEPT_PET;
+  return '/images/journal/' + picked + '.png';
+}
+
+/** 概念版信纸抬头「11月20日 · 木木」+ 正文（去掉首尾空行）。 */
+function conceptLetterFields(item) {
+  const src = item || {};
+  const day = time.monthDayText(src.date) || src.date || '';
+  const who = src.whoName || '';
+  return {
+    conceptTimeText: who ? day + ' · ' + who : day,
+    conceptTitle: String(src.title || '').trim(),
+    conceptText: String(src.text || '').trim(),
+    conceptPet: conceptPetOf(src, src._artIndex),
+    conceptPhoto: src.photoUrl || '',
+  };
+}
+
 Page({
   data: {
     loading: true,
@@ -76,6 +123,26 @@ Page({
     canvasHeight: 720,
     themeStyle: theme.buildThemeStyle('oat'),
     skinKey: theme.DEFAULT_SKIN,
+    // 四套概念皮肤（village / press / comic / fridge）走 concepts.wxml 的阅读态，
+    // stickers 仍是旧版富文本信纸（letter-card）
+    conceptLayout: false,
+    conceptTimeText: '',
+    conceptTitle: '',
+    conceptText: '',
+    conceptPet: '/images/journal/' + DEFAULT_CONCEPT_PET + '.png',
+    conceptPhoto: '',
+    // 概念版写信 / 编辑态：信纸三选一与可见范围，只派生展示值，
+    // 真正落库的仍是 templateId / formVisibility 这些旧字段。
+    conceptPaper: 'note',
+    conceptPapers: CONCEPT_PAPERS,
+    conceptVisibilityOptions: ['两个人', '仅自己'],
+  },
+
+  observers: {
+    templateId: function (id) {
+      const paper = conceptPaperOf(id);
+      if (paper !== this.data.conceptPaper) this.setData({ conceptPaper: paper });
+    },
   },
 
   onLoad: function (query) {
@@ -94,12 +161,18 @@ Page({
       const startDate = (profile && profile.startDate) || '';
 
       if (q.mode === 'compose' || !q.id) {
-        const tid = stationery.resolveTemplateId(q.templateId);
+        // 概念版写信默认落在「信封」素纸（参考稿的初始态）；
+        // 传了 templateId 时以传入值为准，旧皮肤不受影响。
+        const conceptNow = theme.hasConceptLayout(t.skinKey);
+        const tid = stationery.resolveTemplateId(
+          q.templateId || (conceptNow ? CONCEPT_DEFAULT_TEMPLATE : undefined)
+        );
         const tpl = stationery.getTemplate(tid);
         const fid = fonts.resolveFontId(q.fontId, tid);
         this.applyDeskTheme(tid, true, false);
         this.setData({
           loading: false,
+          conceptPaper: conceptPaperOf(tid),
           mode: 'edit',
           previewing: false,
           editId: '',
@@ -129,6 +202,7 @@ Page({
           startDate: startDate,
           themeStyle: t.themeStyle,
           skinKey: t.skinKey,
+          conceptLayout: theme.hasConceptLayout(t.skinKey),
         });
         this.loadSelectedFont(fid);
         return;
@@ -137,7 +211,13 @@ Page({
       const raw = await store.fetchAll('timeline');
       const item = raw.filter(function (x) { return x._id === q.id; })[0];
       if (!item) {
-        this.setData({ loading: false, notFound: true, themeStyle: t.themeStyle, skinKey: t.skinKey });
+        this.setData({
+          loading: false,
+          notFound: true,
+          themeStyle: t.themeStyle,
+          skinKey: t.skinKey,
+          conceptLayout: theme.hasConceptLayout(t.skinKey),
+        });
         return;
       }
 
@@ -184,6 +264,9 @@ Page({
       pendingText: pending ? time.formatDate(new Date(visibleAt)) + ' 才可见' : '',
     });
 
+    // 概念版信纸的派生字段（抬头 / 标题 / 正文 / 插画 / 照片）
+    const concept = conceptLetterFields(viewItem);
+
     this.applyDeskTheme(tid, openEdit, true);
     this.setData({
       loading: false,
@@ -193,6 +276,7 @@ Page({
       editId: item._id,
       isMine: isMine,
       templateId: tid,
+      conceptPaper: conceptPaperOf(tid),
       fontId: fid,
       fontManual: Boolean(item.fontId),
       align: align,
@@ -218,6 +302,12 @@ Page({
       startDate: p.startDate || '',
       themeStyle: t ? t.themeStyle : this.data.themeStyle,
       skinKey: t ? t.skinKey : this.data.skinKey,
+      conceptLayout: theme.hasConceptLayout(t ? t.skinKey : this.data.skinKey),
+      conceptTimeText: concept.conceptTimeText,
+      conceptTitle: concept.conceptTitle,
+      conceptText: concept.conceptText,
+      conceptPet: concept.conceptPet,
+      conceptPhoto: concept.conceptPhoto,
     });
     this.loadSelectedFont(fid);
   },
@@ -333,7 +423,7 @@ Page({
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const tid = stationery.resolveTemplateId(id);
     const tpl = stationery.getTemplate(tid);
-    const patch = { templateId: tid };
+    const patch = { templateId: tid, conceptPaper: conceptPaperOf(tid) };
     let fid = this.data.fontId;
     if (!this.data.fontManual) {
       fid = fonts.resolveFontId(tpl.defaultFont, tid);
@@ -380,6 +470,18 @@ Page({
 
   toggleVisibility: function () {
     const selfOnly = this.data.formVisibility !== 'self';
+    this.refreshOptionsDot({
+      formVisibility: selfOnly ? 'self' : 'both',
+      formVisibleAt: selfOnly ? 0 : this.data.formVisibleAt,
+      formVisibleAtText: selfOnly ? '' : this.data.formVisibleAtText,
+    });
+  },
+
+  /** 概念版「可见范围」选择器：0 = 两个人，1 = 仅自己（写回同一个 formVisibility） */
+  onConceptVisibility: function (e) {
+    const idx = Number(e && e.detail && e.detail.value);
+    const selfOnly = idx === 1;
+    if (selfOnly === (this.data.formVisibility === 'self')) return;
     this.refreshOptionsDot({
       formVisibility: selfOnly ? 'self' : 'both',
       formVisibleAt: selfOnly ? 0 : this.data.formVisibleAt,
@@ -560,6 +662,16 @@ Page({
 
   goBack: function () {
     if (typeof wx.navigateBack === 'function') wx.navigateBack();
+  },
+
+  /** 概念版页头的返回：没有上一页时回到首页标签 */
+  onConceptBack: function () {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages && pages.length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.reLaunch({ url: '/pages/main/main' });
   },
 
   noop: function () {},

@@ -1,0 +1,233 @@
+/* =====================================================================
+   相册页 · 四套概念皮肤（小径相簿 / 摄影版 / 照片分镜 / 照片磁贴）
+
+   结构照抄参考稿 album(skin)：
+     heading(albumNames[skin]) + skin + '-albums' 里铺 album-tile（图 + 底部标题行）。
+   通用形态（页头、空状态、tile 基础排版）在 styles/concept-pages.wxss，
+   这里只写四套皮肤的排布差异。换算 px * 2.344 = rpx。
+
+   数值对齐参考稿 album() 的实际计算值（getBoundingClientRect 量过）：
+     基础图高 108px  → 253.1rpx
+     村 末块 70px    → 164.1rpx   报 首块 155px → 363.3rpx / 其余 89px → 208.6rpx
+     漫 首块 142px   → 332.8rpx   磁贴 108px    → 253.1rpx
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 相册卡片基础：封面 + 底部「名称 / N 张」
+   --------------------------------------------------------------- */
+.album-view .album-tile {
+  display: block;
+  overflow: visible;
+}
+
+/* 图与标题之间留一条纸色，和参考稿一致（村/报没有，漫画/磁贴由各自 padding 管） */
+.album-view .album-tile__cover {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+}
+
+.album-view .album-tile__img {
+  display: block;
+  width: 100%;
+  height: 253.1rpx;
+  object-fit: cover;
+}
+
+/* 未分类：没有真实照片，用米黄底托住小动物插画 */
+.album-view .album-tile__img--art {
+  object-fit: contain;
+  padding: 16.4rpx;
+  background: #e9e4ce;
+}
+
+.album-view .album-tile__blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 253.1rpx;
+  background: #e9e4ce;
+}
+
+.album-view .album-tile__blank-ic {
+  width: 92.8rpx;
+  height: 92.8rpx;
+  opacity: .8;
+}
+
+/* 标题与张数在底部同一行，张数用等宽数字对齐 */
+.album-view .album-tile__caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 7rpx;
+  padding: 11.7rpx 14.1rpx 14.1rpx;
+}
+
+/* 报和磁贴的标题贴边，按参考稿把左右内边距收掉 */
+.press-albums .album-tile__caption { padding-inline: 0; }
+.fridge-albums .album-tile__caption { padding-inline: 2.3rpx; }
+
+.album-view .album-tile__name {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  font-size: 32.8rpx;
+  font-weight: 750;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.album-view .album-tile__count {
+  flex-shrink: 0;
+  font-size: 25.8rpx;
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------
+   2. 宠物村 · 小径相簿：单列，左右交替，不规则圆角 + 硬投影，
+      卡片轻微旋转（偶数 +2deg），标题与张数在底部同一行
+   --------------------------------------------------------------- */
+.village-albums {
+  display: grid;
+  gap: 28.1rpx;
+  padding: 14.1rpx 14.1rpx 21.1rpx 25.8rpx;
+}
+
+.village-albums .album-tile {
+  width: 90%;
+  background: #fffdf0;
+  border: 2.3rpx solid var(--line-local);
+  border-radius: 28.1rpx 42.2rpx 21.1rpx 35.2rpx;
+  box-shadow: 0 7rpx 0 #a5b28a55;
+  padding: 14.1rpx;
+  transform: rotate(-1deg);
+}
+
+.village-albums .album-tile:nth-child(even) {
+  justify-self: end;
+  transform: rotate(2deg);
+}
+
+.village-albums .album-tile__cover,
+.village-albums .album-tile__img,
+.village-albums .album-tile__blank {
+  border-radius: 16.4rpx 28.1rpx 14.1rpx 16.4rpx;
+}
+
+/* 末块压矮，和前两块拉开节奏 */
+.village-albums .album-tile:last-child .album-tile__img,
+.village-albums .album-tile:last-child .album-tile__blank {
+  height: 164.1rpx;
+}
+
+/* ---------------------------------------------------------------
+   3. 双人画报 · 摄影版：两列网格，首块跨两列且图片更高，
+      块之间下边框 / 双线下分隔，无圆角无阴影，标题用宋体
+   --------------------------------------------------------------- */
+.press-albums {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18.8rpx;
+  border-top: 2.3rpx solid var(--line-local);
+  padding-top: 18.8rpx;
+}
+
+.press-albums .album-tile {
+  border-bottom: 2.3rpx solid var(--line-local);
+}
+
+.press-albums .album-tile:first-child {
+  grid-column: 1 / -1;
+  border-bottom: 7rpx double var(--line-local);
+}
+
+.press-albums .album-tile__img,
+.press-albums .album-tile__blank {
+  height: 208.6rpx;
+}
+
+.press-albums .album-tile:first-child .album-tile__img,
+.press-albums .album-tile:first-child .album-tile__blank {
+  height: 363.3rpx;
+}
+
+.press-albums .album-tile__name {
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+/* ---------------------------------------------------------------
+   4. 猫狗漫画 · 照片分镜：两列，粗黑描边 + 硬投影，首块跨两列，
+      图上有米黄底，标题栏用粗黑上边框
+   --------------------------------------------------------------- */
+.comic-albums {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18.8rpx;
+  padding-right: 4.7rpx;
+}
+
+.comic-albums .album-tile {
+  border: 4.7rpx solid var(--line-local);
+  box-shadow: 4.7rpx 4.7rpx 0 var(--line-local);
+  background: #fff7dc;
+}
+
+.comic-albums .album-tile:first-child {
+  grid-column: 1 / -1;
+}
+
+.comic-albums .album-tile:first-child .album-tile__img,
+.comic-albums .album-tile:first-child .album-tile__blank {
+  height: 332.8rpx;
+}
+
+.comic-albums .album-tile__caption {
+  border-top: 4.7rpx solid var(--line-local);
+}
+
+/* ---------------------------------------------------------------
+   5. 冰箱贴 · 照片磁贴：两列拍立得（白底 + 内边距），圆形磁钉钉在顶部，
+      随机旋转（-4deg / +5deg 并下移 / 第三个缩进 25%）
+   --------------------------------------------------------------- */
+.fridge-albums {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 35.2rpx 23.4rpx;
+  padding: 25.8rpx 7rpx 14.1rpx;
+}
+
+.fridge-albums .album-tile {
+  position: relative;
+  border: 2.3rpx solid #b0b4a2;
+  transform: rotate(-4deg);
+  padding: 14.1rpx 14.1rpx 4.7rpx;
+  background: #fffaf0;
+  box-shadow: 2.3rpx 7rpx 7rpx #243a2e40;
+}
+
+/* 圆形磁钉：钉在每张拍立得的顶部 */
+.fridge-albums .album-tile::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -11.7rpx;
+  right: 56.3rpx;
+  width: 25.8rpx;
+  height: 25.8rpx;
+  border: 2.3rpx solid var(--deep);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 2.3rpx 4.7rpx 0 #55493955;
+}
+
+.fridge-albums .album-tile:nth-child(2) {
+  transform: rotate(5deg) translateY(23.4rpx);
+}
+
+.fridge-albums .album-tile:nth-child(3) {
+  margin-left: 25%;
+}

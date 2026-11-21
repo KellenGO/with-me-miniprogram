@@ -52,9 +52,11 @@
         active="{{activeTab === 2}}"
         theme-style="{{themeStyle}}"
         skin-key="{{skinKey}}"
+        concept-layout="{{conceptLayout}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindmodalchange="onModalChange"
+        bindswitchtab="onChildSwitchTab"
       />
     </swiper-item>
 
@@ -65,6 +67,7 @@
         active="{{activeTab === 3}}"
         theme-style="{{themeStyle}}"
         skin-key="{{skinKey}}"
+        concept-layout="{{conceptLayout}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindmodalchange="onModalChange"
@@ -78,6 +81,7 @@
         active="{{activeTab === 4}}"
         theme-style="{{themeStyle}}"
         skin-key="{{skinKey}}"
+        concept-layout="{{conceptLayout}}"
         my-tint="{{myTint}}"
         ta-tint="{{taTint}}"
         bindmodalchange="onModalChange"

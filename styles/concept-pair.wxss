@@ -1,0 +1,122 @@
+/* =====================================================================
+   四套概念皮肤 · 配对页（pages/pair）
+
+   结构来自 styles/concept-pages.wxss 的 screen-head / detail-block /
+   join-form / pairing-art / screen-action / screen-submit，
+   这里只写配对页特有的两点：
+   1. 页头下大插画的三种皮肤形态（press 左对齐、comic 满宽带边框、fridge 旋转投影）；
+   2. 匹配码块与「创建 / 加入 / 进入」动作按参考稿的落位。
+
+   换算沿用 px * 2.344 = rpx。
+   ===================================================================== */
+
+.pair-view { padding-top: 11.7rpx; }
+
+/* ---------------------------------------------------------------
+   独立页的皮肤外壳
+   参考稿里「我的 / 留言 / 配对 …」这些独立页也同样落在皮肤外框里：
+   village 圆角描边、press 报纸边框、comic 粗黑框、fridge 金属门。
+   .main-shell.<skin> 已经写好了外框，这里只补独立页需要的高/内距，
+   免得外壳规则只在首页/日子上生效。
+   --------------------------------------------------------------- */
+.main-shell.concept-phone.pair-concept {
+  box-sizing: border-box;
+  height: 100vh;
+  overflow: hidden;
+}
+.pair-concept.village { padding: 0 39.8rpx 28.1rpx; }
+.pair-concept.press-paper { padding: 28.1rpx 32.8rpx 39.8rpx; }
+.pair-concept.comic { padding: 28.1rpx; }
+.pair-concept.fridge { padding: 0 28.1rpx 23.4rpx 56.3rpx; }
+
+/* ---------------------------------------------------------------
+   插画：village / press / comic / fridge 只在 concept-pages.wxss 里
+   定了通用尺寸与 comic/fridge 的形态，press 需要再往下压一点。
+   --------------------------------------------------------------- */
+.concept-phone.press-paper .pair-view .pairing-art { margin-bottom: 30.5rpx; }
+.concept-phone.comic .pair-view .pairing-art { box-sizing: border-box; padding: 0; }
+.concept-phone.fridge .pair-view .pairing-art { margin-bottom: 39.8rpx; }
+
+/* ---------------------------------------------------------------
+   创建 / 加入 / 匹配码块内的动作
+   --------------------------------------------------------------- */
+.pair-view .screen-action,
+.pair-view .screen-submit,
+.pair-view .screen-link { justify-self: start; }
+
+.pair-view .detail-block__title { display: block; }
+
+/* 创建：单独一颗按钮，左对齐 */
+.pair-view .screen-action { width: fit-content; }
+
+/* 加入：输入框 + 加入按钮 */
+.pair-view .pair-code-input {
+  flex: 1; min-width: 0; min-height: 77.3rpx; padding: 11.7rpx 16.4rpx;
+  border: 2.3rpx solid var(--line-local); border-radius: 11.7rpx;
+  background: var(--paper); color: var(--ink-local);
+  font-size: 28.1rpx; letter-spacing: .06em; text-transform: uppercase;
+}
+.pair-view .join-form .screen-submit { flex-shrink: 0; }
+
+/* 匹配码：大号字 + 更换 */
+.pair-view .pair-code-box {
+  display: flex; align-items: center; justify-content: space-between; gap: 14.1rpx;
+  margin-bottom: 9.4rpx; padding: 21.1rpx 18.8rpx;
+  border: 2.3rpx dashed var(--line-local); border-radius: 16.4rpx;
+  background: var(--wash);
+}
+.pair-view .pair-code {
+  min-width: 0; overflow-wrap: anywhere;
+  font: 700 58.6rpx/1.1 Georgia, "Songti SC", serif;
+  letter-spacing: .12em; color: var(--deep); font-variant-numeric: tabular-nums;
+}
+.pair-view .pair-refresh {
+  display: grid; place-items: center; flex: 0 0 65.6rpx;
+  width: 65.6rpx; height: 65.6rpx;
+  border: 2.3rpx solid var(--line-local); border-radius: 50%; background: var(--paper);
+}
+.pair-view .pair-refresh__ic { width: 35.2rpx; height: 35.2rpx; object-fit: contain; }
+
+/* 状态与动作排：进入小屋 + 退出 */
+.pair-view .pairing-state { display: block; font-size: 25.8rpx; color: var(--deep); margin: 0 0 16.4rpx; }
+.pair-view .pair-form-actions { display: flex; gap: 14.1rpx; align-items: center; flex-wrap: wrap; }
+
+/* 云端未就绪：标题本身就是原因，动作紧跟着 */
+.pair-view .detail-block > .pair-form-actions { margin-top: 18.8rpx; }
+
+/* ---------------------------------------------------------------
+   皮肤差异：只在参考稿确实改了形态的地方写
+   --------------------------------------------------------------- */
+
+/* 参考稿里 comic / fridge 的「第二块」用的是浅绿 / 浅粉底色。
+   .detail-block:nth-of-type(even) 数的是整个页面里的 view，
+   页头一进来奇偶就错位了，所以按语义类钉死。 */
+.concept-phone.comic .pair-view .detail-block--create,
+.concept-phone.comic .pair-view .detail-block--code,
+.concept-phone.comic .pair-view .detail-block--offline { background: #fffaf0; }
+.concept-phone.comic .pair-view .detail-block--join { background: #e7eddf; }
+
+.concept-phone.fridge .pair-view .detail-block--create,
+.concept-phone.fridge .pair-view .detail-block--code,
+.concept-phone.fridge .pair-view .detail-block--offline {
+  transform: rotate(-1deg); background: #fffaed;
+}
+.concept-phone.fridge .pair-view .detail-block--join { transform: rotate(1deg); background: #f7e2e5; }
+
+.concept-phone.village .pair-view .pair-code { font-family: Georgia, "Songti SC", serif; }
+
+.concept-phone.press-paper .pair-view .pair-code-box {
+  border-style: solid; border-width: 0 0 2.3rpx; border-radius: 0;
+  background: transparent; padding-inline: 0;
+}
+.concept-phone.press-paper .pair-view .pairing-state { font-family: "Songti SC", "SimSun", serif; }
+
+.concept-phone.comic .pair-view .pair-code-box {
+  border: 4.7rpx solid var(--line-local); border-radius: 4.7rpx;
+  box-shadow: 4.7rpx 4.7rpx 0 var(--line-local); background: #fffaf0;
+}
+.concept-phone.comic .pair-view .pairing-state { font-weight: 800; }
+.concept-phone.comic .pair-view .pair-code-input { border-width: 4.7rpx; border-radius: 4.7rpx; }
+
+.concept-phone.fridge .pair-view .pair-code-box { background: #fffbec; border-style: solid; }
+.concept-phone.fridge .pair-view .pair-code-input { border-radius: 9.4rpx; }

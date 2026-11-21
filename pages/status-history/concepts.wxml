@@ -1,0 +1,45 @@
+<!-- 状态记录 · 四套皮肤的概念版版式。
+
+     结构照参考稿 statusHistory()：
+       heading('状态记录', back) → 每组 history-date（「11月20日 · 周五」）
+       → 每条 history-row：左时间 / 中状态加粗 / 右人名。
+
+     数据沿用 status-history.js 的 groups（key / title / items），
+     items 里已有 timeText / text / whoName / initial / whoAvatar，
+     概念版不用图标与备注，只取这三段。行形态（village 圆角描边卡片、
+     press 只留底边、comic 粗描边硬投影、fridge 便签带磁钉微旋转）
+     已经在 styles/concept-pages.wxss 的 .history-row 里写好。 -->
+<view class="ext-view history-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+        <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <text class="screen-head__title">状态记录</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <block wx:elif="{{groups.length > 0}}">
+    <view wx:for="{{groups}}" wx:for-item="g" wx:key="key" class="history-group">
+      <view class="history-date">{{g.dateText}}</view>
+
+      <view
+        wx:for="{{g.items}}"
+        wx:for-item="it"
+        wx:key="at"
+        class="history-row"
+      >
+        <text class="history-row__time">{{it.timeText}}</text>
+        <text class="history-row__state">{{it.text}}</text>
+        <text class="history-row__who">{{it.whoName}}</text>
+      </view>
+    </view>
+  </block>
+
+  <view wx:else class="ext-empty">
+    <image class="ext-empty__ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
+    <text class="ext-empty__text">暂无状态记录</text>
+  </view>
+</view>

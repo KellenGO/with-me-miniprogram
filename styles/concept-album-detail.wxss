@@ -1,0 +1,71 @@
+/* =====================================================================
+   四套概念皮肤 · 相册内页（pages/album-detail）
+
+   结构来自 styles/concept-pages.wxss 的 screen-head / band / photo-grid /
+   photo-tile / ext-empty，四套皮肤的照片形态（白边方图 / 首图通栏 /
+   粗描边硬投影 / 拍立得磁钉）也已在该文件里按 .concept-phone.<skin> 写好，
+   所以这里只补三件本页自己的事：
+
+   1. 独立页的皮肤外壳：复用 .main-shell.<skin> 的圆角描边 / 报框 /
+      分镜粗框 / 冰箱金属门，但去掉 100vh 的固定高度，让照片多时整页能滚动；
+   2. 参考稿 .phone .detail-view 的 9px 顶距 → 21.1rpx
+      （.ext-view 的四套皮肤内距写在 concept-pages.wxss，选择器权重更高，
+       所以这里按皮肤逐个补 padding-top）；
+   3. 相册内页的微调：页头「添加照片」动作的图标反白、
+      以及 comic / fridge 旋转与投影需要的一点外扩空间。
+
+   换算沿用 px * 2.344 = rpx。
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1. 皮肤外壳：独立页没有 main 页的 swiper，直接把内容撑开
+   --------------------------------------------------------------- */
+.main-shell.album-detail-concept {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+/* ---------------------------------------------------------------
+   2. 页头之上留出参考稿 .detail-view 的 9px 顶距（21.1rpx）
+   --------------------------------------------------------------- */
+.concept-phone.village .album-detail-view { padding-top: 21.1rpx; }
+.concept-phone.press-paper .album-detail-view { padding-top: 21.1rpx; }
+.concept-phone.comic .album-detail-view { padding-top: 21.1rpx; }
+.concept-phone.fridge .album-detail-view { padding-top: 21.1rpx; }
+
+/* ---------------------------------------------------------------
+   3. 页头右侧「添加照片」：底色是 --deep 的深色，
+      描边图标要反白才看得见；漫画皮肤的按钮是浅底，保持墨色。
+   --------------------------------------------------------------- */
+.album-detail-view .screen-action__ic { filter: brightness(0) invert(1); opacity: .95; }
+.concept-phone.comic .album-detail-view .screen-action__ic { filter: brightness(0); opacity: 1; }
+
+/* ---------------------------------------------------------------
+   4. 照片网格：两列、间距 21.1rpx（通用类已定义），
+      这里只补四套皮肤各自的边界处理。
+   --------------------------------------------------------------- */
+.album-detail-view .photo-tile { -webkit-user-select: none; user-select: none; }
+
+/* 宠物村：白边方图，日期落在白边下方 */
+.concept-phone.village .album-detail-view .photo-tile { background: #fffdf0; }
+
+/* 双人画报：无边框只留分隔线；首图通栏（407.8rpx）已在通用类里定义 */
+.concept-phone.press-paper .album-detail-view .photo-tile { background: transparent; }
+.concept-phone.press-paper .album-detail-view .photo-tile__meta { padding-bottom: 2.3rpx; }
+
+/* 猫狗漫画：粗黑描边 + 右上硬投影，`padding-right` 让 4.7rpx 的投影
+   落在 .ext-view 的内距里，不被外壳裁掉 */
+.concept-phone.comic .album-detail-view .photo-grid { padding: 0 4.7rpx 4.7rpx 0; }
+
+/* 冰箱贴：拍立得白底 + 圆形磁钉 + 交替旋转 ±4deg，
+   旋转后的外框会比格子宽约 11rpx，上下留出同等的余量 */
+.concept-phone.fridge .album-detail-view .photo-grid { padding: 11.7rpx 0 16.4rpx; }
+.concept-phone.fridge .album-detail-view .photo-tile { background: #fffdf1; }
+
+/* ---------------------------------------------------------------
+   5. 空状态：与旧版一致的小狗相机插画 + 一句说明 + 添加动作
+   --------------------------------------------------------------- */
+.album-detail-view .ext-empty { padding-top: 112.5rpx; }
+.album-detail-view .ext-empty .screen-action { min-width: 187.5rpx; }

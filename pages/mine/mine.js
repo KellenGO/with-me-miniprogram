@@ -12,6 +12,14 @@ const theme = require('../../utils/theme.js');
 const status = require('../../utils/status.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
 
+/** 概念版页头标题：四套皮肤都叫「我的」（见协作手册的文案表） */
+const CONCEPT_TITLE = {
+  village: '我的',
+  press: '我的',
+  comic: '我的',
+  fridge: '我的',
+};
+
 Page({
   data: {
     loading: true,
@@ -28,6 +36,8 @@ Page({
     myTheme: 'oat',
     taTheme: 'rose',
     skinKey: theme.DEFAULT_SKIN,
+    conceptLayout: false,
+    conceptTitle: '我的',
     themeList: theme.THEME_LIST,
     skinList: theme.SKIN_LIST,
     savingAppearance: false,
@@ -48,6 +58,10 @@ Page({
 
     momoMeta: '',
     taMeta: '',
+    conceptMomoMeta: '',
+    conceptTaMeta: '',
+    conceptMomoState: '',
+    conceptTaState: '',
 
     myStatus: { hasStatus: false, isManual: false, manualKind: 'idle', icon: 'sun', text: '未设置', note: '', meta: '' },
     taStatus: { hasStatus: false, isManual: false, manualKind: 'idle', icon: 'sun', text: '未设置', note: '', meta: '' },
@@ -102,6 +116,11 @@ Page({
       myTheme: t.myTheme,
       taTheme: t.taTheme,
       skinKey: t.skinKey,
+      // 四套概念皮肤走 concepts.wxml 的版式，其余（stickers）仍是旧版式
+      conceptLayout: theme.hasConceptLayout(t.skinKey),
+      // 概念版页头标题四套皮肤都是「我的」，这里仍由皮肤重算一次，
+      // 方便以后像其他页那样换文案只改这一处。
+      conceptTitle: CONCEPT_TITLE[t.skinKey] || CONCEPT_TITLE.village,
     };
   },
 
@@ -129,6 +148,8 @@ Page({
       const themePatch = this.applyThemeState(profile);
       theme.syncNavBar(themePatch.myTheme);
 
+      const myStatus = this.buildStatusRow(profile, courses, 'momo');
+      const taStatus = this.buildStatusRow(profile, courses, 'ta');
       this.setData(Object.assign({
         loading: false,
         daysTogether: time.daysTogether(profile.startDate, new Date()),
@@ -148,8 +169,12 @@ Page({
         draftStartDate: profile.startDate || '',
         momoMeta: this.metaOf(profile.scheduleMomo),
         taMeta: this.metaOf(profile.scheduleTa),
-        myStatus: this.buildStatusRow(profile, courses, 'momo'),
-        taStatus: this.buildStatusRow(profile, courses, 'ta'),
+        conceptMomoMeta: this.conceptMetaOf(profile.scheduleMomo),
+        conceptTaMeta: this.conceptMetaOf(profile.scheduleTa),
+        myStatus: myStatus,
+        taStatus: taStatus,
+        conceptMomoState: this.conceptStateOf(myStatus),
+        conceptTaState: this.conceptStateOf(taStatus),
         cloudReady: cloudReady,
         inviteCode: (session && session.inviteCode) || profile.inviteCode || '',
         partnerJoined: Boolean((session && session.partnerJoined) || profile.partnerJoined),
@@ -171,6 +196,22 @@ Page({
     const first = list[0];
     const lesson = first.end - first.start;
     return periods.hhmm(first.start) + ' 起 · 每节 ' + lesson + ' 分钟';
+  },
+
+  /** 概念版作息行：参考稿写「08:00 · 50 分钟」（开始时间 · 单节时长） */
+  conceptMetaOf(schedule) {
+    const list = schedule || [];
+    if (list.length === 0) return '未设置';
+    const first = list[0];
+    const lesson = first.end - first.start;
+    return periods.hhmm(first.start) + ' · ' + lesson + ' 分钟';
+  },
+
+  /** 概念版状态行：参考稿是一行「上课 · 高数」，备注跟在状态后面，超长由样式截断 */
+  conceptStateOf(row) {
+    if (!row || !row.hasStatus) return '未设状态';
+    const note = String(row.note || '').trim();
+    return note ? row.text + ' · ' + note : row.text;
   },
 
   // ---------------- 性别与主题皮肤 ----------------
@@ -467,6 +508,20 @@ Page({
 
   goStatusHistory: function () {
     wx.navigateTo({ url: '/pages/status-history/status-history' });
+  },
+
+  goMessage: function () {
+    wx.navigateTo({ url: '/pages/message/message' });
+  },
+
+  /** 概念版页头的返回：没有上一页时回到首页标签 */
+  onConceptBack: function () {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages && pages.length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.reLaunch({ url: '/pages/main/main' });
   },
 
   openStatusSheet: function (e) {
