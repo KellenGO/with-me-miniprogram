@@ -1,5 +1,5 @@
 /**
- * Canvas 2D 高清海报导出：把信纸与字体绘制为长图并保存到相册。
+ * Canvas 2D 高清海报导出：把照片宫格和信纸绘制为长图并保存到相册。
  * 文本折行与高度测算为纯函数，便于 tools/test.js 单独测试。
  */
 const stationery = require('./stationery.js');
@@ -10,6 +10,31 @@ const MIN_HEIGHT = 520;
 const LINE_HEIGHT_PX = 32;
 const BODY_FONT_PX = 15;
 const TITLE_FONT_PX = 16;
+const GALLERY_MARGIN = 16;
+const GALLERY_GAP = 4;
+const MOSAIC_FIRST_SLOTS = [0, 2, 3, 6, 7];
+
+function photoGallery(photoUrls) {
+  const urls = Array.isArray(photoUrls) ? photoUrls.filter((url) => typeof url === 'string' && url) : [];
+  if (!urls.length) return { tiles: [], height: 0 };
+
+  const mosaic = urls.length >= 5;
+  const columns = urls.length >= 4 ? 4 : 3;
+  const cell = (POSTER_WIDTH - GALLERY_MARGIN * 2 - GALLERY_GAP * (columns - 1)) / columns;
+  const step = cell + GALLERY_GAP;
+  let bottom = 0;
+  const tiles = urls.map((url, index) => {
+    // 五张起，首图占左上方四格，其余从右上角顺序排列。
+    let slot = index;
+    if (mosaic) slot = index < MOSAIC_FIRST_SLOTS.length ? MOSAIC_FIRST_SLOTS[index] : index + 3;
+    const size = mosaic && index === 0 ? 2 * cell + GALLERY_GAP : cell;
+    const x = GALLERY_MARGIN + slot % columns * step;
+    const y = GALLERY_MARGIN + Math.floor(slot / columns) * step;
+    bottom = Math.max(bottom, y + size);
+    return { url, x, y, size };
+  });
+  return { tiles, height: Math.ceil(bottom + GALLERY_GAP) };
+}
 
 const LAYOUT = Object.assign(Object.create(null), {
   envelope:  { top: 232, bottom: 132, bodyWidth: 256, padX: 60, bodyMin: 170 },
@@ -162,12 +187,12 @@ function measurePosterHeight(options) {
   let bodyH = 0;
   if (titleLines.length > 0) bodyH += titleLines.length * LINE_HEIGHT_PX + 6;
   bodyH += Math.max(1, textLines.length) * LINE_HEIGHT_PX;
-  if (opts.photoUrl) {
+  if (opts.photoUrl && !Array.isArray(opts.photoUrls)) {
     const ph = Number(opts.photoHeight) > 0 ? Number(opts.photoHeight) : 210;
     bodyH += ph + 36;
   }
   const total = m.top + Math.max(m.bodyMin, bodyH) + m.bottom;
-  return Math.max(MIN_HEIGHT, Math.ceil(total));
+  return Math.max(MIN_HEIGHT, Math.ceil(total)) + photoGallery(opts.photoUrls).height;
 }
 
 function resolveDrawableSrc(src) {
@@ -764,7 +789,7 @@ function drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs) {
   return drawTemplateShell(ctx, 'lined', stationery.getTemplate('lined'), d, opts, H, imgs);
 }
 
-/** 将整张信纸绘制到 Canvas 2D，返回实际逻辑尺寸 { width, height }。 */
+/** 将照片和信纸绘制到 Canvas 2D，返回实际逻辑尺寸 { width, height }。 */
 async function renderLetterToCanvas(canvas, options) {
   const opts = options || {};
   const tid = stationery.resolveTemplateId(opts.templateId);
@@ -774,11 +799,13 @@ async function renderLetterToCanvas(canvas, options) {
   const align = stationery.resolveAlign(opts.align);
   const d = stationery.formatLetterDate(opts.date, opts.startDate);
   const m = Object.prototype.hasOwnProperty.call(LAYOUT, tid) ? LAYOUT[tid] : LAYOUT.lined;
+  const gallery = photoGallery(opts.photoUrls);
+  const inlinePhotoUrl = Array.isArray(opts.photoUrls) ? '' : opts.photoUrl;
 
   const assetPaths = Object.prototype.hasOwnProperty.call(TEMPLATE_ASSETS, tid) ? TEMPLATE_ASSETS[tid] : [];
   const loadedEntries = await Promise.all(
     assetPaths.map(function (p) { return loadCanvasImage(canvas, p).then(function (img) { return [p, img]; }); })
-      .concat([loadCanvasImage(canvas, opts.photoUrl).then(function (img) { return ['__photo__', img]; })])
+      .concat([loadCanvasImage(canvas, inlinePhotoUrl).then(function (img) { return ['__photo__', img]; })])
   );
   const imgs = Object.create(null);
   loadedEntries.forEach(function (pair) { imgs[pair[0]] = pair[1]; });
@@ -805,15 +832,37 @@ async function renderLetterToCanvas(canvas, options) {
     templateId: tid,
     titleLines: titleLines,
     textLines: textLines,
-    photoUrl: photoImg && !(tpl.slice && tpl.slice.photo) ? opts.photoUrl : '',
+    photoUrl: photoImg && !(tpl.slice && tpl.slice.photo) ? inlinePhotoUrl : '',
     photoHeight: photoHeight,
   });
 
   const sysRatio = Number(opts.pixelRatio) || 2;
   const dpr = Math.min(3, Math.max(2, sysRatio));
   canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
+  canvas.height = Math.round((H + gallery.height) * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (gallery.height) {
+    ctx.fillStyle = tpl.deskBg;
+    ctx.fillRect(0, 0, W, gallery.height);
+    for (const tile of gallery.tiles) {
+      const image = await loadCanvasImage(canvas, tile.url);
+      if (!image || !image.width || !image.height) {
+        const error = new Error('海报配图加载失败');
+        error.code = 'POSTER_PHOTO_LOAD_FAILED';
+        throw error;
+      }
+      const size = Math.min(image.width, image.height);
+      ctx.save();
+      drawRoundedRect(ctx, tile.x, tile.y, tile.size, tile.size, 4);
+      ctx.clip();
+      ctx.drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size,
+        tile.x, tile.y, tile.size, tile.size);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(0, gallery.height);
+  }
 
   drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs);
 
@@ -858,7 +907,8 @@ async function renderLetterToCanvas(canvas, options) {
     ctx.drawImage(imgs['/images/stationery/env-pocket.png'], 14, H - 178, W - 28, 164);
   }
 
-  return { width: W, height: H, dpr: dpr };
+  if (gallery.height) ctx.restore();
+  return { width: W, height: H + gallery.height, dpr: dpr };
 }
 
 function getCanvasNode(pageInstance, selector) {

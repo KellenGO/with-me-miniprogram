@@ -59,6 +59,7 @@ Page({
     formPhotos: [],
     photoIndex: 0,
     photoLimit: photos.MAX_PHOTOS,
+    photoDrag: null,
     formSticker: null,
     formStickerSide: 'right',
     photoUploading: false,
@@ -341,12 +342,14 @@ Page({
     const panel = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.panel;
     if (!panel) return;
     const next = this.data.activePanel === panel ? '' : panel;
+    if (this.data.activePanel === 'photos' || next === 'photos') this.cancelPhotoDrag();
     const patch = { activePanel: next, keyboardHeight: 0 };
     if (next === 'sticker' && this.data.formSticker) patch.stickerGroupIndex = this.data.formSticker.groupIndex;
     this.setData(patch);
   },
 
   closePanel: function () {
+    this.cancelPhotoDrag();
     if (this.data.activePanel) this.setData({ activePanel: '' });
   },
 
@@ -439,7 +442,7 @@ Page({
 
   choosePhoto: async function () {
     const count = photos.MAX_PHOTOS - this.data.formPhotos.length;
-    if (this.data.photoUploading || count <= 0) return;
+    if (this.data.photoUploading || this.data.photoDrag || count <= 0) return;
     this.setData({ photoUploading: true });
     let uploading = false;
     try {
@@ -481,31 +484,66 @@ Page({
   },
 
   selectPhoto: function (e) {
-    const index = Number(e.currentTarget.dataset.index);
-    if (this.data.formPhotos[index]) this.setData({ photoIndex: index });
+    const url = e.currentTarget.dataset.url;
+    const index = this.data.formPhotos.findIndex((photo) => photo.url === url);
+    if (index >= 0) this.setData({ photoIndex: index });
   },
 
-  movePhoto: function (e) {
-    if (this.data.photoUploading) return;
-    const index = this.data.photoIndex;
-    const to = index + Number(e.currentTarget.dataset.step);
+  startPhotoDrag: function (e) {
+    this.cancelPhotoDrag();
+    const touch = e.touches[0];
+    const from = Number(e.currentTarget.dataset.index);
+    if (this.data.photoUploading || this.data.formPhotos.length < 2 || !this.data.formPhotos[from] || e.touches.length !== 1) return;
+    const drag = { from: from, to: from, startX: touch.clientX, startY: touch.clientY, active: false };
+    this._photoDrag = drag;
+    this.createSelectorQuery().selectAll('.record-photo--sortable').boundingClientRect((rects) => {
+      if (this._photoDrag === drag && rects && rects.length === this.data.formPhotos.length) drag.rects = rects;
+    }).exec();
+  },
+
+  dragPhoto: function (e) {
+    const drag = this._photoDrag;
+    if (!drag || !drag.rects || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - drag.startX;
+    const dy = e.touches[0].clientY - drag.startY;
+    if (!drag.active && Math.hypot(dx, dy) < 8) return;
+    drag.active = true;
+
+    const origin = drag.rects[drag.from];
+    const x = origin.left + origin.width / 2 + dx;
+    const y = origin.top + origin.height / 2 + dy;
+    let nearest = Infinity;
+    drag.rects.forEach((rect, index) => {
+      const distance = Math.hypot(x - rect.left - rect.width / 2, y - rect.top - rect.height / 2);
+      if (distance < nearest) {
+        nearest = distance;
+        drag.to = index;
+      }
+    });
+    this.setData({ photoDrag: { from: drag.from, to: drag.to, style: 'transform:translate(' + dx + 'px,' + dy + 'px);' } });
+  },
+
+  finishPhotoDrag: function () {
+    const drag = this._photoDrag;
+    this._photoDrag = null;
+    if (!drag || !drag.active) return;
     const formPhotos = this.data.formPhotos.slice();
-    if (!formPhotos[index] || !formPhotos[to]) return;
-    const [photo] = formPhotos.splice(index, 1);
-    formPhotos.splice(to, 0, photo);
-    this.setData({ formPhotos: formPhotos, photoIndex: to });
+    const [photo] = formPhotos.splice(drag.from, 1);
+    formPhotos.splice(drag.to, 0, photo);
+    this.setData({ formPhotos: formPhotos, photoIndex: drag.to, photoDrag: null });
+  },
+
+  cancelPhotoDrag: function () {
+    this._photoDrag = null;
+    if (this.data.photoDrag) this.setData({ photoDrag: null });
   },
 
   removeSelectedPhoto: function () {
     this.removePhotoAt(this.data.photoIndex);
   },
 
-  clearPhoto: function () {
-    this.removePhotoAt(0);
-  },
-
   removePhotoAt: function (index) {
-    if (this.data.photoUploading || !this.data.formPhotos[index]) return;
+    if (this.data.photoUploading || this.data.photoDrag || !this.data.formPhotos[index]) return;
     const formPhotos = this.data.formPhotos.slice();
     formPhotos.splice(index, 1);
     const nextIndex = this.data.photoIndex > index ? this.data.photoIndex - 1 : this.data.photoIndex;
@@ -608,11 +646,11 @@ Page({
 
   async exportPoster() {
     if (this.data.exporting) return;
+    if (this.data.photoUploading) return this.toast('图片处理中');
     const isView = this.data.mode === 'view' && this.data.viewItem;
     const item = isView ? this.data.viewItem : {
       title: this.data.formTitle,
       text: this.data.formText,
-      photoUrl: this.data.formPhotos.length ? this.data.formPhotos[0].preview : '',
       date: this.data.formDate,
       mood: this.data.formMoodText,
     };
@@ -622,7 +660,7 @@ Page({
       align: this.data.align,
       title: item.title || '',
       text: item.text || '',
-      photoUrl: item.photoUrl || '',
+      photoUrls: isView ? photos.fromRecord(item).map((photo) => photo.url) : this.data.formPhotos.map((photo) => photo.preview || photo.url),
       date: item.date || this.data.today,
       startDate: this.data.startDate,
       whoName: this.data.whoName,
@@ -640,7 +678,7 @@ Page({
     } catch (error) {
       wx.hideLoading();
       console.error('[letter] 导出失败', error);
-      this.toast('图片生成失败');
+      this.toast(error && error.code === 'POSTER_PHOTO_LOAD_FAILED' ? '有照片加载失败，请重试' : '图片生成失败');
     } finally {
       this.setData({ exporting: false });
     }

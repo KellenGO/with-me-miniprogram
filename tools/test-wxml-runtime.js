@@ -111,9 +111,15 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
 
   const formPhotos = entryPhotos.map((photo) => ({ ...photo, preview: photo.url }));
   const photoDrawer = JSON.stringify(letterPage({ ...compose, ...skinData, activePanel: 'photos', formPhotos }, {}));
-  assert.ok(photoDrawer.includes('"bind:focuschange":"adjustCover"') && photoDrawer.includes('向前移动') && photoDrawer.includes('向后移动'), skin + ' 应支持调序和取景');
+  assert.ok(photoDrawer.includes('"bind:focuschange":"adjustCover"') && photoDrawer.includes('"bindtouchstart":"startPhotoDrag"') &&
+    photoDrawer.includes('"catchtouchmove":"dragPhoto"') && photoDrawer.includes('"catchtouchend":"finishPhotoDrag"'), skin + ' 应支持拖动调序和取景');
   const photoReader = JSON.stringify(letterPage({ ...view, ...skinData, viewItem: { ...view.viewItem, photoUrl: entryPhoto, photos: entryPhotos } }, {}));
-  assert.ok(photoReader.includes(entryPhoto) && photoReader.includes(otherPhoto), skin + ' 阅读时应显示全部照片');
+  for (const [mode, page] of [['阅读', photoReader], ['编辑', photoDrawer]]) {
+    assert.equal((page.match(/"bindtap":"previewPhoto"/g) || []).length, entryPhotos.length, skin + mode + ' 应支持点开所有照片');
+    assert.ok(page.includes(entryPhoto) && page.includes(otherPhoto), skin + mode + ' 应显示全部照片');
+    assert.ok(page.indexOf('letter-gallery') < page.indexOf('wx-letter-card'), skin + mode + ' 的宫格应在信纸上方');
+    assert.ok(!page.includes('"photoUrl":'), skin + mode + ' 的照片不可再传给信纸');
+  }
 
   for (const template of TEMPLATES) {
     const selection = { ...skinData, templateId: template.id };

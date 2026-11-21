@@ -1,3 +1,12 @@
+<template name="letter-gallery">
+  <view wx:if="{{photos.length}}" class="letter-gallery {{photos.length >= 5 ? 'letter-gallery--mosaic' : photos.length === 4 ? 'letter-gallery--four' : ''}}" aria-label="记录照片">
+    <view wx:for="{{photos}}" wx:key="url" class="letter-gallery__tile" data-url="{{item.preview || item.url}}"
+      bindtap="previewPhoto" aria-role="button" aria-label="查看第 {{index + 1}} 张照片">
+      <image class="letter-gallery__image" src="{{item.preview || item.url}}" mode="aspectFill" lazy-load />
+    </view>
+  </view>
+</template>
+
 <view
   class="app-skin skin-{{skinKey}} letter-page {{conceptLayout ? 'concept-phone main-shell letter-skinned tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : (isDarkDesk ? 'letter-page--dark' : '')}}"
   style="{{conceptLayout ? themeStyle : 'background:' + deskBg + ';' + themeStyle}}"
@@ -41,6 +50,7 @@
       </view>
 
       <view class="letter-stage">
+        <template is="letter-gallery" data="{{photos: viewItem.photos}}" />
         <letter-card
           mode="full"
           template-id="{{templateId}}"
@@ -49,17 +59,11 @@
           align="{{align}}"
           title="{{viewItem.title}}"
           text="{{viewItem.text}}"
-          photo-url="{{viewItem.photoUrl}}"
           date="{{viewItem.date}}"
           start-date="{{startDate}}"
           who-name="{{whoName}}"
           mood-text="{{viewItem.moodText}}"
-          bind:previewphoto="previewPhoto"
         />
-        <block wx:for="{{viewItem.photos}}" wx:key="url">
-          <image wx:if="{{index > 0}}" class="letter-extra-photo" src="{{item.url}}" mode="widthFix"
-            data-url="{{item.url}}" bindtap="previewPhoto" aria-label="查看照片" />
-        </block>
       </view>
     </scroll-view>
 
@@ -104,6 +108,7 @@
 
     <scroll-view class="letter-scroll letter-scroll--edit" scroll-y style="{{keyboardHeight > 0 ? 'padding-bottom:calc(146rpx + ' + keyboardHeight + 'px);' : ''}}">
       <view class="letter-stage">
+        <template is="letter-gallery" data="{{photos: formPhotos}}" />
         <letter-card
           mode="{{previewing ? 'full' : 'edit'}}"
           template-id="{{templateId}}"
@@ -112,7 +117,6 @@
           align="{{align}}"
           title="{{formTitle}}"
           text="{{formText}}"
-          photo-url="{{formPhotos[0].preview}}"
           date="{{formDate}}"
           start-date="{{startDate}}"
           who-name="{{whoName}}"
@@ -121,15 +125,7 @@
           bind:textinput="onTextInput"
           bind:keyboardheightchange="onKeyboardHeight"
           bind:editorblur="onEditorBlur"
-          bind:previewphoto="previewPhoto"
-          bind:clearphoto="clearPhoto"
         />
-        <block wx:if="{{previewing}}">
-          <block wx:for="{{formPhotos}}" wx:key="url">
-            <image wx:if="{{index > 0}}" class="letter-extra-photo" src="{{item.preview}}" mode="widthFix"
-              data-url="{{item.preview}}" bindtap="previewPhoto" aria-label="查看照片" />
-          </block>
-        </block>
       </view>
     </scroll-view>
 
@@ -252,29 +248,23 @@
             x="{{formPhotos[0].x}}" y="{{formPhotos[0].y}}" editable="{{true}}" bind:focuschange="adjustCover" />
         </view>
 
-        <scroll-view class="record-photos__scroll" scroll-x="{{true}}" scroll-into-view="record-photo-{{photoIndex}}">
-          <view class="record-photos__strip">
-            <view wx:for="{{formPhotos}}" wx:key="url" id="record-photo-{{index}}"
-              class="record-photo {{index === photoIndex ? 'is-on' : ''}}" data-index="{{index}}"
-              bindtap="selectPhoto" aria-role="button" aria-pressed="{{index === photoIndex}}"
-              aria-label="{{index === 0 ? '第一张，列表配图' : '第 ' + (index + 1) + ' 张图片'}}">
-              <image class="record-photo__img" src="{{item.preview}}" mode="aspectFill" />
-              <text wx:if="{{index === 0}}" class="record-photo__label">列表</text>
-            </view>
-            <view wx:if="{{formPhotos.length < photoLimit}}" class="record-photo record-photo--add press" bindtap="choosePhoto" aria-role="button" aria-label="添加图片">
-              <image class="top-pill__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
-              <text>添加图片</text>
-            </view>
+        <view class="record-photos__grid" catchtouchmove="dragPhoto" catchtouchend="finishPhotoDrag" catchtouchcancel="cancelPhotoDrag">
+          <view wx:for="{{formPhotos}}" wx:key="url"
+            class="record-photo record-photo--sortable {{index === photoIndex ? 'is-on' : ''}} {{photoDrag && index === photoDrag.from ? 'is-dragging' : ''}} {{photoDrag && index === photoDrag.to && index !== photoDrag.from ? 'is-drop' : ''}}"
+            style="{{photoDrag && index === photoDrag.from ? photoDrag.style : ''}}" data-index="{{index}}" data-url="{{item.url}}"
+            bindtouchstart="startPhotoDrag" bindtap="selectPhoto" aria-role="button" aria-pressed="{{index === photoIndex}}"
+            aria-label="{{index === 0 ? '第一张，列表配图' : '第 ' + (index + 1) + ' 张图片'}}">
+            <image class="record-photo__img" src="{{item.preview}}" mode="aspectFill" />
+            <text wx:if="{{index === 0}}" class="record-photo__label">列表</text>
           </view>
-        </scroll-view>
+          <view wx:if="{{formPhotos.length < photoLimit}}" class="record-photo record-photo--add press" bindtap="choosePhoto" aria-role="button" aria-label="添加图片">
+            <image class="top-pill__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+            <text>添加图片</text>
+          </view>
+        </view>
 
         <view wx:if="{{formPhotos.length}}" class="record-photos__actions">
-          <view wx:if="{{formPhotos.length > 1}}" class="top-pill press {{photoIndex === 0 ? 'is-off' : ''}}" data-step="-1" bindtap="movePhoto" aria-role="button" aria-label="向前移动" aria-disabled="{{photoIndex === 0}}">
-            <image class="top-pill__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
-          </view>
-          <view wx:if="{{formPhotos.length > 1}}" class="top-pill press {{photoIndex === formPhotos.length - 1 ? 'is-off' : ''}}" data-step="1" bindtap="movePhoto" aria-role="button" aria-label="向后移动" aria-disabled="{{photoIndex === formPhotos.length - 1}}">
-            <image class="top-pill__ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
-          </view>
+          <text wx:if="{{formPhotos.length > 1}}" class="record-photos__hint">拖动缩略图排序</text>
           <view class="top-pill press" bindtap="removeSelectedPhoto" aria-role="button" aria-label="移除选中的图片">
             <image class="top-pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
           </view>

@@ -119,6 +119,22 @@ async function saveTimelinePin(r, timeline, id, pinned) {
   await timeline.refresh();
 }
 
+function dragPhoto(page, from, to, cancel) {
+  const rects = page.data.formPhotos.map((_, index) => ({ left: index % 5 * 60, top: Math.floor(index / 5) * 60, width: 54, height: 54 }));
+  const touch = (index) => ({ clientX: rects[index].left + 27, clientY: rects[index].top + 27 });
+  page.createSelectorQuery = function () { return {
+    selectAll: function () { return this; },
+    boundingClientRect: function (cb) { cb(rects); return this; },
+    exec: function () {},
+  }; };
+  page.startPhotoDrag({ currentTarget: { dataset: { index: from } }, touches: [touch(from)] });
+  page.dragPhoto({ touches: [touch(to)] });
+  assert.strictEqual(page.data.photoDrag.to, to);
+  if (cancel) page.cancelPhotoDrag();
+  else page.finishPhotoDrag();
+  assert.strictEqual(page.data.photoDrag, null);
+}
+
 async function main() {
   await check('本地图片保存为持久路径，删除时不调用云端', async function () {
     const r = runtime();
@@ -189,8 +205,9 @@ async function main() {
     const letter = await openLetter(r, { mode: 'compose' });
     wx.chooseMedia = async function () { return { tempFiles: [{ tempFilePath: 'tmp/a.jpg' }, { tempFilePath: 'tmp/b.jpg' }] }; };
     await letter.choosePhoto();
-    letter.selectPhoto({ currentTarget: { dataset: { index: 1 } } });
-    letter.movePhoto({ currentTarget: { dataset: { step: -1 } } });
+    dragPhoto(letter, 1, 0, true);
+    assert.strictEqual(letter.data.formPhotos[0].url, 'saved/tmp/a.jpg');
+    dragPhoto(letter, 1, 0);
     letter.adjustCover({ detail: { src: 'saved/tmp/b.jpg', x: 60, y: 12 } });
     letter.setData({ formText: '多张配图' });
     await letter.submit();
@@ -207,13 +224,25 @@ async function main() {
     reader.previewPhoto({ detail: { url: 'saved/tmp/a.jpg' } });
     assert.deepStrictEqual(preview, { urls: ['saved/tmp/b.jpg', 'saved/tmp/a.jpg'], current: 'saved/tmp/a.jpg' });
     reader.enterEdit();
-    reader.movePhoto({ currentTarget: { dataset: { step: 1 } } });
-    reader.movePhoto({ currentTarget: { dataset: { step: -1 } } });
+    dragPhoto(reader, 0, 1);
+    dragPhoto(reader, 1, 0);
     assert.strictEqual(reader.data.formPhotos[0].y, 12);
     reader.removeSelectedPhoto();
     await reader.submit();
     await timeline.refresh();
     assert.deepStrictEqual(timeline.data.list[0].coverPhoto, { url: 'saved/tmp/a.jpg', x: 50, y: 50 });
+  });
+
+  await check('跨行拖动缩略图时，放手后才改变顺序', async function () {
+    const r = runtime();
+    const letter = await openLetter(r, { mode: 'compose' });
+    const urls = Array.from({ length: 9 }, (_, index) => 'saved/' + index + '.jpg');
+    letter.setData({ formPhotos: urls.map((url) => ({ url, preview: url, x: 50, y: 50 })) });
+    dragPhoto(letter, 8, 1, true);
+    assert.deepStrictEqual(letter.data.formPhotos.map((photo) => photo.url), urls);
+    dragPhoto(letter, 8, 1);
+    assert.deepStrictEqual(letter.data.formPhotos.map((photo) => photo.url), [urls[0], urls[8], ...urls.slice(1, 8)]);
+    assert.strictEqual(letter.data.photoIndex, 1);
   });
 
   await check('拖动列表取景可以露出照片上方，同一张照片更新取景时不会重置', async function () {
@@ -519,30 +548,44 @@ async function main() {
     assert.strictEqual(reEdit.data.formMood, '');
   });
 
-  await check('信笺页一键导出高清海报并写入相册', async function () {
+  await check('信笺阅读和写作预览都按顺序导出照片宫格，照片失败时不保存残缺海报', async function () {
     const r = runtime();
+    const urls = ['saved/a.jpg', 'saved/b.jpg', 'saved/c.jpg'];
     const rec = await r.store.addItem('timeline', {
       who: 'momo', date: '2026-10-29', title: '秋信', text: '把信折好放进信封里。', templateId: 'calendar', fontId: 'cute', align: 'center',
+      photoUrl: urls[0], photos: urls.map((url) => ({ url, x: 50, y: 50 })),
     });
     const letter = await openLetter(r, { id: rec._id });
     let exportedToAlbum = '';
+    let exportedCount = 0;
+    let failedSource = '';
+    const images = [];
+    const offsets = [];
     const ctxStub = {
       font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, textAlign: 'left', textBaseline: 'alphabetic',
       shadowColor: '', shadowBlur: 0, shadowOffsetY: 0,
-      setTransform: function () {},
+      setTransform: function () {}, translate: function (x, y) { offsets.push([x, y]); },
       fillRect: function () {}, strokeRect: function () {},
       beginPath: function () {}, closePath: function () {}, moveTo: function () {}, lineTo: function () {},
       arcTo: function () {}, fill: function () {}, stroke: function () {},
-      save: function () {}, restore: function () {},
-      fillText: function () {}, drawImage: function () {},
+      save: function () {}, restore: function () {}, clip: function () {},
+      fillText: function () {}, drawImage: function (img, ...args) { images.push([img.src, ...args]); },
       measureText: function (s) { return { width: String(s || '').length * 10 }; },
     };
     const canvasStub = {
       width: 0, height: 0,
       getContext: function () { return ctxStub; },
-      createImage: function () { return {}; },
+      createImage: function () {
+        let src;
+        return {
+          width: 300,
+          height: 450,
+          get src() { return src; },
+          set src(value) { src = value; if (src === failedSource) this.onerror(); else this.onload(); },
+        };
+      },
     };
-    letter.createSelectorQuery = function () {
+    const createCanvasQuery = function () {
       return {
         select: function () {
           return {
@@ -553,12 +596,29 @@ async function main() {
         },
       };
     };
-    wx.canvasToTempFilePath = function (opts) { opts.success({ tempFilePath: 'tmp/poster.png' }); };
+    letter.createSelectorQuery = createCanvasQuery;
+    wx.canvasToTempFilePath = function (opts) { exportedCount += 1; opts.success({ tempFilePath: 'tmp/poster.png' }); };
     wx.saveImageToPhotosAlbum = function (opts) { exportedToAlbum = opts.filePath; opts.success({}); };
     await letter.exportPoster();
     assert.strictEqual(exportedToAlbum, 'tmp/poster.png');
+    assert.deepStrictEqual(images.map((draw) => draw[0]), urls);
+    assert.strictEqual(offsets.length, 1);
+    assert.ok(images.every((draw) => draw[2] === 75 && draw[6] + draw[8] < offsets[0][1]), '照片应居中裁为方格，并在信纸上方');
     assert.strictEqual(letter.data.exporting, false);
     assert.ok(r.toasts.indexOf('已保存到相册') >= 0);
+
+    images.length = 0;
+    letter.enterEdit();
+    dragPhoto(letter, 2, 0);
+    letter.createSelectorQuery = createCanvasQuery;
+    await letter.exportPoster();
+    assert.deepStrictEqual(images.map((draw) => draw[0]), [urls[2], urls[0], urls[1]]);
+
+    failedSource = urls[1];
+    await letter.exportPoster();
+    assert.strictEqual(exportedCount, 2);
+    assert.ok(r.toasts.includes('有照片加载失败，请重试'));
+    assert.strictEqual(letter.data.exporting, false);
   });
 
   await check('日子编辑页大图预览实时联动，相册单次选图上限提升至 20 张', async function () {
