@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const theme = require('../utils/theme.js');
+const scheduleEditor = require('../utils/schedule-editor.js');
 const readWxml = require('./read-wxml.js');
 
 let problems = 0;
@@ -60,6 +61,7 @@ function checkUnit(base, isComponent) {
   const wxml = readWxml(base + '.wxml');
   const js = fs.readFileSync(base + '.js', 'utf8');
   const usesBehavior = isComponent && /tab-behavior\.js/.test(js);
+  const usesScheduleEditor = /\.\.\.scheduleEditor\.methods\b/.test(js);
   const { staticIcons, dynamic } = scanIcons(wxml);
 
   staticIcons.forEach(function (src) {
@@ -87,6 +89,7 @@ function checkUnit(base, isComponent) {
   }
 
   Object.keys(seen).forEach(function (fn) {
+    if (usesScheduleEditor && Object.prototype.hasOwnProperty.call(scheduleEditor.methods, fn)) return;
     if (!hasMethod(js, fn, usesBehavior)) {
       fail(base + '.js 缺少方法 ' + fn + '()');
     }

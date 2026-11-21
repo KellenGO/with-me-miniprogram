@@ -773,6 +773,19 @@ async function runHomeStatus() {
   await tick();
   check('无自动规则时清除状态后不显示状态', home.data.myStatusHas, false);
   check('无自动规则时清除状态后 kind 恢复 idle', home.data.myStatusKind, 'idle');
+
+  saved = global.wx.getStorageSync('couple_local_state');
+  saved.message = [
+    { text: '同一时间的前一条', from: 'momo', at: 30, _createdAt: 4 },
+    { text: '最新留言', who: 'ta', at: '30', _createdAt: 3 },
+    { text: '已读留言', from: 'ta', at: 20, _createdAt: 2 },
+    { text: '自己的留言', from: 'momo', at: 25, _createdAt: 1 },
+  ];
+  global.wx.setStorageSync('couple_local_state', saved);
+  global.wx.setStorageSync('message_seen_at', 20);
+  await home.refresh();
+  check('首页按留言时间取最新，同时间显示靠后的留言', home.data.lastMessage.text, '最新留言');
+  check('首页未读兼容旧发送方字段，只统计对方新留言', home.data.unreadCount, 1);
 }
 
 async function runSchedule() {
@@ -839,6 +852,19 @@ async function runSchedule() {
   await tick();
   check('保存后课表网格变为 9 节', sched.data.rows.length, 9);
   check('本地存储保留自定义作息', global.wx.getStorageSync('couple_local_state').profile.scheduleMomo.length, 9);
+
+  const saved = global.wx.getStorageSync('couple_local_state');
+  saved.course = [
+    { _id: 'first', name: '跨午休课程', who: 'momo', day: '1', start: '4', end: '6', _createdAt: 2 },
+    { _id: 'second', name: '旧的重叠课程', who: 'momo', day: 1, start: 5, end: 7, _createdAt: 1 },
+  ];
+  global.wx.setStorageSync('couple_local_state', saved);
+  await sched.refresh();
+  const oldRows = sched.data.grid.slice(3, 7).map((row) => row[1]);
+  check('旧课程支持字符串节次，重叠格优先使用列表中第一门课', oldRows.map((cell) => cell._id), [
+    'first', 'first', 'first', 'second',
+  ]);
+  check('跨午休连排的起始格保留间隔高度', oldRows[0].blockHeight, 326);
 }
 
 async function runMainShell() {

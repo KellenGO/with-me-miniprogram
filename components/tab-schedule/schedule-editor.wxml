@@ -1,0 +1,96 @@
+<view class="sched-presets">
+  <view wx:for="{{schedPresets}}" wx:key="key" class="sched-preset press"
+    data-key="{{item.key}}" bindtap="pickSchedPreset">{{item.label}}</view>
+</view>
+
+<view class="sched-builder">
+  <view class="sched-builder__toggle press" bindtap="toggleSchedBuilder">
+    <image class="sched-builder__ic" src="/images/ic/sliders-{{myTint}}.png" mode="aspectFit" />
+    <text>按节数与时长生成</text>
+    <image class="chev" style="margin-left:auto;" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+  </view>
+
+  <view wx:if="{{schedBuilderOpen}}" class="sched-builder__grid">
+    <view class="sched-builder__row">
+      <text class="sched-builder__lbl">上午</text>
+      <picker mode="time" value="{{schedBuilder.morningStart}}" data-field="morningStart" bindchange="onBuilderTime">
+        <view class="sched-builder__time">{{schedBuilder.morningStart}}</view>
+      </picker>
+      <view class="sched-stepper">
+        <view class="sched-stepper__btn" data-field="morningCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="减少上午节数">-</view>
+        <text class="sched-stepper__val">{{schedBuilder.morningCount}}节</text>
+        <view class="sched-stepper__btn" data-field="morningCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="增加上午节数">+</view>
+      </view>
+    </view>
+
+    <view class="sched-builder__row">
+      <text class="sched-builder__lbl">下午</text>
+      <picker mode="time" value="{{schedBuilder.afternoonStart}}" data-field="afternoonStart" bindchange="onBuilderTime">
+        <view class="sched-builder__time">{{schedBuilder.afternoonStart}}</view>
+      </picker>
+      <view class="sched-stepper">
+        <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="-1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="减少下午节数">-</view>
+        <text class="sched-stepper__val">{{schedBuilder.afternoonCount}}节</text>
+        <view class="sched-stepper__btn" data-field="afternoonCount" data-delta="1" data-min="0" data-max="8" bindtap="stepBuilderVal" aria-label="增加下午节数">+</view>
+      </view>
+    </view>
+
+    <view class="sched-builder__row">
+      <text class="sched-builder__lbl">晚上</text>
+      <picker mode="time" value="{{schedBuilder.eveningStart}}" data-field="eveningStart" bindchange="onBuilderTime">
+        <view class="sched-builder__time">{{schedBuilder.eveningStart}}</view>
+      </picker>
+      <view class="sched-stepper">
+        <view class="sched-stepper__btn" data-field="eveningCount" data-delta="-1" data-min="0" data-max="6" bindtap="stepBuilderVal" aria-label="减少晚上节数">-</view>
+        <text class="sched-stepper__val">{{schedBuilder.eveningCount}}节</text>
+        <view class="sched-stepper__btn" data-field="eveningCount" data-delta="1" data-min="0" data-max="6" bindtap="stepBuilderVal" aria-label="增加晚上节数">+</view>
+      </view>
+    </view>
+
+    <view class="sched-builder__row">
+      <text class="sched-builder__lbl">每节</text>
+      <view class="sched-stepper" style="margin-left:0;">
+        <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="-5" data-min="20" data-max="120" bindtap="stepBuilderVal" aria-label="减少每节时长">-</view>
+        <text class="sched-stepper__val">{{schedBuilder.lessonMinutes}}分</text>
+        <view class="sched-stepper__btn" data-field="lessonMinutes" data-delta="5" data-min="20" data-max="120" bindtap="stepBuilderVal" aria-label="增加每节时长">+</view>
+      </view>
+      <text class="sched-builder__lbl" style="width:62rpx;margin-left:8rpx;">课间</text>
+      <view class="sched-stepper" style="margin-left:0;">
+        <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="-5" data-min="0" data-max="30" bindtap="stepBuilderVal" aria-label="减少课间时长">-</view>
+        <text class="sched-stepper__val">{{schedBuilder.breakMinutes}}分</text>
+        <view class="sched-stepper__btn" data-field="breakMinutes" data-delta="5" data-min="0" data-max="30" bindtap="stepBuilderVal" aria-label="增加课间时长">+</view>
+      </view>
+    </view>
+
+    <button class="btn btn--small btn--block" bindtap="applyScheduleBuilder">生成作息</button>
+  </view>
+</view>
+
+<scroll-view class="sched-sheet__scroll" scroll-y>
+  <view wx:for="{{scheduleRows}}" wx:key="index" class="pt">
+    <text class="pt__no">{{item.index}}</text>
+    <picker mode="time" value="{{item.startText}}" data-i="{{index}}" bindchange="onPeriodStart">
+      <view class="pt__time">{{item.startText}}</view>
+    </picker>
+    <text class="pt__dash">—</text>
+    <picker mode="time" value="{{item.endText}}" data-i="{{index}}" bindchange="onPeriodEnd">
+      <view class="pt__time">{{item.endText}}</view>
+    </picker>
+    <view wx:if="{{scheduleRows.length > 1}}" class="pt__del press-icon" data-i="{{index}}" bindtap="removePeriodRow" aria-label="删除节次">
+      <image class="pt__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+    </view>
+  </view>
+
+  <view class="sched-add-row press" bindtap="addPeriodRow">
+    <image class="sched-add-row__ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
+    <text>添加一节</text>
+  </view>
+</scroll-view>
+
+<view class="btn-row" style="margin-top: 24rpx;">
+  <button class="btn grow" bindtap="saveSchedule">保存</button>
+  <button class="btn btn--ghost" bindtap="resetSchedule">
+    <image class="btn__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
+    <text>恢复默认</text>
+  </button>
+</view>

@@ -106,20 +106,7 @@ Component({
 
     // 作息自定义弹层
     editingSchedule: false,
-    scheduleRows: [],
-    schedPresets: periods.SCHEDULE_PRESETS,
-    schedBuilderOpen: false,
-    schedBuilder: {
-      morningCount: 4,
-      morningStart: '08:00',
-      afternoonCount: 4,
-      afternoonStart: '14:00',
-      eveningCount: 3,
-      eveningStart: '18:30',
-      lessonMinutes: 50,
-      breakMinutes: 10,
-      bigBreakMinutes: 20,
-    },
+    ...scheduleEditor.initialData(),
 
     // 概念版（四套皮肤）派生字段
     conceptTitle: CONCEPT_META.village.title,
@@ -183,6 +170,18 @@ Component({
 
       const state = periods.periodState(schedule, now);
       const nowIndex = state.state === 'class' ? state.index : 0;
+      const rows = schedule.map(function (period, index) {
+        const startTime = periods.hhmm(period.start);
+        const endTime = periods.hhmm(period.end);
+        return {
+          index: index + 1,
+          startTime: startTime,
+          endTime: endTime,
+          timeText: startTime + '-' + endTime,
+          gapBefore: index > 0 && period.start - schedule[index - 1].end >= 60,
+          isNow: index + 1 === nowIndex,
+        };
+      });
 
       const mine = courses.filter(function (c) {
         return c.who === who;
@@ -194,47 +193,29 @@ Component({
       });
 
       const todayCourses = periods
-        .dayList(courses, who, schedule, now, todayDay)
+        .dayList(mine, who, schedule, now, todayDay)
         .map(function (item) {
           const raw = (item._id && courseById[item._id]) || item;
           const c = courseColors.resolveCourseColor(raw, colorMap);
           return Object.assign({}, item, { colorSolid: c.solid });
         });
 
+      const grid = this.buildGrid(mine, rows, nowIndex, todayDay, colorMap);
       this.setData({
         viewWho: who,
         todayDay: todayDay,
         schedule: schedule,
         conceptRange: weekRangeText(now),
-        rows: schedule.map(function (p, i) {
-          return {
-            index: i + 1,
-            startTime: periods.hhmm(p.start),
-            endTime: periods.hhmm(p.end),
-            timeText: periods.rangeText(p),
-            gapBefore: i > 0 && p.start - schedule[i - 1].end >= 60,
-            isNow: i + 1 === nowIndex,
-          };
-        }),
-        grid: this.buildGrid(
-          courses,
-          who,
-          schedule.length,
-          schedule,
-          nowIndex,
-          todayDay,
-          colorMap
-        ),
+        rows: rows,
+        grid: grid,
+        conceptRows: buildConceptRows(grid),
         nowIndex: nowIndex,
         stateText: periods.stateText(state),
         todayCourses: todayCourses,
-        startOptions: schedule.map(function (p, i) {
-          return '第' + (i + 1) + '节 ' + periods.hhmm(p.start);
+        startOptions: rows.map(function (row) {
+          return '第' + row.index + '节 ' + row.startTime;
         }),
       });
-
-      // 概念版表格由 grid 派生，需要在 grid 落地后再算一次
-      this.setData({ conceptRows: buildConceptRows(this.data.grid) });
 
       if (this.data.editing) this.setData({ endOptions: this.endOptionsFor(this.data.formStartIndex) });
     },
@@ -245,62 +226,55 @@ Component({
       this.applyWho(who);
     },
 
-    buildGrid(courses, who, total, schedule, nowIndex, todayDay, colorMap) {
-      const mine = (courses || []).filter(function (c) {
-        return c.who === who;
-      });
-      const sched = schedule || [];
-      const resolvedMap = colorMap || courseColors.buildColorMap(mine);
+    buildGrid(courses, rows, nowIndex, todayDay, colorMap) {
+      const grid = rows.map(() => Array(WEEK.length).fill(null));
+      for (const course of courses) {
+        const day = Number(course.day);
+        if (!Number.isInteger(day) || day < 0 || day >= WEEK.length) continue;
+        const start = Number(course.start) || 1;
+        const end = Math.min(rows.length, Number(course.end || course.start) || start);
+        const first = Math.max(1, Math.ceil(start));
+        if (first > end) continue;
 
-      const grid = [];
-      for (let p = 1; p <= total; p += 1) {
-        const row = [];
-        for (let d = 0; d < 7; d += 1) {
-          const c = mine.filter(function (x) {
-            const start = Number(x.start) || 1;
-            const end = Number(x.end || x.start) || start;
-            return Number(x.day) === d && p >= start && p <= end;
-          })[0];
+        const span = end - start + 1;
+        const height = span * CELL_HEIGHT + (span - 1) * 4;
+        const isNow = day === todayDay && nowIndex >= start && nowIndex <= end;
+        const palette = courseColors.resolveCourseColor(course, colorMap);
+        const cell = {
+          _id: course._id,
+          fullName: course.name || '',
+          name: periods.shortName(course.name || '', 20),
+          room: course.room || '',
+          day: day,
+          start: start,
+          end: end,
+          color: course.color || '',
+          isNow: isNow,
+          span: span,
+          blockStyle: courseColors.blockStyleOf(palette, isNow),
+          nameStyle: 'color: ' + palette.text + ';',
+          roomStyle: 'color: ' + palette.roomText + ';',
+          dotStyle: 'background: rgba(' + palette.rgb + ', 0.94);',
+        };
 
-          if (!c) {
-            row.push(null);
-            continue;
-          }
-          const start = Number(c.start) || 1;
-          const end = Math.min(total, Math.max(start, Number(c.end || c.start) || start));
-          const span = end - start + 1;
-          let extraGaps = 0;
-          if (p === start && span > 1) {
-            for (let k = start; k < end; k += 1) {
-              if (sched[k] && sched[k - 1] && sched[k].start - sched[k - 1].end >= 60) {
-                extraGaps += 1;
-              }
+        for (let period = first; period <= end; period += 1) {
+          // 旧数据有重叠时，仍优先显示列表中第一门课。
+          if (grid[period - 1][day]) continue;
+          const isStart = period === start;
+          let blockHeight = height;
+          if (isStart) {
+            for (let i = period; i < end; i += 1) {
+              if (rows[i].gapBefore) blockHeight += 18;
             }
           }
-          const isNow = d === todayDay && nowIndex >= start && nowIndex <= end;
-          const palette = courseColors.resolveCourseColor(c, resolvedMap);
-          row.push({
-            _id: c._id,
-            fullName: c.name || '',
-            name: periods.shortName(c.name || '', 20),
-            room: c.room || '',
-            day: d,
-            start: start,
-            end: end,
-            color: c.color || '',
-            isNow: isNow,
-            isStart: p === start,
-            isEnd: p === end,
-            showText: p === start,
-            span: span,
-            blockHeight: span * CELL_HEIGHT + (span - 1) * 4 + extraGaps * 18,
-            blockStyle: courseColors.blockStyleOf(palette, isNow),
-            nameStyle: 'color: ' + palette.text + ';',
-            roomStyle: 'color: ' + palette.roomText + ';',
-            dotStyle: 'background: rgba(' + palette.rgb + ', 0.94);',
-          });
+          grid[period - 1][day] = {
+            ...cell,
+            isStart: isStart,
+            isEnd: period === end,
+            showText: isStart,
+            blockHeight: blockHeight,
+          };
         }
-        grid.push(row);
       }
       return grid;
     },
@@ -494,82 +468,7 @@ Component({
       this.setData({ editingSchedule: false });
     },
 
-    toggleSchedBuilder: function () {
-      this.setData({ schedBuilderOpen: !this.data.schedBuilderOpen });
-    },
-
-    pickSchedPreset: function (e) {
-      const key = e.currentTarget.dataset.key;
-      const res = scheduleEditor.applyPreset(key);
-      if (res) this.setData(res);
-    },
-
-    onBuilderTime: function (e) {
-      const field = e.currentTarget.dataset.field;
-      const key = 'schedBuilder.' + field;
-      this.setData({ [key]: e.detail.value });
-    },
-
-    stepBuilderVal: function (e) {
-      const field = e.currentTarget.dataset.field;
-      const delta = Number(e.currentTarget.dataset.delta) || 0;
-      const min = Number(e.currentTarget.dataset.min);
-      const max = Number(e.currentTarget.dataset.max);
-      const cur = Number(this.data.schedBuilder[field]) || 0;
-      const next = Math.max(min, Math.min(max, cur + delta));
-      const key = 'schedBuilder.' + field;
-      this.setData({ [key]: next });
-    },
-
-    applyScheduleBuilder: function () {
-      const res = scheduleEditor.applyBuilder(this.data.schedBuilder);
-      this.setData(Object.assign({ schedBuilderOpen: false }, res));
-      this.toast('已生成 ' + res.scheduleRows.length + ' 节');
-    },
-
-    onPeriodStart: function (e) {
-      const i = Number(e.currentTarget.dataset.i);
-      this.setData({
-        scheduleRows: scheduleEditor.updatePeriodStart(this.data.scheduleRows, i, e.detail.value),
-      });
-    },
-
-    onPeriodEnd: function (e) {
-      const i = Number(e.currentTarget.dataset.i);
-      this.setData({
-        scheduleRows: scheduleEditor.updatePeriodEnd(this.data.scheduleRows, i, e.detail.value),
-      });
-    },
-
-    addPeriodRow: function () {
-      const res = scheduleEditor.addPeriod(this.data.scheduleRows);
-      if (res.error) return this.toast(res.error);
-      this.setData({ scheduleRows: res.rows });
-    },
-
-    removePeriodRow: function (e) {
-      const i = Number(e.currentTarget.dataset.i);
-      const res = scheduleEditor.removePeriod(this.data.scheduleRows, i);
-      if (res.error) return this.toast(res.error);
-      this.setData({ scheduleRows: res.rows });
-    },
-
-    resetSchedule: function () {
-      const self = this;
-      const profile = this._profile || {};
-      const defaultKey = profile.myRole === 'B' ? 'ta' : 'momo';
-      wx.showModal({
-        title: '恢复默认作息？',
-        content: '恢复默认时间，保存后生效',
-        confirmText: '恢复',
-        success: function (res) {
-          if (!res.confirm) return;
-          const def = periods.defaultSchedule(defaultKey);
-          const state = scheduleEditor.buildEditorState(def);
-          self.setData(state);
-        },
-      });
-    },
+    ...scheduleEditor.methods,
 
     async saveSchedule() {
       const check = scheduleEditor.extractAndValidate(this.data.scheduleRows);

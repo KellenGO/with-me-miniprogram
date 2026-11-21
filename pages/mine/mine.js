@@ -73,20 +73,7 @@ Page({
     statusGroups: status.STATUS_GROUPS,
 
     editingSchedule: '',
-    scheduleRows: [],
-    schedPresets: periods.SCHEDULE_PRESETS,
-    schedBuilderOpen: false,
-    schedBuilder: {
-      morningCount: 4,
-      morningStart: '08:00',
-      afternoonCount: 4,
-      afternoonStart: '14:00',
-      eveningCount: 3,
-      eveningStart: '18:30',
-      lessonMinutes: 50,
-      breakMinutes: 10,
-      bigBreakMinutes: 20,
-    },
+    ...scheduleEditor.initialData(),
   },
 
   onLoad: function () {
@@ -534,83 +521,7 @@ Page({
     this.setData({ editingSchedule: '' });
   },
 
-  toggleSchedBuilder: function () {
-    this.setData({ schedBuilderOpen: !this.data.schedBuilderOpen });
-  },
-
-  pickSchedPreset: function (e) {
-    const key = e.currentTarget.dataset.key;
-    const res = scheduleEditor.applyPreset(key);
-    if (res) this.setData(res);
-  },
-
-  onBuilderTime: function (e) {
-    const field = e.currentTarget.dataset.field;
-    const key = 'schedBuilder.' + field;
-    this.setData({ [key]: e.detail.value });
-  },
-
-  stepBuilderVal: function (e) {
-    const field = e.currentTarget.dataset.field;
-    const delta = Number(e.currentTarget.dataset.delta) || 0;
-    const min = Number(e.currentTarget.dataset.min);
-    const max = Number(e.currentTarget.dataset.max);
-    const cur = Number(this.data.schedBuilder[field]) || 0;
-    const next = Math.max(min, Math.min(max, cur + delta));
-    const key = 'schedBuilder.' + field;
-    this.setData({ [key]: next });
-  },
-
-  applyScheduleBuilder: function () {
-    const res = scheduleEditor.applyBuilder(this.data.schedBuilder);
-    this.setData(Object.assign({ schedBuilderOpen: false }, res));
-    wx.showToast({ title: '已生成 ' + res.scheduleRows.length + ' 节', icon: 'none' });
-  },
-
-  onPeriodStart: function (e) {
-    const i = Number(e.currentTarget.dataset.i);
-    this.setData({
-      scheduleRows: scheduleEditor.updatePeriodStart(this.data.scheduleRows, i, e.detail.value),
-    });
-  },
-
-  onPeriodEnd: function (e) {
-    const i = Number(e.currentTarget.dataset.i);
-    this.setData({
-      scheduleRows: scheduleEditor.updatePeriodEnd(this.data.scheduleRows, i, e.detail.value),
-    });
-  },
-
-  addPeriodRow: function () {
-    const res = scheduleEditor.addPeriod(this.data.scheduleRows);
-    if (res.error) return wx.showToast({ title: res.error, icon: 'none' });
-    this.setData({ scheduleRows: res.rows });
-  },
-
-  removePeriodRow: function (e) {
-    const i = Number(e.currentTarget.dataset.i);
-    const res = scheduleEditor.removePeriod(this.data.scheduleRows, i);
-    if (res.error) return wx.showToast({ title: res.error, icon: 'none' });
-    this.setData({ scheduleRows: res.rows });
-  },
-
-  resetSchedule: function () {
-    const who = this.data.editingSchedule;
-    if (!who) return;
-    const self = this;
-    const profile = this._profile || {};
-    const defaultKey = profile.myRole === 'B' ? 'ta' : 'momo';
-    wx.showModal({
-      title: '恢复默认作息？',
-      content: '恢复默认时间，保存后生效',
-      confirmText: '恢复',
-      success: function (res) {
-        if (!res.confirm) return;
-        const schedule = periods.defaultSchedule(defaultKey);
-        self.setData(scheduleEditor.buildEditorState(schedule));
-      },
-    });
-  },
+  ...scheduleEditor.methods,
 
   async saveSchedule() {
     const who = this.data.editingSchedule;

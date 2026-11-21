@@ -154,8 +154,7 @@ Component({
         taStatusAutoTag: ta.autoTag,
         autoClassEnabled: autoMomo.classEnabled,
         autoRules: this.decorAutoRules(autoMomo.rules),
-        lastMessage: this.lastMessage(messages, profile),
-        unreadCount: this.unreadCount(messages),
+        ...this.summarizeMessages(messages, profile),
         nextMilestone: this.findNext(milestones, now),
         recent: recent,
         hasRecent: recent.length > 0,
@@ -173,25 +172,17 @@ Component({
     },
 
     buildPerson(profile, courses, who, now) {
-      const name = (who === 'ta' ? profile.taName : profile.momoName) || 'Ta';
-      const avatar = (who === 'ta' ? profile.taAvatar : profile.momoAvatar) || '';
       const resolved = status.resolvePersonStatus(profile, courses, who, now);
 
       return {
-        who: who,
-        name: name,
-        initial: name.slice(0, 1),
-        avatar: avatar,
         bio: String((who === 'ta' ? profile.taBio : profile.momoBio) || '').trim(),
         manualKind: resolved.manualKind,
         hasStatus: resolved.hasStatus,
         statusIcon: resolved.icon,
-        tint: who === 'ta' ? 'pink' : 'accent',
         text: resolved.text,
         note: resolved.note,
         remain: resolved.remain,
         autoTag: resolved.autoTag,
-        busy: resolved.hasStatus,
       };
     },
 
@@ -199,32 +190,36 @@ Component({
       return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
     },
 
-    lastMessage(messages, profile) {
-      const list = (messages || []).slice().sort(function (a, b) {
-        return (Number(a.at) || 0) - (Number(b.at) || 0);
-      });
-      if (list.length === 0) return null;
-      const last = list[list.length - 1];
-      const fromTa = last.from === 'ta' || last.who === 'ta';
-      const name = fromTa ? profile.taName || 'Ta' : profile.momoName || '我';
-      return {
-        text: last.text || '',
-        whoName: name,
-        who: fromTa ? 'ta' : 'momo',
-      };
-    },
-
-    unreadCount(messages) {
+    summarizeMessages(messages, profile) {
       let seenAt = 0;
       try {
         seenAt = Number(wx.getStorageSync('message_seen_at')) || 0;
       } catch (e) {
-        seenAt = 0;
+        /* 本地读取失败时按未读处理 */
       }
-      return (messages || []).filter(function (m) {
-        const fromTa = m.from === 'ta' || m.who === 'ta';
-        return fromTa && Number(m.at) > seenAt;
-      }).length;
+
+      let unreadCount = 0;
+      let last = null;
+      let latestAt = -Infinity;
+      let latestFromTa = false;
+      for (const message of messages || []) {
+        const fromTa = message.from === 'ta' || message.who === 'ta';
+        const at = Number(message.at);
+        if (fromTa && at > seenAt) unreadCount += 1;
+        // 同一时间的留言沿用原顺序，显示列表中靠后的那条。
+        if ((at || 0) >= latestAt) {
+          last = message;
+          latestAt = at || 0;
+          latestFromTa = fromTa;
+        }
+      }
+
+      const lastMessage = last ? {
+        text: last.text || '',
+        whoName: latestFromTa ? profile.taName || 'Ta' : profile.momoName || '我',
+        who: latestFromTa ? 'ta' : 'momo',
+      } : null;
+      return { lastMessage, unreadCount };
     },
 
     findNext(milestones, now) {
@@ -271,7 +266,6 @@ Component({
           const visibleAt = Number(item.visibleAt) || 0;
           return visibleAt <= 0 || nowMs >= visibleAt;
         })
-        .slice()
         .sort(function (a, b) {
           const da = String(a.date || '');
           const db2 = String(b.date || '');

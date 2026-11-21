@@ -4,6 +4,15 @@
 
 const periods = require('./periods.js');
 
+function initialData() {
+  return {
+    scheduleRows: [],
+    schedPresets: periods.SCHEDULE_PRESETS,
+    schedBuilderOpen: false,
+    schedBuilder: periods.inferBuilderDefaults(),
+  };
+}
+
 function toRows(schedule) {
   return (schedule || []).map(function (p, i) {
     return {
@@ -27,31 +36,14 @@ function buildEditorState(schedule) {
 }
 
 function applyPreset(key) {
-  const preset = periods.SCHEDULE_PRESETS.filter(function (p) {
+  const preset = periods.SCHEDULE_PRESETS.find(function (p) {
     return p.key === key;
-  })[0];
+  });
   if (!preset) return null;
-  const generated = periods.generateSchedule(preset);
+  const { key: presetKey, label, ...builder } = preset;
   return {
-    scheduleRows: toRows(generated),
-    schedBuilder: {
-      morningCount: preset.morningCount,
-      morningStart: preset.morningStart,
-      afternoonCount: preset.afternoonCount,
-      afternoonStart: preset.afternoonStart,
-      eveningCount: preset.eveningCount,
-      eveningStart: preset.eveningStart,
-      lessonMinutes: preset.lessonMinutes,
-      breakMinutes: preset.breakMinutes,
-      bigBreakMinutes: preset.bigBreakMinutes,
-    },
-  };
-}
-
-function applyBuilder(builder) {
-  const generated = periods.generateSchedule(builder);
-  return {
-    scheduleRows: toRows(generated),
+    scheduleRows: toRows(periods.generateSchedule(builder)),
+    schedBuilder: builder,
   };
 }
 
@@ -69,9 +61,9 @@ function updatePeriodStart(rows, index, hhmmStr) {
   const end = Math.min(start + duration, 23 * 60 + 59);
   next[index] = Object.assign({}, row, {
     start: start,
-    end: end > start ? end : Math.min(start + 5, 23 * 60 + 59),
+    end: end,
     startText: periods.hhmm(start),
-    endText: periods.hhmm(end > start ? end : Math.min(start + 5, 23 * 60 + 59)),
+    endText: periods.hhmm(end),
   });
   return next;
 }
@@ -131,13 +123,72 @@ function extractAndValidate(rows) {
   };
 }
 
+const methods = {
+  toggleSchedBuilder() {
+    this.setData({ schedBuilderOpen: !this.data.schedBuilderOpen });
+  },
+
+  pickSchedPreset(e) {
+    const state = applyPreset(e.currentTarget.dataset.key);
+    if (state) this.setData(state);
+  },
+
+  onBuilderTime(e) {
+    this.setData({ ['schedBuilder.' + e.currentTarget.dataset.field]: e.detail.value });
+  },
+
+  stepBuilderVal(e) {
+    const { field, delta, min, max } = e.currentTarget.dataset;
+    const current = Number(this.data.schedBuilder[field]) || 0;
+    const next = Math.max(Number(min), Math.min(Number(max), current + (Number(delta) || 0)));
+    this.setData({ ['schedBuilder.' + field]: next });
+  },
+
+  applyScheduleBuilder() {
+    const rows = toRows(periods.generateSchedule(this.data.schedBuilder));
+    this.setData({ schedBuilderOpen: false, scheduleRows: rows });
+    wx.showToast({ title: '已生成 ' + rows.length + ' 节', icon: 'none' });
+  },
+
+  onPeriodStart(e) {
+    const index = Number(e.currentTarget.dataset.i);
+    this.setData({ scheduleRows: updatePeriodStart(this.data.scheduleRows, index, e.detail.value) });
+  },
+
+  onPeriodEnd(e) {
+    const index = Number(e.currentTarget.dataset.i);
+    this.setData({ scheduleRows: updatePeriodEnd(this.data.scheduleRows, index, e.detail.value) });
+  },
+
+  addPeriodRow() {
+    const result = addPeriod(this.data.scheduleRows);
+    if (result.error) return wx.showToast({ title: result.error, icon: 'none' });
+    this.setData({ scheduleRows: result.rows });
+  },
+
+  removePeriodRow(e) {
+    const result = removePeriod(this.data.scheduleRows, Number(e.currentTarget.dataset.i));
+    if (result.error) return wx.showToast({ title: result.error, icon: 'none' });
+    this.setData({ scheduleRows: result.rows });
+  },
+
+  resetSchedule() {
+    if (!this.data.editingSchedule) return;
+    const defaultKey = this._profile && this._profile.myRole === 'B' ? 'ta' : 'momo';
+    wx.showModal({
+      title: '恢复默认作息？',
+      content: '恢复默认时间，保存后生效',
+      confirmText: '恢复',
+      success: (res) => {
+        if (res.confirm) this.setData(buildEditorState(periods.defaultSchedule(defaultKey)));
+      },
+    });
+  },
+};
+
 module.exports = {
+  initialData: initialData,
   buildEditorState: buildEditorState,
-  applyPreset: applyPreset,
-  applyBuilder: applyBuilder,
-  updatePeriodStart: updatePeriodStart,
-  updatePeriodEnd: updatePeriodEnd,
-  addPeriod: addPeriod,
-  removePeriod: removePeriod,
   extractAndValidate: extractAndValidate,
+  methods: methods,
 };
