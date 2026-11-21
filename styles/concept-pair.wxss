@@ -15,7 +15,7 @@
 /* ---------------------------------------------------------------
    独立页的皮肤外壳
    参考稿里「我的 / 留言 / 配对 …」这些独立页也同样落在皮肤外框里：
-   village 圆角描边、press 报纸边框、comic 粗黑框、fridge 金属门。
+   village 铺满纸面、press 报纸边框、comic 粗黑框、fridge 金属门。
    .main-shell.<skin> 已经写好了外框，这里只补独立页需要的高/内距，
    免得外壳规则只在首页/日子上生效。
    --------------------------------------------------------------- */
@@ -27,7 +27,6 @@
 .pair-concept.village { padding: 0 39.8rpx 28.1rpx; }
 .pair-concept.press-paper { padding: 28.1rpx 32.8rpx 39.8rpx; }
 .pair-concept.comic { padding: 28.1rpx; }
-.pair-concept.fridge { padding: 0 28.1rpx 23.4rpx 56.3rpx; }
 
 /* ---------------------------------------------------------------
    插画：village / press / comic / fridge 只在 concept-pages.wxss 里

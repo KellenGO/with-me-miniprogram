@@ -98,7 +98,7 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
   const entryPhotos = [{ url: entryPhoto, x: 50, y: 12 }, { url: otherPhoto, x: 50, y: 50 }];
   const group = { key: '2026-11', items: [
     { _id: 'blank', title: '不贴的记录', stickerId: '', stickerSrc: '' },
-    { _id: 'chosen', title: '有贴纸的记录', stickerId: sticker.id, stickerSrc: sticker.src, stickerSide: 'left', coverPhoto: entryPhotos[0], photos: entryPhotos },
+    { _id: 'chosen', title: '有贴纸的记录', text: '日记正文', fontCss: 'WithMeHandwrite, serif', stickerId: sticker.id, stickerSrc: sticker.src, stickerSide: 'left', coverPhoto: entryPhotos[0], photos: entryPhotos },
   ] };
   const timeline = render('tab-timeline', fixtures['timeline-fridge'], { ...skinData, groups: [group], displayGroups: [group], monthIndex: 0 });
   assert.ok(timeline.includes(sticker.src), skin + ' 应显示选择的贴纸');
@@ -108,6 +108,11 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
   assert.ok(!timeline.includes(otherPhoto), skin + ' 列表只显示第一张照片');
   assert.equal((timeline.match(/"tag":"wx-cover-photo"/g) || []).length, 1, skin + ' 只应给有配图的记录显示一张照片');
   assert.ok(timeline.includes('"y":12'), skin + ' 应使用保存的配图取景');
+  if (conceptLayout) {
+    for (const part of ['title', 'text']) {
+      assert.ok(timeline.includes('"class":"entry__' + part + '","style":"font-family: WithMeHandwrite, serif;"'), skin + ' 的列表应使用记录字体');
+    }
+  }
 
   const formPhotos = entryPhotos.map((photo) => ({ ...photo, preview: photo.url }));
   const photoDrawer = JSON.stringify(letterPage({ ...compose, ...skinData, activePanel: 'photos', formPhotos }, {}));

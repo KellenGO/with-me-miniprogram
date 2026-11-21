@@ -111,7 +111,17 @@ Component({
         const usedFonts = list.map(function (item) { return item.fontId; });
         fonts.preloadFonts(usedFonts).then(function (statuses) {
           const loaded = (statuses || []).some(function (s) { return s && s.status === 'loaded'; });
-          if (loaded) self.setData({ fontVersion: self.data.fontVersion + 1 });
+          if (!loaded) return;
+          const patch = { fontVersion: self.data.fontVersion + 1 };
+          self.data.displayGroups.forEach(function (group, groupIndex) {
+            group.items.forEach(function (item, itemIndex) {
+              const fontCss = fonts.getFontFamilyCss(item.fontId);
+              if (fontCss !== item.fontCss) {
+                patch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].fontCss'] = fontCss;
+              }
+            });
+          });
+          self.setData(patch);
         }).catch(function () {});
       } catch (error) {
         console.error('[timeline] 加载失败', error);

@@ -493,6 +493,25 @@ async function runTimeline() {
   })[0];
   check('列表卡片带出信纸模板字段', first.templateId, 'envelope');
   check('列表卡片显示选择的贴纸和位置', [first.stickerSrc, first.stickerSide], ['/images/journal/flower-kitten.png', 'left']);
+
+  const fonts = require('../utils/fonts.js');
+  let finishFont;
+  fonts.setFontUrlOverride('serif', 'https://example.test/serif.woff2');
+  wx.loadFontFace = function (opts) { finishFont = opts.success; };
+  try {
+    await tl.refresh();
+    await tick();
+    const entry = function () {
+      return tl.data.displayGroups[0].items.find(function (item) { return item._id === first._id; });
+    };
+    check('时光列表加载字体期间使用回退字体', entry().fontCss.includes('WithMeSerif'), false);
+    if (finishFont) finishFont();
+    await tick();
+    check('时光列表在字体加载成功后显示日记所选字体', entry().fontCss.includes('WithMeSerif'), true);
+  } finally {
+    fonts.setFontUrlOverride('serif', '');
+    delete wx.loadFontFace;
+  }
   tl.openEntry(ev({ id: first._id }));
   check('点击卡片跳往信笺阅读页', navUrls[navUrls.length - 1], '/pages/letter/letter?id=' + first._id);
 
