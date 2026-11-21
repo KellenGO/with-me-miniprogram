@@ -17,6 +17,7 @@ const periods = require('./periods.js');
 const status = require('./status.js');
 const theme = require('./theme.js');
 const time = require('./time.js');
+const timeline = require('./timeline.js');
 
 /** @type {any} 懒加载 db 实例 */
 let _db = null;
@@ -28,6 +29,10 @@ let _cloudOk = null;
 let _modeProbe = null;
 let _cloudError = '';
 let _localBypass = false;
+let readScope = 0;
+let supportsTimelineLookup = true;
+const inFlightReads = new Map();
+const PROFILE_READ = 'profile';
 let _session = {
   paired: false,
   partnerJoined: false,
@@ -93,13 +98,69 @@ async function callCloud(action, data) {
   return result;
 }
 
+function resetCloudReads() {
+  readScope += 1;
+  inFlightReads.clear();
+}
+
+function invalidateCloudRead(key) {
+  const read = inFlightReads.get(key);
+  if (!read) return;
+  read.invalidated = true;
+  inFlightReads.delete(key);
+}
+
+function checkReadScope(scope) {
+  if (scope !== readScope) {
+    const error = new Error('配对空间已切换，请重试');
+    error.code = 'SPACE_CHANGED';
+    throw error;
+  }
+}
+
+// 只合并同时在途的读请求。请求结束后重新读取，写入会让旧请求补读一次。
+function readCloud(key, action, data) {
+  const pending = inFlightReads.get(key);
+  if (pending) {
+    pending.shared = true;
+    return pending.promise.then(cloneCloudData);
+  }
+
+  const scope = readScope;
+  const read = { invalidated: false, shared: false };
+  read.promise = callCloud(action, data)
+    .then((result) => ({ result }), (error) => ({ error, failed: true }))
+    .then(({ result, error, failed }) => {
+      checkReadScope(scope);
+      if (read.invalidated) return readCloud(key, action, data);
+      if (failed) {
+        if (key === PROFILE_READ && error && error.code === 'NOT_PAIRED') applySession(null);
+        throw error;
+      }
+      if (key === PROFILE_READ) applySession(cloneCloudData(result));
+      return result;
+    })
+    .finally(() => {
+      if (inFlightReads.get(key) === read) inFlightReads.delete(key);
+    });
+  inFlightReads.set(key, read);
+  return read.promise.then((result) => read.shared ? cloneCloudData(result) : result);
+}
+
+function cloneCloudData(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
 function applySession(res) {
+  const coupleId = (res && res.coupleId) || '';
+  const role = (res && res.role) || '';
+  if (_session.coupleId !== coupleId || _session.role !== role) resetCloudReads();
   _session = {
     paired: Boolean(res && res.paired),
     partnerJoined: Boolean(res && res.partnerJoined),
-    coupleId: (res && res.coupleId) || '',
+    coupleId: coupleId,
     inviteCode: (res && res.inviteCode) || '',
-    role: (res && res.role) || '',
+    role: role,
     profile: res && res.profile ? normalizeProfile(res.profile) : null,
   };
   return _session;
@@ -112,6 +173,8 @@ function applySession(res) {
  * @returns {boolean}
  */
 function initCloud(env) {
+  resetCloudReads();
+  supportsTimelineLookup = true;
   try {
     if (!wx.cloud) {
       console.warn('[cloud] 基础库不支持云开发，改用本地存储');
@@ -156,6 +219,7 @@ async function probeMode() {
       const msg = String((error && (error.errMsg || error.message)) || '');
       _cloudError = friendlyCloudError(error);
       console.warn('[cloud] 云函数不可用，改用本地存储：', msg);
+      resetCloudReads();
       _cloudOk = false;
       return false;
     }
@@ -375,14 +439,7 @@ async function leaveSpace() {
     await callCloud('leaveSpace');
   }
   clearSpaceEntered(oldCoupleId);
-  _session = {
-    paired: false,
-    partnerJoined: false,
-    coupleId: '',
-    inviteCode: '',
-    role: '',
-    profile: null,
-  };
+  applySession(null);
   _localBypass = false;
   return true;
 }
@@ -435,16 +492,8 @@ async function loadProfile() {
   }
 
   if (useCloudFn()) {
-    try {
-      const res = await callCloud('loadProfile');
-      applySession(res);
-      return normalizeProfile(res.profile);
-    } catch (error) {
-      if (error && error.code === 'NOT_PAIRED') {
-        applySession(null);
-      }
-      throw error;
-    }
+    const res = await readCloud(PROFILE_READ, 'loadProfile');
+    return normalizeProfile(res.profile);
   }
 
   try {
@@ -463,8 +512,9 @@ async function loadProfile() {
  *
  * @param {any} profile
  * @param {boolean} [partial] 只更新传入的字段
+ * @param {object} [historyEntry] 附加一条状态历史
  */
-async function saveProfile(profile, partial) {
+async function saveProfile(profile, partial, historyEntry) {
   const payload = Object.assign({}, profile, { _updatedAt: Date.now() });
   delete payload._id;
   delete payload._openid;
@@ -473,13 +523,19 @@ async function saveProfile(profile, partial) {
 
   if (!cloud) {
     const local = localRead();
-    local.profile = partial ? Object.assign({}, local.profile || normalizeProfile(null), payload) : payload;
+    const current = local.profile || (partial ? normalizeProfile(null) : {});
+    if (historyEntry) payload.statusHistory = status.pushHistory(current.statusHistory, historyEntry);
+    local.profile = partial ? Object.assign({}, current, payload) : payload;
     localWrite(local);
     return normalizeProfile(local.profile);
   }
 
   if (useCloudFn()) {
+    if (historyEntry) payload.statusHistory = [historyEntry];
+    const scope = readScope;
     const res = await callCloud('saveProfile', { profile: payload });
+    checkReadScope(scope);
+    invalidateCloudRead(PROFILE_READ);
     if (res.profile) {
       _session.profile = normalizeProfile(res.profile);
       return _session.profile;
@@ -487,6 +543,10 @@ async function saveProfile(profile, partial) {
     return partial ? null : normalizeProfile(payload);
   }
 
+  if (historyEntry) {
+    const current = await loadProfile();
+    payload.statusHistory = status.pushHistory(current.statusHistory, historyEntry);
+  }
   const col = db().collection('couple');
   try {
     const res = await col.doc(APP_ID).update({ data: payload });
@@ -495,6 +555,15 @@ async function saveProfile(profile, partial) {
     if (!isMissingDocument(error)) throw error;
   }
   await col.add({ data: Object.assign({ _id: APP_ID }, payload) });
+}
+
+async function saveMyStatus(option, note) {
+  const draft = {};
+  if (option) status.applyManualStatus(draft, 'momo', option, note);
+  else status.clearManualStatus(draft, 'momo');
+  const entry = draft.statusHistory && draft.statusHistory[0];
+  const saved = await saveProfile({ statusMomo: draft.statusMomo }, true, entry);
+  return saved || loadProfile();
 }
 
 /**
@@ -515,7 +584,7 @@ async function fetchAll(name) {
   }
 
   if (useCloudFn()) {
-    const res = await callCloud('fetchAll', { collection: name });
+    const res = await readCloud('collection:' + name, 'fetchAll', { collection: name });
     return res.list || [];
   }
 
@@ -543,6 +612,27 @@ async function fetchAll(name) {
   }
 }
 
+async function loadTimelineRecord(id) {
+  const cloud = await ensureMode();
+  const scope = readScope;
+  if (cloud && useCloudFn() && supportsTimelineLookup) {
+    try {
+      const res = await callCloud('loadTimelineRecord', { id: id });
+      checkReadScope(scope);
+      return res.item || null;
+    } catch (error) {
+      checkReadScope(scope);
+      if (!error || error.code !== 'UNKNOWN_ACTION') throw error;
+      supportsTimelineLookup = false;
+    }
+  }
+
+  const records = cloud ? await fetchAll('timeline') : localRead().timeline || [];
+  checkReadScope(scope);
+  const item = records.find(function (entry) { return entry._id === id; });
+  return timeline.isVisible(item, Date.now()) ? item : null;
+}
+
 /**
  * 往集合里加一条。
  *
@@ -565,6 +655,7 @@ async function addItem(name, data) {
 
   if (useCloudFn()) {
     const res = await callCloud('addItem', { collection: name, data: data });
+    invalidateCloudRead('collection:' + name);
     return res.item;
   }
 
@@ -604,6 +695,7 @@ async function updateItem(name, id, data) {
 
   if (useCloudFn()) {
     await callCloud('updateItem', { collection: name, id: id, data: data });
+    invalidateCloudRead('collection:' + name);
     return;
   }
 
@@ -635,6 +727,7 @@ async function removeItem(name, id) {
 
   if (useCloudFn()) {
     await callCloud('removeItem', { collection: name, id: id });
+    invalidateCloudRead('collection:' + name);
     return;
   }
 
@@ -674,7 +767,9 @@ module.exports = {
   normalizeProfile: normalizeProfile,
   loadProfile: loadProfile,
   saveProfile: saveProfile,
+  saveMyStatus: saveMyStatus,
   fetchAll: fetchAll,
+  loadTimelineRecord: loadTimelineRecord,
   addItem: addItem,
   updateItem: updateItem,
   removeItem: removeItem,

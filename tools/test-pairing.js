@@ -226,6 +226,12 @@ async function check(name, fn) {
   console.log('  ✔ ' + name);
 }
 
+function deferred() {
+  let resolve;
+  const promise = new Promise(function (done) { resolve = done; });
+  return { promise: promise, resolve: resolve };
+}
+
 async function main() {
   const cloudEnv = createInMemoryCloudSdk();
   const coupleSync = loadCoupleSync(cloudEnv.sdk);
@@ -520,6 +526,133 @@ async function main() {
     const rejoined = await clientB.store.joinSpace(couple1Code);
     assert.strictEqual(rejoined.coupleId, couple1Id);
     assert.strictEqual(rejoined.partnerJoined, true);
+  });
+
+  await check('共享在途读取，后续读取独立，写入和换空间不会复用旧结果', async function () {
+    const actions = [];
+    let pause;
+    const client = makeClientFor('openid_reads', cloudEnv, async function (event) {
+      actions.push(event.action);
+      const response = await coupleSync.main(event);
+      if (pause && event.action === pause.action) {
+        const gate = pause;
+        pause = null;
+        gate.started.resolve();
+        await gate.release.promise;
+      }
+      return response;
+    });
+    await client.store.createSpace();
+    const record = await client.store.addItem('timeline', { who: 'momo', title: '最初的标题', photos: [{ x: 20 }] });
+    actions.length = 0;
+
+    const [left, right, first, second] = await Promise.all([
+      client.store.loadProfile(), client.store.loadProfile(),
+      client.store.fetchAll('timeline'), client.store.fetchAll('timeline'),
+    ]);
+    assert.strictEqual(actions.filter((action) => action === 'loadProfile').length, 1);
+    assert.strictEqual(actions.filter((action) => action === 'fetchAll').length, 1);
+    left.statusMomo.kind = 'study';
+    first[0].photos[0].x = 90;
+    assert.strictEqual(right.statusMomo.kind, 'idle');
+    assert.strictEqual(client.store.getSession().profile.statusMomo.kind, 'idle');
+    assert.strictEqual(second[0].photos[0].x, 20);
+    await client.store.fetchAll('timeline');
+    assert.strictEqual(actions.filter((action) => action === 'fetchAll').length, 2);
+
+    const writeGate = { action: 'fetchAll', started: deferred(), release: deferred() };
+    pause = writeGate;
+    const reading = client.store.fetchAll('timeline');
+    await writeGate.started.promise;
+    await client.store.updateItem('timeline', record._id, { title: '写入后的标题' });
+    writeGate.release.resolve();
+    assert.strictEqual((await reading)[0].title, '写入后的标题');
+
+    const profileGate = { action: 'loadProfile', started: deferred(), release: deferred() };
+    pause = profileGate;
+    const oldProfile = client.store.loadProfile();
+    await profileGate.started.promise;
+    await client.store.saveProfile({ momoName: '新昵称' }, true);
+    profileGate.release.resolve();
+    assert.strictEqual((await oldProfile).momoName, '新昵称');
+    assert.strictEqual(client.store.getSession().profile.momoName, '新昵称');
+
+    const spaceGate = { action: 'fetchAll', started: deferred(), release: deferred() };
+    pause = spaceGate;
+    const oldRead = client.store.fetchAll('timeline');
+    const rejected = assert.rejects(oldRead, { code: 'SPACE_CHANGED' });
+    await spaceGate.started.promise;
+    await client.store.leaveSpace();
+    await client.store.createSpace();
+    assert.deepStrictEqual(await client.store.fetchAll('timeline'), []);
+    spaceGate.release.resolve();
+    await rejected;
+  });
+
+  await check('状态写入只传状态和新增历史，清除保留历史与其他资料', async function () {
+    const requests = [];
+    const client = makeClientFor('openid_status_write', cloudEnv, function (event) {
+      requests.push(event);
+      return coupleSync.main(event);
+    });
+    await client.store.createSpace();
+    await client.store.saveProfile({ momoName: '当前昵称', momoSkin: 'comic' }, true);
+    requests.length = 0;
+
+    const clock = Date.now;
+    let now = clock();
+    let updated;
+    let cleared;
+    Date.now = () => now++;
+    try {
+      await client.store.saveMyStatus({ kind: 'study' }, '看书');
+      updated = await client.store.saveMyStatus({ kind: 'eat' });
+      cleared = await client.store.saveMyStatus(null);
+    } finally {
+      Date.now = clock;
+    }
+    assert.deepStrictEqual(requests.map((event) => event.action), Array(3).fill('saveProfile'));
+    assert.deepStrictEqual(Object.keys(requests[0].profile).sort(), ['_updatedAt', 'statusHistory', 'statusMomo']);
+    assert.deepStrictEqual(Object.keys(requests[2].profile).sort(), ['_updatedAt', 'statusMomo']);
+    assert.strictEqual(requests[1].profile.statusHistory.length, 1);
+    assert.strictEqual(updated.statusMomo.kind, 'eat');
+    assert.strictEqual(cleared.statusMomo.kind, 'idle');
+    assert.deepStrictEqual(cleared.statusHistory.map((entry) => entry.kind), ['study', 'eat']);
+    assert.strictEqual(cleared.momoName, '当前昵称');
+    assert.strictEqual(cleared.momoSkin, 'comic');
+  });
+
+  await check('信笺按 ID 读取，遵守私密、定时与空间隔离，旧云函数仅探测一次', async function () {
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    const scheduled = await clientA.store.addItem('timeline', { who: 'momo', visibleAt: Date.now() + 60000 });
+    const shared = await clientA.store.addItem('timeline', { who: 'momo', visibleAt: Date.now() - 60000 });
+    assert.strictEqual((await clientA.store.loadTimelineRecord(aTimelineId))._id, aTimelineId);
+    assert.strictEqual((await clientA.store.loadTimelineRecord(scheduled._id))._id, scheduled._id);
+
+    const actions = [];
+    clientB = makeClientFor('openid_B', cloudEnv, function (event) {
+      actions.push(event.action);
+      return coupleSync.main(event);
+    });
+    assert.strictEqual((await clientB.store.loadTimelineRecord(shared._id)).who, 'ta');
+    assert.strictEqual(await clientB.store.loadTimelineRecord(aTimelineId), null);
+    assert.strictEqual(await clientB.store.loadTimelineRecord(scheduled._id), null);
+    assert.strictEqual(await clientB.store.loadTimelineRecord('missing'), null);
+    assert.strictEqual(actions.includes('fetchAll'), false);
+
+    clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
+    assert.strictEqual(await clientC.store.loadTimelineRecord(shared._id), null);
+
+    actions.length = 0;
+    clientB = makeClientFor('openid_B', cloudEnv, function (event) {
+      actions.push(event.action);
+      if (event.action === 'loadTimelineRecord') return { ok: false, code: 'UNKNOWN_ACTION' };
+      return coupleSync.main(event);
+    });
+    assert.strictEqual((await clientB.store.loadTimelineRecord(shared._id))._id, shared._id);
+    assert.strictEqual(await clientB.store.loadTimelineRecord(scheduled._id), null);
+    assert.strictEqual(actions.filter((action) => action === 'loadTimelineRecord').length, 1);
+    assert.strictEqual(actions.filter((action) => action === 'fetchAll').length, 2);
   });
 
   console.log('\n通过 ' + passed + ' 项配对与防串台测试');

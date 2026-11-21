@@ -461,48 +461,32 @@ Page({
     this.setData({ statusDraftNote: '' });
   },
 
-  async saveStatus() {
+  saveStatus() {
     const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
     if (!opt) return;
-    if (opt.kind === 'idle') {
-      await this.clearStatus();
-      return;
-    }
-    try {
-      const profile = this._profile || (await store.loadProfile());
-      status.applyManualStatus(profile, 'momo', opt, this.data.statusDraftNote);
-      const saved = await store.saveProfile(profile);
-      const latest = saved || profile;
-      this._profile = latest;
-      if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      this.setData({
-        editingStatus: false,
-        myStatus: this.buildStatusRow(latest, this._courses || [], 'momo'),
-      });
-    } catch (error) {
-      console.error('[mine] 保存状态失败', error);
-      wx.showToast({ title: '保存失败', icon: 'none' });
-    }
+    return opt.kind === 'idle' ? this.clearStatus() : this.updateStatus(opt);
   },
 
-  async clearStatus(e) {
+  clearStatus(e) {
     const who = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.who) || 'momo';
     if (who !== 'momo') return;
+    return this.updateStatus(null);
+  },
+
+  async updateStatus(opt) {
+    const clearing = !opt;
     try {
-      const profile = this._profile || (await store.loadProfile());
-      status.clearManualStatus(profile, 'momo');
-      const saved = await store.saveProfile(profile);
-      const latest = saved || profile;
+      const latest = await store.saveMyStatus(opt, this.data.statusDraftNote);
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
       this.setData({
         editingStatus: false,
         myStatus: this.buildStatusRow(latest, this._courses || [], 'momo'),
       });
-      wx.showToast({ title: '已清除', icon: 'none' });
+      if (clearing) wx.showToast({ title: '已清除', icon: 'none' });
     } catch (error) {
-      console.error('[mine] 重置状态失败', error);
-      wx.showToast({ title: '清除失败', icon: 'none' });
+      console.error('[mine] 更新状态失败', error);
+      wx.showToast({ title: clearing ? '清除失败' : '保存失败', icon: 'none' });
     }
   },
 

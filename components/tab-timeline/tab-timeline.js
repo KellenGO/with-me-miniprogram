@@ -4,6 +4,7 @@ const tabBehavior = require('../../utils/tab-behavior.js');
 const stationery = require('../../utils/stationery.js');
 const stickers = require('../../utils/timeline-stickers.js');
 const photos = require('../../utils/timeline-photos.js');
+const timeline = require('../../utils/timeline.js');
 const fonts = require('../../utils/fonts.js');
 
 const MOODS = stationery.MOODS;
@@ -69,12 +70,7 @@ Component({
         });
 
         const nowMs = Date.now();
-        const visible = raw.filter(function (item) {
-          if (item.who !== 'ta') return true;
-          if (item.visibility === 'self') return false;
-          const visibleAt = Number(item.visibleAt) || 0;
-          return visibleAt <= 0 || nowMs >= visibleAt;
-        });
+        const visible = raw.filter((item) => timeline.isVisible(item, nowMs));
         const list = visible.map((item) => this.decorate(item, profile));
         const pinned = list.filter(function (item) { return Boolean(item.pinnedAt); })
           .sort(function (a, b) { return b.pinnedAt - a.pinnedAt; });
@@ -83,13 +79,7 @@ Component({
         const index = {};
         list
           .filter(function (item) { return !item.pinnedAt; })
-          .slice()
-          .sort(function (a, b) {
-            const da = String(a.date || '');
-            const db2 = String(b.date || '');
-            if (da !== db2) return da < db2 ? 1 : -1;
-            return (b._createdAt || 0) - (a._createdAt || 0);
-          })
+          .sort(timeline.newestFirst)
           .forEach(function (item) {
             const d = time.parseDate(item.date) || new Date();
             const key = d.getFullYear() + '-' + (d.getMonth() + 1);

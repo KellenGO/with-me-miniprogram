@@ -172,7 +172,7 @@ const periods = require('./periods.js');
  * @param {{who:string, kind:string, text:string, icon:string, at:number}} entry
  */
 function pushHistory(history, entry) {
-  const list = (history || []).slice();
+  const list = Array.isArray(history) ? history.slice() : [];
   const row = {
     who: entry.who,
     kind: entry.kind,

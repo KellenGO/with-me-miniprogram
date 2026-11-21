@@ -409,6 +409,28 @@ async function handleSaveProfile(openid, event) {
   };
 }
 
+function canReadTimeline(item, role, now) {
+  if (translateWho(item.who, role) === 'momo') return true;
+  if (item.visibility === 'self') return false;
+  const visibleAt = Number(item.visibleAt) || 0;
+  return visibleAt <= 0 || now >= visibleAt;
+}
+
+async function handleLoadTimelineRecord(openid, event) {
+  const id = event.id;
+  if (typeof id !== 'string' || !id) return errRes('INVALID_ARGS', '参数无效');
+
+  const found = await findSpaceByOpenid(openid);
+  if (!found) return errRes('NOT_PAIRED', '尚未配对');
+
+  const res = await db.collection('timeline').where({ _id: id, coupleId: found.doc._id }).limit(1).get();
+  const item = res.data && res.data[0];
+  return {
+    ok: true,
+    item: item && canReadTimeline(item, found.role, Date.now()) ? translateItem(item, found.role) : null,
+  };
+}
+
 async function handleFetchAll(openid, event) {
   const colName = String((event && event.collection) || '');
   if (!DATA_COLS.has(colName)) return errRes('INVALID_COLLECTION', '无效集合');
@@ -437,15 +459,10 @@ async function handleFetchAll(openid, event) {
   }
 
   const nowMs = Date.now();
-  const myStorageWho = role === 'A' ? 'momo' : 'ta';
   const filtered =
     colName === 'timeline'
       ? out.filter(function (item) {
-          const itemWho = item.who === 'ta' ? 'ta' : 'momo';
-          if (itemWho === myStorageWho) return true;
-          if (item.visibility === 'self') return false;
-          const visibleAt = Number(item.visibleAt) || 0;
-          return visibleAt <= 0 || nowMs >= visibleAt;
+          return canReadTimeline(item, role, nowMs);
         })
       : out;
 
@@ -601,6 +618,8 @@ exports.main = async function (event) {
         return await handleSaveProfile(openid, event);
       case 'fetchAll':
         return await handleFetchAll(openid, event);
+      case 'loadTimelineRecord':
+        return await handleLoadTimelineRecord(openid, event);
       case 'addItem':
         return await handleAddItem(openid, event);
       case 'updateItem':

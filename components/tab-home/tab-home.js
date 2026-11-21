@@ -1,6 +1,7 @@
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const status = require('../../utils/status.js');
+const timeline = require('../../utils/timeline.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 
 const MOOD_EMOJI = {
@@ -257,21 +258,11 @@ Component({
       };
     },
 
-    recentList(timeline, profile) {
+    recentList(records, profile) {
       const nowMs = Date.now();
-      return (timeline || [])
-        .filter(function (item) {
-          if (item.who !== 'ta') return true;
-          if (item.visibility === 'self') return false;
-          const visibleAt = Number(item.visibleAt) || 0;
-          return visibleAt <= 0 || nowMs >= visibleAt;
-        })
-        .sort(function (a, b) {
-          const da = String(a.date || '');
-          const db2 = String(b.date || '');
-          if (da !== db2) return da < db2 ? 1 : -1;
-          return (b._createdAt || 0) - (a._createdAt || 0);
-        })
+      return (records || [])
+        .filter((item) => timeline.isVisible(item, nowMs))
+        .sort(timeline.newestFirst)
         .slice(0, 3)
         .map(function (item) {
           const isTa = item.who === 'ta';
@@ -380,58 +371,45 @@ Component({
     saveStatus: function () {
       const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
       if (!opt) return;
-      if (opt.kind === 'idle') {
-        this.clearStatus();
-        return;
-      }
-      this.applyStatus(opt, this.data.statusNote);
+      return opt.kind === 'idle' ? this.clearStatus() : this.updateStatus(opt);
     },
 
-    async clearStatus() {
-      let profile;
-      try {
-        profile = await store.loadProfile();
-      } catch (error) {
-        profile = Object.assign({}, getApp().globalData.profile || {});
-      }
+    clearStatus() {
+      return this.updateStatus(null);
+    },
 
-      status.clearManualStatus(profile, 'momo');
+    async updateStatus(opt) {
+      const clearing = !opt;
       try {
-        const saved = await store.saveProfile(profile);
-        const latest = saved || profile;
+        const latest = await store.saveMyStatus(opt, this.data.statusNote);
         if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+        const next = latest.statusMomo;
+        const isIdle = next.kind === 'idle';
         this.syncTabBar(false);
         this.setData({
           statusSheet: false,
-          rulePickingKind: false,
-          myStatusHas: false,
-          myStatusKind: 'idle',
-          myStatusIcon: 'sun',
-          myStatusText: '没设状态',
-          myStatusNote: '',
-          myStatusRemain: '',
+          rulePickingKind: clearing ? false : this.data.rulePickingKind,
+          myStatusHas: !isIdle,
+          myStatusKind: next.kind,
+          myStatusIcon: next.icon || 'sun',
+          myStatusText: isIdle ? '没设状态' : next.text,
+          myStatusNote: isIdle ? '' : next.note || '',
+          myStatusRemain: isIdle ? '' : status.remainingText(next),
           myStatusAutoTag: '',
         });
         this.refresh();
-        wx.showToast({ title: '已清除', icon: 'none' });
+        if (clearing) wx.showToast({ title: '已清除', icon: 'none' });
       } catch (error) {
-        console.error('[home] 清除状态失败', error);
-        wx.showToast({ title: '清除失败', icon: 'none' });
+        console.error('[home] 更新状态失败', error);
+        wx.showToast({ title: clearing ? '清除失败' : '保存失败', icon: 'none' });
       }
     },
 
     async saveAutoConfig(nextCfg) {
-      let profile;
-      try {
-        profile = await store.loadProfile();
-      } catch (error) {
-        profile = Object.assign({}, getApp().globalData.profile || {});
-      }
       const clean = status.normalizeAutoConfig(nextCfg);
-      profile.statusAutoMomo = clean;
       try {
-        const saved = await store.saveProfile(profile);
-        const latest = saved || profile;
+        const saved = await store.saveProfile({ statusAutoMomo: clean }, true);
+        const latest = saved || (await store.loadProfile());
         if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
         this.setData({
           autoClassEnabled: clean.classEnabled,
@@ -527,41 +505,6 @@ Component({
         classEnabled: this.data.autoClassEnabled,
         rules: rules,
       });
-    },
-
-    async applyStatus(opt, note) {
-      let profile;
-      try {
-        profile = await store.loadProfile();
-      } catch (error) {
-        profile = Object.assign({}, getApp().globalData.profile || {});
-      }
-
-      const cleanNote = String(note || '').trim();
-      const applied = status.applyManualStatus(profile, 'momo', opt, cleanNote);
-      const next = applied.next;
-
-      try {
-        const saved = await store.saveProfile(profile);
-        const latest = saved || profile;
-        if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-        const isIdle = next.kind === 'idle';
-        this.syncTabBar(false);
-        this.setData({
-          statusSheet: false,
-          myStatusHas: !isIdle,
-          myStatusKind: next.kind,
-          myStatusIcon: next.icon,
-          myStatusText: isIdle ? '没设状态' : next.text,
-          myStatusNote: isIdle ? '' : cleanNote,
-          myStatusRemain: isIdle ? '' : status.remainingText(next),
-          myStatusAutoTag: '',
-        });
-        this.refresh();
-      } catch (error) {
-        console.error('[home] 保存状态失败', error);
-        wx.showToast({ title: '保存失败', icon: 'none' });
-      }
     },
   },
 });

@@ -98,14 +98,18 @@ Page({
 
   async initPage(q) {
     try {
-      const profile = await store.loadProfile();
+      const isNew = q.mode === 'compose' || !q.id;
+      const [profile, item] = await Promise.all([
+        store.loadProfile(),
+        isNew ? null : store.loadTimelineRecord(q.id),
+      ]);
       const t = theme.applyFromProfile(profile);
       const today = this.data.today || time.formatDate(new Date());
       const startDate = (profile && profile.startDate) || '';
       const conceptLayout = theme.hasConceptLayout(t.skinKey);
       this.setData({ themeStyle: t.themeStyle, skinKey: t.skinKey, myTint: t.myTint, conceptLayout: conceptLayout });
 
-      if (q.mode === 'compose' || !q.id) {
+      if (isNew) {
         const tid = stationery.resolveTemplateId(q.templateId || (conceptLayout ? 'envelope' : undefined));
         const fid = fonts.resolveFontId(q.fontId, tid);
         this.applyDeskTheme(tid, true, false);
@@ -145,8 +149,6 @@ Page({
         return;
       }
 
-      const raw = await store.fetchAll('timeline');
-      const item = raw.filter(function (x) { return x._id === q.id; })[0];
       if (!item) {
         this.setData({
           loading: false,
