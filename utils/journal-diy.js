@@ -1,8 +1,11 @@
 const stickers = require('./timeline-stickers.js');
 
 const TEMPLATE_ID = 'custom';
-const BOARD_ASPECT = 4 / 3;
+const LAYOUT_VERSION = 2;
+const MIN_BOARD_HEIGHT = 75;
+const TEXT_PADDING = 6;
 const MAX_LAYERS = 24;
+const DEFAULT_SIZE = 26;
 const MIN_SIZE = 10;
 const MAX_SIZE = 46;
 const PAPERS = [
@@ -22,18 +25,22 @@ function clamp(value, min, max, fallback) {
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
-function position(layer, x, y) {
+function stickerRadius(layer) {
   const angle = layer.rotation * Math.PI / 180;
-  const radius = (Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle))) * layer.size / 2;
-  const radiusY = radius * BOARD_ASPECT;
+  return (Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle))) * layer.size / 2;
+}
+
+function position(layer, x, y, boardHeight = Infinity) {
+  const radius = stickerRadius(layer);
   return {
     x: Math.round(clamp(x, radius, 100 - radius, 50) * 100) / 100,
-    y: Math.round(clamp(y, radiusY, 100 - radiusY, 50) * 100) / 100,
+    y: Math.round(clamp(y, radius, Math.max(radius, boardHeight - radius), MIN_BOARD_HEIGHT / 2) * 100) / 100,
   };
 }
 
 function normalize(value) {
   const journal = value || {};
+  const legacy = journal.version !== LAYOUT_VERSION;
   const layers = [];
   const keys = new Set();
   for (const item of Array.isArray(journal.layers) ? journal.layers : []) {
@@ -43,19 +50,28 @@ function normalize(value) {
     const layer = {
       key: item.key,
       stickerId: item.stickerId,
-      size: clamp(item.size, MIN_SIZE, MAX_SIZE, 26),
+      size: clamp(item.size, MIN_SIZE, MAX_SIZE, DEFAULT_SIZE),
       rotation: ((angle % 360 + 540) % 360) - 180,
     };
     keys.add(layer.key);
-    layers.push({ ...layer, ...position(layer, item.x, item.y) });
+    // 旧版的纵坐标相对顶部拼贴区，新版的纵横坐标都以纸宽为单位。
+    const y = legacy && Number.isFinite(item.y) ? item.y * MIN_BOARD_HEIGHT / 100 : item.y;
+    layers.push({ ...layer, ...position(layer, item.x, y) });
   }
-  return { paperId: getPaper(journal.paperId).id, layers };
+  const textOffset = journal.textOffset === MIN_BOARD_HEIGHT || (legacy && layers.length) ? MIN_BOARD_HEIGHT : 0;
+  return { version: LAYOUT_VERSION, paperId: getPaper(journal.paperId).id, textOffset, layers };
+}
+
+function boardHeight(journal) {
+  return journal.layers.reduce((height, layer) => Math.max(height, layer.y + stickerRadius(layer)), MIN_BOARD_HEIGHT);
 }
 
 function toView(value) {
   const journal = normalize(value);
   return {
     ...journal,
+    boardHeight: boardHeight(journal),
+    textTop: journal.textOffset + TEXT_PADDING,
     paper: getPaper(journal.paperId),
     layers: journal.layers.map((layer) => {
       const sticker = stickers.getSticker(layer.stickerId);
@@ -64,4 +80,4 @@ function toView(value) {
   };
 }
 
-module.exports = { TEMPLATE_ID, BOARD_ASPECT, MAX_LAYERS, PAPERS, normalize, toView, position };
+module.exports = { TEMPLATE_ID, MIN_BOARD_HEIGHT, TEXT_PADDING, MAX_LAYERS, DEFAULT_SIZE, PAPERS, normalize, toView, position };

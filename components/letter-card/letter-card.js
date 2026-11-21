@@ -24,6 +24,7 @@ Component({
     moodText: { type: String, value: '' },
     journal: { type: Object, value: null },
     journalSelection: { type: String, value: '' },
+    journalEditable: { type: Boolean, value: false },
   },
 
   data: {
@@ -58,43 +59,63 @@ Component({
   },
 
   methods: {
+    measureJournalBoard: function (callback) {
+      this.createSelectorQuery().select('.diy-board').boundingClientRect(callback).exec();
+    },
     selectJournalSticker: function (e) {
       this.triggerEvent('journalselect', { key: e.currentTarget.dataset.key });
     },
     clearJournalSelection: function () {
-      if (this.data.mode === 'edit' && this.data.journalSelection) {
+      if (this.data.journalEditable && this.data.journalSelection) {
         this.triggerEvent('journalselect', { key: '' });
       }
     },
     startJournalDrag: function (e) {
       this.cancelJournalDrag();
-      if (e.touches.length !== 1 || !this.data.journal) return;
+      if (!this.data.journalEditable || e.touches.length !== 1 || !this.data.journal) return;
       const key = e.currentTarget.dataset.key;
       const layer = this.data.journal.layers.find((item) => item.key === key);
       if (!layer) return;
       const touch = e.touches[0];
-      const drag = { layer: layer, startX: touch.clientX, startY: touch.clientY };
+      const drag = { layer: layer, start: touch, last: touch, ended: false };
       this._journalDrag = drag;
       this.selectJournalSticker(e);
-      this.createSelectorQuery().select('.diy-board').boundingClientRect((rect) => {
-        if (this._journalDrag === drag && rect && rect.width && rect.height) drag.rect = rect;
-      }).exec();
+      this.measureJournalBoard((rect) => {
+        if (this._journalDrag !== drag) return;
+        if (!rect || !rect.width || !rect.height) return this.cancelJournalDrag();
+        drag.rect = rect;
+        this.updateJournalDrag(drag);
+      });
     },
     moveJournalDrag: function (e) {
       const drag = this._journalDrag;
-      if (!drag || !drag.rect || e.touches.length !== 1) return;
-      const dx = e.touches[0].clientX - drag.startX;
-      const dy = e.touches[0].clientY - drag.startY;
-      if (!drag.next && Math.hypot(dx, dy) < 4) return;
-      const layer = drag.layer;
-      const point = journalDiy.position(layer, layer.x + dx / drag.rect.width * 100, layer.y + dy / drag.rect.height * 100);
-      drag.next = { key: layer.key, ...point };
-      this.setData({ journalDrag: drag.next });
+      if (!drag || drag.ended) return;
+      if (e.touches.length !== 1) return this.cancelJournalDrag();
+      drag.last = e.touches[0];
+      this.updateJournalDrag(drag);
     },
-    finishJournalDrag: function () {
+    finishJournalDrag: function (e) {
       const drag = this._journalDrag;
-      if (drag && drag.next) this.triggerEvent('journalmove', drag.next);
-      this.cancelJournalDrag();
+      if (!drag) return;
+      const touch = e && e.changedTouches && e.changedTouches[0];
+      if (touch && Number.isFinite(touch.clientX) && Number.isFinite(touch.clientY)) drag.last = touch;
+      drag.ended = true;
+      this.updateJournalDrag(drag);
+    },
+    updateJournalDrag: function (drag) {
+      if (!drag.rect) return;
+      const dx = drag.last.clientX - drag.start.clientX;
+      const dy = drag.last.clientY - drag.start.clientY;
+      if (drag.moving || Math.hypot(dx, dy) >= 4) {
+        drag.moving = true;
+        const { layer, rect } = drag;
+        const unitsPerPx = 100 / rect.width;
+        const point = journalDiy.position(layer, layer.x + dx * unitsPerPx, layer.y + dy * unitsPerPx, rect.height * unitsPerPx);
+        const patch = { key: layer.key, ...point };
+        if (drag.ended) this.triggerEvent('journalmove', patch);
+        else this.setData({ journalDrag: patch });
+      }
+      if (drag.ended) this.cancelJournalDrag();
     },
     cancelJournalDrag: function () {
       this._journalDrag = null;

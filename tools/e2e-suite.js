@@ -2005,11 +2005,17 @@ test('T1-F8-06', 1, 'F8', async function () {
   });
   await withRuntime(createWxMock(), async function (h) {
     const store = require('../utils/store.js');
+    const journalDiy = require('../utils/journal-diy.js');
     const page = h.loadPage('pages/letter/letter.js', canvas);
     await page.initPage({ mode: 'compose' });
     page.pickTemplate(h.ev({ id: 'custom' }));
     await page.submit();
     assert.deepStrictEqual(await store.fetchAll('timeline'), []);
+    assert.strictEqual(page.data.journalStep, 'text');
+    page.onTitleInput(h.ev({}, { value: '手账标题' }));
+    page.onTextInput(h.ev({}, { value: '新正文\n'.repeat(20).trim() }));
+    page.changeJournalStep(h.ev({ step: 'layout' }));
+    assert.strictEqual(page.data.journalStep, 'layout');
     page.pickJournalPaper(h.ev({ id: 'sage' }));
     page.pickSticker(h.ev({ id: 'flower-kitten' }));
     page.pickSticker(h.ev({ id: 'flower-kitten' }));
@@ -2018,39 +2024,67 @@ test('T1-F8-06', 1, 'F8', async function () {
     page.changeJournalSticker(h.ev({ action: 'remove' }));
     assert.strictEqual(page.data.journal.layers.length, 1);
 
-    const card = h.loadComponent('components/letter-card/letter-card.js', { templateId: 'custom', mode: 'edit', journal: page.data.journal });
+    const card = h.loadComponent('components/letter-card/letter-card.js', { templateId: 'custom', journalEditable: true, journal: page.data.journal });
+    let measureBoard;
     card.createSelectorQuery = () => ({
-      select: () => ({ boundingClientRect: (cb) => ({ exec: () => cb({ width: 320, height: 240 }) }) }),
+      select: () => ({ boundingClientRect: (cb) => ({ exec: () => { measureBoard = cb; } }) }),
     });
     const touch = (x, y) => ({ ...h.ev({ key: first.key }), touches: [{ clientX: x, clientY: y }] });
+    const rect = { width: 320, height: 580 };
     card.startJournalDrag(touch(100, 100));
-    card.moveJournalDrag(touch(164, 64));
+    measureBoard(rect);
+    card.moveJournalDrag(touch(164, 350));
     card.cancelJournalDrag();
     assert.ok(!card._emitted.some((event) => event.name === 'journalmove'));
     card.startJournalDrag(touch(100, 100));
-    card.moveJournalDrag(touch(164, 64));
-    card.finishJournalDrag();
+    card.finishJournalDrag({ changedTouches: touch(164, 350).touches });
+    assert.ok(!card._emitted.some((event) => event.name === 'journalmove'));
+    measureBoard(rect);
     page.selectJournalSticker(card._emitted.find((event) => event.name === 'journalselect'));
     page.moveJournalSticker(card._emitted.find((event) => event.name === 'journalmove'));
     page.changeJournalSticker(h.ev({ action: 'grow' }));
     page.changeJournalSticker(h.ev({ action: 'rotate' }));
     page.pickTemplate(h.ev({ id: 'lined' }));
     page.pickTemplate(h.ev({ id: 'custom' }));
+    page.selectComponent = () => ({
+      measureJournalBoard: (cb) => cb({ top: -400, bottom: 700, width: 320 }),
+    });
+    page.createSelectorQuery = () => ({
+      select: () => ({ boundingClientRect: (cb) => ({ exec: () => cb({ top: 100, bottom: 420 }) }) }),
+    });
     page.pickSticker(h.ev({ id: 'tiny-stars' }));
+    page.togglePreview();
+    assert.strictEqual(page.data.journalStep, 'layout');
+    page.togglePreview();
+    page.changeJournalStep(h.ev({ step: 'text' }));
+    assert.strictEqual(page.data.formTitle, '手账标题');
+    assert.ok(page.data.formText.startsWith('新正文'));
+    page.onTextInput(h.ev({}, { value: '缩短后的正文' }));
+    assert.ok(page.data.journal.boardHeight > 116);
     await page.submit();
 
     const [saved] = await store.fetchAll('timeline');
     assert.strictEqual(saved.stickerId, 'flower-kitten');
     assert.strictEqual(saved.journal.paperId, 'sage');
-    assert.deepStrictEqual(saved.journal.layers[0], { key: first.key, stickerId: 'flower-kitten', x: 70, y: 35, size: 30, rotation: 15 });
+    assert.strictEqual(saved.journal.version, 2);
+    assert.strictEqual(saved.journal.textOffset, 0);
+    assert.deepStrictEqual(saved.journal.layers[0], { key: first.key, stickerId: 'flower-kitten', x: 70, y: 116.13, size: 30, rotation: 15 });
+    assert.strictEqual(saved.journal.layers[1].y, 206.25, '长页滚动后应在可见区域放置新贴纸');
     const reader = h.loadPage('pages/letter/letter.js', canvas);
     await reader.initPage({ id: saved._id });
     assert.deepStrictEqual(reader.data.journal, page.data.journal);
     await reader.exportPoster();
     assert.deepStrictEqual(canvas._calls.filter((call) => call.op === 'drawImage').map((call) => call.src),
       [reader.data.journal.paper.src, ...reader.data.journal.layers.map((layer) => layer.src)]);
-    assert.deepStrictEqual(moves[0], [11 + 353 * .7, 11 + (353 / (4 / 3)) * .35]);
+    assert.deepStrictEqual(moves[0], [11 + 353 * 70 / 100, 11 + 353 * 116.13 / 100]);
     assert.deepStrictEqual(angles, [Math.PI / 12, 0]);
+    assert.ok(canvas._calls.findIndex((call) => call.text === '缩短后的正文') <
+      canvas._calls.findIndex((call) => call.src === reader.data.journal.layers[0].src), '导图中的贴纸应叠在正文上');
+
+    const legacy = journalDiy.normalize({ paperId: 'sage', layers: [{ key: 'old', stickerId: 'flower-kitten', x: 50, y: 60 }] });
+    assert.strictEqual(legacy.layers[0].y, 45);
+    assert.strictEqual(legacy.textOffset, 75);
+    assert.deepStrictEqual(journalDiy.normalize(legacy), legacy);
 
     await reader.initPage({ id: saved._id, mode: 'edit' });
     reader.pickTemplate(h.ev({ id: 'lined' }));

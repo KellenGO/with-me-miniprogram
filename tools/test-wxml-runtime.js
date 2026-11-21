@@ -75,6 +75,7 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
 const letterPage = runtime.$gwx('./pages/letter/letter.wxml');
 const letterCard = runtime.$gwx('./components/letter-card/letter-card.wxml');
 const journal = journalDiy.toView({
+  version: 2,
   paperId: 'mist-blue',
   layers: [{ key: 'k1', stickerId: 'flower-kitten', x: 41, y: 52, size: 30, rotation: 15 }],
 });
@@ -155,9 +156,17 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
   }
 
   const custom = { ...skinData, templateId: journalDiy.TEMPLATE_ID, journal };
-  const customEdit = JSON.stringify(letterPage({ ...compose, ...custom, journalSelection: 'k1', activePanel: 'paper', journalPapers: journalDiy.PAPERS }, {}));
-  const customStickers = JSON.stringify(letterPage({ ...compose, ...custom, activePanel: 'sticker', stickerGroupIndex: 0 }, {}));
+  const customText = JSON.stringify(letterPage({ ...compose, ...custom, journalStep: 'text', activePanel: '' }, {}));
+  const customLayout = { ...compose, ...custom, journalStep: 'layout', journalSelection: 'k1' };
+  const customEdit = JSON.stringify(letterPage({ ...customLayout, activePanel: 'paper', journalPapers: journalDiy.PAPERS }, {}));
+  const customStickers = JSON.stringify(letterPage({ ...customLayout, activePanel: 'sticker', stickerGroupIndex: 0 }, {}));
+  const customPreview = JSON.stringify(letterPage({ ...customLayout, previewing: true, activePanel: '' }, {}));
   const customView = JSON.stringify(letterPage(parseRuntimeJson(JSON.stringify({ ...view, ...custom })), {}));
+  assert.equal((customText.match(/"adjustPosition":true/g) || []).length, 2, skin + ' 写字时标题和正文都应原生避让');
+  assert.ok(customText.includes('"tag":"wx-input"') && customText.includes('"tag":"wx-textarea"'));
+  assert.ok(!customText.includes('"tag":"wx-scroll-view"') && !customText.includes('journal-tools'));
+  assert.ok(customEdit.includes('"journalEditable":true') && customEdit.includes('"mode":"full"') && !customEdit.includes('"tag":"wx-textarea"'));
+  assert.ok(customPreview.includes('"journalEditable":false') && !customPreview.includes('journal-steps'));
   assert.equal((customEdit.match(/"bindtap":"pickJournalPaper"/g) || []).length, journalDiy.PAPERS.length);
   assert.ok(customEdit.includes('移除贴纸') && customEdit.includes('"bind:journalmove":"moveJournalSticker"'));
   assert.equal((customStickers.match(/"bindtap":"pickSticker"/g) || []).length, stickers.GROUPS[0].items.length);
@@ -166,12 +175,14 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
   assert.ok(!customView.includes('journal-tools'));
 }
 
-for (const mode of ['edit', 'full', 'compact']) {
-  const rendered = JSON.stringify(letterCard({ mode, journal, journalSelection: 'k1', tid: customTpl.id, tpl: customTpl, d: { dotFullDate: '2026.11.21' } }, {}));
+for (const [mode, journalEditable] of [['full', true], ['full', false], ['compact', false]]) {
+  const rendered = JSON.stringify(letterCard({ mode, journal, journalEditable, journalSelection: 'k1', text: '手账内容', tid: customTpl.id, tpl: customTpl, d: { dotFullDate: '2026.11.21' } }, {}));
   assert.ok(rendered.includes(journal.paper.src));
   assert.equal(rendered.includes(journal.layers[0].src), mode !== 'compact');
-  assert.equal(rendered.includes('left:41%;top:52%;width:30%;padding-top:30%;transform:translate(-50%, -50%) rotate(15deg);'), mode !== 'compact');
-  assert.equal(rendered.includes('is-selected') && rendered.includes('"catchtouchmove":"moveJournalDrag"'), mode === 'edit');
+  assert.equal(rendered.includes('left:41%;margin-top:52%;width:30%;padding-top:30%;transform:translate(-50%, -50%) rotate(15deg);'), mode !== 'compact');
+  assert.equal(rendered.includes('is-selected') && rendered.includes('"catchtouchmove":"moveJournalDrag"'), journalEditable);
+  assert.ok(!rendered.includes('"tag":"wx-textarea"') && !rendered.includes('"tag":"wx-input"'));
+  if (mode !== 'compact') assert.ok(rendered.indexOf('diy-board"') < rendered.indexOf('手账内容') && rendered.indexOf('手账内容') < rendered.indexOf(journal.layers[0].src));
 }
 assert.deepEqual(warnings, [], '微信模板渲染不应报错');
 console.log('微信编译产物验证通过，五套皮肤均可使用全部信纸和自定义手账。');

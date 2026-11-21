@@ -33,21 +33,31 @@
 
 .diy-page__texture,
 .diy-board__art { pointer-events: none; }
-.diy-board { position: relative; padding-top: 75%; overflow: hidden; }
-.diy-board__sticker { position: absolute; }
+.diy-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+.diy-board__size,
+.diy-board .diy-page__write { grid-area: 1 / 1; }
+.diy-board__sticker { position: absolute; top: 0; pointer-events: none; }
 .diy-board__sticker.is-selected { outline: 2rpx dashed #785c73; border-radius: 10rpx; }
-.diy-board__hit { touch-action: none; }
+.diy-board__hit { touch-action: none; pointer-events: auto; }
 
-.diy-page__write { position: relative; padding: 16rpx 40rpx 12rpx; }
+.diy-page__write { position: relative; padding: 6%; }
 .diy-page__write .lc-body { min-height: 0; }
-.diy-page__write .lc-body__text--input { min-height: 128rpx; }
+.diy-board .lc-body__title,
+.diy-board .lc-body__text { line-height: 56rpx; }
+.diy-board .lc-body__text { overflow-wrap: anywhere; }
+.diy-board .lc-body__title:last-child { margin-bottom: 0; }
 
 .diy-page__date {
   position: relative;
   display: flex;
   justify-content: space-between;
-  margin: 0 40rpx;
-  padding: 16rpx 0 22rpx;
+  margin: 0 6%;
+  padding: 14rpx 0 20rpx;
   border-top: 1rpx solid rgba(103, 71, 59, .22);
   font-size: 23rpx;
 }

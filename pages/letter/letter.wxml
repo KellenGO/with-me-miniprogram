@@ -8,7 +8,7 @@
 </template>
 
 <view
-  class="app-skin skin-{{skinKey}} letter-page {{conceptLayout ? 'concept-phone main-shell letter-skinned tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : (isDarkDesk ? 'letter-page--dark' : '')}} {{templateId === 'custom' ? 'letter-page--journal' : ''}}"
+  class="app-skin skin-{{skinKey}} letter-page {{conceptLayout ? 'concept-phone main-shell letter-skinned tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : (isDarkDesk ? 'letter-page--dark' : '')}} {{templateId === 'custom' ? 'letter-page--journal' : ''}} {{templateId === 'custom' && mode === 'edit' && journalStep === 'text' && !previewing ? 'letter-page--journal-text' : ''}}"
   style="{{conceptLayout ? themeStyle : 'background:' + deskBg + ';' + themeStyle}}"
 >
   <view wx:if="{{loading}}" class="letter-loading">加载中…</view>
@@ -95,10 +95,10 @@
       </picker>
 
       <view class="edit-top__right">
-        <view class="top-pill top-pill--icon press {{previewing ? 'is-on' : ''}}" bindtap="togglePreview" aria-label="{{previewing ? '写作' : '预览'}}">
+        <view class="top-pill top-pill--icon press {{previewing ? 'is-on' : ''}}" bindtap="togglePreview" aria-label="{{previewing ? (templateId === 'custom' ? '编辑' : '写作') : '预览'}}">
           <image wx:if="{{previewing}}" class="top-pill__ic" src="/images/ic/eye-white.png" mode="aspectFit" />
           <image wx:else class="top-pill__ic" src="/images/ic/eye-ink.png" mode="aspectFit" />
-          <text>{{previewing ? '写作' : '预览'}}</text>
+          <text>{{previewing ? (templateId === 'custom' ? '编辑' : '写作') : '预览'}}</text>
         </view>
         <view wx:if="{{previewing}}" class="top-pill top-pill--icon press {{exporting ? 'is-busy' : ''}}" bindtap="exportPoster" aria-label="保存图片">
           <image class="top-pill__ic" src="/images/ic/download-ink.png" mode="aspectFit" />
@@ -107,56 +107,77 @@
       </view>
     </view>
 
-    <scroll-view class="letter-scroll letter-scroll--edit" scroll-y
-      scroll-into-view="{{templateId === 'custom' && !previewing ? 'journal-editor' : ''}}"
-      style="{{keyboardHeight > 0 ? 'padding-bottom:calc(146rpx + ' + keyboardHeight + 'px);' : ''}}">
-      <view class="letter-stage">
-        <template is="letter-gallery" data="{{photos: formPhotos}}" />
-        <view wx:if="{{templateId === 'custom' && !previewing}}" id="journal-editor" class="journal-tools">
-          <view class="top-pill press" data-panel="paper" bindtap="togglePanel" aria-role="button" aria-expanded="{{activePanel === 'paper'}}">
-            <image class="top-pill__ic" src="/images/ic/palette-{{myTint}}.png" mode="aspectFit" />
-            <text>底板</text>
+    <block wx:if="{{templateId === 'custom' && !previewing}}">
+      <view class="journal-steps" aria-label="手账编辑">
+        <view class="journal-step press {{journalStep === 'text' ? 'is-on' : ''}}" data-step="text" bindtap="changeJournalStep"
+          aria-role="button" aria-pressed="{{journalStep === 'text'}}">文字</view>
+        <view class="journal-step press {{journalStep === 'layout' ? 'is-on' : ''}}" data-step="layout" bindtap="changeJournalStep"
+          aria-role="button" aria-pressed="{{journalStep === 'layout'}}">布置</view>
+      </view>
+      <view wx:if="{{journalStep === 'layout'}}" class="journal-tools">
+        <view class="top-pill press" data-panel="paper" bindtap="togglePanel" aria-role="button" aria-expanded="{{activePanel === 'paper'}}">
+          <image class="top-pill__ic" src="/images/ic/palette-{{myTint}}.png" mode="aspectFit" />
+          <text>底板</text>
+        </view>
+        <view class="top-pill press" data-panel="sticker" bindtap="togglePanel" aria-role="button" aria-expanded="{{activePanel === 'sticker'}}">
+          <image class="top-pill__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
+          <text>贴纸</text>
+        </view>
+        <view wx:if="{{journalSelection}}" class="journal-tools__selection">
+          <view class="journal-tools__button press-icon" data-action="shrink" bindtap="changeJournalSticker" aria-role="button" aria-label="缩小贴纸">−</view>
+          <view class="journal-tools__button press-icon" data-action="grow" bindtap="changeJournalSticker" aria-role="button" aria-label="放大贴纸">+</view>
+          <view class="journal-tools__button press-icon" data-action="rotate" bindtap="changeJournalSticker" aria-role="button" aria-label="顺时针旋转贴纸">
+            <image class="top-pill__ic journal-tools__rotate" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
           </view>
-          <view class="top-pill press" data-panel="sticker" bindtap="togglePanel" aria-role="button" aria-expanded="{{activePanel === 'sticker'}}">
-            <image class="top-pill__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
-            <text>贴纸</text>
-          </view>
-          <view wx:if="{{journalSelection}}" class="journal-tools__selection">
-            <view class="journal-tools__button press-icon" data-action="shrink" bindtap="changeJournalSticker" aria-role="button" aria-label="缩小贴纸">−</view>
-            <view class="journal-tools__button press-icon" data-action="grow" bindtap="changeJournalSticker" aria-role="button" aria-label="放大贴纸">+</view>
-            <view class="journal-tools__button press-icon" data-action="rotate" bindtap="changeJournalSticker" aria-role="button" aria-label="顺时针旋转贴纸">
-              <image class="top-pill__ic journal-tools__rotate" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
-            </view>
-            <view class="journal-tools__button press-icon" data-action="remove" bindtap="changeJournalSticker" aria-role="button" aria-label="移除贴纸">
-              <image class="top-pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
-            </view>
+          <view class="journal-tools__button press-icon" data-action="remove" bindtap="changeJournalSticker" aria-role="button" aria-label="移除贴纸">
+            <image class="top-pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
           </view>
         </view>
-        <letter-card
-          mode="{{previewing ? 'full' : 'edit'}}"
-          template-id="{{templateId}}"
-          font-id="{{fontId}}"
-          font-version="{{fontVersion}}"
-          align="{{align}}"
-          title="{{formTitle}}"
-          text="{{formText}}"
-          date="{{formDate}}"
-          start-date="{{startDate}}"
-          who-name="{{whoName}}"
-          mood-text="{{formMoodText}}"
-          journal="{{journal}}"
-          journal-selection="{{journalSelection}}"
-          bind:journalselect="selectJournalSticker"
-          bind:journalmove="moveJournalSticker"
-          bind:titleinput="onTitleInput"
-          bind:textinput="onTextInput"
-          bind:keyboardheightchange="onKeyboardHeight"
-          bind:editorblur="onEditorBlur"
-        />
+      </view>
+    </block>
+
+    <view wx:if="{{templateId === 'custom' && journalStep === 'text' && !previewing}}" class="letter-stage journal-writing">
+      <view class="journal-writing__fields">
+        <input class="journal-writing__title" value="{{formTitle}}" maxlength="40" placeholder="标题" aria-label="标题"
+          adjust-position="{{true}}" cursor-spacing="{{20}}" disabled="{{!!activePanel}}" bindinput="onTitleInput" />
+        <textarea class="journal-writing__text" value="{{formText}}" maxlength="2000" placeholder="正文" aria-label="正文"
+          adjust-position="{{true}}" cursor-spacing="{{20}}" disabled="{{!!activePanel}}" bindinput="onTextInput" />
+      </view>
+      <template is="letter-gallery" data="{{photos: formPhotos}}" />
+    </view>
+    <scroll-view wx:else id="journal-scroll" class="letter-scroll letter-scroll--edit" scroll-y
+      scroll-into-view="{{templateId === 'custom' && !previewing ? journalScrollTarget : ''}}"
+      style="{{templateId !== 'custom' && keyboardHeight > 0 ? 'padding-bottom:calc(146rpx + ' + keyboardHeight + 'px);' : ''}}">
+      <view class="letter-stage">
+        <template is="letter-gallery" data="{{photos: formPhotos}}" />
+        <view id="journal-sheet">
+          <letter-card id="journal-card"
+            mode="{{previewing || templateId === 'custom' ? 'full' : 'edit'}}"
+            template-id="{{templateId}}"
+            font-id="{{fontId}}"
+            font-version="{{fontVersion}}"
+            align="{{align}}"
+            title="{{formTitle}}"
+            text="{{formText}}"
+            date="{{formDate}}"
+            start-date="{{startDate}}"
+            who-name="{{whoName}}"
+            mood-text="{{formMoodText}}"
+            journal="{{journal}}"
+            journal-editable="{{templateId === 'custom' && !previewing}}"
+            journal-selection="{{journalSelection}}"
+            bind:journalselect="selectJournalSticker"
+            bind:journalmove="moveJournalSticker"
+            bind:titleinput="onTitleInput"
+            bind:textinput="onTextInput"
+            bind:keyboardheightchange="onKeyboardHeight"
+            bind:editorblur="onEditorBlur"
+          />
+        </view>
       </view>
     </scroll-view>
 
-    <!-- 贴键盘底栏 -->
+    <!-- 编辑工具栏 -->
     <view class="editor-bar" style="bottom:{{keyboardHeight}}px;">
       <view class="editor-bar__tools">
         <view class="tool-btn press-icon {{activePanel === 'photos' ? 'is-on' : ''}}" data-panel="photos" bindtap="togglePanel" aria-role="button" aria-label="配图">
