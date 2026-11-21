@@ -2,16 +2,17 @@ const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const stationery = require('../../utils/stationery.js');
+const stickers = require('../../utils/timeline-stickers.js');
+const photos = require('../../utils/timeline-photos.js');
 const fonts = require('../../utils/fonts.js');
 
 const MOODS = stationery.MOODS;
 
-/** 概念版皮肤：标题与每条记录的小动物插画 */
-const CONCEPT_META = {
-  village: { title: '小径上的时光', arts: ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'] },
-  press: { title: '时光专栏', arts: ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'] },
-  comic: { title: '时光分镜', arts: ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'] },
-  fridge: { title: '回忆磁贴', arts: ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'] },
+const CONCEPT_TITLES = {
+  village: '小径上的时光',
+  press: '时光专栏',
+  comic: '时光分镜',
+  fridge: '回忆磁贴',
 };
 
 Component({
@@ -33,7 +34,7 @@ Component({
     taAvatar: '',
     today: '',
 
-    conceptTitle: CONCEPT_META.village.title,
+    conceptTitle: CONCEPT_TITLES.village,
   },
 
   lifetimes: {
@@ -45,36 +46,11 @@ Component({
 
   observers: {
     skinKey: function (skinKey) {
-      // 概念版标题随皮肤切换；插画按皮肤 meta 里的顺序轮换
-      const meta = CONCEPT_META[skinKey];
-      this.setData({ conceptTitle: meta ? meta.title : CONCEPT_META.village.title });
-      const list = this.data.list;
-      if (list && list.length) this.setData({ list: this.applyArt(list, skinKey) });
-      const groups = this.data.groups;
-      if (groups && groups.length) {
-        this.setData({
-          groups: groups.map((g) => Object.assign({}, g, { items: this.applyArt(g.items, skinKey) })),
-        });
-        const displayGroups = this.data.displayGroups.map((g) =>
-          Object.assign({}, g, { items: this.applyArt(g.items, skinKey) })
-        );
-        this.setData({ displayGroups: displayGroups });
-      }
+      this.setData({ conceptTitle: CONCEPT_TITLES[skinKey] || CONCEPT_TITLES.village });
     },
   },
 
   methods: {
-    /** 给每条记录配上当前皮肤的小动物插画（按顺序轮换） */
-    applyArt(items, skinKey) {
-      const meta = CONCEPT_META[skinKey] || CONCEPT_META.village;
-      const arts = meta.arts;
-      return (items || []).map(function (item, index) {
-        return Object.assign({}, item, {
-          artSrc: '/images/journal/' + arts[index % arts.length] + '.png',
-        });
-      });
-    },
-
     async refresh() {
       try {
         const results = await Promise.all([
@@ -134,10 +110,9 @@ Component({
 
         this.setData({
           loading: false,
-          list: this.applyArt(list, this.data.skinKey),
-          groups: groups.map((g) => Object.assign({}, g, { items: this.applyArt(g.items, this.data.skinKey) })),
-          displayGroups: (pinned.length ? [{ key: 'pinned', isPinned: true, items: pinned }] : []).concat(groups)
-            .map((g) => Object.assign({}, g, { items: this.applyArt(g.items, this.data.skinKey) })),
+          list: list,
+          groups: groups,
+          displayGroups: (pinned.length ? [{ key: 'pinned', isPinned: true, items: pinned }] : []).concat(groups),
           monthIndex: monthIndex,
           monthTitle: groups.length > 0 ? groups[monthIndex].title : '',
         });
@@ -169,10 +144,14 @@ Component({
       const pending = visibleAt > 0 && Date.now() < visibleAt;
       const visibleDate = visibleAt > 0 ? time.formatDate(new Date(visibleAt)) : '';
       const vm = stationery.buildLetterViewModel(item, p, fonts.getFontFamilyCss);
+      const sticker = stickers.forRecord(item, true);
 
       return Object.assign({}, item, vm, {
         title: item.title || '',
         previewText: String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
+        coverPhoto: photos.fromRecord(item)[0] || null,
+        stickerSrc: sticker ? sticker.src : '',
+        stickerSide: stickers.resolveSide(item.stickerSide),
         whoClass: who,
         whoName: name,
         whoAvatar: avatar || '',

@@ -10,6 +10,8 @@ const periods = require('../utils/periods.js');
 const time = require('../utils/time.js');
 const courseColors = require('../utils/course-colors.js');
 const theme = require('../utils/theme.js');
+const stickers = require('../utils/timeline-stickers.js');
+const timelinePhotos = require('../utils/timeline-photos.js');
 
 // ---------------- 首页 ----------------
 
@@ -497,6 +499,10 @@ const letterEditFull = {
   editId: 'e1',
   isMine: true,
   templates: stationery.TEMPLATES,
+  stickerGroups: stickers.GROUPS,
+  stickerGroupIndex: 0,
+  formSticker: null,
+  formStickerSide: 'right',
   fontList: fonts.FONT_LIST,
   moods: MOODS,
   templateId: 'lined',
@@ -513,8 +519,9 @@ const letterEditFull = {
   formMoodText: '开心',
   formDate: '2026-10-29',
   formDateText: '10月29日 周四',
-  formPhoto: '',
-  formPreview: '',
+  formPhotos: [],
+  photoIndex: 0,
+  photoLimit: timelinePhotos.MAX_PHOTOS,
   formVisibility: 'both',
   formPinned: false,
   formPinnedAt: 0,
@@ -832,7 +839,6 @@ const MATRIX_PAGES = [
   // 写信态与信笺阅读态同属 pages/letter，第三个元素指定真正的页面与 fixture 前缀
   ['compose', letterEditFull, { page: 'letter' }],
 ];
-const CONCEPT_ARTS = ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'];
 /** 配对页页头插画：每套皮肤一固定张 */
 const PAIR_ARTS = {
   village: '/images/journal/umbrella-pets.png',
@@ -897,15 +903,18 @@ function withConceptSchedule(out, skinKey) {
   });
 }
 
-/** 给时光记录补上概念版要用的字段，并按皮肤轮换插画 */
+/** 给时光记录补上概念版要用的字段和贴纸 */
 function withConceptArt(data, skinKey) {
   const out = Object.assign({}, data);
   function fill(items) {
-    return (items || []).map(function (item, index) {
+    return (items || []).map(function (item) {
+      const sticker = stickers.forRecord(item, true);
       return Object.assign({}, item, {
         title: item.title || (item.text || '').slice(0, 10),
         previewText: item.previewText || String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
-        artSrc: '/images/journal/' + CONCEPT_ARTS[index % CONCEPT_ARTS.length] + '.png',
+        stickerSrc: sticker ? sticker.src : '',
+        stickerSide: stickers.resolveSide(item.stickerSide),
+        coverPhoto: timelinePhotos.fromRecord(item)[0] || null,
       });
     });
   }
@@ -923,31 +932,12 @@ function withConceptArt(data, skinKey) {
     out.conceptTitle = albumTitles[skinKey] || albumTitles.village;
     out.conceptArt = '/images/journal/camera-dog.png';
   }
-  // 信笺概念版：阅读态信纸的派生字段（与 letter.js 的 conceptLetterFields 一致）
-  if (out.viewItem && out.mode === 'view') {
-    const vi = out.viewItem;
-    const day = time.monthDayText(vi.date) || String(vi.date || '');
-    out.conceptTimeText = vi.whoName ? day + ' · ' + vi.whoName : day;
-    out.conceptTitle = vi.title || '';
-    out.conceptText = vi.text || '';
-    out.conceptPet = '/images/journal/' + CONCEPT_ARTS[0] + '.png';
-    out.conceptPhoto = vi.photoUrl || '';
-  }
   out.pairArt = PAIR_ARTS[skinKey] || PAIR_ARTS.village;
-  // 写信概念版：信纸三选一与可见范围的派生字段（与 letter.js 的 conceptPaperOf 一致）。
-  // 参考稿打开时默认选中「信封」素纸，可见范围「两个人」。
+  // 四套皮肤的新信都从空白信封开始。
   if (out.mode === 'edit') {
-    const NOTE = ['lined', 'notebook', 'grid', 'botanical', 'scrapbook'];
     out.templateId = 'envelope';
-    out.conceptPaper = out.templateId === 'night'
-      ? 'night'
-      : NOTE.indexOf(out.templateId) >= 0 ? 'note' : 'letter';
-    out.conceptPapers = [
-      { key: 'letter', name: '信封', templateId: 'envelope' },
-      { key: 'note', name: '便签', templateId: 'lined' },
-      { key: 'night', name: '夜信', templateId: 'night' },
-    ];
-    out.conceptVisibilityOptions = ['两个人', '仅自己'];
+    out.fontId = stationery.getTemplate(out.templateId).defaultFont;
+    out.editId = '';
     out.formTitle = '';
     out.formText = '';
     out.formMood = '';

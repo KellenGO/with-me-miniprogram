@@ -174,8 +174,7 @@ async function main() {
     const letter = await openLetter(r, { mode: 'compose' });
     letter.setData({ today: '2026-11-17', formDate: '2026-11-17' });
     await letter.choosePhoto();
-    assert.strictEqual(letter.data.formPhoto, 'saved/tmp/photo.jpg');
-    assert.strictEqual(letter.data.formPreview, letter.data.formPhoto);
+    assert.deepStrictEqual(letter.data.formPhotos, [{ url: 'saved/tmp/photo.jpg', preview: 'saved/tmp/photo.jpg', x: 50, y: 50 }]);
     assert.strictEqual(letter.data.photoUploading, false);
     letter.setData({ formText: '配图测试' });
     await letter.submit();
@@ -183,6 +182,75 @@ async function main() {
     await again.refresh();
     assert.strictEqual(again.data.list[0].photoUrl, 'saved/tmp/photo.jpg');
     assert.ok(r.files.has(again.data.list[0].photoUrl));
+  });
+
+  await check('时光多张配图可排序，第一张和取景同步到列表，阅读可查看原图', async function () {
+    const r = runtime();
+    const letter = await openLetter(r, { mode: 'compose' });
+    wx.chooseMedia = async function () { return { tempFiles: [{ tempFilePath: 'tmp/a.jpg' }, { tempFilePath: 'tmp/b.jpg' }] }; };
+    await letter.choosePhoto();
+    letter.selectPhoto({ currentTarget: { dataset: { index: 1 } } });
+    letter.movePhoto({ currentTarget: { dataset: { step: -1 } } });
+    letter.adjustCover({ detail: { src: 'saved/tmp/b.jpg', x: 60, y: 12 } });
+    letter.setData({ formText: '多张配图' });
+    await letter.submit();
+
+    const timeline = r.page('timeline');
+    await timeline.refresh();
+    const item = timeline.data.list[0];
+    assert.strictEqual(item.photoUrl, 'saved/tmp/b.jpg');
+    assert.deepStrictEqual(item.coverPhoto, { url: 'saved/tmp/b.jpg', x: 60, y: 12 });
+
+    const reader = await openLetter(r, { id: item._id });
+    let preview;
+    wx.previewImage = function (options) { preview = options; };
+    reader.previewPhoto({ detail: { url: 'saved/tmp/a.jpg' } });
+    assert.deepStrictEqual(preview, { urls: ['saved/tmp/b.jpg', 'saved/tmp/a.jpg'], current: 'saved/tmp/a.jpg' });
+    reader.enterEdit();
+    reader.movePhoto({ currentTarget: { dataset: { step: 1 } } });
+    reader.movePhoto({ currentTarget: { dataset: { step: -1 } } });
+    assert.strictEqual(reader.data.formPhotos[0].y, 12);
+    reader.removeSelectedPhoto();
+    await reader.submit();
+    await timeline.refresh();
+    assert.deepStrictEqual(timeline.data.list[0].coverPhoto, { url: 'saved/tmp/a.jpg', x: 50, y: 50 });
+  });
+
+  await check('拖动列表取景可以露出照片上方，同一张照片更新取景时不会重置', async function () {
+    const src = 'saved/portrait.jpg';
+    let config;
+    const register = global.Component;
+    global.Component = function (definition) { config = definition; };
+    try {
+      require('../components/cover-photo/cover-photo.js');
+    } finally {
+      global.Component = register;
+    }
+    let change;
+    const frame = Object.assign({
+      data: { src, x: 50, y: 50, cropStyle: '' },
+      setData: function (patch) { Object.assign(this.data, patch); },
+      createSelectorQuery: function () { return {
+        select: function () { return this; },
+        boundingClientRect: function (cb) { cb({ width: 160, height: 90 }); return this; },
+        exec: function () {},
+      }; },
+      triggerEvent: function (type, payload) { change = { type, payload }; },
+    }, config.methods);
+    config.observers.src.call(frame, src);
+    frame.onImageLoad({ detail: { width: 800, height: 1200 }, currentTarget: { dataset: { src } } });
+    frame.startDrag({ touches: [{ clientX: 50, clientY: 40 }] });
+    frame.drag({ touches: [{ clientX: 50, clientY: 100 }] });
+    frame.endDrag();
+    assert.strictEqual(change.type, 'focuschange');
+    assert.strictEqual(change.payload.src, src);
+    assert.strictEqual(change.payload.x, 50);
+    assert.ok(change.payload.y > 0 && change.payload.y < 50);
+    const crop = frame.data.cropStyle;
+    config.observers.src.call(frame, src);
+    assert.strictEqual(frame.data.cropStyle, crop);
+    config.observers.src.call(frame, 'saved/next.jpg');
+    assert.strictEqual(frame.data.cropStyle, '');
   });
 
   await check('相册本地批量图片：刷新后显示，删除后移除文件及记录', async function () {
@@ -204,10 +272,10 @@ async function main() {
   await check('取消选图时保留原配图，并释放处理中状态', async function () {
     const r = runtime();
     const letter = await openLetter(r, { mode: 'compose' });
-    letter.setData({ formPhoto: 'saved/old.jpg', formPreview: 'saved/old.jpg' });
+    letter.setData({ formPhotos: [{ url: 'saved/old.jpg', preview: 'saved/old.jpg', x: 50, y: 50 }] });
     wx.chooseMedia = async function () { throw { errMsg: 'chooseMedia:fail cancel' }; };
     await letter.choosePhoto();
-    assert.strictEqual(letter.data.formPhoto, 'saved/old.jpg');
+    assert.strictEqual(letter.data.formPhotos[0].url, 'saved/old.jpg');
     assert.strictEqual(letter.data.photoUploading, false);
     assert.strictEqual(r.toasts.length, 0);
   });

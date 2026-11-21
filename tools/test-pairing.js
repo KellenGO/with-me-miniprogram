@@ -322,10 +322,14 @@ async function main() {
       visibility: 'self',
     });
     aTimelineId = priv._id;
-    await clientA.store.addItem('timeline', {
+    const shared = await clientA.store.addItem('timeline', {
       who: 'momo',
       title: '公开日记',
       visibility: 'both',
+      stickerId: 'flower-kitten',
+      stickerSide: 'left',
+      photoUrl: 'cloud://a.jpg',
+      photos: [{ url: 'cloud://a.jpg', x: 50, y: 13 }, { url: 'cloud://b.jpg', x: 50, y: 50 }],
     });
 
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
@@ -333,6 +337,18 @@ async function main() {
     assert.strictEqual(bTimeline.length, 1);
     assert.strictEqual(bTimeline[0].title, '公开日记');
     assert.strictEqual(bTimeline[0].who, 'ta');
+    assert.deepStrictEqual([bTimeline[0].stickerId, bTimeline[0].stickerSide], ['flower-kitten', 'left']);
+    assert.deepStrictEqual(bTimeline[0].photos, [{ url: 'cloud://a.jpg', x: 50, y: 13 }, { url: 'cloud://b.jpg', x: 50, y: 50 }]);
+
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.updateItem('timeline', shared._id, {
+      stickerId: '', stickerSide: 'right', photoUrl: 'cloud://b.jpg', photos: bTimeline[0].photos.slice().reverse(),
+    });
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    const updated = (await clientB.store.fetchAll('timeline'))[0];
+    assert.strictEqual(updated.stickerId, '');
+    assert.strictEqual(updated.photoUrl, 'cloud://b.jpg');
+    assert.strictEqual(updated.photos[1].y, 13);
 
     // B 不能修改 A 的日记
     await assert.rejects(

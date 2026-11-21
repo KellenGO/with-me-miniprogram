@@ -90,6 +90,17 @@
 .entry__meta, .album-tile__count, .photo-tile__meta { font-size: 25.8rpx; color: var(--deep); }
 .entry__copy { min-width: 0; }
 .entry__art { width: 164.1rpx; height: 140.6rpx; object-fit: contain; flex-shrink: 0; }
+.village-records .entry__copy, .fridge-records .entry__copy { flex: 1; }
+.entry--sticker-left .entry__art { order: -1; }
+.entry__photo {
+  display: block; flex: 0 0 100%; grid-column: 1 / -1;
+  width: 100%; overflow: hidden;
+  border: 2rpx solid var(--line-local); border-radius: var(--skin-control);
+  background: var(--surface-soft);
+}
+.village-records .entry--with-photo, .fridge-records .entry--with-photo { flex-wrap: wrap; }
+.press-records .entry:not(:first-child) .entry__photo,
+.comic-records .entry:not(:first-child) .entry__photo { margin-top: 12rpx; }
 
 /* 时光：宠物村 · 小径上的记录 */
 .village-records { display: grid; gap: 30.5rpx; position: relative; padding: 16.4rpx 4.7rpx 16.4rpx 46.9rpx; }
@@ -114,13 +125,15 @@
 .press-records { display: grid; grid-template-columns: 1fr 1fr; border-top: 4.7rpx solid var(--line-local); }
 .press-records .entry { border-bottom: 2.3rpx solid var(--line-local); padding: 23.4rpx 16.4rpx 25.8rpx; }
 .press-records .entry:first-child {
-  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 168.8rpx;
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr);
   gap: 11.7rpx; align-items: center; border-bottom: 7rpx double var(--line-local);
 }
+.press-records .entry--with-sticker:first-child { grid-template-columns: minmax(0, 1fr) 168.8rpx; }
+.press-records .entry--with-sticker.entry--sticker-left:first-child { grid-template-columns: 168.8rpx minmax(0, 1fr); }
 .press-records .entry:first-child .entry__title { font: bold 49.2rpx/1.18 "Songti SC", "SimSun", serif; }
 .press-records .entry:nth-child(3) { border-left: 2.3rpx solid var(--line-local); }
-.press-records .entry:not(:first-child) .entry__art { display: none; }
 .press-records .entry__art { width: 168.8rpx; height: 145.3rpx; }
+.press-records .entry:not(:first-child) .entry__art { display: block; width: 106rpx; height: 92rpx; margin: 8rpx 0 0 auto; }
 
 /* 时光：猫狗漫画 · 时光分镜 */
 .comic-records { display: grid; grid-template-columns: 1fr 1fr; gap: 18.8rpx; }
@@ -129,12 +142,15 @@
   box-shadow: 4.7rpx 4.7rpx var(--line-local); background: #e2eddf;
 }
 .comic-records .entry:first-child {
-  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 185.2rpx;
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr);
   gap: 16.4rpx; align-items: center;
   background: repeating-linear-gradient(-40deg, #fff9 0 9.4rpx, transparent 9.4rpx 18.8rpx), var(--wash);
 }
+.comic-records .entry--with-sticker:first-child { grid-template-columns: minmax(0, 1fr) 185.2rpx; }
+.comic-records .entry--with-sticker.entry--sticker-left:first-child { grid-template-columns: 185.2rpx minmax(0, 1fr); }
 .comic-records .entry:nth-child(3) { background: #f5d8dc; }
-.comic-records .entry__art { width: 173.4rpx; height: 152.3rpx; margin-left: auto; }
+.comic-records .entry__art { display: block; width: 173.4rpx; height: 152.3rpx; margin-left: auto; }
+.comic-records .entry--sticker-left .entry__art, .press-records .entry--sticker-left:not(:first-child) .entry__art { margin-left: 0; margin-right: auto; }
 .comic-records .entry:not(:first-child) .entry__copy { display: flex; flex-direction: column; min-height: 229.7rpx; }
 .comic-records .entry:not(:first-child) .entry__meta { margin-top: auto; }
 
@@ -366,36 +382,7 @@
 }
 
 /* ---------------------------------------------------------------
-   7. 信笺与写信
-   --------------------------------------------------------------- */
-.letter-paper {
-  position: relative; padding: 35.2rpx 30.5rpx; min-height: 586rpx;
-  background: #fff9e4; border: 2.3rpx solid #c1ab82; box-shadow: 0 4.7rpx 9.4rpx #42372a22;
-}
-.letter-paper__time { display: block; font-size: 25.8rpx; margin-bottom: 23.4rpx; }
-.letter-paper__title { margin: 0 0 18.8rpx; font: bold 44.5rpx/1.3 "Songti SC", "SimSun", serif; }
-.letter-paper__text {
-  font: 32.8rpx/1.9 "Songti SC", "SimSun", serif; margin: 0 0 37.5rpx;
-  white-space: pre-wrap; overflow-wrap: anywhere;
-}
-.letter-paper__pet { width: 175.8rpx; height: 173.4rpx; object-fit: contain; margin-left: auto; display: block; }
-.letter-paper__photo { width: 100%; height: 234.4rpx; object-fit: cover; margin-bottom: 18.8rpx; }
-
-.letter-tools { display: flex; gap: 11.7rpx; margin-top: 23.4rpx; flex-wrap: wrap; }
-.letter-editor__label { display: block; font-size: 25.8rpx; font-weight: 700; margin: 9.4rpx 0; }
-.letter-editor__input,
-.letter-editor__textarea {
-  width: 100%; min-height: 77.3rpx; padding: 11.7rpx 16.4rpx;
-  border: 2.3rpx solid var(--line-local); border-radius: 11.7rpx;
-  background: var(--paper); color: var(--ink-local); font-size: 28.1rpx;
-}
-.letter-editor__textarea { min-height: 253.1rpx; }
-.letter-paper--note { background: repeating-linear-gradient(#fff8e0 0 56.3rpx, #e2cda0 56.3rpx 58.6rpx); }
-.letter-paper--night { color: #fff1cc; background: #303547; border-color: #ae9361; }
-.letter-paper--night .letter-editor__label { color: #fff1cc; }
-
-/* ---------------------------------------------------------------
-   8. 空状态：图标 + 一句必要说明 + 可选动作
+   7. 空状态：图标 + 一句必要说明 + 可选动作
    --------------------------------------------------------------- */
 .ext-empty { display: flex; flex-direction: column; align-items: center; gap: 18.8rpx; padding: 75rpx 0 60rpx; }
 .ext-empty__pet { width: 220rpx; height: 200rpx; object-fit: contain; }

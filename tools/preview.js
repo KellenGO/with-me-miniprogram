@@ -300,11 +300,17 @@ function renderElement(node, ctx, templates) {
     return (parseFloat(n) * 0.52).toFixed(2) + 'px';
   });
 
-  if (tag === 'image') {
+  if (tag === 'image' || tag === 'cover-photo') {
     let src = attrs.src || '';
     // WXML 里的 /images/... 是包内绝对路径，预览时转成相对文件路径
     if (src.indexOf('/images/') === 0) {
       src = path.relative(OUT, path.join(ROOT, src)).replace(/\\/g, '/');
+    }
+    if (tag === 'cover-photo') {
+      const x = attrs.x === undefined ? 50 : Number(attrs.x);
+      const y = attrs.y === undefined ? 50 : Number(attrs.y);
+      return '<div class="' + cls + '" style="' + style + '"><img src="' + src +
+        '" style="width:100%;aspect-ratio:16/9;object-fit:cover;object-position:' + x + '% ' + y + '%" /></div>';
     }
     const fit = attrs.mode === 'aspectFit' || attrs.mode === 'widthFix'
       ? 'contain'

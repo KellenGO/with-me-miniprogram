@@ -86,6 +86,21 @@
     0 10rpx 20rpx var(--shadow);
 }
 
+.wall-item__photo {
+  margin-top: 10rpx;
+  border-radius: var(--skin-control, 12rpx);
+  overflow: hidden;
+}
+
+.wall-item__sticker {
+  display: block;
+  width: 84rpx;
+  height: 72rpx;
+  margin: 4rpx 8rpx 0 auto;
+}
+
+.wall-item__sticker--left { margin: 4rpx auto 0 8rpx; }
+
 .wall-item__meta {
   display: flex;
   align-items: center;

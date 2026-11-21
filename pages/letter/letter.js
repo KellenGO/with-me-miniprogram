@@ -1,12 +1,14 @@
 /**
  * 独立沉浸式信笺页：支持写信（compose）、编辑（edit）、读信（view）与导出高清海报。
- * 桌面与导航栏跟随所选信纸配色。
+ * 皮肤提供页面外框，记录保存各自的信纸模板。
  */
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const images = require('../../utils/images.js');
 const theme = require('../../utils/theme.js');
 const stationery = require('../../utils/stationery.js');
+const stickers = require('../../utils/timeline-stickers.js');
+const photos = require('../../utils/timeline-photos.js');
 const fonts = require('../../utils/fonts.js');
 const posterCanvas = require('../../utils/poster-canvas.js');
 
@@ -23,53 +25,6 @@ function moodTextOf(keyOrText) {
   return m ? m.text : String(keyOrText || '');
 }
 
-/**
- * 概念版写信的三张信纸。参考稿只分「信封 / 便签 / 夜信」三类，
- * 这里映射到已有的信纸模板 id —— 点击仍走 pickTemplate，模板、字体、
- * 桌面底色和保存逻辑都沿用旧版，不新增任何存储字段。
- */
-const CONCEPT_PAPERS = [
-  { key: 'letter', name: '信封', templateId: 'envelope' },
-  { key: 'note', name: '便签', templateId: 'lined' },
-  { key: 'night', name: '夜信', templateId: 'night' },
-];
-/** 概念版写信的初始信纸：参考稿打开时选中的是「信封」 */
-const CONCEPT_DEFAULT_TEMPLATE = 'envelope';
-/** 带横线的纸面在概念版里都归到「便签」 */
-const CONCEPT_NOTE_TEMPLATES = ['lined', 'notebook', 'grid', 'botanical', 'scrapbook'];
-
-function conceptPaperOf(templateId) {
-  if (templateId === 'night') return 'night';
-  if (CONCEPT_NOTE_TEMPLATES.indexOf(templateId) >= 0) return 'note';
-  return 'letter';
-}
-
-/** 概念版信纸右下角的小动物插画：按记录上记的 art 挑，拿不到就用 camera-dog 兜底。 */
-const CONCEPT_PETS = ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'];
-const DEFAULT_CONCEPT_PET = 'camera-dog';
-
-function conceptPetOf(item) {
-  const src = item || {};
-  const raw = String(src.art || src.artSrc || '');
-  const art = raw.replace(/^.*\//, '').replace(/\.png$/i, '');
-  const picked = CONCEPT_PETS.indexOf(art) >= 0 ? art : DEFAULT_CONCEPT_PET;
-  return '/images/journal/' + picked + '.png';
-}
-
-/** 概念版信纸抬头「11月20日 · 木木」+ 正文（去掉首尾空行）。 */
-function conceptLetterFields(item) {
-  const src = item || {};
-  const day = time.monthDayText(src.date) || src.date || '';
-  const who = src.whoName || '';
-  return {
-    conceptTimeText: who ? day + ' · ' + who : day,
-    conceptTitle: String(src.title || '').trim(),
-    conceptText: String(src.text || '').trim(),
-    conceptPet: conceptPetOf(src, src._artIndex),
-    conceptPhoto: src.photoUrl || '',
-  };
-}
-
 Page({
   data: {
     loading: true,
@@ -80,6 +35,8 @@ Page({
     isMine: true,
 
     templates: stationery.TEMPLATES,
+    stickerGroups: stickers.GROUPS,
+    stickerGroupIndex: 0,
     fontList: fonts.FONT_LIST,
     moods: stationery.MOODS,
 
@@ -99,8 +56,11 @@ Page({
     formMoodText: '',
     formDate: '',
     formDateText: '',
-    formPhoto: '',
-    formPreview: '',
+    formPhotos: [],
+    photoIndex: 0,
+    photoLimit: photos.MAX_PHOTOS,
+    formSticker: null,
+    formStickerSide: 'right',
     photoUploading: false,
     formVisibility: 'both',
     formPinned: false,
@@ -118,31 +78,13 @@ Page({
     today: '',
 
     keyboardHeight: 0,
-    activePanel: '', // '' | 'template' | 'font' | 'options'
+    activePanel: '', // '' | 'template' | 'font' | 'sticker' | 'photos' | 'options'
     exporting: false,
     canvasHeight: 720,
     themeStyle: theme.buildThemeStyle('oat'),
     skinKey: theme.DEFAULT_SKIN,
-    // 四套概念皮肤（village / press / comic / fridge）走 concepts.wxml 的阅读态，
-    // stickers 仍是旧版富文本信纸（letter-card）
+    myTint: 'oat',
     conceptLayout: false,
-    conceptTimeText: '',
-    conceptTitle: '',
-    conceptText: '',
-    conceptPet: '/images/journal/' + DEFAULT_CONCEPT_PET + '.png',
-    conceptPhoto: '',
-    // 概念版写信 / 编辑态：信纸三选一与可见范围，只派生展示值，
-    // 真正落库的仍是 templateId / formVisibility 这些旧字段。
-    conceptPaper: 'note',
-    conceptPapers: CONCEPT_PAPERS,
-    conceptVisibilityOptions: ['两个人', '仅自己'],
-  },
-
-  observers: {
-    templateId: function (id) {
-      const paper = conceptPaperOf(id);
-      if (paper !== this.data.conceptPaper) this.setData({ conceptPaper: paper });
-    },
   },
 
   onLoad: function (query) {
@@ -159,20 +101,15 @@ Page({
       const t = theme.applyFromProfile(profile);
       const today = this.data.today || time.formatDate(new Date());
       const startDate = (profile && profile.startDate) || '';
+      const conceptLayout = theme.hasConceptLayout(t.skinKey);
+      this.setData({ themeStyle: t.themeStyle, skinKey: t.skinKey, myTint: t.myTint, conceptLayout: conceptLayout });
 
       if (q.mode === 'compose' || !q.id) {
-        // 概念版写信默认落在「信封」素纸（参考稿的初始态）；
-        // 传了 templateId 时以传入值为准，旧皮肤不受影响。
-        const conceptNow = theme.hasConceptLayout(t.skinKey);
-        const tid = stationery.resolveTemplateId(
-          q.templateId || (conceptNow ? CONCEPT_DEFAULT_TEMPLATE : undefined)
-        );
-        const tpl = stationery.getTemplate(tid);
+        const tid = stationery.resolveTemplateId(q.templateId || (conceptLayout ? 'envelope' : undefined));
         const fid = fonts.resolveFontId(q.fontId, tid);
         this.applyDeskTheme(tid, true, false);
         this.setData({
           loading: false,
-          conceptPaper: conceptPaperOf(tid),
           mode: 'edit',
           previewing: false,
           editId: '',
@@ -187,8 +124,10 @@ Page({
           formMoodText: '',
           formDate: today,
           formDateText: formatDateChip(today),
-          formPhoto: '',
-          formPreview: '',
+          formPhotos: [],
+          photoIndex: 0,
+          formSticker: null,
+          formStickerSide: 'right',
           formVisibility: 'both',
           formPinned: false,
           formPinnedAt: 0,
@@ -200,9 +139,6 @@ Page({
           whoClass: 'momo',
           whoInitial: ((profile && profile.momoName) || '我').slice(0, 1),
           startDate: startDate,
-          themeStyle: t.themeStyle,
-          skinKey: t.skinKey,
-          conceptLayout: theme.hasConceptLayout(t.skinKey),
         });
         this.loadSelectedFont(fid);
         return;
@@ -214,14 +150,11 @@ Page({
         this.setData({
           loading: false,
           notFound: true,
-          themeStyle: t.themeStyle,
-          skinKey: t.skinKey,
-          conceptLayout: theme.hasConceptLayout(t.skinKey),
         });
         return;
       }
 
-      this.fillFromRecord(item, profile, q.mode === 'edit', t);
+      this.fillFromRecord(item, profile, q.mode === 'edit');
     } catch (error) {
       console.error('[letter] 加载失败', error);
       this.setData({ loading: false });
@@ -229,7 +162,7 @@ Page({
     }
   },
 
-  fillFromRecord(item, profile, wantEdit, t) {
+  fillFromRecord(item, profile, wantEdit) {
     const p = profile || {};
     const who = item.who === 'ta' ? 'ta' : 'momo';
     const isMine = who !== 'ta';
@@ -250,6 +183,7 @@ Page({
     const visibleAtText = visibleAt > 0 ? time.monthDayText(time.formatDate(new Date(visibleAt))) : '';
     const pending = visibleAt > 0 && Date.now() < visibleAt;
     const openEdit = Boolean(wantEdit && isMine);
+    const recordPhotos = photos.fromRecord(item);
 
     const viewItem = Object.assign({}, item, {
       whoClass: who,
@@ -262,10 +196,9 @@ Page({
       isSelfOnly: visibility === 'self',
       isPending: pending,
       pendingText: pending ? time.formatDate(new Date(visibleAt)) + ' 才可见' : '',
+      photos: recordPhotos,
+      photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
     });
-
-    // 概念版信纸的派生字段（抬头 / 标题 / 正文 / 插画 / 照片）
-    const concept = conceptLetterFields(viewItem);
 
     this.applyDeskTheme(tid, openEdit, true);
     this.setData({
@@ -273,10 +206,10 @@ Page({
       notFound: false,
       mode: openEdit ? 'edit' : 'view',
       previewing: false,
+      activePanel: '',
       editId: item._id,
       isMine: isMine,
       templateId: tid,
-      conceptPaper: conceptPaperOf(tid),
       fontId: fid,
       fontManual: Boolean(item.fontId),
       align: align,
@@ -286,8 +219,10 @@ Page({
       formMoodText: moodText,
       formDate: item.date || this.data.today,
       formDateText: formatDateChip(item.date || this.data.today),
-      formPhoto: item.photoUrl || '',
-      formPreview: item.photoUrl || '',
+      formPhotos: recordPhotos.map((photo) => ({ ...photo, preview: photo.url })),
+      photoIndex: 0,
+      formSticker: stickers.forRecord(item, this.data.conceptLayout),
+      formStickerSide: stickers.resolveSide(item.stickerSide),
       formVisibility: visibility,
       formPinned: pinned,
       formPinnedAt: pinnedAt,
@@ -300,14 +235,6 @@ Page({
       whoClass: who,
       whoInitial: whoName.slice(0, 1),
       startDate: p.startDate || '',
-      themeStyle: t ? t.themeStyle : this.data.themeStyle,
-      skinKey: t ? t.skinKey : this.data.skinKey,
-      conceptLayout: theme.hasConceptLayout(t ? t.skinKey : this.data.skinKey),
-      conceptTimeText: concept.conceptTimeText,
-      conceptTitle: concept.conceptTitle,
-      conceptText: concept.conceptText,
-      conceptPet: concept.conceptPet,
-      conceptPhoto: concept.conceptPhoto,
     });
     this.loadSelectedFont(fid);
   },
@@ -318,7 +245,9 @@ Page({
       deskBg: tpl.deskBg,
       isDarkDesk: tpl.navText === '#ffffff',
     });
-    if (typeof wx.setNavigationBarColor === 'function') {
+    if (this.data.conceptLayout) {
+      theme.syncNavBar(this.data.myTint);
+    } else if (typeof wx.setNavigationBarColor === 'function') {
       wx.setNavigationBarColor({
         frontColor: tpl.navText,
         backgroundColor: tpl.navBg,
@@ -412,18 +341,33 @@ Page({
     const panel = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.panel;
     if (!panel) return;
     const next = this.data.activePanel === panel ? '' : panel;
-    this.setData({ activePanel: next, keyboardHeight: 0 });
+    const patch = { activePanel: next, keyboardHeight: 0 };
+    if (next === 'sticker' && this.data.formSticker) patch.stickerGroupIndex = this.data.formSticker.groupIndex;
+    this.setData(patch);
   },
 
   closePanel: function () {
     if (this.data.activePanel) this.setData({ activePanel: '' });
   },
 
+  pickSticker: function (e) {
+    this.setData({ formSticker: stickers.getSticker(e.currentTarget.dataset.id) });
+  },
+
+  pickStickerGroup: function (e) {
+    const index = Number(e.currentTarget.dataset.index);
+    if (stickers.GROUPS[index]) this.setData({ stickerGroupIndex: index });
+  },
+
+  pickStickerSide: function (e) {
+    this.setData({ formStickerSide: stickers.resolveSide(e.currentTarget.dataset.side) });
+  },
+
   pickTemplate: function (e) {
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const tid = stationery.resolveTemplateId(id);
     const tpl = stationery.getTemplate(tid);
-    const patch = { templateId: tid, conceptPaper: conceptPaperOf(tid) };
+    const patch = { templateId: tid };
     let fid = this.data.fontId;
     if (!this.data.fontManual) {
       fid = fonts.resolveFontId(tpl.defaultFont, tid);
@@ -477,18 +421,6 @@ Page({
     });
   },
 
-  /** 概念版「可见范围」选择器：0 = 两个人，1 = 仅自己（写回同一个 formVisibility） */
-  onConceptVisibility: function (e) {
-    const idx = Number(e && e.detail && e.detail.value);
-    const selfOnly = idx === 1;
-    if (selfOnly === (this.data.formVisibility === 'self')) return;
-    this.refreshOptionsDot({
-      formVisibility: selfOnly ? 'self' : 'both',
-      formVisibleAt: selfOnly ? 0 : this.data.formVisibleAt,
-      formVisibleAtText: selfOnly ? '' : this.data.formVisibleAtText,
-    });
-  },
-
   onVisibleAtChange: function (e) {
     const v = e && e.detail && e.detail.value;
     const d = time.parseDate(v);
@@ -506,44 +438,94 @@ Page({
   // ---------------- 配图 ----------------
 
   choosePhoto: async function () {
-    if (this.data.photoUploading) return;
+    const count = photos.MAX_PHOTOS - this.data.formPhotos.length;
+    if (this.data.photoUploading || count <= 0) return;
     this.setData({ photoUploading: true });
+    let uploading = false;
     try {
       const res = await wx.chooseMedia({
-        count: 1,
+        count: count,
         mediaType: ['image'],
         sizeType: ['compressed'],
       });
-      const file = res.tempFiles && res.tempFiles[0];
-      if (!file) return;
+      const files = (res.tempFiles || []).slice(0, count);
+      if (!files.length) return;
 
+      uploading = true;
       wx.showLoading({ title: '上传中', mask: true });
-      const m = /\.([a-zA-Z0-9]+)$/.exec(String(file.tempFilePath || ''));
-      const ext = m ? '.' + m[1].toLowerCase() : '.jpg';
-      const cloudPath = 'timeline/' + Date.now() + '-' + store.newId() + ext;
-      const fileID = await images.save(file.tempFilePath, cloudPath);
+      const added = [];
+      let failure;
+      for (const file of files) {
+        try {
+          const m = /\.([a-zA-Z0-9]+)$/.exec(String(file.tempFilePath || ''));
+          const ext = m ? '.' + m[1].toLowerCase() : '.jpg';
+          const cloudPath = 'timeline/' + Date.now() + '-' + store.newId() + ext;
+          const url = await images.save(file.tempFilePath, cloudPath);
+          added.push({ url: url, preview: url.indexOf('cloud://') === 0 ? file.tempFilePath : url, x: 50, y: 50 });
+        } catch (error) {
+          failure = error;
+        }
+      }
       wx.hideLoading();
-      this.setData({
-        formPhoto: fileID,
-        formPreview: fileID.indexOf('cloud://') === 0 ? file.tempFilePath : fileID,
-      });
+      uploading = false;
+      if (added.length) this.setData({ formPhotos: this.data.formPhotos.concat(added) });
+      if (failure) this.toast(added.length ? (files.length - added.length) + ' 张图片上传失败' : images.errorTitle(failure));
     } catch (error) {
-      wx.hideLoading();
       if (error && error.errMsg && error.errMsg.indexOf('cancel') >= 0) return;
       console.error('[letter] 上传失败', error);
       this.toast(images.errorTitle(error));
     } finally {
+      if (uploading) wx.hideLoading();
       this.setData({ photoUploading: false });
     }
   },
 
+  selectPhoto: function (e) {
+    const index = Number(e.currentTarget.dataset.index);
+    if (this.data.formPhotos[index]) this.setData({ photoIndex: index });
+  },
+
+  movePhoto: function (e) {
+    if (this.data.photoUploading) return;
+    const index = this.data.photoIndex;
+    const to = index + Number(e.currentTarget.dataset.step);
+    const formPhotos = this.data.formPhotos.slice();
+    if (!formPhotos[index] || !formPhotos[to]) return;
+    const [photo] = formPhotos.splice(index, 1);
+    formPhotos.splice(to, 0, photo);
+    this.setData({ formPhotos: formPhotos, photoIndex: to });
+  },
+
+  removeSelectedPhoto: function () {
+    this.removePhotoAt(this.data.photoIndex);
+  },
+
   clearPhoto: function () {
-    this.setData({ formPhoto: '', formPreview: '' });
+    this.removePhotoAt(0);
+  },
+
+  removePhotoAt: function (index) {
+    if (this.data.photoUploading || !this.data.formPhotos[index]) return;
+    const formPhotos = this.data.formPhotos.slice();
+    formPhotos.splice(index, 1);
+    const nextIndex = this.data.photoIndex > index ? this.data.photoIndex - 1 : this.data.photoIndex;
+    this.setData({ formPhotos: formPhotos, photoIndex: Math.max(0, Math.min(nextIndex, formPhotos.length - 1)) });
+  },
+
+  adjustCover: function (e) {
+    const [first, ...rest] = this.data.formPhotos;
+    const { src, x, y } = e.detail;
+    if (!first || first.preview !== src) return;
+    this.setData({ formPhotos: [{ ...first, x: photos.focus(x), y: photos.focus(y) }, ...rest] });
   },
 
   previewPhoto: function (e) {
-    const url = (e && e.detail && e.detail.url) || this.data.formPreview || (this.data.viewItem && this.data.viewItem.photoUrl);
-    if (url) wx.previewImage({ urls: [url] });
+    const urls = this.data.mode === 'view'
+      ? (this.data.viewItem ? this.data.viewItem.photos.map((photo) => photo.url) : [])
+      : this.data.formPhotos.map((photo) => photo.preview);
+    const data = e && e.currentTarget && e.currentTarget.dataset;
+    const url = (e && e.detail && e.detail.url) || (data && data.url);
+    if (urls.length) wx.previewImage({ urls: urls, current: urls.indexOf(url) >= 0 ? url : urls[0] });
   },
 
   // ---------------- 保存与删除 ----------------
@@ -555,6 +537,7 @@ Page({
     if (!time.parseDate(this.data.formDate)) return this.toast('请选择有效日期');
 
     const mood = stationery.MOODS.filter((m) => m.key === this.data.formMood)[0];
+    const recordPhotos = this.data.formPhotos.map(({ url, x, y }) => ({ url, x, y }));
     const payload = {
       who: 'momo',
       pinnedAt: this.data.formPinned ? this.data.formPinnedAt || Date.now() : 0,
@@ -562,7 +545,10 @@ Page({
       text: text,
       mood: mood ? mood.text : '',
       date: this.data.formDate,
-      photoUrl: this.data.formPhoto || '',
+      photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
+      photos: recordPhotos,
+      stickerId: this.data.formSticker ? this.data.formSticker.id : '',
+      stickerSide: this.data.formSticker ? this.data.formStickerSide : 'right',
       visibility: this.data.formVisibility,
       visibleAt: this.data.formVisibility === 'both' ? Number(this.data.formVisibleAt) || 0 : 0,
       templateId: this.data.templateId,
@@ -626,7 +612,7 @@ Page({
     const item = isView ? this.data.viewItem : {
       title: this.data.formTitle,
       text: this.data.formText,
-      photoUrl: this.data.formPreview || this.data.formPhoto,
+      photoUrl: this.data.formPhotos.length ? this.data.formPhotos[0].preview : '',
       date: this.data.formDate,
       mood: this.data.formMoodText,
     };

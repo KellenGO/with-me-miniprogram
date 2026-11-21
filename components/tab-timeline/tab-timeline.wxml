@@ -62,13 +62,17 @@
                       align="{{item.align}}"
                       title="{{item.title}}"
                       text="{{item.text}}"
-                      photo-url="{{item.photoUrl}}"
                       date="{{item.date}}"
                       start-date="{{startDate}}"
                       who-name="{{item.whoName}}"
                       mood-text="{{item.moodText}}"
                     />
                   </view>
+
+                  <cover-photo wx:if="{{item.coverPhoto}}" class="wall-item__photo" src="{{item.coverPhoto.url}}"
+                    x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" aria-label="记录照片" />
+                  <image wx:if="{{item.stickerId && item.stickerSrc}}" class="wall-item__sticker {{item.stickerSide === 'left' ? 'wall-item__sticker--left' : ''}}"
+                    src="{{item.stickerSrc}}" mode="aspectFit" />
 
                   <view class="wall-item__meta">
                     <view class="avatar avatar--{{item.whoClass}} wall-item__av">

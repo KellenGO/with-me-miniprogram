@@ -1,0 +1,6 @@
+<view class="cover-frame">
+  <image class="cover-frame__image" src="{{src}}" mode="{{cropStyle ? 'scaleToFill' : 'aspectFill'}}"
+    style="{{cropStyle}}" data-src="{{src}}" lazy-load="{{!editable}}" bindload="onImageLoad" />
+  <view wx:if="{{editable}}" class="cover-frame__handle"
+    catchtouchstart="startDrag" catchtouchmove="drag" catchtouchend="endDrag" catchtouchcancel="endDrag" />
+</view>

@@ -1,0 +1,16 @@
+:host { display: block; }
+
+.cover-frame {
+  position: relative;
+  width: 100%;
+  padding-top: 56.25%;
+  overflow: hidden;
+}
+
+.cover-frame__image, .cover-frame__handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}

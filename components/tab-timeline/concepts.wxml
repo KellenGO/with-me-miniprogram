@@ -38,7 +38,7 @@
             wx:for-item="item"
             wx:for-index="idx"
             wx:key="_id"
-            class="entry entry--hit"
+            class="entry entry--hit {{item.stickerSrc ? 'entry--with-sticker' : ''}} {{item.stickerSide === 'left' ? 'entry--sticker-left' : ''}} {{item.coverPhoto ? 'entry--with-photo' : ''}}"
             data-id="{{item._id}}"
             bindtap="openEntry"
             bindlongpress="removeById"
@@ -48,8 +48,9 @@
               <view wx:if="{{item.title}}" class="entry__text">{{item.previewText || item.text}}</view>
               <text class="entry__meta">{{item.dateFormatted || item.dateHuman || item.date}} · {{item.whoName}}</text>
             </view>
-            <image wx:if="{{skinKey !== 'press' || idx === 0}}" class="entry__art"
-              src="{{item.artSrc}}" mode="aspectFit" />
+            <image wx:if="{{item.stickerSrc && (skinKey !== 'press' || idx === 0 || item.stickerId)}}" class="entry__art"
+              src="{{item.stickerSrc}}" mode="aspectFit" />
+            <cover-photo wx:if="{{item.coverPhoto}}" class="entry__photo" src="{{item.coverPhoto.url}}" x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" aria-label="记录照片" />
           </view>
         </view>
       </view>

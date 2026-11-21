@@ -4,8 +4,11 @@
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 const fixtures = require('./fixtures.js').LIST;
+const { TEMPLATES } = require('../utils/stationery.js');
+const stickers = require('../utils/timeline-stickers.js');
 
 const target = process.argv[2];
 if (!target) {
@@ -66,5 +69,67 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
     assert.ok(withPhoto.includes(content), skin + ' 的置顶照片卡缺少 ' + content);
   }
 }
+
+const letterPage = runtime.$gwx('./pages/letter/letter.wxml');
+const shellClass = /"class":"[^"]*\bmain-shell\b[^"]*"/g;
+assert.equal(stickers.STICKERS.length, 69, '应收录全部 69 件贴纸素材');
+assert.equal(new Set(stickers.STICKERS.map((sticker) => sticker.id)).size, stickers.STICKERS.length, '贴纸 ID 不能重复');
+for (const sticker of stickers.STICKERS) {
+  assert.ok(fs.existsSync(path.join(__dirname, '..', sticker.src)), '缺少贴纸文件 ' + sticker.src);
+}
+
+for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
+  const conceptLayout = skin !== 'stickers';
+  const shellCount = conceptLayout ? 1 : 0;
+  const skinData = { skinKey: skin, myTint: 'rose', conceptLayout };
+  const compose = fixtures[conceptLayout ? 'compose-' + skin : 'letter-edit'].data;
+  const view = fixtures[conceptLayout ? 'letter-' + skin : 'letter-view'].data;
+  const sticker = stickers.getSticker('flower-kitten');
+  stickers.GROUPS.forEach((category, index) => {
+    const picker = JSON.stringify(letterPage({ ...compose, ...skinData, activePanel: 'sticker', stickerGroupIndex: index, formSticker: sticker, formStickerSide: 'left' }, {}));
+    assert.equal((picker.match(/"bindtap":"pickStickerGroup"/g) || []).length, stickers.GROUPS.length);
+    assert.equal((picker.match(/"bindtap":"pickSticker"/g) || []).length, category.items.length + 1);
+    assert.ok(category.items.every((item) => picker.includes(item.src)), skin + ' 应显示该组的全部贴纸');
+    assert.ok(picker.includes('不贴') && picker.includes('sticker-sample--left'), skin + ' 应支持不贴和位置预览');
+  });
+
+  const entryPhoto = '/images/journal/umbrella-pets.png';
+  const otherPhoto = '/images/journal/camera-dog.png';
+  const entryPhotos = [{ url: entryPhoto, x: 50, y: 12 }, { url: otherPhoto, x: 50, y: 50 }];
+  const group = { key: '2026-11', items: [
+    { _id: 'blank', title: '不贴的记录', stickerId: '', stickerSrc: '' },
+    { _id: 'chosen', title: '有贴纸的记录', stickerId: sticker.id, stickerSrc: sticker.src, stickerSide: 'left', coverPhoto: entryPhotos[0], photos: entryPhotos },
+  ] };
+  const timeline = render('tab-timeline', fixtures['timeline-fridge'], { ...skinData, groups: [group], displayGroups: [group], monthIndex: 0 });
+  assert.ok(timeline.includes(sticker.src), skin + ' 应显示选择的贴纸');
+  assert.equal((timeline.match(conceptLayout ? /"class":"entry__art"/g : /"class":"wall-item__sticker [^"]*"/g) || []).length, 1, skin + ' 不应为不贴的记录渲染贴纸');
+  assert.ok(timeline.includes(conceptLayout ? 'entry--sticker-left' : 'wall-item__sticker--left'), skin + ' 应按选择的位置显示');
+  assert.ok(timeline.includes(entryPhoto), skin + ' 应显示记录配图');
+  assert.ok(!timeline.includes(otherPhoto), skin + ' 列表只显示第一张照片');
+  assert.equal((timeline.match(/"tag":"wx-cover-photo"/g) || []).length, 1, skin + ' 只应给有配图的记录显示一张照片');
+  assert.ok(timeline.includes('"y":12'), skin + ' 应使用保存的配图取景');
+
+  const formPhotos = entryPhotos.map((photo) => ({ ...photo, preview: photo.url }));
+  const photoDrawer = JSON.stringify(letterPage({ ...compose, ...skinData, activePanel: 'photos', formPhotos }, {}));
+  assert.ok(photoDrawer.includes('"bind:focuschange":"adjustCover"') && photoDrawer.includes('向前移动') && photoDrawer.includes('向后移动'), skin + ' 应支持调序和取景');
+  const photoReader = JSON.stringify(letterPage({ ...view, ...skinData, viewItem: { ...view.viewItem, photoUrl: entryPhoto, photos: entryPhotos } }, {}));
+  assert.ok(photoReader.includes(entryPhoto) && photoReader.includes(otherPhoto), skin + ' 阅读时应显示全部照片');
+
+  for (const template of TEMPLATES) {
+    const selection = { ...skinData, templateId: template.id };
+    const editor = JSON.stringify(letterPage({ ...compose, ...selection, activePanel: 'template' }, {}));
+    const reader = JSON.stringify(letterPage({ ...view, ...selection }, {}));
+    const templateProp = '"templateId":"' + template.id + '"';
+
+    assert.equal((editor.match(/"bindtap":"pickTemplate"/g) || []).length, TEMPLATES.length, skin + ' 应显示全部模板');
+    assert.ok(editor.includes('"data-id":"' + template.id + '","id":"tpl-' + template.id + '"'), skin + ' 缺少模板 ' + template.id);
+    assert.ok(editor.includes('"mode":"edit"') && editor.includes(templateProp), skin + ' 写信应使用所选模板');
+    assert.ok(reader.includes('"mode":"full"') && reader.includes(templateProp), skin + ' 阅读应使用记录的模板');
+    assert.equal((editor.match(shellClass) || []).length, shellCount, skin + ' 写信外框层数错误');
+    assert.equal((reader.match(shellClass) || []).length, shellCount, skin + ' 阅读外框层数错误');
+    assert.equal(editor.includes('letter-skinned tone-rose'), conceptLayout, skin + ' 写信应使用对应外框');
+    assert.equal(reader.includes('letter-skinned tone-rose'), conceptLayout, skin + ' 阅读应使用对应外框');
+  }
+}
 assert.deepEqual(warnings, [], '微信模板渲染不应报错');
-console.log('微信编译产物验证通过，四套首页及空状态、四套日子页均有对应内容。');
+console.log('微信编译产物验证通过，四套首页和日子页均有对应内容，五套皮肤均可使用全部信纸和可选贴纸。');

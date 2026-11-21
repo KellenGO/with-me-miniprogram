@@ -426,6 +426,8 @@ async function runTimeline() {
   check('切到信封模板后桌面切蓝并同步导航栏色', [c1.data.templateId, navColor && navColor.backgroundColor], ['envelope', '#769DD0']);
   c1.pickFont(ev({ id: 'serif' }));
   c1.toggleAlign();
+  c1.pickSticker(ev({ id: 'flower-kitten' }));
+  c1.pickStickerSide(ev({ side: 'left' }));
   c1.onTitleInput(ev({}, { value: '秋日来信' }));
   c1.onTextInput(ev({}, { value: '今天很开心' }));
   await c1.submit();
@@ -434,6 +436,7 @@ async function runTimeline() {
   let saved = global.wx.getStorageSync('couple_local_state');
   check('新写的一条存住了', saved.timeline.length, 1);
   check('存下了信纸模板、字体与居中对齐', [saved.timeline[0].templateId, saved.timeline[0].fontId, saved.timeline[0].align], ['envelope', 'serif', 'center']);
+  check('存下了贴纸和位置', [saved.timeline[0].stickerId, saved.timeline[0].stickerSide], ['flower-kitten', 'left']);
   check('默认两个人可见', saved.timeline[0].visibility, 'both');
   check('默认不定时', saved.timeline[0].visibleAt, 0);
   check('保存后自动返回列表', navBacks, 1);
@@ -449,6 +452,7 @@ async function runTimeline() {
 
   saved = global.wx.getStorageSync('couple_local_state');
   check('私密那条标成了 self', saved.timeline[1].visibility, 'self');
+  check('新记录默认没有贴纸', saved.timeline[1].stickerId, '');
 
   // 3. 私密 + 定时：定时应当被清掉（自己可见不需要定时）
   const c3 = openLetterPage({ mode: 'compose' });
@@ -485,6 +489,7 @@ async function runTimeline() {
     return x.text === '今天很开心';
   })[0];
   check('列表卡片带出信纸模板字段', first.templateId, 'envelope');
+  check('列表卡片显示选择的贴纸和位置', [first.stickerSrc, first.stickerSide], ['/images/journal/flower-kitten.png', 'left']);
   tl.openEntry(ev({ id: first._id }));
   check('点击卡片跳往信笺阅读页', navUrls[navUrls.length - 1], '/pages/letter/letter?id=' + first._id);
 
@@ -495,6 +500,7 @@ async function runTimeline() {
   v1.enterEdit();
   check('点击编辑进入编辑态', v1.data.mode, 'edit');
   check('内容与标题回填了', [v1.data.formTitle, v1.data.formText, v1.data.templateId], ['秋日来信', '今天很开心', 'envelope']);
+  check('编辑回填原贴纸和位置', [v1.data.formSticker.id, v1.data.formStickerSide], ['flower-kitten', 'left']);
   v1.onTextInput(ev({}, { value: '今天非常开心' }));
   await v1.submit();
   await tick();
@@ -505,6 +511,7 @@ async function runTimeline() {
   })[0];
   check('编辑真的改到了原来那条', edited.text, '今天非常开心');
   check('编辑没有新增一条', saved.timeline.length, 4);
+  check('只改正文时原贴纸仍保留', edited.stickerId, 'flower-kitten');
   check('阅读态触发编辑保存后回到阅读态', v1.data.mode, 'view');
 
   // 7. 编辑可见性与键盘避让
@@ -515,6 +522,7 @@ async function runTimeline() {
   e2.onEditorBlur();
   check('输入框失焦回落底栏', e2.data.keyboardHeight, 0);
   e2.toggleVisibility();
+  e2.pickSticker(ev({ id: '' }));
   await e2.submit();
   await tick();
   saved = global.wx.getStorageSync('couple_local_state');
@@ -522,6 +530,7 @@ async function runTimeline() {
     return x._id === first._id;
   })[0];
   check('可见性也能改', nowSelf.visibility, 'self');
+  check('编辑可清除贴纸', nowSelf.stickerId, '');
 
   // 8. 对方写的记录只读保护
   const taRec = await require('../utils/store.js').addItem('timeline', {
@@ -536,6 +545,8 @@ async function runTimeline() {
   // 9. 装饰：待揭晓标记
   await tl.refresh();
   await tick();
+  check('移除贴纸后列表没有回退到自动贴纸', tl.data.list.find((x) => x._id === first._id).stickerSrc, '');
+  check('没有贴纸字段的旧记录仍有自动贴纸', Boolean(tl.data.list.find((x) => x._id === taRec._id).stickerSrc), true);
   const pendItem = tl.data.list.filter(function (x) {
     return x.text === '等生日那天给你看';
   })[0];

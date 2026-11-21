@@ -2018,6 +2018,7 @@ test('T1-F9-03', 1, 'F9', function () {
     loading: false,
     notFound: false,
     mode: 'view',
+    conceptLayout: false,
     isMine: true,
     viewItem: { whoClass: 'momo', whoName: '我', initial: '我', dateFormatted: '2026年5月20日', title: 't', text: 'b' },
     templateId: 'lined',

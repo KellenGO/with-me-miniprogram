@@ -1,25 +1,7 @@
-<!-- 概念版阅读态：四套皮肤落在皮肤外壳里（圆形描边 / 报框 / 分镜粗框 / 冰箱门），
-     复用 styles/concept-skins.wxss 里 .main-shell.<skin> 的外框规则；
-     旧版富文本信纸（letter-card）仍走下面的 wx:else 分支。 -->
 <view
-  wx:if="{{conceptLayout && mode === 'view' && !loading && !notFound && viewItem}}"
-  class="app-skin skin-{{skinKey}} concept-phone main-shell letter-concept tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}}"
-  style="{{themeStyle}}"
+  class="app-skin skin-{{skinKey}} letter-page {{conceptLayout ? 'concept-phone main-shell letter-skinned tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : (isDarkDesk ? 'letter-page--dark' : '')}}"
+  style="{{conceptLayout ? themeStyle : 'background:' + deskBg + ';' + themeStyle}}"
 >
-  <include src="./concepts.wxml" />
-</view>
-
-<!-- 概念版写信 / 编辑态：内容在 concept-compose.wxml，样式前缀 .letter-compose，
-     与阅读态（.letter-concept）互不影响；下面的旧写作态分支原样保留。 -->
-<view
-  wx:elif="{{conceptLayout && mode === 'edit' && !loading && !notFound}}"
-  class="app-skin skin-{{skinKey}} concept-phone main-shell letter-compose tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}}"
-  style="{{themeStyle}}"
->
-  <include src="./concept-compose.wxml" />
-</view>
-
-<view wx:else class="app-skin skin-{{skinKey}} letter-page {{isDarkDesk ? 'letter-page--dark' : ''}}" style="background:{{deskBg}};{{themeStyle}}">
   <view wx:if="{{loading}}" class="letter-loading">加载中…</view>
 
   <view wx:elif="{{notFound}}" class="empty">
@@ -32,6 +14,7 @@
 
   <!-- ==================== 阅读态 ==================== -->
   <block wx:elif="{{mode === 'view' && viewItem}}">
+    <include src="./concepts.wxml" />
     <scroll-view class="letter-scroll letter-scroll--view" scroll-y>
       <view class="letter-meta-bar">
         <view class="avatar avatar--{{viewItem.whoClass}} letter-meta__av">
@@ -73,6 +56,10 @@
           mood-text="{{viewItem.moodText}}"
           bind:previewphoto="previewPhoto"
         />
+        <block wx:for="{{viewItem.photos}}" wx:key="url">
+          <image wx:if="{{index > 0}}" class="letter-extra-photo" src="{{item.url}}" mode="widthFix"
+            data-url="{{item.url}}" bindtap="previewPhoto" aria-label="查看照片" />
+        </block>
       </view>
     </scroll-view>
 
@@ -81,7 +68,7 @@
         <image class="dock-btn__ic" src="/images/ic/download-ink.png" mode="aspectFit" />
         <text>保存图片</text>
       </button>
-      <button wx:if="{{isMine}}" class="dock-btn dock-btn--primary press" bindtap="enterEdit">
+      <button wx:if="{{isMine && !conceptLayout}}" class="dock-btn dock-btn--primary press" bindtap="enterEdit">
         <image class="dock-btn__ic" src="/images/ic/pencil-white.png" mode="aspectFit" />
         <text>编辑</text>
       </button>
@@ -93,6 +80,7 @@
 
   <!-- ==================== 写作 / 编辑态 ==================== -->
   <block wx:else>
+    <include src="./concept-compose.wxml" />
     <view class="edit-top">
       <picker mode="date" value="{{formDate}}" bindchange="onDateChange">
         <view class="top-pill press" aria-label="日期">
@@ -110,7 +98,7 @@
         <view wx:if="{{previewing}}" class="top-pill top-pill--icon press {{exporting ? 'is-busy' : ''}}" bindtap="exportPoster" aria-label="保存图片">
           <image class="top-pill__ic" src="/images/ic/download-ink.png" mode="aspectFit" />
         </view>
-        <button class="top-save press" bindtap="submit">保存</button>
+        <button wx:if="{{!conceptLayout}}" class="top-save press" bindtap="submit">保存</button>
       </view>
     </view>
 
@@ -124,7 +112,7 @@
           align="{{align}}"
           title="{{formTitle}}"
           text="{{formText}}"
-          photo-url="{{formPreview}}"
+          photo-url="{{formPhotos[0].preview}}"
           date="{{formDate}}"
           start-date="{{startDate}}"
           who-name="{{whoName}}"
@@ -136,14 +124,25 @@
           bind:previewphoto="previewPhoto"
           bind:clearphoto="clearPhoto"
         />
+        <block wx:if="{{previewing}}">
+          <block wx:for="{{formPhotos}}" wx:key="url">
+            <image wx:if="{{index > 0}}" class="letter-extra-photo" src="{{item.preview}}" mode="widthFix"
+              data-url="{{item.preview}}" bindtap="previewPhoto" aria-label="查看照片" />
+          </block>
+        </block>
       </view>
     </scroll-view>
 
     <!-- 贴键盘底栏 -->
     <view class="editor-bar" style="bottom:{{keyboardHeight}}px;">
       <view class="editor-bar__tools">
-        <view class="tool-btn press-icon" bindtap="choosePhoto" aria-label="添加图片">
+        <view class="tool-btn press-icon {{activePanel === 'photos' ? 'is-on' : ''}}" data-panel="photos" bindtap="togglePanel" aria-role="button" aria-label="配图">
           <image class="tool-btn__ic" src="/images/ic/photo-ink.png" mode="aspectFit" />
+          <view wx:if="{{formPhotos.length}}" class="tool-btn__dot"></view>
+        </view>
+        <view class="tool-btn press-icon {{activePanel === 'sticker' ? 'is-on' : ''}}" data-panel="sticker" bindtap="togglePanel" aria-role="button" aria-label="贴纸" aria-expanded="{{activePanel === 'sticker'}}">
+          <image class="tool-btn__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
+          <view wx:if="{{formSticker}}" class="tool-btn__dot"></view>
         </view>
         <view class="tool-btn press-icon {{activePanel === 'font' ? 'is-on' : ''}}" data-panel="font" bindtap="togglePanel" aria-label="字体">
           <image class="tool-btn__ic" src="/images/ic/font-ink.png" mode="aspectFit" />
@@ -168,21 +167,21 @@
       </view>
     </view>
 
-    <!-- 互斥抽屉：模板 / 字体 / 设置 -->
+    <!-- 互斥抽屉：模板 / 字体 / 贴纸 / 配图 / 设置 -->
     <view wx:if="{{activePanel}}" class="drawer-mask" bindtap="closePanel" catchtouchmove="noop"></view>
     <view wx:if="{{activePanel}}" class="drawer" catchtouchmove="noop">
       <view class="drawer__head">
-        <text class="drawer__title">{{activePanel === 'template' ? '模板' : activePanel === 'font' ? '字体' : '设置'}}</text>
+        <text class="drawer__title">{{activePanel === 'template' ? '模板' : activePanel === 'font' ? '字体' : activePanel === 'sticker' ? '贴纸' : activePanel === 'photos' ? '配图' : '设置'}}</text>
         <view class="drawer__close press-icon" bindtap="closePanel" aria-label="关闭">
           <image class="drawer__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
         </view>
       </view>
 
       <!-- 1. 模板横滑卡片 -->
-      <scroll-view wx:if="{{activePanel === 'template'}}" class="tpl-strip" scroll-x show-scrollbar="{{false}}">
+      <scroll-view wx:if="{{activePanel === 'template'}}" class="tpl-strip" scroll-x scroll-into-view="tpl-{{templateId}}" show-scrollbar="{{false}}">
         <view class="tpl-strip__list">
-          <view wx:for="{{templates}}" wx:key="id" class="tpl-thumb press {{templateId === item.id ? 'is-on' : ''}}"
-            data-id="{{item.id}}" bindtap="pickTemplate">
+          <view wx:for="{{templates}}" wx:key="id" id="tpl-{{item.id}}" class="tpl-thumb press {{templateId === item.id ? 'is-on' : ''}}"
+            data-id="{{item.id}}" aria-label="{{item.name}}" aria-pressed="{{templateId === item.id}}" bindtap="pickTemplate">
             <view class="tpl-thumb__desk" style="background:{{item.deskBg}};">
               <view class="tpl-thumb__paper tpl-thumb__paper--{{item.thumbType}}" style="background:{{item.paperBg}};border-color:{{item.accentColor}};">
                 <view class="tpl-thumb__bar" style="background:{{item.accentColor}};"></view>
@@ -218,7 +217,71 @@
         </view>
       </scroll-view>
 
-      <!-- 3. 心情 + 置顶 + 可见性 + 删除 -->
+      <view wx:elif="{{activePanel === 'sticker'}}" class="sticker-picker">
+        <view class="sticker-sample {{formStickerSide === 'left' ? 'sticker-sample--left' : ''}}" aria-label="时光卡片预览">
+          <view class="sticker-sample__copy">{{formTitle || formText || '时光记录'}}</view>
+          <image wx:if="{{formSticker}}" class="sticker-sample__art" src="{{formSticker.src}}" mode="aspectFit" aria-label="{{formSticker.name}}" />
+        </view>
+
+        <view class="sticker-groups" aria-label="贴纸分组">
+          <view wx:for="{{stickerGroups}}" wx:key="name" class="sticker-group press {{stickerGroupIndex === index ? 'is-on' : ''}}"
+            data-index="{{index}}" bindtap="pickStickerGroup" aria-role="button" aria-pressed="{{stickerGroupIndex === index}}">{{item.name}}</view>
+        </view>
+
+        <scroll-view class="sticker-scroll" scroll-y="{{true}}" scroll-into-view="stickers-{{stickerGroupIndex}}" style="height:{{stickerGroups[stickerGroupIndex].gridHeight}}rpx;">
+          <view id="stickers-{{stickerGroupIndex}}" class="sticker-grid">
+            <view class="sticker-choice press {{!formSticker ? 'is-on' : ''}}" data-id="" bindtap="pickSticker" aria-role="button" aria-pressed="{{!formSticker}}">不贴</view>
+            <view wx:for="{{stickerGroups[stickerGroupIndex].items}}" wx:key="id"
+              class="sticker-choice press {{formSticker && formSticker.id === item.id ? 'is-on' : ''}}"
+              data-id="{{item.id}}" bindtap="pickSticker" aria-role="button" aria-label="{{item.name}}" aria-pressed="{{!!formSticker && formSticker.id === item.id}}">
+              <image class="sticker-choice__art" src="{{item.src}}" mode="aspectFit" lazy-load />
+            </view>
+          </view>
+        </scroll-view>
+
+        <view wx:if="{{formSticker}}" class="sticker-sides" aria-label="贴纸位置">
+          <view class="sticker-side press {{formStickerSide === 'left' ? 'is-on' : ''}}" data-side="left" bindtap="pickStickerSide" aria-role="button" aria-pressed="{{formStickerSide === 'left'}}">左侧</view>
+          <view class="sticker-side press {{formStickerSide === 'right' ? 'is-on' : ''}}" data-side="right" bindtap="pickStickerSide" aria-role="button" aria-pressed="{{formStickerSide === 'right'}}">右侧</view>
+        </view>
+      </view>
+
+      <view wx:elif="{{activePanel === 'photos'}}" class="record-photos">
+        <view wx:if="{{formPhotos.length}}" class="record-cover">
+          <view class="record-cover__label">列表取景 · 拖动照片调整</view>
+          <cover-photo class="record-cover__frame" src="{{formPhotos[0].preview}}"
+            x="{{formPhotos[0].x}}" y="{{formPhotos[0].y}}" editable="{{true}}" bind:focuschange="adjustCover" />
+        </view>
+
+        <scroll-view class="record-photos__scroll" scroll-x="{{true}}" scroll-into-view="record-photo-{{photoIndex}}">
+          <view class="record-photos__strip">
+            <view wx:for="{{formPhotos}}" wx:key="url" id="record-photo-{{index}}"
+              class="record-photo {{index === photoIndex ? 'is-on' : ''}}" data-index="{{index}}"
+              bindtap="selectPhoto" aria-role="button" aria-pressed="{{index === photoIndex}}"
+              aria-label="{{index === 0 ? '第一张，列表配图' : '第 ' + (index + 1) + ' 张图片'}}">
+              <image class="record-photo__img" src="{{item.preview}}" mode="aspectFill" />
+              <text wx:if="{{index === 0}}" class="record-photo__label">列表</text>
+            </view>
+            <view wx:if="{{formPhotos.length < photoLimit}}" class="record-photo record-photo--add press" bindtap="choosePhoto" aria-role="button" aria-label="添加图片">
+              <image class="top-pill__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+              <text>添加图片</text>
+            </view>
+          </view>
+        </scroll-view>
+
+        <view wx:if="{{formPhotos.length}}" class="record-photos__actions">
+          <view wx:if="{{formPhotos.length > 1}}" class="top-pill press {{photoIndex === 0 ? 'is-off' : ''}}" data-step="-1" bindtap="movePhoto" aria-role="button" aria-label="向前移动" aria-disabled="{{photoIndex === 0}}">
+            <image class="top-pill__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+          </view>
+          <view wx:if="{{formPhotos.length > 1}}" class="top-pill press {{photoIndex === formPhotos.length - 1 ? 'is-off' : ''}}" data-step="1" bindtap="movePhoto" aria-role="button" aria-label="向后移动" aria-disabled="{{photoIndex === formPhotos.length - 1}}">
+            <image class="top-pill__ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+          </view>
+          <view class="top-pill press" bindtap="removeSelectedPhoto" aria-role="button" aria-label="移除选中的图片">
+            <image class="top-pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <!-- 心情 + 置顶 + 可见性 + 删除 -->
       <view wx:else class="opt-drawer">
         <view class="moods">
           <view wx:for="{{moods}}" wx:key="key" class="moods__item press {{formMood === item.key ? 'is-on' : ''}}"
