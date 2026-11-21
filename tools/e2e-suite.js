@@ -2011,6 +2011,8 @@ test('T1-F8-06', 1, 'F8', async function () {
     page.pickTemplate(h.ev({ id: 'custom' }));
     await page.submit();
     assert.deepStrictEqual(await store.fetchAll('timeline'), []);
+    assert.strictEqual(page.data.journalStep, 'layout');
+    page.openJournalWriting();
     assert.strictEqual(page.data.journalStep, 'text');
     page.onTitleInput(h.ev({}, { value: '手账标题' }));
     page.onTextInput(h.ev({}, { value: '新正文\n'.repeat(20).trim() }));
@@ -2023,6 +2025,11 @@ test('T1-F8-06', 1, 'F8', async function () {
     assert.notStrictEqual(first.key, second.key);
     page.changeJournalSticker(h.ev({ action: 'remove' }));
     assert.strictEqual(page.data.journal.layers.length, 1);
+    page.stepJournalHistory(h.ev({ direction: 'undo' }));
+    assert.strictEqual(page.data.journal.layers.length, 2);
+    page.stepJournalHistory(h.ev({ direction: 'redo' }));
+    assert.strictEqual(page.data.journal.layers.length, 1);
+    assert.strictEqual(page.data.journalTrayOpen, true);
 
     const card = h.loadComponent('components/letter-card/letter-card.js', { templateId: 'custom', journalEditable: true, journal: page.data.journal });
     let measureBoard;
@@ -2060,6 +2067,10 @@ test('T1-F8-06', 1, 'F8', async function () {
     assert.strictEqual(page.data.formTitle, '手账标题');
     assert.ok(page.data.formText.startsWith('新正文'));
     page.onTextInput(h.ev({}, { value: '缩短后的正文' }));
+    page.changeJournalStep(h.ev({ step: 'layout' }));
+    page.stepJournalHistory(h.ev({ direction: 'undo' }));
+    assert.ok(page.data.formText.startsWith('新正文'));
+    page.stepJournalHistory(h.ev({ direction: 'redo' }));
     assert.ok(page.data.journal.boardHeight > 116);
     await page.submit();
 
@@ -2068,7 +2079,7 @@ test('T1-F8-06', 1, 'F8', async function () {
     assert.strictEqual(saved.journal.paperId, 'sage');
     assert.strictEqual(saved.journal.version, 2);
     assert.strictEqual(saved.journal.textOffset, 0);
-    assert.deepStrictEqual(saved.journal.layers[0], { key: first.key, stickerId: 'flower-kitten', x: 70, y: 116.13, size: 30, rotation: 15 });
+    assert.deepStrictEqual(saved.journal.layers[0], { key: first.key, stickerId: 'flower-kitten', x: 70, y: 116.125, size: 30, rotation: 15 });
     assert.strictEqual(saved.journal.layers[1].y, 206.25, '长页滚动后应在可见区域放置新贴纸');
     const reader = h.loadPage('pages/letter/letter.js', canvas);
     await reader.initPage({ id: saved._id });
@@ -2076,7 +2087,8 @@ test('T1-F8-06', 1, 'F8', async function () {
     await reader.exportPoster();
     assert.deepStrictEqual(canvas._calls.filter((call) => call.op === 'drawImage').map((call) => call.src),
       [reader.data.journal.paper.src, ...reader.data.journal.layers.map((layer) => layer.src)]);
-    assert.deepStrictEqual(moves[0], [11 + 353 * 70 / 100, 11 + 353 * 116.13 / 100]);
+    const { frame } = reader.data.journal.layers[0];
+    assert.deepStrictEqual(moves[0], [11 + 353 * (70 + frame.offsetX) / 100, 11 + 353 * (116.125 + frame.offsetY) / 100]);
     assert.deepStrictEqual(angles, [Math.PI / 12, 0]);
     assert.ok(canvas._calls.findIndex((call) => call.text === '缩短后的正文') <
       canvas._calls.findIndex((call) => call.src === reader.data.journal.layers[0].src), '导图中的贴纸应叠在正文上');
@@ -2091,6 +2103,96 @@ test('T1-F8-06', 1, 'F8', async function () {
     reader.onTextInput(h.ev({}, { value: '改用预设' }));
     await reader.submit();
     assert.strictEqual((await store.loadTimelineRecord(saved._id)).journal, null);
+  });
+});
+
+test('T1-F8-07', 1, 'F8', async function () {
+  const canvas = createCanvasMock();
+  const { renderLetterToCanvas } = require('../utils/poster-canvas.js');
+  const drawn = [];
+  Object.assign(canvas._ctx, {
+    clip: function () {},
+    translate: function (x, y) { canvas._calls.push({ op: 'translate', x, y }); },
+    rotate: function () {},
+    drawImage: function (img, x, y, w, h) {
+      drawn.push({ src: img._src, opacity: this.globalAlpha, x, y, w, h });
+      canvas._calls.push({ op: 'drawImage', src: img._src });
+    },
+  });
+  await withRuntime(createWxMock(), async function (h) {
+    const store = require('../utils/store.js');
+    const journalDiy = require('../utils/journal-diy.js');
+    const metrics = require('../utils/journal-sticker-metrics.js');
+    const page = h.loadPage('pages/letter/letter.js', canvas);
+    await page.initPage({ mode: 'compose', templateId: 'custom' });
+    page.onTextInput(h.ev({}, { value: '正文仍清晰' }));
+    page.changeJournalStep(h.ev({ step: 'layout' }));
+    page.pickSticker(h.ev({ id: 'flower-kitten' }));
+    const first = page.data.journal.layers[0];
+    page.pickJournalPaper(h.ev({ id: 'clear', space: true }));
+    assert.strictEqual(page.data.journal.head.size, 36);
+    assert.strictEqual(page.data.journal.layers[0].y, first.y + 36, '新增页首时贴纸跟随正文位置');
+    page.previewJournalSpaceSize(h.ev({ region: 'head' }, { value: 5 }));
+    assert.strictEqual(page.data.journalSpacePreview.head.size, 5);
+    assert.strictEqual(page.data.journal.head.size, 36);
+    page.clearJournalSpacePreview();
+    assert.strictEqual(page.data.journalSpacePreview, null);
+    page.previewJournalSpaceSize(h.ev({ region: 'head' }, { value: 47 }));
+    page.previewJournalSpaceSize(h.ev({ region: 'head' }, { value: 55 }));
+    assert.strictEqual(page.data.journalSpacePreview.layers[0].y, first.y + 55);
+    page.commitJournalSpaceSize(h.ev({ region: 'head' }, { value: 55 }));
+    assert.strictEqual(page.data.journalSpacePreview, null);
+    page.stepJournalHistory(h.ev({ direction: 'undo' }));
+    assert.strictEqual(page.data.journal.head.size, 36, '一次拖动只产生一条撤销记录');
+    page.stepJournalHistory(h.ev({ direction: 'redo' }));
+    assert.strictEqual(page.data.journal.head.size, 55);
+    page.moveJournalSticker(h.ev({}, { key: first.key, x: 38, y: 55 }));
+    page.changeJournalSticker(h.ev({ action: 'under-text' }));
+    page.pickJournalRegion(h.ev({ region: 'tail' }));
+    page.pickJournalPaper(h.ev({ id: 'sage', space: true }));
+    page.commitJournalSpaceSize(h.ev({ region: 'tail' }, { value: 21 }));
+    page.pickJournalRegion(h.ev({}, { region: 'left' }));
+    page.pickJournalPaper(h.ev({ id: 'clear', space: true }));
+    page.pickJournalRegion(h.ev({ region: 'right' }));
+    page.pickJournalPaper(h.ev({ id: 'blush', space: true }));
+    page.commitJournalSpaceSize(h.ev({ region: 'right' }, { value: 9 }));
+    page.pickSticker(h.ev({ id: 'tiny-stars' }));
+    const second = page.data.journal.layers[1];
+    page.moveJournalSticker(h.ev({}, { key: second.key, x: 70, y: 143 }));
+    await page.submit();
+
+    const [record] = await store.fetchAll('timeline');
+    assert.deepStrictEqual(record.journal.head, { size: 55, paperId: 'clear' });
+    assert.deepStrictEqual(record.journal.tail, { size: 21, paperId: 'sage' });
+    assert.deepStrictEqual(record.journal.left, { size: 14, paperId: 'clear' });
+    assert.deepStrictEqual(record.journal.right, { size: 9, paperId: 'blush' });
+    assert.strictEqual(record.journal.layers[0].underText, true);
+    const reader = h.loadPage('pages/letter/letter.js', canvas);
+    await reader.initPage({ id: record._id });
+    assert.strictEqual(reader.data.journal.head.clear, true);
+    assert.strictEqual(reader.data.journal.tail.paper.id, 'sage');
+    await renderLetterToCanvas(canvas, record);
+    assert.ok(!canvas._calls.some((c) => c.op === 'fillRect' && c.y < 11 + 353 * .55), '透明页首不能填充底色');
+    const [main, right, tail, behind, front] = drawn;
+    assert.strictEqual(main.src, reader.data.journal.paper.src);
+    assert.strictEqual(tail.src, reader.data.journal.tail.paper.src);
+    assert.strictEqual(right.src, reader.data.journal.right.paper.src);
+    assert.strictEqual(main.x, 11 + 353 * .14);
+    assert.ok(!canvas._calls.some((c) => c.op === 'fillRect' && c.y >= main.y && c.y < tail.y && c.x < main.x), '左侧透明留白应保留 alpha');
+    assert.strictEqual(behind.opacity, 0.46);
+    assert.strictEqual(front.opacity, 1);
+    const relativeCenter = canvas._calls.find((c) => c.op === 'translate');
+    const frame = reader.data.journal.layers[0].frame;
+    assert.strictEqual(relativeCenter.y, main.y + 353 * frame.offsetY / 100);
+    const paintIndex = (src) => canvas._calls.findIndex((c) => c.op === 'drawImage' && c.src === src);
+    const writeIndex = canvas._calls.findIndex((c) => c.text === '正文仍清晰');
+    assert.ok(paintIndex(behind.src) < writeIndex && writeIndex < paintIndex(front.src));
+    for (const [stickerId, rotation] of [['ribbon-dog', 0], ['book-nap-kitten', 45]]) {
+      const shape = metrics.get(stickerId, 26, rotation);
+      assert.ok(shape.width > shape.height, '横向素材应使用贴合的非方形选框');
+      const point = journalDiy.position({ stickerId, size: 26, rotation }, -100, 300, 150);
+      assert.ok(Math.abs(point.x + shape.minX) < 0.0001 && Math.abs(point.y + shape.maxY - 150) < 0.0001);
+    }
   });
 });
 
@@ -2139,6 +2241,7 @@ test('T1-F9-03', 1, 'F9', function () {
     mode: 'edit',
     previewing: true,
     activePanel: 'template',
+    templateId: 'lined',
     templates: require('../utils/stationery.js').TEMPLATES,
     fontList: require('../utils/fonts.js').FONT_LIST,
     fontStatusMap: {},

@@ -70,6 +70,12 @@ Component({
         this.triggerEvent('journalselect', { key: '' });
       }
     },
+    onJournalTextTap: function () {
+      if (this.data.journalEditable) this.triggerEvent('journalwrite');
+    },
+    onJournalSpaceTap: function (e) {
+      if (this.data.journalEditable) this.triggerEvent('journalspace', { region: e.currentTarget.dataset.region });
+    },
     startJournalDrag: function (e) {
       this.cancelJournalDrag();
       if (!this.data.journalEditable || e.touches.length !== 1 || !this.data.journal) return;

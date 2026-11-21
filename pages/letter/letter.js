@@ -37,9 +37,21 @@ Page({
 
     templates: stationery.TEMPLATES,
     journalPapers: journalDiy.PAPERS,
+    journalSpacePapers: journalDiy.SPACE_PAPERS,
+    journalSpaceMax: journalDiy.MAX_SPACE_SIZE,
+    journalSideMax: journalDiy.MAX_SIDE_SIZE,
+    journalSliderColor: theme.getTheme('oat').primary,
+    journalRegions: journalDiy.REGIONS,
+    journalRegion: 'head',
     journal: journalDiy.toView(),
+    journalSpacePreview: null,
     journalSelection: '',
-    journalStep: 'text',
+    journalStep: 'layout',
+    journalTool: 'sticker',
+    journalTrayOpen: true,
+    journalCanUndo: false,
+    journalCanRedo: false,
+    journalScrollTop: 0,
     journalScrollTarget: '',
     stickerGroups: stickers.GROUPS,
     stickerGroupIndex: 0,
@@ -85,7 +97,7 @@ Page({
     today: '',
 
     keyboardHeight: 0,
-    activePanel: '', // '' | 'template' | 'paper' | 'font' | 'sticker' | 'photos' | 'options'
+    activePanel: '', // '' | 'template' | 'font' | 'sticker' | 'photos' | 'options'
     exporting: false,
     canvasHeight: 720,
     themeStyle: theme.buildThemeStyle('oat'),
@@ -113,7 +125,8 @@ Page({
       const today = this.data.today || time.formatDate(new Date());
       const startDate = (profile && profile.startDate) || '';
       const conceptLayout = theme.hasConceptLayout(t.skinKey);
-      this.setData({ themeStyle: t.themeStyle, skinKey: t.skinKey, myTint: t.myTint, conceptLayout: conceptLayout });
+      this.setData({ themeStyle: t.themeStyle, skinKey: t.skinKey, myTint: t.myTint, conceptLayout: conceptLayout,
+        journalSliderColor: theme.getTheme(t.myTheme).primary });
 
       if (isNew) {
         const tid = stationery.resolveTemplateId(q.templateId || (conceptLayout ? 'envelope' : undefined));
@@ -141,7 +154,7 @@ Page({
           formStickerSide: 'right',
           journal: journalDiy.toView(),
           journalSelection: '',
-          journalStep: 'text',
+          journalStep: 'layout',
           formVisibility: 'both',
           formPinned: false,
           formPinnedAt: 0,
@@ -175,6 +188,9 @@ Page({
   },
 
   fillFromRecord(item, profile, wantEdit) {
+    this._journalUndo = [];
+    this._journalRedo = [];
+    this._journalBeforeWriting = null;
     const p = profile || {};
     const who = item.who === 'ta' ? 'ta' : 'momo';
     const isMine = who !== 'ta';
@@ -236,8 +252,11 @@ Page({
       formSticker: tid === journalDiy.TEMPLATE_ID ? null : stickers.forRecord(item, this.data.conceptLayout),
       formStickerSide: stickers.resolveSide(item.stickerSide),
       journal: journalDiy.toView(tid === journalDiy.TEMPLATE_ID ? item.journal : null),
+      journalSpacePreview: null,
       journalSelection: '',
-      journalStep: 'text',
+      journalStep: 'layout',
+      journalCanUndo: false,
+      journalCanRedo: false,
       formVisibility: visibility,
       formPinned: pinned,
       formPinnedAt: pinnedAt,
@@ -321,18 +340,73 @@ Page({
     this.dismissJournalKeyboard();
     this.setData({
       previewing: !this.data.previewing,
+      journalSpacePreview: null,
       activePanel: '',
       keyboardHeight: 0,
     });
   },
 
   changeJournalStep: function (e) {
-    const step = e.currentTarget.dataset.step;
+    this.setJournalStep(e.currentTarget.dataset.step);
+  },
+
+  openJournalWriting: function () {
+    this.setJournalStep('text');
+  },
+
+  setJournalStep: function (step) {
     if (this.data.templateId !== journalDiy.TEMPLATE_ID || this.data.previewing ||
         step === this.data.journalStep || (step !== 'text' && step !== 'layout')) return;
+    if (step === 'text') this._journalBeforeWriting = this.journalDraft();
     this.dismissJournalKeyboard();
     this.cancelPhotoDrag();
-    this.setData({ journalStep: step, journalSelection: '', journalScrollTarget: '', activePanel: '', keyboardHeight: 0 });
+    const patch = { journalStep: step, journalScrollTarget: '', journalSpacePreview: null, activePanel: '', keyboardHeight: 0 };
+    if (step === 'layout') {
+      patch.journalScrollTop = this._journalViewportTop || 0;
+      this.applyJournalDraft(patch, this._journalBeforeWriting);
+      this._journalBeforeWriting = null;
+    } else {
+      this.setData(patch);
+    }
+  },
+
+  onJournalScroll: function (e) {
+    if (this.data.templateId === journalDiy.TEMPLATE_ID && !this.data.previewing) this._journalViewportTop = e.detail.scrollTop;
+  },
+
+  journalDraft: function () {
+    const { journal, formTitle, formText } = this.data;
+    return { journal: journalDiy.normalize(journal), formTitle, formText };
+  },
+
+  applyJournalDraft: function (patch, before) {
+    const current = before || this.journalDraft();
+    const next = { ...this.journalDraft(), ...patch, journal: journalDiy.normalize(patch.journal || this.data.journal) };
+    if (JSON.stringify(current.journal) !== JSON.stringify(next.journal) ||
+        current.formTitle !== next.formTitle || current.formText !== next.formText) {
+      const undo = this._journalUndo || (this._journalUndo = []);
+      undo.push(current);
+      if (undo.length > 40) undo.shift();
+      this._journalRedo = [];
+      patch.journalCanUndo = true;
+      patch.journalCanRedo = false;
+    }
+    this.setData({ ...patch, journalSpacePreview: null });
+  },
+
+  stepJournalHistory: function (e) {
+    if (this.data.journalStep !== 'layout' || this.data.previewing) return;
+    const isUndo = e.currentTarget.dataset.direction === 'undo';
+    const undo = this._journalUndo || (this._journalUndo = []);
+    const redo = this._journalRedo || (this._journalRedo = []);
+    const target = (isUndo ? undo : redo).pop();
+    if (!target) return;
+    (isUndo ? redo : undo).push(this.journalDraft());
+    const { journalSelection } = this.data;
+    this.setData({ ...target, journal: journalDiy.toView(target.journal),
+      journalSpacePreview: null,
+      journalSelection: target.journal.layers.some((layer) => layer.key === journalSelection) ? journalSelection : '',
+      journalCanUndo: undo.length > 0, journalCanRedo: redo.length > 0 });
   },
 
   dismissJournalKeyboard: function () {
@@ -375,7 +449,7 @@ Page({
     const next = this.data.activePanel === panel ? '' : panel;
     if (next) this.dismissJournalKeyboard();
     if (this.data.activePanel === 'photos' || next === 'photos') this.cancelPhotoDrag();
-    const patch = { activePanel: next, keyboardHeight: 0 };
+    const patch = { activePanel: next, keyboardHeight: 0, journalSpacePreview: null };
     if (next === 'sticker' && this.data.templateId === journalDiy.TEMPLATE_ID) patch.journalScrollTarget = '';
     if (next === 'sticker' && this.data.formSticker && this.data.templateId !== journalDiy.TEMPLATE_ID) {
       patch.stickerGroupIndex = this.data.formSticker.groupIndex;
@@ -407,45 +481,86 @@ Page({
   },
 
   pickJournalPaper: function (e) {
-    this.setData({
-      journal: journalDiy.toView({ ...this.data.journal, paperId: e.currentTarget.dataset.id }),
+    const { id, space } = e.currentTarget.dataset;
+    if (space) {
+      const current = this.data.journal[this.data.journalRegion];
+      const side = ['left', 'right'].includes(this.data.journalRegion);
+      this.updateJournalSpace({ paperId: id, size: current.size || (side ? journalDiy.DEFAULT_SIDE_SIZE : journalDiy.DEFAULT_SPACE_SIZE) });
+      return;
+    }
+    this.applyJournalDraft({
+      journal: journalDiy.toView({ ...this.data.journal, paperId: id }),
       activePanel: '',
     });
   },
 
-  addJournalSticker: function (stickerId) {
-    const { journal, activePanel } = this.data;
-    if (journal.layers.length >= journalDiy.MAX_LAYERS) {
-      this.toast('最多添加 ' + journalDiy.MAX_LAYERS + ' 张贴纸');
-      return;
+  pickJournalRegion: function (e) {
+    const region = e.detail && e.detail.region || e.currentTarget.dataset.region;
+    if (journalDiy.REGIONS.some((item) => item.id === region)) {
+      this.setData({ journalRegion: region, journalTool: 'space', journalTrayOpen: true, journalSpacePreview: null });
     }
+  },
+
+  pickJournalTool: function (e) {
+    this.setData({ journalTool: e.currentTarget.dataset.tool, journalTrayOpen: true, journalScrollTarget: '', journalSpacePreview: null });
+  },
+
+  toggleJournalTray: function () {
+    this.setData({ journalTrayOpen: !this.data.journalTrayOpen, journalSpacePreview: null });
+  },
+
+  previewJournalSpaceSize: function (e) {
+    if (e.currentTarget.dataset.region !== this.data.journalRegion) return;
+    const journal = journalDiy.withSpace(this.data.journal, this.data.journalRegion, { size: e.detail.value });
+    this.setData({ journalSpacePreview: journal });
+  },
+
+  commitJournalSpaceSize: function (e) {
+    if (e.currentTarget.dataset.region !== this.data.journalRegion) return;
+    this.updateJournalSpace({ size: e.detail.value });
+  },
+
+  clearJournalSpacePreview: function () {
+    if (this.data.journalSpacePreview) this.setData({ journalSpacePreview: null });
+  },
+
+  updateJournalSpace: function (patch) {
+    this.applyJournalDraft({ journal: journalDiy.withSpace(this.data.journal, this.data.journalRegion, patch) });
+  },
+
+  addJournalSticker: function (stickerId) {
     const positions = [[50, 38], [26, 23], [74, 50], [73, 22], [27, 53], [50, 18], [50, 57]];
-    const [x, y] = positions[journal.layers.length % positions.length];
-    const place = (top, scrollToPaper) => {
-      if (this.data.journal !== journal || this.data.activePanel !== activePanel || this.data.previewing ||
-          this.data.templateId !== journalDiy.TEMPLATE_ID || this.data.journalStep !== 'layout') return;
+    const place = (viewport, board) => {
+      if (this.data.previewing || this.data.templateId !== journalDiy.TEMPLATE_ID || this.data.journalStep !== 'layout') return;
+      const { journal } = this.data;
+      if (journal.layers.length >= journalDiy.MAX_LAYERS) return this.toast('最多添加 ' + journalDiy.MAX_LAYERS + ' 张贴纸');
+      const [x, defaultY] = positions[journal.layers.length % positions.length];
+      let y = defaultY;
+      let scrollToPaper = false;
+      if (viewport && board && board.width) {
+        const first = Math.max(viewport.top, board.top);
+        const last = Math.min(viewport.bottom, board.bottom);
+        scrollToPaper = first >= last;
+        const center = board.top + board.width * y / 100;
+        const radius = board.width * journalDiy.DEFAULT_SIZE / 200;
+        if (!scrollToPaper && (center - radius < first || center + radius > last)) y = ((first + last) / 2 - board.top) * 100 / board.width;
+        if (!scrollToPaper) {
+          const point = journalDiy.position({ stickerId, size: journalDiy.DEFAULT_SIZE, rotation: 0 }, x, y, (board.bottom - board.top) / board.width * 100);
+          y = point.y;
+        }
+      }
       const key = store.newId();
-      this.setData({
-        journal: journalDiy.toView({ ...journal, layers: journal.layers.concat({ key, stickerId, x, y: top }) }),
+      this.applyJournalDraft({
+        journal: journalDiy.toView({ ...journal, layers: journal.layers.concat({ key, stickerId, x, y }) }),
         journalSelection: key,
         journalScrollTarget: scrollToPaper ? 'journal-sheet' : '',
         activePanel: '',
       });
     };
     const card = typeof this.selectComponent === 'function' ? this.selectComponent('#journal-card') : null;
-    if (!card) return place(y, false);
+    if (!card) return place();
     this.createSelectorQuery().select('#journal-scroll').boundingClientRect((viewport) => {
-      card.measureJournalBoard((board) => {
-        if (!viewport || !board || !board.width) return place(y, false);
-        const first = Math.max(viewport.top, board.top);
-        const last = Math.min(viewport.bottom, board.bottom);
-        if (first >= last) return place(y, true);
-        const center = board.top + board.width * y / 100;
-        const radius = board.width * journalDiy.DEFAULT_SIZE / 200;
-        const visibleY = center - radius >= first && center + radius <= last
-          ? y : ((first + last) / 2 - board.top) * 100 / board.width;
-        place(visibleY, false);
-      });
+      card.measureJournalBoard((board) => place(viewport, board));
     }).exec();
   },
 
@@ -458,7 +573,7 @@ Page({
     const { key, x, y } = e.detail;
     const journal = this.data.journal;
     const layers = journal.layers.map((item) => item.key === key ? { ...item, x, y } : item);
-    this.setData({ journal: journalDiy.toView({ ...journal, layers }) });
+    this.applyJournalDraft({ journal: journalDiy.toView({ ...journal, layers }) });
   },
 
   changeJournalSticker: function (e) {
@@ -470,10 +585,12 @@ Page({
     if (action === 'grow') next.size += 4;
     if (action === 'shrink') next.size -= 4;
     if (action === 'rotate') next.rotation += 15;
+    if (action === 'size') next.size = Number(e.detail.value);
+    if (action === 'under-text') next.underText = !layer.underText;
     const layers = action === 'remove'
       ? journal.layers.filter((item) => item.key !== layer.key)
       : journal.layers.map((item) => item.key === layer.key ? next : item);
-    this.setData({
+    this.applyJournalDraft({
       journal: journalDiy.toView({ ...journal, layers }),
       journalSelection: action === 'remove' ? '' : journalSelection,
     });
@@ -486,8 +603,10 @@ Page({
     const patch = { templateId: tid };
     if (tid === journalDiy.TEMPLATE_ID || this.data.templateId === journalDiy.TEMPLATE_ID) {
       patch.activePanel = '';
+      patch.journalSpacePreview = null;
       patch.keyboardHeight = 0;
       this.dismissJournalKeyboard();
+      if (tid === journalDiy.TEMPLATE_ID) patch.journalStep = 'layout';
     }
     let fid = this.data.fontId;
     if (!this.data.fontManual) {

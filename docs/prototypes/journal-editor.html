@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>时光手账 · 交互原型</title>
+<style>
+  :root {
+    color-scheme: light;
+    --desk: #f0e8d9;
+    --panel: #fbf7ee;
+    --white: #fffcf5;
+    --line: #e0d5c3;
+    --ink: #49382d;
+    --quiet: #76695e;
+    --accent: #7d5540;
+    --active: #ede0d0;
+    --focus: #8d644d;
+    --ease-out: cubic-bezier(.22, .61, .36, 1);
+    --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background: #e8decc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  [hidden] { display: none !important; }
+  button, input, textarea { font: inherit; }
+  button { color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:disabled { opacity: .34; cursor: default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--focus); outline-offset: 3px;
+  }
+  button img { pointer-events: none; }
+  .app {
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+    max-width: 1180px; min-height: 0; margin: 0 auto; background: var(--panel);
+  }
+  .header {
+    display: flex; flex: none; justify-content: space-between; align-items: center;
+    gap: 12px; padding: 14px clamp(14px, 3vw, 30px);
+    border-bottom: 1px solid var(--line);
+  }
+  h1 { font: 700 clamp(23px, 3vw, 32px)/1.1 var(--serif); margin: 0; }
+  .header-tools, .workbar, .layer-tools { display: flex; align-items: center; gap: 6px; }
+  .icon, .pill, .finish {
+    display: inline-flex; justify-content: center; align-items: center; gap: 6px;
+    min-height: 40px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--white); white-space: nowrap; font-size: 13px;
+  }
+  .icon { width: 40px; flex: none; }
+  .icon img, .pill img { width: 18px; height: 18px; object-fit: contain; }
+  .pill, .finish { padding: 0 13px; font-weight: 650; }
+  .finish { background: var(--accent); color: white; border-color: var(--accent); }
+  .icon:not(:disabled):hover, .pill:hover, .pill[aria-pressed="true"] { background: var(--active); }
+  .flip { transform: scaleX(-1); }
+  .desk {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 310px);
+    flex: 1; min-height: 0;
+  }
+  .workspace {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    background-color: var(--desk);
+    background-image: radial-gradient(#7c5b3935 .65px, transparent .65px);
+    background-size: 7px 7px;
+  }
+  .workbar {
+    flex: none; justify-content: space-between; min-height: 56px; padding: 7px 14px;
+    border-bottom: 1px solid #deceb9; background: #f5eee2;
+  }
+  .layer-tools { gap: 4px; }
+  .layer-tools .icon { width: 36px; min-height: 36px; }
+  .layer-tools .pill { min-height: 36px; padding: 0 9px; }
+  .layer-tools input { width: clamp(46px, 12vw, 82px); margin: 0 4px; accent-color: var(--accent); }
+  .viewport { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .stage { max-width: 510px; margin: auto; padding: 17px 14px 22px; }
+  .journal { position: relative; isolation: isolate; }
+  .paper { background-color: var(--paper); background-image: var(--texture); background-size: 100% 100%; }
+  .space {
+    width: 100%; display: block; padding: var(--height) 0 0;
+    border: 0; border-radius: 13px; position: relative;
+  }
+  .paper-row { display: flex; }
+  .paper-row .space { flex: 0 0 var(--height); width: var(--height); padding: 0; }
+  .paper-row .sheet { flex: 1; min-width: 0; }
+  .space[data-clear="true"] { background: transparent; }
+  .space[data-clear="true"]::before {
+    content: ""; position: absolute; inset: 2px;
+    border: 1px dashed #a3876d7d; border-radius: 12px;
+  }
+  .space:hover::before, .space[aria-pressed="true"]::before { border-color: var(--focus); }
+  .sheet {
+    min-height: max(clamp(245px, 45vw, 347px), var(--layer-floor, 0px)); border-radius: 12px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: clamp(18px, 6vw, 31px);
+    box-shadow: 0 4px 12px #65472b22;
+  }
+  .copy {
+    position: relative; z-index: 2; border: 0; padding: 0;
+    background: transparent; text-align: left; width: 100%; cursor: text;
+  }
+  .copy:hover { text-decoration: underline dotted #99765a70; text-underline-offset: 4px; }
+  .journal-title { display: block; font: 700 clamp(23px, 4vw, 32px)/1.3 var(--serif); }
+  .journal-text {
+    display: block; margin: 12px 0 23px; line-height: 1.85;
+    font-size: clamp(14px, 2.5vw, 16px); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .journal-date {
+    position: relative; z-index: 2; pointer-events: none;
+    display: block; border-top: 1px solid #8d6e524f; padding-top: 9px;
+    font: 13px var(--serif); letter-spacing: .07em; color: #795d4b;
+  }
+  .sticker-layer {
+    position: absolute; z-index: 3; top: 0; border: 0; padding: 0;
+    background: transparent; touch-action: none;
+    cursor: grab; transform: translate(-50%, -50%) rotate(var(--angle));
+  }
+  .sticker-layer[data-under="true"] { z-index: 1; }
+  .sticker-layer[data-under="true"] img { opacity: .46; }
+  .sticker-layer[aria-pressed="true"] { outline: 1px dashed #98694c; border-radius: 8px; }
+  .sticker-layer:active { cursor: grabbing; }
+  .sticker-crop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .sticker-layer img { position: absolute; }
+  .space:focus-visible { outline-offset: -2px; }
+  .space-configuring .space[aria-pressed="true"] { outline: 1px solid #9d7a5abc; outline-offset: -2px; }
+  .materials {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    border-left: 1px solid var(--line); background: var(--panel);
+  }
+  .materials-head { display: flex; flex: none; align-items: center; gap: 7px; padding: 12px; }
+  .segment {
+    position: relative; isolation: isolate; display: grid; flex: 1; min-width: 0;
+    grid-template-columns: repeat(var(--n), 1fr);
+    border: 1px solid var(--line); border-radius: 12px; padding: 3px; background: #eee5d7;
+  }
+  .segment::before {
+    content: ""; position: absolute; inset: 3px auto 3px 3px;
+    width: calc((100% - 6px) / var(--n)); border-radius: 8px;
+    background: var(--white); box-shadow: 0 1px 3px #6949261f;
+    transform: translateX(calc(var(--selected) * 100%));
+    transition: transform 240ms var(--ease-out); z-index: -1;
+  }
+  .segment button {
+    border: 0; padding: 0 2px; min-height: 34px; border-radius: 8px;
+    font-size: 13px; white-space: nowrap; background: transparent; color: var(--quiet);
+  }
+  .segment button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
+  .tray { overflow: auto; min-height: 0; padding: 0 12px 14px; overscroll-behavior: contain; }
+  .groups { display: flex; overflow: auto; gap: 5px; padding: 1px 2px 6px; scrollbar-width: thin; }
+  .groups button {
+    flex: none; padding: 5px 8px; border: 1px solid var(--line);
+    border-radius: 99px; background: var(--white); color: var(--quiet); font-size: 12px;
+  }
+  .groups button[aria-pressed="true"] { background: var(--active); color: var(--ink); }
+  .sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; padding: 1px; }
+  .sticker-choice {
+    aspect-ratio: 1; min-width: 0; border: 1px solid var(--line);
+    border-radius: 12px; padding: 5px; background: var(--white);
+  }
+  .sticker-choice:hover, .sticker-choice:active { background: var(--active); border-color: #ae9075; }
+  .sticker-choice img { width: 100%; height: 100%; object-fit: contain; }
+  .paper-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 1px; }
+  .paper-choice {
+    padding: 0; min-width: 0; border: none; background: transparent;
+    font-size: 12px; line-height: 1.4; text-align: center;
+  }
+  .swatch {
+    height: 39px; display: block; margin-bottom: 4px; border-radius: 8px;
+    border: 1px solid #8e75574a; overflow: hidden;
+  }
+  .paper-choice[aria-pressed="true"] .swatch { box-shadow: 0 0 0 1px var(--accent); border-color: var(--accent); }
+  .swatch.clear {
+    background: conic-gradient(#e6ddcf 25%, #fffaf1 0 50%, #e6ddcf 0 75%, #fffaf1 0);
+    background-size: 12px 12px;
+  }
+  .height-row { display: flex; align-items: center; gap: 9px; margin: 7px 0 9px; font-size: 12px; }
+  .height-row input { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .tray-toggle img { width: 14px; height: 14px; transform: rotate(90deg); }
+  .tray-toggle[aria-expanded="false"] img { transform: rotate(-90deg); }
+  .writing {
+    display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto;
+    gap: 9px; padding: clamp(15px, 4vw, 28px); background: var(--panel);
+  }
+  .writing-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .writing label { color: var(--quiet); font-size: 13px; }
+  .writing input, .writing textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px;
+    padding: 11px; background: var(--white); color: var(--ink);
+  }
+  .writing textarea { flex: 1; min-height: 110px; line-height: 1.75; resize: vertical; }
+  .is-writing, .is-preview, .tray-closed { grid-template-columns: minmax(0, 1fr); }
+  .tray-closed { grid-template-rows: minmax(0, 1fr) auto; }
+  .tray-closed .materials { grid-row: 2; border-top: 1px solid var(--line); border-left: 0; }
+  .is-writing .materials, .is-writing .workbar, .is-writing .viewport,
+  .is-preview .materials, .is-preview .workbar { display: none; }
+  .is-preview .space::before { display: none; }
+  .is-preview .space, .is-preview .copy, .is-preview .sticker-layer { pointer-events: none; }
+  .is-preview .sticker-layer { outline: none; }
+  .status {
+    position: fixed; left: 50%; top: 75px; z-index: 5; transform: translateX(-50%);
+    border-radius: 99px; padding: 7px 12px; color: white; background: #49382dee;
+    font-size: 13px; pointer-events: none;
+  }
+  @media (max-width: 700px) {
+    .header { padding: 9px 12px; }
+    .desk { display: flex; flex-direction: column; }
+    .workspace { flex: 1; }
+    .workbar { padding: 5px 9px; min-height: 49px; }
+    .materials { flex: none; border-left: 0; border-top: 1px solid var(--line); }
+    .materials-head { padding: 7px 9px; }
+    .tray { max-height: min(29dvh, 220px); padding: 0 9px max(9px, env(safe-area-inset-bottom)); }
+    .sticker-grid { grid-template-columns: repeat(5, 1fr); }
+    .paper-grid { grid-template-columns: repeat(4, 1fr); }
+    .stage { padding: 12px 12px 19px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .segment::before { transition: none; } }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="header">
+    <h1>时光手账</h1>
+    <div class="header-tools">
+      <button class="icon" id="undo" aria-label="撤销" title="撤销（Ctrl+Z）"><img src="../../images/ic/restore-oat.png" alt=""></button>
+      <button class="icon" id="redo" aria-label="重做" title="重做（Ctrl+Shift+Z）"><img class="flip" src="../../images/ic/restore-oat.png" alt=""></button>
+      <button class="pill" id="preview" aria-pressed="false"><img src="../../images/ic/eye-ink.png" alt=""><span>预览</span></button>
+    </div>
+  </header>
+  <div class="desk" id="desk">
+    <section class="workspace" aria-label="手账画布">
+      <div class="workbar">
+        <button class="pill" id="write"><img src="../../images/ic/pencil-muted.png" alt="">写字</button>
+        <div class="layer-tools" id="layerTools" hidden>
+          <input id="stickerSize" type="range" min="12" max="48" step="1" aria-label="贴纸大小">
+          <button class="icon" id="rotate" aria-label="旋转贴纸" title="旋转贴纸"><img class="flip" src="../../images/ic/restore-oat.png" alt=""></button>
+          <button class="pill" id="under" aria-pressed="false" title="文字下方">文字下</button>
+          <button class="icon" id="remove" aria-label="删除贴纸" title="删除贴纸"><img src="../../images/ic/trash-pink.png" alt=""></button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="stage">
+          <article class="journal" id="journal">
+            <button class="space paper" id="head" data-region="head" aria-label="调整页首留白"></button>
+            <div class="paper-row">
+              <button class="space paper" id="left" data-region="left" aria-label="调整左侧留白"></button>
+              <div class="sheet paper" id="sheet">
+                <button class="copy" id="copy" aria-label="编辑纸上的标题和正文">
+                  <span class="journal-title" id="displayTitle"></span>
+                  <span class="journal-text" id="displayText"></span>
+                </button>
+                <time class="journal-date" datetime="2026-11-21">2026.11.21</time>
+              </div>
+              <button class="space paper" id="right" data-region="right" aria-label="调整右侧留白"></button>
+            </div>
+            <button class="space paper" id="tail" data-region="tail" aria-label="调整页尾留白"></button>
+          </article>
+        </div>
+      </div>
+      <form class="writing" id="writing" hidden>
+        <header class="writing-top"><span>写字</span><button class="finish" type="submit">完成</button></header>
+        <label for="title">标题</label>
+        <input id="title" maxlength="40" autocomplete="off">
+        <label for="bodyText">正文</label>
+        <textarea id="bodyText" maxlength="2000"></textarea>
+      </form>
+    </section>
+    <aside class="materials" aria-label="手账素材">
+      <div class="materials-head">
+        <div class="segment" id="toolTabs" style="--n:3;--selected:0" aria-label="素材类型">
+          <button data-tool="stickers" aria-pressed="true">贴纸</button>
+          <button data-tool="paper" aria-pressed="false">底板</button>
+          <button data-tool="space" aria-pressed="false">留白</button>
+        </div>
+        <button class="icon tray-toggle" id="trayToggle" aria-controls="tray" aria-expanded="true" aria-label="收起素材栏"><img src="../../images/ic/chevron-ink.png" alt=""></button>
+      </div>
+      <div class="tray" id="tray">
+        <section id="stickerTray" aria-label="贴纸">
+          <div class="groups" id="groups" aria-label="贴纸分组"></div>
+          <div class="sticker-grid" id="stickerGrid"></div>
+        </section>
+        <section class="paper-grid" id="paperTray" aria-label="底板" hidden></section>
+        <section id="spaceTray" aria-label="留白" hidden>
+          <div class="segment" id="regionTabs" style="--n:4;--selected:0">
+            <button data-region="head" aria-pressed="true">页首</button>
+            <button data-region="tail" aria-pressed="false">页尾</button>
+            <button data-region="left" aria-pressed="false">左侧</button>
+            <button data-region="right" aria-pressed="false">右侧</button>
+          </div>
+          <label class="height-row">高度 <input id="spaceHeight" type="range" min="0" max="60" step="1" value="24"><output id="heightValue"></output></label>
+          <div class="paper-grid" id="spacePapers"></div>
+        </section>
+      </div>
+    </aside>
+  </div>
+  <div class="status" id="status" role="status" hidden></div>
+</main>
+<script type="application/json" id="assets">{"papers":[{"id":"ivory","name":"米白棉纸","color":"#FAF4E6","src":"../../images/paper/tex-ivory.jpg"},{"id":"blush","name":"浅粉薄纸","color":"#F5DDE0","src":"../../images/paper/tex-blush.jpg"},{"id":"mist-blue","name":"雾蓝和纸","color":"#DEEAF1","src":"../../images/paper/tex-mist-blue.jpg"},{"id":"sage","name":"鼠尾草纸","color":"#E2EBDA","src":"../../images/paper/tex-sage.jpg"},{"id":"honey-kraft","name":"蜂蜜牛皮纸","color":"#EED8B3","src":"../../images/paper/tex-honey-kraft.jpg"},{"id":"violet-gray","name":"灰紫纸","color":"#E8DFEC","src":"../../images/paper/tex-violet-gray.jpg"}],"groups":[{"name":"猫狗","items":[{"id":"camera-dog","name":"拍照小狗","src":"../../images/journal/camera-dog.png"},{"id":"flower-kitten","name":"抱花小猫","src":"../../images/journal/flower-kitten.png"},{"id":"ribbon-dog","name":"蝴蝶结小狗","src":"../../images/journal/ribbon-dog.png"},{"id":"book-nap-kitten","name":"午睡小猫","src":"../../images/journal/book-nap-kitten.png"},{"id":"umbrella-pets","name":"雨伞下的猫狗","src":"../../images/journal/umbrella-pets.png"},{"id":"envelope-kitten","name":"信封小猫","src":"../../images/journal/envelope-kitten.png"},{"id":"back-to-back","name":"背靠背的猫狗","src":"../../images/journal/back-to-back.png"},{"id":"corner-kitten","name":"探头小猫","src":"../../images/paper/s-corner-kitten.png"},{"id":"moon-kitten","name":"月亮小猫","src":"../../images/paper/s-moon-kitten.png"},{"id":"grumpy-yarn-kitten","name":"毛线团小猫","src":"../../images/timeline-stickers/grumpy-yarn-kitten.png"},{"id":"stretch-dog","name":"伸懒腰小狗","src":"../../images/timeline-stickers/stretch-dog.png"}]},{"name":"日常四季","items":[{"id":"steamy-coffee","name":"热咖啡","src":"../../images/journal/steamy-coffee.png"},{"id":"toast-bite","name":"吐司","src":"../../images/paper/s-toast-bite.png"},{"id":"striped-socks","name":"条纹袜","src":"../../images/timeline-stickers/striped-socks.png"},{"id":"tangled-earbuds","name":"缠绕的耳机","src":"../../images/timeline-stickers/tangled-earbuds.png"},{"id":"cherry-twig","name":"樱花枝","src":"../../images/paper/s-cherry-twig.png"},{"id":"wildflower","name":"小野花","src":"../../images/paper/s-wildflower.png"},{"id":"ginkgo-leaves","name":"银杏叶","src":"../../images/paper/s-ginkgo-leaves.png"},{"id":"wave-and-shell","name":"海浪与贝壳","src":"../../images/timeline-stickers/wave-and-shell.png"},{"id":"snowy-pine","name":"积雪松枝","src":"../../images/timeline-stickers/snowy-pine.png"}]},{"name":"手账","items":[{"id":"heart-wax","name":"爱心火漆","src":"../../images/journal/heart-wax.png"},{"id":"washi-tape","name":"和纸胶带","src":"../../images/journal/washi-tape.png"},{"id":"paperclip","name":"回形针","src":"../../images/journal/paperclip.png"},{"id":"tiny-stars","name":"小星星","src":"../../images/journal/tiny-stars.png"},{"id":"ink-paw-trail","name":"小爪印","src":"../../images/journal/ink-paw-trail.png"},{"id":"ribbon-bow","name":"丝带蝴蝶结","src":"../../images/paper/s-ribbon-bow.png"},{"id":"blue-tissue","name":"蓝色薄纸","src":"../../images/paper/s-blue-tissue.png"},{"id":"airmail-waves","name":"航空邮戳","src":"../../images/paper/s-airmail-waves.png"},{"id":"cotton-knot","name":"棉绳结","src":"../../images/timeline-stickers/cotton-knot.png"},{"id":"kraft-and-thread","name":"牛皮纸与线绳","src":"../../images/timeline-stickers/kraft-and-thread.png"},{"id":"petal-vellum","name":"花瓣描图纸","src":"../../images/timeline-stickers/petal-vellum.png"},{"id":"torn-memo","name":"撕边便签","src":"../../images/timeline-stickers/torn-memo.png"}]},{"name":"表情","items":[{"id":"postcat-panic","name":"邮差猫 · 慌张","src":"../../images/timeline-stickers/postcat-panic.jpg"},{"id":"postcat-rush","name":"邮差猫 · 飞奔","src":"../../images/timeline-stickers/postcat-rush.jpg"},{"id":"postcat-surprised","name":"邮差猫 · 惊喜","src":"../../images/timeline-stickers/postcat-surprised.jpg"},{"id":"postcat-proud","name":"邮差猫 · 得意","src":"../../images/timeline-stickers/postcat-proud.jpg"},{"id":"teacat-curious","name":"喝茶猫 · 试探","src":"../../images/timeline-stickers/teacat-curious.jpg"},{"id":"teacat-sleepy","name":"喝茶猫 · 犯困","src":"../../images/timeline-stickers/teacat-sleepy.jpg"},{"id":"teacat-cup","name":"喝茶猫 · 抱杯","src":"../../images/timeline-stickers/teacat-cup.jpg"},{"id":"teacat-tongue","name":"喝茶猫 · 吐舌","src":"../../images/timeline-stickers/teacat-tongue.jpg"},{"id":"schoolmates-flowers","name":"放学搭档 · 送花","src":"../../images/timeline-stickers/schoolmates-flowers.jpg"},{"id":"schoolmates-laugh","name":"放学搭档 · 笑成一团","src":"../../images/timeline-stickers/schoolmates-laugh.jpg"},{"id":"schoolmates-stunned","name":"放学搭档 · 愣住","src":"../../images/timeline-stickers/schoolmates-stunned.jpg"},{"id":"schoolmates-run","name":"放学搭档 · 奔跑","src":"../../images/timeline-stickers/schoolmates-run.jpg"}]},{"name":"信纸配件","items":[{"id":"env-pet","name":"信封小动物","src":"../../images/stationery/env-pet.png"},{"id":"env-emblem","name":"信封徽章","src":"../../images/stationery/env-emblem.png"},{"id":"env-pocket","name":"信封前袋","src":"../../images/stationery/env-pocket.png"},{"id":"lined-pet","name":"信纸小动物","src":"../../images/stationery/lined-pet.png"},{"id":"note-duck","name":"作业本小鸭","src":"../../images/stationery/note-duck.png"},{"id":"note-bar","name":"作业本顶条","src":"../../images/stationery/note-bar.png"},{"id":"note-footer","name":"作业本页脚","src":"../../images/stationery/note-footer.png"},{"id":"botanical-sprig","name":"花笺枝叶","src":"../../images/stationery/botanical-sprig.png"},{"id":"botanical-seal","name":"花笺印章","src":"../../images/stationery/botanical-seal.png"},{"id":"autumn-stamp","name":"秋日邮票","src":"../../images/stationery/autumn-stamp.png"},{"id":"autumn-strap","name":"手账束带","src":"../../images/stationery/autumn-strap.png"},{"id":"grid-stamp","name":"方格本印章","src":"../../images/stationery/grid-stamp.png"},{"id":"grid-clip","name":"方格本纸夹","src":"../../images/stationery/grid-clip.png"},{"id":"night-moon","name":"夜信月亮","src":"../../images/stationery/night-moon.png"},{"id":"night-stars","name":"夜信星星","src":"../../images/stationery/night-stars.png"},{"id":"polaroid-cam","name":"拍立得相机","src":"../../images/stationery/polaroid-cam.png"},{"id":"polaroid-tape","name":"拍立得胶带","src":"../../images/stationery/polaroid-tape.png"},{"id":"post-stamp-left","name":"明信片左邮票","src":"../../images/stationery/post-stamp-left.png"},{"id":"post-stamp-right","name":"明信片右邮票","src":"../../images/stationery/post-stamp-right.png"},{"id":"post-twine","name":"明信片麻绳","src":"../../images/stationery/post-twine.png"},{"id":"post-barcode","name":"明信片条码","src":"../../images/stationery/post-barcode.png"},{"id":"ticket-seal","name":"车票印章","src":"../../images/stationery/ticket-seal.png"},{"id":"ticket-barcode","name":"车票条码","src":"../../images/stationery/ticket-barcode.png"},{"id":"scrapbook-tape","name":"便利贴胶带","src":"../../images/stationery/scrapbook-tape.png"},{"id":"scrapbook-heart","name":"便利贴爱心","src":"../../images/stationery/scrapbook-heart.png"}]}]}</script>
+<script src="../../utils/journal-sticker-metrics.js"></script>
+<script>
+  const { papers, groups } = JSON.parse(document.querySelector('#assets').textContent);
+  const assets = new Map(groups.flatMap(group => group.items).map(sticker => [sticker.id, sticker]));
+  const paperById = new Map(papers.map(paper => [paper.id, paper]));
+  const initial = {
+    title: '雨停之前',
+    text: '巷口还在滴水，我们带着两杯热茶往回走。\n路过花店的时候，那只小猫在窗边睡着了。',
+    paper: 'mist-blue',
+    head: { size: 22, paper: 'clear' },
+    tail: { size: 17, paper: 'honey-kraft' },
+    left: { size: 12, paper: 'clear' },
+    right: { size: 0, paper: 'same' },
+    layers: [
+      { key: 'umbrella', asset: 'umbrella-pets', x: 76, y: 22, size: 33, rotation: -10, under: false },
+      { key: 'stars', asset: 'tiny-stars', x: 38, y: 89, size: 20, rotation: 12, under: false }
+    ]
+  };
+  const get = id => document.getElementById(id);
+  const desk = get('desk'), viewport = get('viewport'), journal = get('journal');
+  const regions = ['head', 'tail', 'left', 'right'];
+  const history = [structuredClone(initial)];
+  let cursor = 0, state = structuredClone(initial), selected = '', picking = 'stickers';
+  let region = 'head', groupIndex = 0, expanded = true, writing = false, preview = false;
+  let counter = 0, gesture = null, writingScroll = 0, toastTimer;
+
+  function pushHistory() {
+    if (JSON.stringify(history[cursor]) === JSON.stringify(state)) return;
+    history.splice(cursor + 1, history.length, structuredClone(state));
+    cursor = history.length - 1;
+    syncHistory();
+  }
+
+  function syncHistory() {
+    get('undo').disabled = cursor === 0 || writing || preview;
+    get('redo').disabled = cursor >= history.length - 1 || writing || preview;
+  }
+
+  function stepHistory(delta) {
+    const next = cursor + delta;
+    if (writing || preview || next < 0 || next >= history.length) return;
+    cursor = next;
+    state = structuredClone(history[cursor]);
+    if (!currentLayer()) selected = '';
+    render();
+  }
+
+  function paintPaper(node, id) {
+    const paper = paperById.get(id === 'same' ? state.paper : id);
+    node.style.setProperty('--paper', paper?.color || 'transparent');
+    node.style.setProperty('--texture', paper ? 'url("' + paper.src + '")' : 'none');
+  }
+
+  function renderPaper() {
+    paintPaper(get('sheet'), state.paper);
+    const furthest = state.layers.reduce((y, layer) => Math.max(y, layer.y + stickerFrame(layer).maxY), 0);
+    const floor = Math.max(0, furthest - state.head.size - state.tail.size);
+    get('sheet').style.setProperty('--layer-floor', journal.clientWidth * floor / 100 + 'px');
+    for (const edge of regions) {
+      const node = get(edge);
+      node.hidden = state[edge].size === 0;
+      node.disabled = preview;
+      node.style.setProperty('--height', state[edge].size + '%');
+      node.dataset.clear = state[edge].paper === 'clear';
+      node.setAttribute('aria-pressed', region === edge && picking === 'space' && expanded);
+      paintPaper(node, state[edge].paper);
+    }
+    get('displayTitle').textContent = state.title || '标题';
+    get('displayTitle').hidden = preview && !state.title;
+    get('displayText').textContent = state.text || '正文';
+    get('displayText').hidden = preview && !state.text;
+    get('copy').tabIndex = preview ? -1 : 0;
+    desk.classList.toggle('space-configuring', picking === 'space' && expanded && !preview);
+  }
+
+  const layerNode = key => journal.querySelector('[data-key="' + key + '"]');
+  const currentLayer = () => state.layers.find(layer => layer.key === selected);
+  const clamp = (n, min, max) => Math.min(Math.max(n, min), Math.max(min, max));
+
+  function stickerFrame(layer) {
+    return journalStickerMetrics.get(layer.asset, layer.size, layer.rotation);
+  }
+
+  function position(layer, x, y) {
+    const rect = journal.getBoundingClientRect();
+    const frame = stickerFrame(layer);
+    layer.x = clamp(x, -frame.minX, 100 - frame.maxX);
+    layer.y = clamp(y, -frame.minY, rect.height / Math.max(1, rect.width) * 100 - frame.maxY);
+  }
+
+  function paintLayer(node, layer) {
+    const frame = stickerFrame(layer);
+    const [left, top, width, height] = frame.bounds;
+    node.style.left = layer.x + frame.offsetX + '%';
+    node.style.marginTop = layer.y + frame.offsetY + '%';
+    node.style.width = frame.width + '%';
+    node.style.aspectRatio = width + ' / ' + height;
+    const img = node.querySelector('img');
+    img.style.left = -left / width * 100 + '%';
+    img.style.top = -top / height * 100 + '%';
+    img.style.width = frame.imageWidth / width * 100 + '%';
+    img.style.height = frame.imageHeight / height * 100 + '%';
+    node.style.setProperty('--angle', layer.rotation + 'deg');
+    node.dataset.under = layer.under;
+    node.setAttribute('aria-pressed', !preview && layer.key === selected);
+    node.tabIndex = preview ? -1 : 0;
+  }
+
+  function renderLayers() {
+    const remaining = new Map(state.layers.map(layer => [layer.key, layer]));
+    for (const node of journal.querySelectorAll('.sticker-layer')) {
+      const layer = remaining.get(node.dataset.key);
+      if (!layer) node.remove();
+      else { paintLayer(node, layer); remaining.delete(layer.key); }
+    }
+    for (const layer of remaining.values()) {
+      const asset = assets.get(layer.asset);
+      const node = document.createElement('button');
+      node.className = 'sticker-layer';
+      node.dataset.key = layer.key;
+      node.setAttribute('aria-label', asset.name);
+      const art = document.createElement('img');
+      art.src = asset.src; art.alt = ''; art.draggable = false;
+      const crop = document.createElement('span');
+      crop.className = 'sticker-crop';
+      crop.append(art);
+      node.append(crop);
+      journal.append(node);
+      paintLayer(node, layer);
+    }
+    syncSelection();
+  }
+
+  function syncSelection() {
+    const layer = currentLayer();
+    get('layerTools').hidden = !layer;
+    if (layer) {
+      get('stickerSize').value = layer.size;
+      get('under').setAttribute('aria-pressed', layer.under);
+    }
+    for (const node of journal.querySelectorAll('.sticker-layer')) {
+      node.setAttribute('aria-pressed', !preview && node.dataset.key === selected);
+    }
+  }
+
+  function defaultPosition() {
+    const rect = journal.getBoundingClientRect(), area = viewport.getBoundingClientRect();
+    const top = Math.max(rect.top, area.top);
+    const bottom = Math.min(rect.bottom, area.bottom);
+    const copy = get('copy').getBoundingClientRect();
+    const blank = [[top, Math.min(copy.top, bottom)], [Math.max(copy.bottom, top), bottom]]
+      .findLast(([start, end]) => end - start >= rect.width * .23);
+    const [start, end] = blank || [top, bottom];
+    const y = end > start ? ((start + end) / 2 - rect.top) / rect.width * 100 : 57;
+    return { x: [76, 30, 66, 42][state.layers.length % 4], y };
+  }
+
+  function addSticker(asset, point = defaultPosition()) {
+    if (preview || !assets.has(asset)) return;
+    if (state.layers.length >= 24) { notify('已放置 24 张贴纸'); return; }
+    const layer = { key: 's' + ++counter, asset, size: 23, rotation: 0, under: false };
+    position(layer, point.x, point.y);
+    state.layers.push(layer);
+    selected = layer.key;
+    pushHistory();
+    renderLayers();
+  }
+
+  function changeLayer(change) {
+    const layer = currentLayer();
+    if (!layer || preview) return;
+    if (change === 'remove') {
+      state.layers = state.layers.filter(item => item.key !== layer.key);
+      selected = '';
+    } else if (change === 'under') layer.under = !layer.under;
+    else {
+      layer.rotation = (layer.rotation + 15) % 360;
+      position(layer, layer.x, layer.y);
+    }
+    pushHistory();
+    renderLayers();
+  }
+
+  function startDrag(e) {
+    const node = e.target.closest('.sticker-layer') || stickerBehindText(e);
+    if (!node || preview || e.button !== 0 || gesture) return;
+    selected = node.dataset.key;
+    syncSelection();
+    const layer = currentLayer();
+    const width = journal.getBoundingClientRect().width;
+    gesture = { node, id: e.pointerId, layer, x: e.clientX, y: e.clientY, homeX: layer.x, homeY: layer.y, width };
+    node.setPointerCapture(e.pointerId);
+  }
+
+  function stickerBehindText(e) {
+    if (!e.target.closest('.copy')) return null;
+    return document.elementsFromPoint(e.clientX, e.clientY)
+      .map(node => node.closest('.sticker-layer')).find(Boolean) || null;
+  }
+
+  function moveDrag(e) {
+    if (gesture?.id !== e.pointerId) return;
+    const { layer, x, y, homeX, homeY, width, node } = gesture;
+    position(layer, homeX + (e.clientX - x) / width * 100, homeY + (e.clientY - y) / width * 100);
+    paintLayer(node, layer);
+  }
+
+  function endDrag(e) {
+    if (gesture?.id !== e.pointerId) return;
+    if (e.type === 'pointercancel') {
+      gesture.layer.x = gesture.homeX; gesture.layer.y = gesture.homeY;
+      paintLayer(gesture.node, gesture.layer);
+    } else pushHistory();
+    gesture = null;
+  }
+
+  function syncTabs(node, attr, value) {
+    const buttons = [...node.querySelectorAll('button')];
+    const index = buttons.findIndex(button => button.dataset[attr] === value);
+    node.style.setProperty('--selected', Math.max(0, index));
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', index === i));
+  }
+
+  function renderStickers() {
+    const group = groups[groupIndex];
+    get('groups').replaceChildren(...groups.map((item, i) => {
+      const button = document.createElement('button');
+      button.textContent = item.name;
+      button.dataset.group = i;
+      button.setAttribute('aria-pressed', i === groupIndex);
+      return button;
+    }));
+    get('stickerGrid').replaceChildren(...group.items.map(asset => {
+      const button = document.createElement('button');
+      button.className = 'sticker-choice';
+      button.dataset.asset = asset.id;
+      button.title = asset.name; button.setAttribute('aria-label', '添加' + asset.name);
+      button.draggable = true;
+      const img = document.createElement('img');
+      img.src = asset.src; img.alt = ''; img.draggable = false;
+      button.append(img);
+      return button;
+    }));
+  }
+
+  function renderSwatches(id, choices, value) {
+    get(id).replaceChildren(...choices.map(paper => {
+      const button = document.createElement('button');
+      button.className = 'paper-choice';
+      button.dataset.paper = paper.id;
+      button.setAttribute('aria-pressed', paper.id === value);
+      const swatch = document.createElement('span');
+      swatch.className = 'swatch paper' + (paper.id === 'clear' ? ' clear' : '');
+      if (paper.id !== 'clear') paintPaper(swatch, paper.id);
+      button.append(swatch, document.createTextNode(paper.name));
+      return button;
+    }));
+  }
+
+  function renderTray() {
+    syncTabs(get('toolTabs'), 'tool', picking);
+    syncTabs(get('regionTabs'), 'region', region);
+    get('tray').hidden = !expanded;
+    get('stickerTray').hidden = picking !== 'stickers';
+    get('paperTray').hidden = picking !== 'paper';
+    get('spaceTray').hidden = picking !== 'space';
+    get('trayToggle').setAttribute('aria-expanded', expanded);
+    get('trayToggle').setAttribute('aria-label', expanded ? '收起素材栏' : '展开素材栏');
+    desk.classList.toggle('tray-closed', !expanded);
+    desk.classList.toggle('space-configuring', picking === 'space' && expanded && !preview);
+    if (picking === 'paper') renderSwatches('paperTray', papers, state.paper);
+    if (picking === 'space') {
+      syncSpaceHeight();
+      renderSwatches('spacePapers', [{id: 'same', name: '同底板'}, {id: 'clear', name: '透明'}, ...papers], state[region].paper);
+    }
+  }
+
+  function syncSpaceHeight() {
+    const size = state[region].size;
+    const side = region === 'left' || region === 'right';
+    get('spaceHeight').max = side ? 20 : 60;
+    get('spaceHeight').setAttribute('aria-label', side ? '留白宽度' : '留白高度');
+    get('spaceHeight').parentNode.firstChild.textContent = side ? '宽度 ' : '高度 ';
+    get('spaceHeight').value = size;
+    get('heightValue').value = size ? size + '%' : '无';
+  }
+
+  function openTray(tool, edge = region) {
+    const top = viewport.scrollTop;
+    picking = tool; region = edge; expanded = true;
+    renderTray();
+    renderPaper();
+    viewport.scrollTop = top;
+  }
+
+  function resizeSpace(size) {
+    const delta = size - state[region].size;
+    state[region].size = size;
+    renderPaper();
+    for (const layer of state.layers) position(layer, layer.x, layer.y + (region === 'head' ? delta : 0));
+    renderPaper();
+    syncSpaceHeight();
+    renderLayers();
+  }
+
+  function editText() {
+    if (preview) return;
+    writingScroll = viewport.scrollTop;
+    writing = true;
+    get('title').value = state.title;
+    get('bodyText').value = state.text;
+    renderModes();
+    get('bodyText').focus();
+  }
+
+  function renderModes() {
+    desk.classList.toggle('is-writing', writing);
+    desk.classList.toggle('is-preview', preview);
+    get('writing').hidden = !writing;
+    get('preview').hidden = writing;
+    get('preview').setAttribute('aria-pressed', preview);
+    get('preview').querySelector('span').textContent = preview ? '返回编辑' : '预览';
+    syncHistory();
+  }
+
+  function render() {
+    renderModes();
+    renderPaper();
+    renderLayers();
+    renderTray();
+  }
+
+  function notify(message) {
+    const status = get('status');
+    clearTimeout(toastTimer);
+    status.textContent = message;
+    status.hidden = false;
+    toastTimer = setTimeout(() => { status.hidden = true; }, 1700);
+  }
+
+  get('undo').onclick = () => stepHistory(-1);
+  get('redo').onclick = () => stepHistory(1);
+  get('write').onclick = editText;
+  get('copy').onclick = e => { if (!e.detail || !stickerBehindText(e)) editText(); };
+  get('writing').onsubmit = e => {
+    e.preventDefault();
+    state.title = get('title').value.trim();
+    state.text = get('bodyText').value.trimEnd();
+    writing = false;
+    pushHistory();
+    render();
+    viewport.scrollTop = writingScroll;
+    get('write').focus({ preventScroll: true });
+  };
+  get('preview').onclick = () => { preview = !preview; render(); };
+  get('rotate').onclick = () => changeLayer('rotate');
+  get('under').onclick = () => changeLayer('under');
+  get('remove').onclick = () => changeLayer('remove');
+  get('toolTabs').onclick = e => { if (e.target.dataset.tool) openTray(e.target.dataset.tool); };
+  get('regionTabs').onclick = e => { if (e.target.dataset.region) openTray('space', e.target.dataset.region); };
+  for (const edge of regions) get(edge).onclick = () => openTray('space', edge);
+  get('trayToggle').onclick = () => { expanded = !expanded; renderTray(); renderPaper(); };
+  get('groups').onclick = e => {
+    if (e.target.dataset.group === undefined) return;
+    groupIndex = Number(e.target.dataset.group);
+    renderStickers();
+    get('groups').querySelector('[data-group="' + groupIndex + '"]').focus({ preventScroll: true });
+  };
+  get('stickerGrid').onclick = e => { if (e.target.dataset.asset) addSticker(e.target.dataset.asset); };
+  get('stickerGrid').ondragstart = e => {
+    if (!e.target.dataset.asset) return;
+    e.dataTransfer.setData('application/x-journal-sticker', e.target.dataset.asset);
+    e.dataTransfer.effectAllowed = 'copy';
+  };
+  journal.ondragover = e => {
+    if (preview || !e.dataTransfer.types.includes('application/x-journal-sticker')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+  journal.ondrop = e => {
+    const id = e.dataTransfer.getData('application/x-journal-sticker');
+    if (!id) return;
+    e.preventDefault();
+    const rect = journal.getBoundingClientRect();
+    addSticker(id, { x: (e.clientX - rect.left) / rect.width * 100, y: (e.clientY - rect.top) / rect.width * 100 });
+  };
+  get('paperTray').onclick = e => {
+    const choice = e.target.closest('[data-paper]');
+    if (!choice) return;
+    state.paper = choice.dataset.paper;
+    pushHistory();
+    render();
+  };
+  get('spacePapers').onclick = e => {
+    const choice = e.target.closest('[data-paper]');
+    if (!choice) return;
+    state[region].paper = choice.dataset.paper;
+    if (!state[region].size) resizeSpace(region === 'left' || region === 'right' ? 14 : 24);
+    pushHistory();
+    render();
+  };
+  get('spaceHeight').oninput = e => { resizeSpace(Number(e.target.value)); };
+  get('spaceHeight').onchange = pushHistory;
+  get('stickerSize').oninput = e => {
+    const layer = currentLayer();
+    if (!layer) return;
+    layer.size = Number(e.target.value);
+    position(layer, layer.x, layer.y);
+    paintLayer(layerNode(layer.key), layer);
+  };
+  get('stickerSize').onchange = pushHistory;
+  journal.addEventListener('pointerdown', startDrag);
+  journal.addEventListener('pointermove', moveDrag);
+  journal.addEventListener('pointerup', endDrag);
+  journal.addEventListener('pointercancel', endDrag);
+  journal.addEventListener('click', e => {
+    if (preview) return;
+    const node = e.target.closest('.sticker-layer');
+    if (node) selected = node.dataset.key;
+    else if (e.target === journal || e.target === get('sheet')) selected = '';
+    syncSelection();
+  });
+  document.addEventListener('keydown', e => {
+    if (writing || preview || e.target.matches('input, textarea')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      stepHistory(e.shiftKey ? 1 : -1);
+    } else if (e.key === 'Delete' && currentLayer()) {
+      e.preventDefault();
+      changeLayer('remove');
+    }
+  });
+  window.addEventListener('resize', renderPaper);
+
+  renderStickers();
+  render();
+</script>
+</body>
+</html>
