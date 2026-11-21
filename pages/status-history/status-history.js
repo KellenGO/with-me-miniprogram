@@ -12,7 +12,6 @@
 
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
-const status = require('../../utils/status.js');
 const theme = require('../../utils/theme.js');
 
 Page({

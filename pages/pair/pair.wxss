@@ -128,15 +128,6 @@ page button.pair-btn--ghost:not([size='mini']) {
   box-shadow: 0 4rpx 0 var(--paper-shadow);
 }
 
-.pair-btn--enter,
-page button.pair-btn--enter:not([size='mini']) {
-  width: 100%;
-  margin-top: 18rpx;
-  color: var(--ink);
-  background: var(--surface-soft);
-  border: 2rpx solid var(--line-strong);
-}
-
 .pair-btn__ic {
   width: 30rpx;
   height: 30rpx;

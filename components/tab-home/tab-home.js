@@ -49,7 +49,6 @@ Component({
 
     statusSheet: false,
     statusMode: 'manual',
-    statusTarget: 'momo',
     statusDraftKind: 'idle',
     statusDraftIcon: 'sun',
     statusDraftLabel: '空闲',
@@ -196,10 +195,6 @@ Component({
       };
     },
 
-    resolveStatus(st) {
-      return status.resolveManualStatus(st);
-    },
-
     fullDateText(d) {
       return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
     },
@@ -316,12 +311,6 @@ Component({
       }
     },
 
-    goSchedule: function () {
-      if (typeof this.triggerEvent === 'function') {
-        this.triggerEvent('switchtab', { index: 4 });
-      }
-    },
-
     goMessage: function () {
       wx.navigateTo({ url: '/pages/message/message' });
     },
@@ -340,7 +329,6 @@ Component({
       this.setData({
         statusSheet: true,
         statusMode: 'manual',
-        statusTarget: 'momo',
         statusDraftKind: opt ? opt.kind : 'idle',
         statusDraftIcon: opt ? opt.icon : 'sun',
         statusDraftLabel: opt ? opt.text : '空闲',
@@ -349,12 +337,6 @@ Component({
         autoRules: this.decorAutoRules(autoMomo.rules),
         rulePickingKind: false,
       });
-    },
-
-    tapPerson: function (e) {
-      const who = (e && e.currentTarget && e.currentTarget.dataset.who) || 'momo';
-      if (who !== 'momo') return;
-      this.openSheetFor();
     },
 
     openStatusSheet: function (e) {
@@ -408,8 +390,7 @@ Component({
         this.clearStatus();
         return;
       }
-      const note = String(this.data.statusNote || '').trim();
-      this.applyStatus('statusMomo', opt, note);
+      this.applyStatus(opt, this.data.statusNote);
     },
 
     async clearStatus() {
@@ -554,14 +535,7 @@ Component({
       });
     },
 
-    pickStatus: function (e) {
-      const kind = e.currentTarget.dataset.kind;
-      const opt = status.findStatus(kind);
-      if (!opt) return;
-      this.applyStatus('statusMomo', opt, '');
-    },
-
-    async applyStatus(key, opt, note) {
+    async applyStatus(opt, note) {
       let profile;
       try {
         profile = await store.loadProfile();
@@ -569,9 +543,8 @@ Component({
         profile = Object.assign({}, getApp().globalData.profile || {});
       }
 
-      const who = key === 'statusTa' ? 'ta' : 'momo';
       const cleanNote = String(note || '').trim();
-      const applied = status.applyManualStatus(profile, who, opt, cleanNote);
+      const applied = status.applyManualStatus(profile, 'momo', opt, cleanNote);
       const next = applied.next;
 
       try {
@@ -579,26 +552,17 @@ Component({
         const latest = saved || profile;
         if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
         const isIdle = next.kind === 'idle';
-        const patch = { statusSheet: false };
-        if (key === 'statusTa') {
-          patch.taStatusHas = !isIdle;
-          patch.taStatusKind = next.kind;
-          patch.taStatusIcon = next.icon;
-          patch.taStatusText = isIdle ? '没设状态' : next.text;
-          patch.taStatusNote = isIdle ? '' : cleanNote;
-          patch.taStatusRemain = isIdle ? '' : status.remainingText(next);
-          patch.taStatusAutoTag = '';
-        } else {
-          patch.myStatusHas = !isIdle;
-          patch.myStatusKind = next.kind;
-          patch.myStatusIcon = next.icon;
-          patch.myStatusText = isIdle ? '没设状态' : next.text;
-          patch.myStatusNote = isIdle ? '' : cleanNote;
-          patch.myStatusRemain = isIdle ? '' : status.remainingText(next);
-          patch.myStatusAutoTag = '';
-        }
         this.syncTabBar(false);
-        this.setData(patch);
+        this.setData({
+          statusSheet: false,
+          myStatusHas: !isIdle,
+          myStatusKind: next.kind,
+          myStatusIcon: next.icon,
+          myStatusText: isIdle ? '没设状态' : next.text,
+          myStatusNote: isIdle ? '' : cleanNote,
+          myStatusRemain: isIdle ? '' : status.remainingText(next),
+          myStatusAutoTag: '',
+        });
         this.refresh();
       } catch (error) {
         console.error('[home] 保存状态失败', error);

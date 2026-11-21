@@ -291,10 +291,6 @@ Component({
       }
     },
 
-    clearBgImage: function () {
-      this.setData({ formBgImage: '', formBgPreview: '' });
-    },
-
     extOf: function (path) {
       const m = /\.([a-zA-Z0-9]+)$/.exec(String(path || ''));
       return m ? '.' + m[1].toLowerCase() : '.jpg';

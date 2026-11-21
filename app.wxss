@@ -379,37 +379,6 @@ page button.btn--block:not([size='mini']) {
   align-items: center;
 }
 
-/* ---------- 选择小圆片 ---------- */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16rpx;
-}
-
-.chip {
-  padding: 14rpx 30rpx;
-  border-radius: 24rpx;
-  background: var(--surface-soft);
-  color: var(--ink-mid);
-  font-size: var(--t-meta);
-  border: 1.5rpx solid var(--line-strong);
-  transition: background-color var(--dur) var(--ease-out),
-    color var(--dur) var(--ease-out),
-    border-color var(--dur) var(--ease-out),
-    opacity var(--dur) var(--ease-out);
-}
-
-.chip:active {
-  opacity: 0.78;
-}
-
-.chip--on {
-  background: var(--primary);
-  color: #fff;
-  border-color: var(--primary-deep);
-  font-weight: 600;
-}
-
 /* ---------- 表单 ---------- */
 .field {
   margin-bottom: 24rpx;
@@ -798,14 +767,12 @@ page button.btn--block:not([size='mini']) {
    ===================================================================== */
 .press,
 .press-soft,
-.press-icon,
-.press-row {
+.press-icon {
   transition: opacity var(--dur) var(--ease-out);
 }
 
 .press:active,
-.press-icon:active,
-.press-row:active {
+.press-icon:active {
   opacity: 0.78;
 }
 
@@ -1193,8 +1160,6 @@ page button.btn--block:not([size='mini']) {
   .press,
   .press-soft,
   .press-icon,
-  .press-row,
-  .chip,
   .btn,
   .fab,
   .spring-switch,

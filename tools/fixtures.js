@@ -764,7 +764,6 @@ const mineFull = {
   skinList: theme.SKIN_LIST,
   savingAppearance: false,
   draftMomoName: '木木',
-  draftTaName: '小弦',
   draftMomoBio: '今天也要好好生活',
   draftMomoGender: 'male',
   draftStartDate: '2025-11-14',

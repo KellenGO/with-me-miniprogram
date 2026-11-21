@@ -190,22 +190,24 @@ async function main() {
   check('页面上的天数跟着变了', mine.data.daysTogether, expectDays);
   check('页面上的日期文案跟着变了', mine.data.startDateText, '2024年5月20日');
 
-  // ---------- 3. 改昵称（失焦保存） ----------
+  // ---------- 3. 在资料弹层改昵称 ----------
+  const partnerName = mine.data.taName;
+  mine.openProfileSheet();
   mine.onMomoNameInput(ev({}, { value: '木木' }));
-  mine.onTaNameInput(ev({}, { value: '小弦' }));
-  await mine.saveName();
+  await mine.saveProfileSheet();
   await tick();
 
   const afterName = global.wx.getStorageSync('couple_local_state');
   check('昵称写进了本地存储', [
     afterName.profile.momoName,
     afterName.profile.taName,
-  ], ['木木', '小弦']);
-  check('昵称回填到页面', [mine.data.momoName, mine.data.taName], ['木木', '小弦']);
+  ], ['木木', partnerName]);
+  check('昵称回填到页面', [mine.data.momoName, mine.data.taName], ['木木', partnerName]);
 
   // ---------- 4. 空昵称不该把名字清掉 ----------
+  mine.openProfileSheet();
   mine.onMomoNameInput(ev({}, { value: '   ' }));
-  await mine.saveName();
+  await mine.saveProfileSheet();
   await tick();
   const afterEmpty = global.wx.getStorageSync('couple_local_state');
   check(
@@ -215,9 +217,9 @@ async function main() {
   );
   mine.onMomoNameInput(ev({}, { value: '木木' }));
 
-  // 个性签名可改、可清
+  // 修改签名并保存资料
   mine.onMomoBioInput(ev({}, { value: '早睡早起' }));
-  await mine.saveBio();
+  await mine.saveProfileSheet();
   await tick();
   const afterBio = global.wx.getStorageSync('couple_local_state');
   check('个性签名写进了本地存储', afterBio.profile.momoBio, '早睡早起');
@@ -238,10 +240,9 @@ async function main() {
   check('资料弹层保存后签名更新', mine.data.momoBio, '天天开心');
   check('资料弹层保存后性别更新', mine.data.momoGender, 'female');
   check('资料弹层选女生后保留默认皮肤', mine.data.myTheme, 'oat');
-  await mine.pickGender(ev({ gender: 'male' }));
-  await tick();
+  mine.openProfileSheet();
   mine.onMomoBioInput(ev({}, { value: '早睡早起' }));
-  await mine.saveBio();
+  await mine.saveProfileSheet();
   await tick();
 
   // ---------- 5. 重新进入页面，数据要还在 ----------
@@ -255,8 +256,8 @@ async function main() {
   check('重进页面，签名还在', mine2.data.draftMomoBio, '早睡早起');
   check('重进页面，昵称还在', [
     mine2.data.draftMomoName,
-    mine2.data.draftTaName,
-  ], ['木木', '小弦']);
+    mine2.data.taName,
+  ], ['木木', partnerName]);
   check('重进页面，天数正确', mine2.data.daysTogether, expectDays);
 
   // ---------- 6. 存完资料不能把作息弄丢 ----------
@@ -362,7 +363,9 @@ async function main() {
   await mine2.pickTheme(ev({ key: 'mist' }));
   check('换色保留之前选好的皮肤', mine2.data.skinKey, 'comic');
 
-  await mine2.pickGender(ev({ gender: 'male' }));
+  mine2.openProfileSheet();
+  mine2.pickDraftGender(ev({ gender: 'male' }));
+  await mine2.saveProfileSheet();
   await mine2.refresh();
   const afterGender = global.wx.getStorageSync('couple_local_state');
   check('性别改为男生', afterGender.profile.momoGender, 'male');
@@ -666,12 +669,19 @@ async function runHomeStatus() {
   require('../components/tab-home/tab-home.js');
   const home = instantiate(captured);
 
+  function setStatus(kind) {
+    home.openStatusSheet(ev({ who: 'momo' }));
+    home.selectStatus(ev({ kind: kind }));
+    home.onStatusNoteInput(ev({}, { value: '' }));
+    home.saveStatus();
+  }
+
   home.onLoad();
   await tick();
   check('首页能加载', home.data.loading, false);
 
   // 设一个状态
-  home.pickStatus(ev({ kind: 'study' }));
+  setStatus('study');
   await tick();
   await tick();
 
@@ -690,7 +700,7 @@ async function runHomeStatus() {
   check('历史记的是哪个状态', saved.profile.statusHistory[0].kind, 'study');
 
   // 再改一次，历史变成两条
-  home.pickStatus(ev({ kind: 'eat' }));
+  setStatus('eat');
   await tick();
   await tick();
   saved = global.wx.getStorageSync('couple_local_state');
@@ -734,7 +744,7 @@ async function runHomeStatus() {
   check('空窗期带出规则备注', home.data.myStatusNote, '小憩');
 
   // 主动设状态后，不能被自动规则顶掉
-  home.pickStatus(ev({ kind: 'eat' }));
+  setStatus('eat');
   await tick();
   await tick();
   await home.refresh();
@@ -755,7 +765,7 @@ async function runHomeStatus() {
   // 无自动规则时直接清除状态后回到未设状态
   saved.profile.statusAutoMomo = { classEnabled: false, rules: [] };
   global.wx.setStorageSync('couple_local_state', saved);
-  home.pickStatus(ev({ kind: 'study' }));
+  setStatus('study');
   await tick();
   await tick();
   await home.clearStatus();

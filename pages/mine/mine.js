@@ -51,7 +51,6 @@ Page({
     momoGender: '',
     taGender: '',
     draftMomoName: '',
-    draftTaName: '',
     draftMomoBio: '',
     draftMomoGender: '',
     draftStartDate: '',
@@ -163,7 +162,6 @@ Page({
         momoGender: profile.momoGender || '',
         taGender: profile.taGender || '',
         draftMomoName: profile.momoName || '我',
-        draftTaName: profile.taName || 'Ta',
         draftMomoBio: profile.momoBio || '',
         draftMomoGender: profile.momoGender || '',
         draftStartDate: profile.startDate || '',
@@ -214,29 +212,7 @@ Page({
     return note ? row.text + ' · ' + note : row.text;
   },
 
-  // ---------------- 性别与主题皮肤 ----------------
-
-  async pickGender(e) {
-    const gender = e.currentTarget.dataset.gender;
-    if (gender !== 'male' && gender !== 'female') return;
-    const profile = this._profile || (await store.loadProfile());
-    if (profile.momoGender === gender) return;
-
-    try {
-      const patch = { momoGender: gender };
-      const saved = await store.saveProfile(patch, true);
-      const latest = saved || Object.assign({}, profile, patch);
-      this._profile = latest;
-      if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      this.setData({
-        momoGender: latest.momoGender || '',
-        draftMomoGender: latest.momoGender || '',
-      });
-    } catch (error) {
-      console.error('[mine] 保存性别失败', error);
-      wx.showToast({ title: '保存失败', icon: 'none' });
-    }
-  },
+  // ---------------- 主题皮肤 ----------------
 
   pickTheme(e) {
     return this.saveAppearance(e.currentTarget.dataset.key, false);
@@ -316,11 +292,6 @@ Page({
     this.setData({ draftMomoName: e.detail.value });
   },
 
-  onTaNameInput: function (e) {
-    this._draftTa = e.detail.value;
-    this.setData({ draftTaName: e.detail.value });
-  },
-
   onMomoBioInput: function (e) {
     this._draftMomoBio = e.detail.value;
     this.setData({ draftMomoBio: e.detail.value });
@@ -371,63 +342,6 @@ Page({
       console.error('[mine] 保存资料失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
     }
-  },
-
-  async saveBio() {
-    const raw = this._draftMomoBio !== undefined ? this._draftMomoBio : this.data.draftMomoBio;
-    const momoBio = String(raw || '').trim().slice(0, 32);
-
-    const profile = this._profile || (await store.loadProfile());
-    if ((profile.momoBio || '') === momoBio) return;
-
-    try {
-      const patch = { momoBio: momoBio };
-      const saved = await store.saveProfile(patch, true);
-      const latest = saved || Object.assign({}, profile, patch);
-      this._profile = latest;
-      this._draftMomoBio = momoBio;
-      if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      this.setData({ momoBio: momoBio, draftMomoBio: momoBio });
-    } catch (error) {
-      console.error('[mine] 存签名失败', error);
-      wx.showToast({ title: '保存失败', icon: 'none' });
-    }
-  },
-
-  async saveName() {
-    const momoName = String(this._draftMomo || this.data.draftMomoName || '').trim();
-    const taName = String(this._draftTa || this.data.draftTaName || '').trim();
-    if (momoName === '' || taName === '') return;
-
-    const profile = this._profile || (await store.loadProfile());
-    if (profile.momoName === momoName && profile.taName === taName) return;
-
-    try {
-      const patch = { momoName: momoName, taName: taName };
-      const saved = await store.saveProfile(patch, true);
-      const latest = saved || Object.assign({}, profile, patch);
-      this._profile = latest;
-      if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      this.setData({ momoName: momoName, taName: taName });
-    } catch (error) {
-      console.error('[mine] 存昵称失败', error);
-      wx.showToast({ title: '保存失败', icon: 'none' });
-    }
-  },
-
-  flushNames() {
-    const profile = this._profile;
-    if (profile) {
-      const bioRaw = this._draftMomoBio !== undefined ? this._draftMomoBio : this.data.draftMomoBio;
-      const momoBio = String(bioRaw || '').trim().slice(0, 32);
-      if ((profile.momoBio || '') !== momoBio) this.saveBio();
-    }
-    const momoName = String(this._draftMomo || this.data.draftMomoName || '').trim();
-    const taName = String(this._draftTa || this.data.draftTaName || '').trim();
-    if (momoName === '' || taName === '') return;
-    if (!profile) return;
-    if (profile.momoName === momoName && profile.taName === taName) return;
-    this.saveName();
   },
 
   // ---------------- 日期：选完即保存 ----------------

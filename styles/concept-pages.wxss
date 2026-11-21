@@ -59,8 +59,7 @@
   border: 4.7rpx solid var(--line-local); border-radius: 4.7rpx;
   box-shadow: 4.7rpx 4.7rpx 0 var(--line-local);
 }
-.concept-phone.comic .screen-action__ic,
-.concept-phone.comic .screen-submit__ic { filter: brightness(0); }
+.concept-phone.comic .screen-action__ic { filter: brightness(0); }
 .concept-phone.fridge .screen-head { border-bottom: 7rpx double var(--line-local); }
 .concept-phone.fridge .screen-head__title {
   background: #fffbec; box-shadow: 2.3rpx 4.7rpx 4.7rpx #243a2e35;
