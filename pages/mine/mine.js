@@ -11,6 +11,7 @@ const images = require('../../utils/images.js');
 const theme = require('../../utils/theme.js');
 const status = require('../../utils/status.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
+const confirmLeaveSpace = require('../../utils/pair-confirm.js');
 
 /** 概念版页头标题：四套皮肤都叫「我的」（见协作手册的文案表） */
 const CONCEPT_TITLE = {
@@ -24,8 +25,10 @@ Page({
   data: {
     loading: true,
     cloudReady: false,
+    cloudError: '',
     inviteCode: '',
     partnerJoined: false,
+    pairBusy: false,
     daysTogether: 0,
     startDateText: '',
     today: '',
@@ -161,6 +164,7 @@ Page({
         conceptMomoState: this.conceptStateOf(myStatus),
         conceptTaState: this.conceptStateOf(taStatus),
         cloudReady: cloudReady,
+        cloudError: cloudReady ? '' : (session && session.cloudError) || '',
         inviteCode: (session && session.inviteCode) || profile.inviteCode || '',
         partnerJoined: Boolean((session && session.partnerJoined) || profile.partnerJoined),
       }, themePatch));
@@ -541,30 +545,53 @@ Page({
     wx.setClipboardData({ data: code });
   },
 
-  leaveSpace: function () {
-    wx.showModal({
-      title: '解除配对？',
-      content: '解除后可重新创建或输入匹配码加入空间',
-      confirmText: '解除',
-      confirmColor: '#944D53',
-      success: async function (res) {
-        if (!res.confirm) return;
-        wx.showLoading({ title: '处理中', mask: true });
-        try {
-          await store.leaveSpace();
-          getApp().globalData.profile = null;
-          wx.hideLoading();
-          wx.reLaunch({ url: '/pages/pair/pair' });
-        } catch (error) {
-          wx.hideLoading();
-          wx.showToast({ title: error.message || '操作失败', icon: 'none' });
-        }
-      },
-    });
+  async refreshInviteCode() {
+    if (this.data.pairBusy || !this.data.cloudReady || this.data.partnerJoined) return;
+    this.setData({ pairBusy: true });
+    try {
+      const inviteCode = await store.regenerateCode();
+      this.setData({ inviteCode: inviteCode });
+      wx.showToast({ title: '已更换', icon: 'none' });
+    } catch (error) {
+      wx.showToast({ title: error.message || '更换失败', icon: 'none' });
+    } finally {
+      this.setData({ pairBusy: false });
+    }
   },
 
-  goPair: function () {
-    store.setLocalBypass(false);
-    wx.reLaunch({ url: '/pages/pair/pair' });
+  async retryPairConnection() {
+    if (this.data.pairBusy) return;
+    this.setData({ pairBusy: true });
+    try {
+      store.setLocalBypass(false);
+      await this.refresh();
+    } finally {
+      this.setData({ pairBusy: false });
+    }
+  },
+
+  async leaveSpace() {
+    const coupleId = store.getCoupleId();
+    if (this.data.pairBusy || !this.data.cloudReady || !coupleId) return;
+    this.setData({ pairBusy: true });
+    try {
+      if (!await confirmLeaveSpace()) return;
+      if (store.getCoupleId() !== coupleId) {
+        wx.showToast({ title: '配对空间已变化，请重试', icon: 'none' });
+        return;
+      }
+      wx.showLoading({ title: '解除中', mask: true });
+      try {
+        await store.leaveSpace();
+      } finally {
+        wx.hideLoading();
+      }
+      getApp().globalData.profile = null;
+      wx.reLaunch({ url: '/pages/pair/pair' });
+    } catch (error) {
+      wx.showToast({ title: error.message || '解除失败', icon: 'none' });
+    } finally {
+      this.setData({ pairBusy: false });
+    }
   },
 });

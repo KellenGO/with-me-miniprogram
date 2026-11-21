@@ -1,0 +1,47 @@
+<view class="{{conceptLayout ? 'detail-block' : 'card'}} pair-space">
+  <view class="pair-space__head {{conceptLayout ? '' : 'sect'}}">
+    <image wx:if="{{!conceptLayout}}" class="sect__ic" src="/images/ic/users-{{myTint}}.png" mode="aspectFit" />
+    <text class="{{conceptLayout ? 'detail-block__title' : 'sect__title'}}">配对空间</text>
+    <view wx:if="{{cloudReady}}" class="pair-badge {{partnerJoined ? 'pair-badge--ok' : 'pair-badge--wait'}}">
+      <text class="pair-space__label">{{partnerJoined ? '已配对' : '等待加入'}}</text>
+    </view>
+  </view>
+
+  <block wx:if="{{cloudReady}}">
+    <view wx:if="{{inviteCode}}" class="pair-row">
+      <view class="pair-row__value">
+        <text class="pair-row__label">匹配码</text>
+        <text class="pair-row__code">{{inviteCode}}</text>
+      </view>
+      <button wx:if="{{!partnerJoined}}" size="mini" class="pair-action pair-action--icon press-icon"
+        bindtap="refreshInviteCode" disabled="{{pairBusy}}" aria-label="更换匹配码">
+        <image class="pair-action__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
+      </button>
+      <button size="mini" class="pair-action press" bindtap="copyInviteCode" disabled="{{pairBusy}}" aria-label="复制匹配码">
+        <text class="pair-space__label">复制</text>
+      </button>
+    </view>
+    <view class="pair-ops">
+      <view class="pair-space__mode">
+        <image class="mode__ic" src="/images/ic/cloud-check-{{myTint}}.png" mode="aspectFit" />
+        <text>云端同步</text>
+      </view>
+      <button size="mini" class="pair-action pair-action--danger press" bindtap="leaveSpace" disabled="{{pairBusy}}">
+        <text class="pair-space__label">解除配对</text>
+      </button>
+    </view>
+  </block>
+
+  <view wx:else class="pair-ops">
+    <view class="pair-space__mode">
+      <image class="mode__ic" src="/images/ic/cloud-off-pink.png" mode="aspectFit" />
+      <view class="pair-space__mode-text">
+        <text>仅本机 · 不同步</text>
+        <text wx:if="{{cloudError}}" class="pair-space__error">{{cloudError}}</text>
+      </view>
+    </view>
+    <button size="mini" class="pair-action press" bindtap="retryPairConnection" disabled="{{pairBusy}}">
+      <text class="pair-space__label">连接云端</text>
+    </button>
+  </view>
+</view>

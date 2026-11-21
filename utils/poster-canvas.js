@@ -4,6 +4,7 @@
  */
 const stationery = require('./stationery.js');
 const fonts = require('./fonts.js');
+const journalDiy = require('./journal-diy.js');
 
 const POSTER_WIDTH = 375;
 const MIN_HEIGHT = 520;
@@ -13,6 +14,9 @@ const TITLE_FONT_PX = 16;
 const GALLERY_MARGIN = 16;
 const GALLERY_GAP = 4;
 const MOSAIC_FIRST_SLOTS = [0, 2, 3, 6, 7];
+const JOURNAL_MARGIN = 11;
+const JOURNAL_WIDTH = POSTER_WIDTH - 2 * JOURNAL_MARGIN;
+const JOURNAL_BOARD_HEIGHT = JOURNAL_WIDTH / journalDiy.BOARD_ASPECT;
 
 function photoGallery(photoUrls) {
   const urls = Array.isArray(photoUrls) ? photoUrls.filter((url) => typeof url === 'string' && url) : [];
@@ -37,6 +41,7 @@ function photoGallery(photoUrls) {
 }
 
 const LAYOUT = Object.assign(Object.create(null), {
+  custom:    { top: JOURNAL_MARGIN + JOURNAL_BOARD_HEIGHT + 8, bottom: 46, bodyWidth: JOURNAL_WIDTH - 40, padX: JOURNAL_MARGIN + 20, bodyMin: 0 },
   envelope:  { top: 232, bottom: 132, bodyWidth: 256, padX: 60, bodyMin: 170 },
   calendar:  { top: 158, bottom: 72,  bodyWidth: 286, padX: 45, bodyMin: 240 },
   lined:     { top: 88,  bottom: 108, bodyWidth: 288, padX: 44, bodyMin: 256 },
@@ -186,13 +191,15 @@ function measurePosterHeight(options) {
 
   let bodyH = 0;
   if (titleLines.length > 0) bodyH += titleLines.length * LINE_HEIGHT_PX + 6;
-  bodyH += Math.max(1, textLines.length) * LINE_HEIGHT_PX;
+  if (tid !== journalDiy.TEMPLATE_ID || textLines.some(Boolean)) {
+    bodyH += Math.max(1, textLines.length) * LINE_HEIGHT_PX;
+  }
   if (opts.photoUrl && !Array.isArray(opts.photoUrls)) {
     const ph = Number(opts.photoHeight) > 0 ? Number(opts.photoHeight) : 210;
     bodyH += ph + 36;
   }
-  const total = m.top + Math.max(m.bodyMin, bodyH) + m.bottom;
-  return Math.max(MIN_HEIGHT, Math.ceil(total)) + photoGallery(opts.photoUrls).height;
+  const total = Math.ceil(m.top + Math.max(m.bodyMin, bodyH) + m.bottom);
+  return (tid === journalDiy.TEMPLATE_ID ? total : Math.max(MIN_HEIGHT, total)) + photoGallery(opts.photoUrls).height;
 }
 
 function resolveDrawableSrc(src) {
@@ -418,10 +425,60 @@ function drawSliceShell(ctx, tpl, d, opts, H, imgs) {
   });
 }
 
-function drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs) {
+function drawJournalShell(ctx, tpl, d, opts, height, imgs, journal) {
+  const margin = JOURNAL_MARGIN;
+  const width = JOURNAL_WIDTH;
+  const paperHeight = height - 2 * margin;
+  ctx.save();
+  drawRoundedRect(ctx, margin, margin, width, paperHeight, 7);
+  ctx.clip();
+  ctx.fillStyle = journal.paper.color;
+  ctx.fillRect(margin, margin, width, paperHeight);
+  const texture = imgs[journal.paper.src];
+  if (texture) ctx.drawImage(texture, margin, margin, width, paperHeight);
+
+  for (const layer of journal.layers) {
+    const image = imgs[layer.src];
+    if (!image || !image.width || !image.height) {
+      const error = new Error('手账贴纸加载失败');
+      error.code = 'POSTER_STICKER_LOAD_FAILED';
+      throw error;
+    }
+    const size = width * layer.size / 100;
+    const scale = size / Math.max(image.width, image.height);
+    const w = image.width * scale;
+    const h = image.height * scale;
+    ctx.save();
+    ctx.translate(margin + width * layer.x / 100, margin + JOURNAL_BOARD_HEIGHT * layer.y / 100);
+    ctx.rotate(layer.rotation * Math.PI / 180);
+    ctx.drawImage(image, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  const left = margin + 20;
+  const right = margin + width - 20;
+  const dateY = height - margin - 16;
+  ctx.fillStyle = 'rgba(103, 71, 59, .22)';
+  ctx.fillRect(left, dateY - 13, right - left, 0.5);
+  ctx.fillStyle = tpl.accentColor;
+  ctx.font = '12px sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(d.dotFullDate, left, dateY);
+  ctx.textAlign = 'right';
+  if (opts.whoName) ctx.fillText(opts.whoName, right, dateY);
+  ctx.restore();
+}
+
+function drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs, journal) {
   const W = POSTER_WIDTH;
   ctx.fillStyle = tpl.deskBg;
   ctx.fillRect(0, 0, W, H);
+
+  if (journal) {
+    drawJournalShell(ctx, tpl, d, opts, H, imgs, journal);
+    return;
+  }
 
   if (tpl.slice) {
     drawSliceShell(ctx, tpl, d, opts, H, imgs);
@@ -802,7 +859,10 @@ async function renderLetterToCanvas(canvas, options) {
   const gallery = photoGallery(opts.photoUrls);
   const inlinePhotoUrl = Array.isArray(opts.photoUrls) ? '' : opts.photoUrl;
 
-  const assetPaths = Object.prototype.hasOwnProperty.call(TEMPLATE_ASSETS, tid) ? TEMPLATE_ASSETS[tid] : [];
+  const journal = tid === journalDiy.TEMPLATE_ID ? journalDiy.toView(opts.journal) : null;
+  const assetPaths = journal
+    ? Array.from(new Set([journal.paper.src, ...journal.layers.map((layer) => layer.src)]))
+    : TEMPLATE_ASSETS[tid] || [];
   const loadedEntries = await Promise.all(
     assetPaths.map(function (p) { return loadCanvasImage(canvas, p).then(function (img) { return [p, img]; }); })
       .concat([loadCanvasImage(canvas, inlinePhotoUrl).then(function (img) { return ['__photo__', img]; })])
@@ -864,7 +924,7 @@ async function renderLetterToCanvas(canvas, options) {
     ctx.translate(0, gallery.height);
   }
 
-  drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs);
+  drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs, journal);
 
   const bodyH = H - m.top - m.bottom;
   const ruledColor = tid === 'botanical'

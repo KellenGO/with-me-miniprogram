@@ -146,6 +146,61 @@ function check(name, actual, expected) {
   }
 }
 
+async function checkPairConfirmation(mine) {
+  const store = require('../utils/store.js');
+  const getCoupleId = store.getCoupleId;
+  const leaveSpace = store.leaveSpace;
+  const previousWx = global.wx;
+  const dialogs = [];
+  const routes = [];
+  let departures = 0;
+  global.wx = {
+    ...previousWx,
+    showModal: (options) => dialogs.push(options),
+    reLaunch: ({ url }) => routes.push(url),
+  };
+  store.getCoupleId = () => 'space-a';
+  store.leaveSpace = async () => { departures += 1; };
+
+  try {
+    mine.setData({ cloudReady: true, partnerJoined: true });
+    let action = mine.leaveSpace();
+    await mine.leaveSpace();
+    check('解除配对连续点击只打开一个警告', dialogs.length, 1);
+    dialogs.shift().success({ confirm: false });
+    await action;
+    check('取消警告不解除配对', [dialogs.length, departures], [0, 0]);
+
+    const rejected = [
+      { confirm: false, content: '确定解除配对' },
+      { confirm: true, content: '' },
+      { confirm: true, content: '解除配对' },
+      { confirm: true, content: '确定解除配对 ' },
+    ];
+    for (const response of rejected) {
+      action = mine.leaveSpace();
+      dialogs.shift().success({ confirm: true });
+      await tick();
+      dialogs.shift().success(response);
+      await action;
+    }
+    check('取消输入、确认语为空、少字或含额外空格均不解除配对', departures, 0);
+
+    action = mine.leaveSpace();
+    dialogs.shift().success({ confirm: true });
+    await tick();
+    const input = dialogs.shift();
+    check('第二步是空白输入框', [input.editable, input.content, input.placeholderText], [true, undefined, '确定解除配对']);
+    input.success({ confirm: true, content: '确定解除配对' });
+    await action;
+    check('输入完整确认语后才解除并回到配对引导', [departures, routes], [1, ['/pages/pair/pair']]);
+  } finally {
+    store.getCoupleId = getCoupleId;
+    store.leaveSpace = leaveSpace;
+    global.wx = previousWx;
+  }
+}
+
 async function main() {
   // 每次跑之前清干净
   storage = {};
@@ -993,6 +1048,7 @@ async function runMainShell() {
   check('画报报头接管页面标题', navTitle, '');
 }
 
+  await checkPairConfirmation(mine2);
   await runHomeStatus();
   await runTimeline();
   await runMessage();

@@ -24,6 +24,7 @@ Component({
     list: [],
     groups: [],
     displayGroups: [],
+    wallSpans: {},
     monthIndex: 0,
     monthTitle: '',
     startDate: '',
@@ -49,9 +50,40 @@ Component({
     skinKey: function (skinKey) {
       this.setData({ conceptTitle: CONCEPT_TITLES[skinKey] || CONCEPT_TITLES.village });
     },
+    'displayGroups, monthIndex, fontVersion, conceptLayout, active': function () {
+      wx.nextTick(() => this.layoutWall());
+    },
+  },
+
+  pageLifetimes: {
+    resize: function () {
+      this.layoutWall();
+    },
   },
 
   methods: {
+    layoutWall() {
+      const { conceptLayout, loading, displayGroups, monthIndex, fontVersion } = this.data;
+      if (conceptLayout || loading) return;
+      this.createSelectorQuery().selectAll('.wall-item').fields({ size: true, dataset: true }, (cards) => {
+        const current = this.data;
+        if (current.conceptLayout || current.displayGroups !== displayGroups ||
+          current.monthIndex !== monthIndex || current.fontVersion !== fontVersion) return;
+        if (!cards || cards.some((card) => !card.width || !card.height)) return;
+
+        const wallSpans = {};
+        cards.forEach((card) => {
+          const { group, id } = card.dataset;
+          if (!wallSpans[group]) wallSpans[group] = {};
+          // 每行 4px，按卡片实际高度占行，让后续卡片填进较短的一列。
+          wallSpans[group][id] = Math.ceil(card.height / 4);
+        });
+        if (JSON.stringify(wallSpans) !== JSON.stringify(current.wallSpans)) {
+          this.setData({ wallSpans: wallSpans });
+        }
+      }).exec();
+    },
+
     async refresh() {
       try {
         const results = await Promise.all([
@@ -97,12 +129,19 @@ Component({
         const current = this.data.groups[this.data.monthIndex];
         const currentIndex = current ? groups.findIndex(function (g) { return g.key === current.key; }) : 0;
         const monthIndex = Math.max(0, currentIndex);
+        const displayGroups = (pinned.length ? [{ key: 'pinned', isPinned: true, items: pinned }] : []).concat(groups);
+        const wallSpans = {};
+        displayGroups.forEach((group) => {
+          const spans = this.data.wallSpans[group.key];
+          if (spans && group.items.every((item) => spans[item._id])) wallSpans[group.key] = spans;
+        });
 
         this.setData({
           loading: false,
           list: list,
           groups: groups,
-          displayGroups: (pinned.length ? [{ key: 'pinned', isPinned: true, items: pinned }] : []).concat(groups),
+          displayGroups: displayGroups,
+          wallSpans: wallSpans,
           monthIndex: monthIndex,
           monthTitle: groups.length > 0 ? groups[monthIndex].title : '',
         });

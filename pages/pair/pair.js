@@ -1,5 +1,6 @@
 const store = require('../../utils/store.js');
 const theme = require('../../utils/theme.js');
+const confirmLeaveSpace = require('../../utils/pair-confirm.js');
 
 /** 概念版皮肤：页头插画（配对页的四种形态来自参考稿） */
 const CONCEPT_ART = {
@@ -183,29 +184,29 @@ Page({
     wx.reLaunch({ url: '/pages/main/main' });
   },
 
-  leaveSpace: function () {
-    const self = this;
-    wx.showModal({
-      title: '退出空间？',
-      confirmText: '退出',
-      confirmColor: '#944D53',
-      success: async function (res) {
-        if (!res.confirm) return;
-        wx.showLoading({ title: '处理中', mask: true });
-        try {
-          await store.leaveSpace();
-          wx.hideLoading();
-          self.setData({
-            paired: false,
-            partnerJoined: false,
-            inviteCode: '',
-          });
-        } catch (error) {
-          wx.hideLoading();
-          wx.showToast({ title: error.message || '退出失败', icon: 'none' });
-        }
-      },
-    });
+  async leaveSpace() {
+    const coupleId = store.getCoupleId();
+    if (this.data.busy || !coupleId) return;
+    this.setData({ busy: true });
+    try {
+      if (!await confirmLeaveSpace()) return;
+      if (store.getCoupleId() !== coupleId) {
+        wx.showToast({ title: '配对空间已变化，请重试', icon: 'none' });
+        return;
+      }
+      wx.showLoading({ title: '解除中', mask: true });
+      try {
+        await store.leaveSpace();
+      } finally {
+        wx.hideLoading();
+      }
+      getApp().globalData.profile = null;
+      this.setData({ paired: false, partnerJoined: false, inviteCode: '' });
+    } catch (error) {
+      wx.showToast({ title: error.message || '解除失败', icon: 'none' });
+    } finally {
+      this.setData({ busy: false });
+    }
   },
 
   retryCloud: function () {

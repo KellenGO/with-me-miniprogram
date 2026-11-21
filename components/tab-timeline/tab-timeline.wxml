@@ -42,12 +42,14 @@
         <block wx:if="{{displayGroups.length > 0}}">
           <view wx:for="{{displayGroups}}" wx:for-item="g" wx:key="key">
             <view wx:if="{{g.isPinned || (groups[monthIndex] && g.key === groups[monthIndex].key)}}" class="wall-section {{g.isPinned ? 'wall-section--pinned' : ''}}">
-              <view class="wall-grid">
+              <view class="wall-grid {{wallSpans[g.key] ? 'wall-grid--packed' : ''}}">
                 <view
                   wx:for="{{g.items}}"
                   wx:for-item="item"
                   wx:key="_id"
                   class="wall-item press-soft"
+                  style="{{wallSpans[g.key] ? 'grid-row-end: span ' + wallSpans[g.key][item._id] : ''}}"
+                  data-group="{{g.key}}"
                   data-id="{{item._id}}"
                   bindtap="openEntry"
                   bindlongpress="removeById"
@@ -67,12 +69,14 @@
                       who-name="{{item.whoName}}"
                       mood-text="{{item.moodText}}"
                     />
+                    <view wx:if="{{item.coverPhoto || (item.stickerId && item.stickerSrc)}}"
+                      class="wall-item__media {{item.coverPhoto ? 'wall-item__media--photo' : ''}}">
+                      <cover-photo wx:if="{{item.coverPhoto}}" class="wall-item__photo" src="{{item.coverPhoto.url}}"
+                        x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" aria-label="记录照片" />
+                      <image wx:if="{{item.stickerId && item.stickerSrc}}" class="wall-item__sticker {{item.stickerSide === 'left' ? 'wall-item__sticker--left' : ''}}"
+                        src="{{item.stickerSrc}}" mode="aspectFit" />
+                    </view>
                   </view>
-
-                  <cover-photo wx:if="{{item.coverPhoto}}" class="wall-item__photo" src="{{item.coverPhoto.url}}"
-                    x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" aria-label="记录照片" />
-                  <image wx:if="{{item.stickerId && item.stickerSrc}}" class="wall-item__sticker {{item.stickerSide === 'left' ? 'wall-item__sticker--left' : ''}}"
-                    src="{{item.stickerSrc}}" mode="aspectFit" />
 
                   <view class="wall-item__meta">
                     <view class="avatar avatar--{{item.whoClass}} wall-item__av">

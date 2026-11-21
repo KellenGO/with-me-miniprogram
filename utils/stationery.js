@@ -2,6 +2,7 @@
  * 信纸模板配置与日期格式化。纯函数，不碰 wx.*，方便 tools/test.js 单测。
  */
 const time = require('./time.js');
+const journalDiy = require('./journal-diy.js');
 
 const MOODS = [
   { key: 'happy', emoji: '😊', text: '开心' },
@@ -13,6 +14,10 @@ const MOODS = [
 ];
 
 const DEFAULT_TEMPLATE_ID = 'lined';
+const CUSTOM_TEMPLATE = {
+  id: journalDiy.TEMPLATE_ID, name: '自定义', defaultFont: 'handwrite', deskBg: '#EDE1D3', navBg: '#EDE1D3', navText: '#000000',
+  paperBg: '#FAF4E6', inkColor: '#443930', accentColor: '#8F6553', mutedColor: '#9C8B81', ruled: 'none', linePitchPx: 32, thumbType: 'custom', isDarkPaper: false,
+};
 
 const TEMPLATES = [
   { id: 'envelope', name: '信封', defaultFont: 'handwrite', deskBg: '#769DD0', navBg: '#769DD0', navText: '#ffffff', paperBg: '#FFF7DC', inkColor: '#3A2E2B', accentColor: '#5B4343', mutedColor: '#9C8A7A', ruled: 'none', linePitchPx: 32, thumbType: 'envelope', isDarkPaper: false },
@@ -58,6 +63,7 @@ const SLICE_IDS = TEMPLATES.filter(function (t) { return t.slice; }).map(functio
 
 const TEMPLATE_MAP = Object.create(null);
 TEMPLATES.forEach(function (t) { TEMPLATE_MAP[t.id] = t; });
+TEMPLATE_MAP[CUSTOM_TEMPLATE.id] = CUSTOM_TEMPLATE;
 
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // 以 Date.getDay() 为下标：0 = 周日

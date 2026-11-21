@@ -299,6 +299,27 @@
       style="left:{{item.x}}%;{{item.a === 'b' ? 'bottom:0;margin-bottom:' : 'top:0;margin-top:'}}{{item.y}}%;width:{{item.w}}%;transform:rotate({{item.r}}deg);" />
   </view>
 
+  <view wx:elif="{{tid === 'custom'}}" class="diy-page" style="background:{{journal ? journal.paper.color : defaultJournalPaper.color}};">
+    <image class="diy-page__texture" src="{{journal ? journal.paper.src : defaultJournalPaper.src}}" mode="scaleToFill" />
+    <view wx:if="{{mode !== 'compact'}}" class="diy-board" bindtap="clearJournalSelection" aria-label="手账拼贴区">
+      <view wx:for="{{journal.layers}}" wx:key="key" class="diy-board__sticker {{mode === 'edit' && journalSelection === item.key ? 'is-selected' : ''}}"
+        style="left:{{journalDrag && journalDrag.key === item.key ? journalDrag.x : item.x}}%;top:{{journalDrag && journalDrag.key === item.key ? journalDrag.y : item.y}}%;width:{{item.size}}%;padding-top:{{item.size}}%;transform:translate(-50%, -50%) rotate({{item.rotation}}deg);">
+        <image class="diy-board__art" src="{{item.src}}" mode="aspectFit" />
+        <view wx:if="{{mode === 'edit'}}" class="diy-board__hit" data-key="{{item.key}}"
+          catchtap="selectJournalSticker" bindtouchstart="startJournalDrag" catchtouchmove="moveJournalDrag"
+          catchtouchend="finishJournalDrag" catchtouchcancel="cancelJournalDrag"
+          aria-role="button" aria-label="{{item.name}}" aria-pressed="{{journalSelection === item.key}}"></view>
+      </view>
+    </view>
+    <view wx:if="{{mode === 'edit' || title || text || photoUrl}}" class="diy-page__write">
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none', tpl: tpl, phStyle: ''}}" />
+    </view>
+    <view wx:if="{{mode !== 'compact'}}" class="diy-page__date" style="color:{{tpl.accentColor}};">
+      <text>{{d.dotFullDate}}</text>
+      <text wx:if="{{whoName}}">{{whoName}}</text>
+    </view>
+  </view>
+
   <!-- ========== 未知模板回退到默认信纸 ========== -->
   <block wx:else>
     <template is="lc-lined" data="{{tpl: tpl, d: d, mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName, isDarkPaper: tpl.isDarkPaper, phStyle: tpl.isDarkPaper ? 'color:' + tpl.mutedColor + ';' : ''}}" />

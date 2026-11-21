@@ -66,40 +66,64 @@
 .wall-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24rpx 20rpx;
+  column-gap: 20rpx;
   align-items: start;
 }
 
+.wall-grid--packed {
+  grid-auto-rows: 4px;
+}
+
 .wall-item {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
+  padding-bottom: 24rpx;
 }
 
 .wall-item__paper {
   width: 100%;
   border-radius: 18rpx;
   overflow: hidden;
+  background: var(--surface);
   border: 1.5rpx solid var(--line-strong);
   box-shadow:
     0 6rpx 0 var(--paper-shadow),
     0 10rpx 20rpx var(--shadow);
 }
 
+.wall-item__media {
+  position: relative;
+  padding: 0 14rpx 12rpx;
+}
+
 .wall-item__photo {
-  margin-top: 10rpx;
-  border-radius: var(--skin-control, 12rpx);
+  display: block;
+  border-radius: 14rpx;
   overflow: hidden;
 }
 
 .wall-item__sticker {
   display: block;
-  width: 84rpx;
-  height: 72rpx;
-  margin: 4rpx 8rpx 0 auto;
+  width: 76rpx;
+  height: 66rpx;
+  margin-left: auto;
 }
 
-.wall-item__sticker--left { margin: 4rpx auto 0 8rpx; }
+.wall-item__sticker--left {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.wall-item__media--photo .wall-item__sticker {
+  position: absolute;
+  right: 20rpx;
+  bottom: 6rpx;
+  filter: drop-shadow(0 2rpx 3rpx rgba(44, 32, 23, 0.24));
+}
+
+.wall-item__media--photo .wall-item__sticker--left {
+  right: auto;
+  left: 20rpx;
+}
 
 .wall-item__meta {
   display: flex;

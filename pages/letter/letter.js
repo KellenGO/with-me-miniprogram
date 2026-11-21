@@ -8,6 +8,7 @@ const images = require('../../utils/images.js');
 const theme = require('../../utils/theme.js');
 const stationery = require('../../utils/stationery.js');
 const stickers = require('../../utils/timeline-stickers.js');
+const journalDiy = require('../../utils/journal-diy.js');
 const photos = require('../../utils/timeline-photos.js');
 const fonts = require('../../utils/fonts.js');
 const posterCanvas = require('../../utils/poster-canvas.js');
@@ -35,6 +36,9 @@ Page({
     isMine: true,
 
     templates: stationery.TEMPLATES,
+    journalPapers: journalDiy.PAPERS,
+    journal: journalDiy.toView(),
+    journalSelection: '',
     stickerGroups: stickers.GROUPS,
     stickerGroupIndex: 0,
     fontList: fonts.FONT_LIST,
@@ -79,7 +83,7 @@ Page({
     today: '',
 
     keyboardHeight: 0,
-    activePanel: '', // '' | 'template' | 'font' | 'sticker' | 'photos' | 'options'
+    activePanel: '', // '' | 'template' | 'paper' | 'font' | 'sticker' | 'photos' | 'options'
     exporting: false,
     canvasHeight: 720,
     themeStyle: theme.buildThemeStyle('oat'),
@@ -133,6 +137,8 @@ Page({
           photoIndex: 0,
           formSticker: null,
           formStickerSide: 'right',
+          journal: journalDiy.toView(),
+          journalSelection: '',
           formVisibility: 'both',
           formPinned: false,
           formPinnedAt: 0,
@@ -224,8 +230,10 @@ Page({
       formDateText: formatDateChip(item.date || this.data.today),
       formPhotos: recordPhotos.map((photo) => ({ ...photo, preview: photo.url })),
       photoIndex: 0,
-      formSticker: stickers.forRecord(item, this.data.conceptLayout),
+      formSticker: tid === journalDiy.TEMPLATE_ID ? null : stickers.forRecord(item, this.data.conceptLayout),
       formStickerSide: stickers.resolveSide(item.stickerSide),
+      journal: journalDiy.toView(tid === journalDiy.TEMPLATE_ID ? item.journal : null),
+      journalSelection: '',
       formVisibility: visibility,
       formPinned: pinned,
       formPinnedAt: pinnedAt,
@@ -346,7 +354,9 @@ Page({
     const next = this.data.activePanel === panel ? '' : panel;
     if (this.data.activePanel === 'photos' || next === 'photos') this.cancelPhotoDrag();
     const patch = { activePanel: next, keyboardHeight: 0 };
-    if (next === 'sticker' && this.data.formSticker) patch.stickerGroupIndex = this.data.formSticker.groupIndex;
+    if (next === 'sticker' && this.data.formSticker && this.data.templateId !== journalDiy.TEMPLATE_ID) {
+      patch.stickerGroupIndex = this.data.formSticker.groupIndex;
+    }
     this.setData(patch);
   },
 
@@ -356,7 +366,12 @@ Page({
   },
 
   pickSticker: function (e) {
-    this.setData({ formSticker: stickers.getSticker(e.currentTarget.dataset.id) });
+    const sticker = stickers.getSticker(e.currentTarget.dataset.id);
+    if (this.data.templateId === journalDiy.TEMPLATE_ID) {
+      if (sticker) this.addJournalSticker(sticker.id);
+      return;
+    }
+    this.setData({ formSticker: sticker });
   },
 
   pickStickerGroup: function (e) {
@@ -368,11 +383,65 @@ Page({
     this.setData({ formStickerSide: stickers.resolveSide(e.currentTarget.dataset.side) });
   },
 
+  pickJournalPaper: function (e) {
+    this.setData({
+      journal: journalDiy.toView({ ...this.data.journal, paperId: e.currentTarget.dataset.id }),
+      activePanel: '',
+    });
+  },
+
+  addJournalSticker: function (stickerId) {
+    const journal = this.data.journal;
+    if (journal.layers.length >= journalDiy.MAX_LAYERS) {
+      this.toast('最多添加 ' + journalDiy.MAX_LAYERS + ' 张贴纸');
+      return;
+    }
+    const key = store.newId();
+    const positions = [[50, 50], [26, 30], [74, 66], [73, 29], [27, 71], [50, 24], [50, 76]];
+    const [x, y] = positions[journal.layers.length % positions.length];
+    this.setData({
+      journal: journalDiy.toView({ ...journal, layers: journal.layers.concat({ key, stickerId, x, y }) }),
+      journalSelection: key,
+      activePanel: '',
+    });
+  },
+
+  selectJournalSticker: function (e) {
+    const key = e.detail.key;
+    if (this.data.journalSelection !== key) this.setData({ journalSelection: key });
+  },
+
+  moveJournalSticker: function (e) {
+    const { key, x, y } = e.detail;
+    const journal = this.data.journal;
+    const layers = journal.layers.map((item) => item.key === key ? { ...item, x, y } : item);
+    this.setData({ journal: journalDiy.toView({ ...journal, layers }) });
+  },
+
+  changeJournalSticker: function (e) {
+    const action = e.currentTarget.dataset.action;
+    const { journal, journalSelection } = this.data;
+    const layer = journal.layers.find((item) => item.key === journalSelection);
+    if (!layer) return;
+    const next = { ...layer };
+    if (action === 'grow') next.size += 4;
+    if (action === 'shrink') next.size -= 4;
+    if (action === 'rotate') next.rotation += 15;
+    const layers = action === 'remove'
+      ? journal.layers.filter((item) => item.key !== layer.key)
+      : journal.layers.map((item) => item.key === layer.key ? next : item);
+    this.setData({
+      journal: journalDiy.toView({ ...journal, layers }),
+      journalSelection: action === 'remove' ? '' : journalSelection,
+    });
+  },
+
   pickTemplate: function (e) {
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const tid = stationery.resolveTemplateId(id);
     const tpl = stationery.getTemplate(tid);
     const patch = { templateId: tid };
+    if (tid === journalDiy.TEMPLATE_ID || this.data.templateId === journalDiy.TEMPLATE_ID) patch.activePanel = '';
     let fid = this.data.fontId;
     if (!this.data.fontManual) {
       fid = fonts.resolveFontId(tpl.defaultFont, tid);
@@ -573,28 +642,34 @@ Page({
   async submit() {
     if (this.data.photoUploading) return this.toast('图片处理中');
     const text = String(this.data.formText || '').trim();
-    if (text === '') return this.toast('请输入记录内容');
+    const title = String(this.data.formTitle || '').trim();
+    const journal = this.data.templateId === journalDiy.TEMPLATE_ID ? journalDiy.normalize(this.data.journal) : null;
+    if (!text && !(journal && (title || journal.layers.length || this.data.formPhotos.length))) {
+      return this.toast(journal ? '请添加手账内容' : '请输入记录内容');
+    }
     if (!time.parseDate(this.data.formDate)) return this.toast('请选择有效日期');
 
     const mood = stationery.MOODS.filter((m) => m.key === this.data.formMood)[0];
     const recordPhotos = this.data.formPhotos.map(({ url, x, y }) => ({ url, x, y }));
+    const sticker = journal ? journal.layers[0] : this.data.formSticker;
     const payload = {
       who: 'momo',
       pinnedAt: this.data.formPinned ? this.data.formPinnedAt || Date.now() : 0,
-      title: String(this.data.formTitle || '').trim(),
+      title: title,
       text: text,
       mood: mood ? mood.text : '',
       date: this.data.formDate,
       photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
       photos: recordPhotos,
-      stickerId: this.data.formSticker ? this.data.formSticker.id : '',
-      stickerSide: this.data.formSticker ? this.data.formStickerSide : 'right',
+      stickerId: sticker ? (journal ? sticker.stickerId : sticker.id) : '',
+      stickerSide: sticker && !journal ? this.data.formStickerSide : 'right',
       visibility: this.data.formVisibility,
       visibleAt: this.data.formVisibility === 'both' ? Number(this.data.formVisibleAt) || 0 : 0,
       templateId: this.data.templateId,
       fontId: this.data.fontId,
       align: this.data.align,
     };
+    if (journal || (this.data.viewItem && this.data.viewItem.journal)) payload.journal = journal;
 
     wx.showLoading({ title: '保存中', mask: true });
     try {
@@ -667,6 +742,7 @@ Page({
       startDate: this.data.startDate,
       whoName: this.data.whoName,
       moodText: this.data.formMoodText || item.moodText || item.mood || '',
+      journal: this.data.journal,
     };
 
     this.setData({ exporting: true, canvasHeight: posterCanvas.measurePosterHeight(opts) });
@@ -680,7 +756,11 @@ Page({
     } catch (error) {
       wx.hideLoading();
       console.error('[letter] 导出失败', error);
-      this.toast(error && error.code === 'POSTER_PHOTO_LOAD_FAILED' ? '有照片加载失败，请重试' : '图片生成失败');
+      const errors = {
+        POSTER_PHOTO_LOAD_FAILED: '有照片加载失败，请重试',
+        POSTER_STICKER_LOAD_FAILED: '有贴纸加载失败，请重试',
+      };
+      this.toast(errors[error && error.code] || '图片生成失败');
     } finally {
       this.setData({ exporting: false });
     }

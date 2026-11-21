@@ -103,11 +103,6 @@
     </view>
 
     <!-- ============ 配对空间 ============ -->
-    <view class="detail-block">
-      <text class="detail-block__title">配对空间</text>
-      <view class="profile-quick">
-        <view class="profile-quick__action screen-action" bindtap="goPair" aria-label="配对">配对</view>
-      </view>
-    </view>
+    <include src="./pair-space.wxml" />
   </view>
 </view>

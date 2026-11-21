@@ -8,7 +8,7 @@
 </template>
 
 <view
-  class="app-skin skin-{{skinKey}} letter-page {{conceptLayout ? 'concept-phone main-shell letter-skinned tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : (isDarkDesk ? 'letter-page--dark' : '')}}"
+  class="app-skin skin-{{skinKey}} letter-page {{conceptLayout ? 'concept-phone main-shell letter-skinned tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : (isDarkDesk ? 'letter-page--dark' : '')}} {{templateId === 'custom' ? 'letter-page--journal' : ''}}"
   style="{{conceptLayout ? themeStyle : 'background:' + deskBg + ';' + themeStyle}}"
 >
   <view wx:if="{{loading}}" class="letter-loading">加载中…</view>
@@ -63,6 +63,7 @@
           start-date="{{startDate}}"
           who-name="{{whoName}}"
           mood-text="{{viewItem.moodText}}"
+          journal="{{journal}}"
         />
       </view>
     </scroll-view>
@@ -106,9 +107,31 @@
       </view>
     </view>
 
-    <scroll-view class="letter-scroll letter-scroll--edit" scroll-y style="{{keyboardHeight > 0 ? 'padding-bottom:calc(146rpx + ' + keyboardHeight + 'px);' : ''}}">
+    <scroll-view class="letter-scroll letter-scroll--edit" scroll-y
+      scroll-into-view="{{templateId === 'custom' && !previewing ? 'journal-editor' : ''}}"
+      style="{{keyboardHeight > 0 ? 'padding-bottom:calc(146rpx + ' + keyboardHeight + 'px);' : ''}}">
       <view class="letter-stage">
         <template is="letter-gallery" data="{{photos: formPhotos}}" />
+        <view wx:if="{{templateId === 'custom' && !previewing}}" id="journal-editor" class="journal-tools">
+          <view class="top-pill press" data-panel="paper" bindtap="togglePanel" aria-role="button" aria-expanded="{{activePanel === 'paper'}}">
+            <image class="top-pill__ic" src="/images/ic/palette-{{myTint}}.png" mode="aspectFit" />
+            <text>底板</text>
+          </view>
+          <view class="top-pill press" data-panel="sticker" bindtap="togglePanel" aria-role="button" aria-expanded="{{activePanel === 'sticker'}}">
+            <image class="top-pill__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
+            <text>贴纸</text>
+          </view>
+          <view wx:if="{{journalSelection}}" class="journal-tools__selection">
+            <view class="journal-tools__button press-icon" data-action="shrink" bindtap="changeJournalSticker" aria-role="button" aria-label="缩小贴纸">−</view>
+            <view class="journal-tools__button press-icon" data-action="grow" bindtap="changeJournalSticker" aria-role="button" aria-label="放大贴纸">+</view>
+            <view class="journal-tools__button press-icon" data-action="rotate" bindtap="changeJournalSticker" aria-role="button" aria-label="顺时针旋转贴纸">
+              <image class="top-pill__ic journal-tools__rotate" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
+            </view>
+            <view class="journal-tools__button press-icon" data-action="remove" bindtap="changeJournalSticker" aria-role="button" aria-label="移除贴纸">
+              <image class="top-pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
         <letter-card
           mode="{{previewing ? 'full' : 'edit'}}"
           template-id="{{templateId}}"
@@ -121,6 +144,10 @@
           start-date="{{startDate}}"
           who-name="{{whoName}}"
           mood-text="{{formMoodText}}"
+          journal="{{journal}}"
+          journal-selection="{{journalSelection}}"
+          bind:journalselect="selectJournalSticker"
+          bind:journalmove="moveJournalSticker"
           bind:titleinput="onTitleInput"
           bind:textinput="onTextInput"
           bind:keyboardheightchange="onKeyboardHeight"
@@ -136,7 +163,7 @@
           <image class="tool-btn__ic" src="/images/ic/photo-ink.png" mode="aspectFit" />
           <view wx:if="{{formPhotos.length}}" class="tool-btn__dot"></view>
         </view>
-        <view class="tool-btn press-icon {{activePanel === 'sticker' ? 'is-on' : ''}}" data-panel="sticker" bindtap="togglePanel" aria-role="button" aria-label="贴纸" aria-expanded="{{activePanel === 'sticker'}}">
+        <view wx:if="{{templateId !== 'custom'}}" class="tool-btn press-icon {{activePanel === 'sticker' ? 'is-on' : ''}}" data-panel="sticker" bindtap="togglePanel" aria-role="button" aria-label="贴纸" aria-expanded="{{activePanel === 'sticker'}}">
           <image class="tool-btn__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
           <view wx:if="{{formSticker}}" class="tool-btn__dot"></view>
         </view>
@@ -167,31 +194,52 @@
     <view wx:if="{{activePanel}}" class="drawer-mask" bindtap="closePanel" catchtouchmove="noop"></view>
     <view wx:if="{{activePanel}}" class="drawer" catchtouchmove="noop">
       <view class="drawer__head">
-        <text class="drawer__title">{{activePanel === 'template' ? '模板' : activePanel === 'font' ? '字体' : activePanel === 'sticker' ? '贴纸' : activePanel === 'photos' ? '配图' : '设置'}}</text>
+        <text class="drawer__title">{{activePanel === 'template' ? '模板' : activePanel === 'paper' ? '底板' : activePanel === 'font' ? '字体' : activePanel === 'sticker' ? '贴纸' : activePanel === 'photos' ? '配图' : '设置'}}</text>
         <view class="drawer__close press-icon" bindtap="closePanel" aria-label="关闭">
           <image class="drawer__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
         </view>
       </view>
 
       <!-- 1. 模板横滑卡片 -->
-      <scroll-view wx:if="{{activePanel === 'template'}}" class="tpl-strip" scroll-x scroll-into-view="tpl-{{templateId}}" show-scrollbar="{{false}}">
-        <view class="tpl-strip__list">
-          <view wx:for="{{templates}}" wx:key="id" id="tpl-{{item.id}}" class="tpl-thumb press {{templateId === item.id ? 'is-on' : ''}}"
-            data-id="{{item.id}}" aria-label="{{item.name}}" aria-pressed="{{templateId === item.id}}" bindtap="pickTemplate">
-            <view class="tpl-thumb__desk" style="background:{{item.deskBg}};">
-              <view class="tpl-thumb__paper tpl-thumb__paper--{{item.thumbType}}" style="background:{{item.paperBg}};border-color:{{item.accentColor}};">
-                <view class="tpl-thumb__bar" style="background:{{item.accentColor}};"></view>
-                <view class="tpl-thumb__line" style="background:{{item.mutedColor}};"></view>
-                <view class="tpl-thumb__line tpl-thumb__line--short" style="background:{{item.mutedColor}};"></view>
-              </view>
-              <view wx:if="{{templateId === item.id}}" class="tpl-thumb__badge">
-                <image class="tpl-thumb__check" src="/images/ic/check-white.png" mode="aspectFit" />
-              </view>
-            </view>
-            <text class="tpl-thumb__name">{{item.name}}</text>
-          </view>
+      <view wx:if="{{activePanel === 'template'}}">
+        <view class="journal-template press {{templateId === 'custom' ? 'is-on' : ''}}" id="tpl-custom"
+          data-id="custom" bindtap="pickTemplate" aria-role="button" aria-pressed="{{templateId === 'custom'}}">
+          <image class="journal-template__ic" src="/images/ic/wand-{{myTint}}.png" mode="aspectFit" />
+          <text>自定义</text>
+          <image wx:if="{{templateId !== 'custom'}}" class="journal-template__end" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
-      </scroll-view>
+        <scroll-view class="tpl-strip" scroll-x scroll-into-view="{{templateId === 'custom' ? '' : 'tpl-' + templateId}}" show-scrollbar="{{false}}">
+          <view class="tpl-strip__list">
+            <view wx:for="{{templates}}" wx:key="id" id="tpl-{{item.id}}" class="tpl-thumb press {{templateId === item.id ? 'is-on' : ''}}"
+              data-id="{{item.id}}" aria-label="{{item.name}}" aria-pressed="{{templateId === item.id}}" bindtap="pickTemplate">
+              <view class="tpl-thumb__desk" style="background:{{item.deskBg}};">
+                <view class="tpl-thumb__paper tpl-thumb__paper--{{item.thumbType}}" style="background:{{item.paperBg}};border-color:{{item.accentColor}};">
+                  <view class="tpl-thumb__bar" style="background:{{item.accentColor}};"></view>
+                  <view class="tpl-thumb__line" style="background:{{item.mutedColor}};"></view>
+                  <view class="tpl-thumb__line tpl-thumb__line--short" style="background:{{item.mutedColor}};"></view>
+                </view>
+                <view wx:if="{{templateId === item.id}}" class="tpl-thumb__badge">
+                  <image class="tpl-thumb__check" src="/images/ic/check-white.png" mode="aspectFit" />
+                </view>
+              </view>
+              <text class="tpl-thumb__name">{{item.name}}</text>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view wx:elif="{{activePanel === 'paper'}}" class="journal-paper-grid">
+        <view wx:for="{{journalPapers}}" wx:key="id" class="journal-paper press {{journal.paperId === item.id ? 'is-on' : ''}}"
+          data-id="{{item.id}}" bindtap="pickJournalPaper" aria-role="button" aria-pressed="{{journal.paperId === item.id}}">
+          <view class="journal-paper__swatch" style="background:{{item.color}};">
+            <image class="journal-paper__texture" src="{{item.src}}" mode="scaleToFill" />
+            <view wx:if="{{journal.paperId === item.id}}" class="tpl-thumb__badge">
+              <image class="tpl-thumb__check" src="/images/ic/check-white.png" mode="aspectFit" />
+            </view>
+          </view>
+          <text>{{item.name}}</text>
+        </view>
+      </view>
 
       <!-- 2. 字体选择 -->
       <scroll-view wx:elif="{{activePanel === 'font'}}" class="font-scroll" scroll-y show-scrollbar="{{false}}">
@@ -214,7 +262,7 @@
       </scroll-view>
 
       <view wx:elif="{{activePanel === 'sticker'}}" class="sticker-picker">
-        <view class="sticker-sample {{formStickerSide === 'left' ? 'sticker-sample--left' : ''}}" aria-label="时光卡片预览">
+        <view wx:if="{{templateId !== 'custom'}}" class="sticker-sample {{formStickerSide === 'left' ? 'sticker-sample--left' : ''}}" aria-label="时光卡片预览">
           <view class="sticker-sample__copy">{{formTitle || formText || '时光记录'}}</view>
           <image wx:if="{{formSticker}}" class="sticker-sample__art" src="{{formSticker.src}}" mode="aspectFit" aria-label="{{formSticker.name}}" />
         </view>
@@ -226,16 +274,16 @@
 
         <scroll-view class="sticker-scroll" scroll-y="{{true}}" scroll-into-view="stickers-{{stickerGroupIndex}}" style="height:{{stickerGroups[stickerGroupIndex].gridHeight}}rpx;">
           <view id="stickers-{{stickerGroupIndex}}" class="sticker-grid">
-            <view class="sticker-choice press {{!formSticker ? 'is-on' : ''}}" data-id="" bindtap="pickSticker" aria-role="button" aria-pressed="{{!formSticker}}">不贴</view>
+            <view wx:if="{{templateId !== 'custom'}}" class="sticker-choice press {{!formSticker ? 'is-on' : ''}}" data-id="" bindtap="pickSticker" aria-role="button" aria-pressed="{{!formSticker}}">不贴</view>
             <view wx:for="{{stickerGroups[stickerGroupIndex].items}}" wx:key="id"
-              class="sticker-choice press {{formSticker && formSticker.id === item.id ? 'is-on' : ''}}"
-              data-id="{{item.id}}" bindtap="pickSticker" aria-role="button" aria-label="{{item.name}}" aria-pressed="{{!!formSticker && formSticker.id === item.id}}">
+              class="sticker-choice press {{templateId !== 'custom' && formSticker && formSticker.id === item.id ? 'is-on' : ''}}"
+              data-id="{{item.id}}" bindtap="pickSticker" aria-role="button" aria-label="{{item.name}}" aria-pressed="{{templateId !== 'custom' && !!formSticker && formSticker.id === item.id}}">
               <image class="sticker-choice__art" src="{{item.src}}" mode="aspectFit" lazy-load />
             </view>
           </view>
         </scroll-view>
 
-        <view wx:if="{{formSticker}}" class="sticker-sides" aria-label="贴纸位置">
+        <view wx:if="{{templateId !== 'custom' && formSticker}}" class="sticker-sides" aria-label="贴纸位置">
           <view class="sticker-side press {{formStickerSide === 'left' ? 'is-on' : ''}}" data-side="left" bindtap="pickStickerSide" aria-role="button" aria-pressed="{{formStickerSide === 'left'}}">左侧</view>
           <view class="sticker-side press {{formStickerSide === 'right' ? 'is-on' : ''}}" data-side="right" bindtap="pickStickerSide" aria-role="button" aria-pressed="{{formStickerSide === 'right'}}">右侧</view>
         </view>

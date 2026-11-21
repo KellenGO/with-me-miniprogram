@@ -25,6 +25,16 @@
   width: 100%;
 }
 
+.letter-page--journal {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.letter-page--journal .letter-scroll { height: 0; }
+.letter-page--journal .edit-top,
+.letter-page--journal .letter-meta-bar { flex-shrink: 0; }
+
 .letter-scroll--view {
   padding-bottom: calc(168rpx + env(safe-area-inset-bottom));
 }
@@ -244,6 +254,37 @@ page button.dock-btn--danger:not([size='mini']) {
   width: 26rpx;
   height: 26rpx;
 }
+
+.journal-tools {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 16rpx;
+}
+
+.journal-tools .top-pill { padding: 0 16rpx; }
+.journal-tools__selection {
+  display: flex;
+  align-items: center;
+  gap: 2rpx;
+  margin-left: auto;
+  padding: 0 4rpx;
+  border-radius: 999rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+}
+
+.journal-tools__button {
+  width: 60rpx;
+  height: 60rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  font-size: 36rpx;
+}
+
+.journal-tools__rotate { transform: scaleX(-1); }
 
 .top-save,
 page button.top-save:not([size='mini']) {
@@ -496,6 +537,45 @@ page .letter-page--dark button.top-save:not([size='mini']) {
   width: 22rpx;
   height: 22rpx;
 }
+
+.journal-template {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  min-height: 76rpx;
+  margin-bottom: 16rpx;
+  padding: 0 20rpx;
+  border-radius: var(--skin-control, 16rpx);
+  border: 2rpx solid var(--line-strong);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+.journal-template.is-on { border-color: var(--primary); background: var(--primary-soft); }
+.journal-template__ic { width: 34rpx; height: 34rpx; }
+.journal-template__end { width: 24rpx; height: 24rpx; margin-left: auto; }
+
+.journal-paper-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16rpx; }
+.journal-paper {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 23rpx;
+  text-align: center;
+}
+
+.journal-paper__swatch {
+  position: relative;
+  height: 100rpx;
+  margin-bottom: 6rpx;
+  border: 3rpx solid var(--line);
+  border-radius: var(--skin-control, 12rpx);
+  overflow: hidden;
+}
+
+.journal-paper.is-on .journal-paper__swatch { border-color: var(--primary-deep); }
+.journal-paper__texture { display: block; width: 100%; height: 100%; }
 
 /* 模板横滑条 */
 .tpl-strip {

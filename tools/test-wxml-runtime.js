@@ -7,8 +7,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const fixtures = require('./fixtures.js').LIST;
-const { TEMPLATES } = require('../utils/stationery.js');
+const { TEMPLATES, getTemplate } = require('../utils/stationery.js');
 const stickers = require('../utils/timeline-stickers.js');
+const journalDiy = require('../utils/journal-diy.js');
 
 const target = process.argv[2];
 if (!target) {
@@ -24,6 +25,7 @@ const runtime = {
   },
 };
 vm.runInNewContext(fs.readFileSync(target, 'utf8'), runtime);
+const parseRuntimeJson = vm.runInNewContext('JSON.parse', runtime);
 
 function render(component, fixture, changes) {
   const template = runtime.$gwx('./components/' + component + '/' + component + '.wxml');
@@ -71,11 +73,20 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
 }
 
 const letterPage = runtime.$gwx('./pages/letter/letter.wxml');
+const letterCard = runtime.$gwx('./components/letter-card/letter-card.wxml');
+const journal = journalDiy.toView({
+  paperId: 'mist-blue',
+  layers: [{ key: 'k1', stickerId: 'flower-kitten', x: 41, y: 52, size: 30, rotation: 15 }],
+});
+const customTpl = getTemplate(journalDiy.TEMPLATE_ID);
 const shellClass = /"class":"[^"]*\bmain-shell\b[^"]*"/g;
 assert.equal(stickers.STICKERS.length, 69, '应收录全部 69 件贴纸素材');
 assert.equal(new Set(stickers.STICKERS.map((sticker) => sticker.id)).size, stickers.STICKERS.length, '贴纸 ID 不能重复');
 for (const sticker of stickers.STICKERS) {
   assert.ok(fs.existsSync(path.join(__dirname, '..', sticker.src)), '缺少贴纸文件 ' + sticker.src);
+}
+for (const paper of journalDiy.PAPERS) {
+  assert.ok(fs.existsSync(path.join(__dirname, '..', paper.src)), '缺少底板文件 ' + paper.src);
 }
 
 for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
@@ -132,7 +143,8 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
     const reader = JSON.stringify(letterPage({ ...view, ...selection }, {}));
     const templateProp = '"templateId":"' + template.id + '"';
 
-    assert.equal((editor.match(/"bindtap":"pickTemplate"/g) || []).length, TEMPLATES.length, skin + ' 应显示全部模板');
+    assert.equal((editor.match(/"bindtap":"pickTemplate"/g) || []).length, TEMPLATES.length + 1, skin + ' 应显示自定义和全部模板');
+    assert.ok(editor.includes('tpl-custom') && editor.includes('自定义'), skin + ' 缺少自定义入口');
     assert.ok(editor.includes('"data-id":"' + template.id + '","id":"tpl-' + template.id + '"'), skin + ' 缺少模板 ' + template.id);
     assert.ok(editor.includes('"mode":"edit"') && editor.includes(templateProp), skin + ' 写信应使用所选模板');
     assert.ok(reader.includes('"mode":"full"') && reader.includes(templateProp), skin + ' 阅读应使用记录的模板');
@@ -141,6 +153,25 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
     assert.equal(editor.includes('letter-skinned tone-rose'), conceptLayout, skin + ' 写信应使用对应外框');
     assert.equal(reader.includes('letter-skinned tone-rose'), conceptLayout, skin + ' 阅读应使用对应外框');
   }
+
+  const custom = { ...skinData, templateId: journalDiy.TEMPLATE_ID, journal };
+  const customEdit = JSON.stringify(letterPage({ ...compose, ...custom, journalSelection: 'k1', activePanel: 'paper', journalPapers: journalDiy.PAPERS }, {}));
+  const customStickers = JSON.stringify(letterPage({ ...compose, ...custom, activePanel: 'sticker', stickerGroupIndex: 0 }, {}));
+  const customView = JSON.stringify(letterPage(parseRuntimeJson(JSON.stringify({ ...view, ...custom })), {}));
+  assert.equal((customEdit.match(/"bindtap":"pickJournalPaper"/g) || []).length, journalDiy.PAPERS.length);
+  assert.ok(customEdit.includes('移除贴纸') && customEdit.includes('"bind:journalmove":"moveJournalSticker"'));
+  assert.equal((customStickers.match(/"bindtap":"pickSticker"/g) || []).length, stickers.GROUPS[0].items.length);
+  assert.ok(!customStickers.includes('sticker-sides'));
+  assert.ok(customView.includes(journal.paper.src) && customView.includes(journal.layers[0].src));
+  assert.ok(!customView.includes('journal-tools'));
+}
+
+for (const mode of ['edit', 'full', 'compact']) {
+  const rendered = JSON.stringify(letterCard({ mode, journal, journalSelection: 'k1', tid: customTpl.id, tpl: customTpl, d: { dotFullDate: '2026.11.21' } }, {}));
+  assert.ok(rendered.includes(journal.paper.src));
+  assert.equal(rendered.includes(journal.layers[0].src), mode !== 'compact');
+  assert.equal(rendered.includes('left:41%;top:52%;width:30%;padding-top:30%;transform:translate(-50%, -50%) rotate(15deg);'), mode !== 'compact');
+  assert.equal(rendered.includes('is-selected') && rendered.includes('"catchtouchmove":"moveJournalDrag"'), mode === 'edit');
 }
 assert.deepEqual(warnings, [], '微信模板渲染不应报错');
-console.log('微信编译产物验证通过，四套首页和日子页均有对应内容，五套皮肤均可使用全部信纸和可选贴纸。');
+console.log('微信编译产物验证通过，五套皮肤均可使用全部信纸和自定义手账。');

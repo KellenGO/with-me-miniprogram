@@ -45,6 +45,10 @@ Page({
   },
 
   onShow: function () {
+    if (this._previewingPhoto) {
+      this._previewingPhoto = false;
+      return;
+    }
     if (!this.data.loading) this.refresh();
   },
 
@@ -216,10 +220,13 @@ Page({
 
   preview: function (e) {
     const index = Number(e.currentTarget.dataset.index) || 0;
-    if (this.data.urls.length === 0) return;
+    const current = this.data.urls[index];
+    if (!current) return;
+    this._previewingPhoto = true;
     wx.previewImage({
-      current: this.data.urls[index],
+      current: current,
       urls: this.data.urls,
+      fail: () => { this._previewingPhoto = false; },
     });
   },
 

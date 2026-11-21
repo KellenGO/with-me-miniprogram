@@ -1994,6 +1994,72 @@ test('T1-F8-05', 1, 'F8', async function () {
   });
 });
 
+test('T1-F8-06', 1, 'F8', async function () {
+  const canvas = createCanvasMock();
+  const moves = [];
+  const angles = [];
+  Object.assign(canvas._ctx, {
+    clip: function () {},
+    translate: (x, y) => moves.push([x, y]),
+    rotate: (angle) => angles.push(angle),
+  });
+  await withRuntime(createWxMock(), async function (h) {
+    const store = require('../utils/store.js');
+    const page = h.loadPage('pages/letter/letter.js', canvas);
+    await page.initPage({ mode: 'compose' });
+    page.pickTemplate(h.ev({ id: 'custom' }));
+    await page.submit();
+    assert.deepStrictEqual(await store.fetchAll('timeline'), []);
+    page.pickJournalPaper(h.ev({ id: 'sage' }));
+    page.pickSticker(h.ev({ id: 'flower-kitten' }));
+    page.pickSticker(h.ev({ id: 'flower-kitten' }));
+    const [first, second] = page.data.journal.layers;
+    assert.notStrictEqual(first.key, second.key);
+    page.changeJournalSticker(h.ev({ action: 'remove' }));
+    assert.strictEqual(page.data.journal.layers.length, 1);
+
+    const card = h.loadComponent('components/letter-card/letter-card.js', { templateId: 'custom', mode: 'edit', journal: page.data.journal });
+    card.createSelectorQuery = () => ({
+      select: () => ({ boundingClientRect: (cb) => ({ exec: () => cb({ width: 320, height: 240 }) }) }),
+    });
+    const touch = (x, y) => ({ ...h.ev({ key: first.key }), touches: [{ clientX: x, clientY: y }] });
+    card.startJournalDrag(touch(100, 100));
+    card.moveJournalDrag(touch(164, 64));
+    card.cancelJournalDrag();
+    assert.ok(!card._emitted.some((event) => event.name === 'journalmove'));
+    card.startJournalDrag(touch(100, 100));
+    card.moveJournalDrag(touch(164, 64));
+    card.finishJournalDrag();
+    page.selectJournalSticker(card._emitted.find((event) => event.name === 'journalselect'));
+    page.moveJournalSticker(card._emitted.find((event) => event.name === 'journalmove'));
+    page.changeJournalSticker(h.ev({ action: 'grow' }));
+    page.changeJournalSticker(h.ev({ action: 'rotate' }));
+    page.pickTemplate(h.ev({ id: 'lined' }));
+    page.pickTemplate(h.ev({ id: 'custom' }));
+    page.pickSticker(h.ev({ id: 'tiny-stars' }));
+    await page.submit();
+
+    const [saved] = await store.fetchAll('timeline');
+    assert.strictEqual(saved.stickerId, 'flower-kitten');
+    assert.strictEqual(saved.journal.paperId, 'sage');
+    assert.deepStrictEqual(saved.journal.layers[0], { key: first.key, stickerId: 'flower-kitten', x: 70, y: 35, size: 30, rotation: 15 });
+    const reader = h.loadPage('pages/letter/letter.js', canvas);
+    await reader.initPage({ id: saved._id });
+    assert.deepStrictEqual(reader.data.journal, page.data.journal);
+    await reader.exportPoster();
+    assert.deepStrictEqual(canvas._calls.filter((call) => call.op === 'drawImage').map((call) => call.src),
+      [reader.data.journal.paper.src, ...reader.data.journal.layers.map((layer) => layer.src)]);
+    assert.deepStrictEqual(moves[0], [11 + 353 * .7, 11 + (353 / (4 / 3)) * .35]);
+    assert.deepStrictEqual(angles, [Math.PI / 12, 0]);
+
+    await reader.initPage({ id: saved._id, mode: 'edit' });
+    reader.pickTemplate(h.ev({ id: 'lined' }));
+    reader.onTextInput(h.ev({}, { value: '改用预设' }));
+    await reader.submit();
+    assert.strictEqual((await store.loadTimelineRecord(saved._id)).journal, null);
+  });
+});
+
 // --- F9: Official -white.png icons & orphan cleanup ---
 test('T1-F9-01', 1, 'F9', function () {
   ['pencil-white.png', 'template-white.png', 'eye-white.png'].forEach(function (name) {
