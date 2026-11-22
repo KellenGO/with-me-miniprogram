@@ -11,7 +11,7 @@
 <view wx:else class="app-skin skin-{{skinKey}} page" style="{{themeStyle}}">
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
-  <block wx:else>
+  <view wx:else class="album-content">
     <block wx:if="{{list.length > 0}}">
       <view class="detail-bar">
         <view class="detail-bar__meta">
@@ -41,5 +41,5 @@
         <text>添加照片</text>
       </button>
     </view>
-  </block>
+  </view>
 </view>

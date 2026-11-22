@@ -1071,6 +1071,80 @@ ok('poster-canvas 折行与长图高度测算正确', function () {
 });
 
 // ======================================================================
+console.log('\n【动效工具】');
+// ======================================================================
+
+const motion = require('../utils/motion.js');
+
+ok('computeHeroTransform 计算等比缩放与圆角裁剪', function () {
+  const hero = motion.computeHeroTransform({ left: 16, top: 120, width: 170, height: 220 }, 375, 812, 14);
+  eq(hero.valid, true);
+  assert.ok(hero.scale > 0.45 && hero.scale < 0.46, 'scale 约等于 170/375');
+  eq(hero.tx, 16);
+  eq(hero.ty, 120);
+  assert.ok(hero.bottomClip > 300, 'bottomClip 裁掉下方多余高度');
+  assert.ok(hero.transform.indexOf('translate3d(16px,120px,0)') === 0);
+  assert.ok(hero.clipPath.indexOf('inset(0px 0px ') === 0 && hero.clipPath.indexOf(' round ') > 0);
+  assert.ok(hero.style.indexOf('transform:') === 0 && hero.style.indexOf(';clip-path:') > 0);
+
+  const narrow = motion.computeHeroTransform({ left: 0, top: 0, width: 20, height: 100 }, 400, 800);
+  eq(narrow.scale, 0.22, '超窄卡片 scale 钳制到 0.22');
+
+  const invalid = motion.computeHeroTransform(null, 375, 812);
+  eq(invalid.valid, false);
+  eq(invalid.style, '');
+
+  const zero = motion.computeHeroTransform({ left: 0, top: 0, width: 0, height: 100 }, 375, 812);
+  eq(zero.valid, false);
+});
+
+ok('openSheet 与 closeSheet 时序正确且防止快速重开竞态', async function () {
+  const inst = {
+    data: { editing: false, editingMounted: false, editingVisible: false, title: '' },
+    setData: function (patch) {
+      Object.assign(this.data, patch);
+    },
+  };
+
+  motion.openSheet(inst, 'editing', { title: '纪念日' });
+  eq(inst.data.editing, true);
+  eq(inst.data.editingMounted, true);
+  eq(inst.data.editingVisible, false);
+  eq(inst.data.title, '纪念日');
+
+  await new Promise(function (resolve) { setTimeout(resolve, 40); });
+  eq(inst.data.editingVisible, true);
+
+  motion.closeSheet(inst, 'editing', null, 60);
+  eq(inst.data.editing, false);
+  eq(inst.data.editingVisible, false);
+  eq(inst.data.editingMounted, true);
+
+  // 关闭尚未完成时立即重开，应取消卸载定时器
+  await new Promise(function (resolve) { setTimeout(resolve, 25); });
+  motion.openSheet(inst, 'editing', { title: '重开' });
+  eq(inst.data.editing, true);
+  eq(inst.data.editingMounted, true);
+
+  await new Promise(function (resolve) { setTimeout(resolve, 75); });
+  eq(inst.data.editingMounted, true);
+  eq(inst.data.editingVisible, true);
+  eq(inst.data.title, '重开');
+
+  // 完整关闭并清理
+  motion.closeSheet(inst, 'editing', null, 40);
+  await new Promise(function (resolve) { setTimeout(resolve, 60); });
+  eq(inst.data.editingMounted, false);
+  eq(inst.data.editingVisible, false);
+
+  // clearTimers 后不会继续执行回调
+  motion.openSheet(inst, 'editing');
+  motion.clearTimers(inst);
+  await new Promise(function (resolve) { setTimeout(resolve, 40); });
+  eq(inst.data.editingVisible, false);
+});
+
+// ======================================================================
 
 runAsyncCases().then(function () {
   console.log('\n' + '='.repeat(50));

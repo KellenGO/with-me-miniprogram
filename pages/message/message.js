@@ -19,6 +19,7 @@
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const theme = require('../../utils/theme.js');
+const motion = require('../../utils/motion.js');
 
 /** 轮询间隔。太快费流量，太慢没有「在聊天」的感觉。 */
 const POLL_MS = 8000;
@@ -36,6 +37,7 @@ Page({
     momoName: '我',
     taName: 'Ta',
     scrollTo: '',
+    justSentId: '',
     keyboardHeight: 0,
     today: '',
     themeStyle: theme.buildThemeStyle('oat'),
@@ -72,6 +74,7 @@ Page({
 
   onUnload: function () {
     this.onHide();
+    motion.clearTimers(this);
   },
 
   onPullDownRefresh: function () {
@@ -114,6 +117,8 @@ Page({
       if (seq !== this._refreshSeq) return;
       const raw = results[0];
       const profile = results[1];
+      const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+      if (seq !== this._refreshSeq) return;
 
       this._lastAt = 0;
       const next = raw
@@ -121,7 +126,7 @@ Page({
         .sort(function (a, b) {
           return (Number(a.at) || 0) - (Number(b.at) || 0);
         })
-        .map((item) => this.decorate(item, profile));
+        .map((item) => this.decorate(item, profile, mediaUrls));
 
       const previous = this.data.list;
       const changed = next.length !== previous.length || next.some(function (item, index) {
@@ -153,14 +158,19 @@ Page({
           return item.who === 'ta' || item.from === 'ta' ? Math.max(latest, Number(item.at) || 0) : latest;
         }, 0);
         try {
-          if (seenAt > (Number(wx.getStorageSync('message_seen_at')) || 0)) {
-            wx.setStorageSync('message_seen_at', seenAt);
+          if (seenAt > 0) {
+            store.setMessageSeenAt(seenAt);
           }
         } catch (error) {
           console.warn('[message] 保存已读时间失败', error);
         }
       }
     } catch (error) {
+      if (error && error.code === 'NOT_PAIRED') {
+        this.stopPolling();
+        wx.reLaunch({ url: '/pages/pair/pair' });
+        return;
+      }
       if (!silent && seq === this._refreshSeq) {
         console.error('[message] 加载失败', error);
         this.setData({ loading: false });
@@ -172,9 +182,11 @@ Page({
   },
 
   /** 补上左右位置、时间分组这些展示用的字段。 */
-  decorate(item, profile) {
+  decorate(item, profile, mediaUrls) {
     const from = item.who === 'ta' || item.from === 'ta' ? 'ta' : 'momo';
     const mine = from === this.data.me;
+    const rawAvatar = from === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || '';
+    const avatar = (rawAvatar && mediaUrls && mediaUrls.get(rawAvatar)) || rawAvatar;
 
     const at = new Date(Number(item.at) || 0);
     const prevGap = this._lastAt ? at.getTime() - this._lastAt : Infinity;
@@ -190,7 +202,7 @@ Page({
       mine: mine,
       side: mine ? 'right' : 'left',
       avatarClass: from,
-      avatar: from === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || '',
+      avatar: avatar,
       initial: (from === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我').slice(0, 1),
       showTime: showTime,
       timeText: time.minutesToHHMM(at.getHours() * 60 + at.getMinutes()),
@@ -227,13 +239,27 @@ Page({
 
     this.setData({ sending: true });
     try {
-      await store.addItem('message', {
+      const created = await store.addItem('message', {
         from: this.data.me,
         text: text,
         at: Date.now(),
       });
-      this.setData({ draft: this.data.draft === draft ? '' : this.data.draft, sending: false });
+      const sentId = (created && created._id) || '';
+      this.setData({
+        draft: this.data.draft === draft ? '' : this.data.draft,
+        sending: false,
+        justSentId: sentId,
+      });
       if (this._visible !== false) await this.refresh();
+      const activeSentId = sentId || (this.data.list && this.data.list.length > 0 ? this.data.list[this.data.list.length - 1]._id : '');
+      if (activeSentId) {
+        if (!sentId) this.setData({ justSentId: activeSentId });
+        motion.scheduleTimer(this, 'justSent', () => {
+          if (this.data.justSentId === activeSentId) {
+            this.setData({ justSentId: '' });
+          }
+        }, 420);
+      }
     } catch (error) {
       console.error('[message] 发送失败', error);
       this.setData({ sending: false });

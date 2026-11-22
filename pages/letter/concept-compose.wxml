@@ -1,11 +1,36 @@
-<view wx:if="{{conceptLayout}}" class="ext-view letter-skin-head">
-  <view class="screen-head">
+<view class="ext-view letter-skin-head">
+  <view class="screen-head letter-compose-head">
     <view class="screen-head__main">
       <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
         <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
       </view>
-      <text class="screen-head__title">{{editId ? '编辑记录' : '写信'}}</text>
+      <picker mode="date" value="{{formDate}}" bindchange="onDateChange">
+        <view class="top-pill press" aria-label="日期">
+          <image class="top-pill__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+          <text>{{formDateText}}</text>
+        </view>
+      </picker>
     </view>
-    <view class="screen-action" bindtap="submit" aria-label="保存">保存</view>
+    <view class="edit-top__right">
+      <view wx:if="{{journalStep === 'layout' && !previewing && (journalCanUndo || journalCanRedo)}}" class="history-group">
+        <button class="top-pill journal-history press-icon" data-direction="undo" bindtap="stepJournalHistory" disabled="{{!journalCanUndo}}" aria-label="撤销">
+          <image class="top-pill__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
+        </button>
+        <button class="top-pill journal-history press-icon" data-direction="redo" bindtap="stepJournalHistory" disabled="{{!journalCanRedo}}" aria-label="重做">
+          <image class="top-pill__ic journal-tools__rotate" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
+        </button>
+      </view>
+      <view wx:if="{{journalStep === 'text' && !previewing}}" class="top-pill is-on press"
+        data-step="layout" bindtap="changeJournalStep" aria-role="button">完成</view>
+      <view wx:else class="top-pill top-pill--icon press {{previewing ? 'is-on' : ''}}" bindtap="togglePreview" aria-label="{{previewing ? '编辑' : '预览'}}">
+        <image wx:if="{{previewing}}" class="top-pill__ic" src="/images/ic/eye-white.png" mode="aspectFit" />
+        <image wx:else class="top-pill__ic" src="/images/ic/eye-ink.png" mode="aspectFit" />
+        <text wx:if="{{!(journalCanUndo || journalCanRedo)}}">{{previewing ? '编辑' : '预览'}}</text>
+      </view>
+      <view wx:if="{{previewing}}" class="top-pill top-pill--icon press {{exporting ? 'is-busy' : ''}}" bindtap="exportPoster" aria-label="保存图片">
+        <image class="top-pill__ic" src="/images/ic/download-ink.png" mode="aspectFit" />
+      </view>
+      <view class="screen-action" bindtap="submit" aria-label="保存">保存</view>
+    </view>
   </view>
 </view>

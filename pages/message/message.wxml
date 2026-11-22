@@ -24,7 +24,7 @@
               <image wx:if="{{item.avatar}}" class="avatar__img" src="{{item.avatar}}" mode="aspectFill" />
               <text wx:else>{{item.initial}}</text>
             </view>
-            <view class="bubble bubble--{{item.side}}" data-id="{{item._id}}" bindlongpress="deleteMsg"><text>{{item.text}}</text></view>
+            <view class="bubble bubble--{{item.side}} {{item._id === justSentId ? 'bubble--sent' : ''}}" data-id="{{item._id}}" bindlongpress="deleteMsg"><text>{{item.text}}</text></view>
           </view>
         </view>
       </block>

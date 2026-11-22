@@ -6,7 +6,7 @@
     show-scrollbar="{{false}}"
     scroll-top="{{scrollTop}}"
     scroll-with-animation
-    refresher-enabled="{{true}}"
+    refresher-enabled="{{!readerOpen && !readerMounted}}"
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
@@ -40,22 +40,23 @@
 
         <!-- ============ A2 双列信纸手账墙 ============ -->
         <block wx:if="{{displayGroups.length > 0}}">
-          <view wx:for="{{displayGroups}}" wx:for-item="g" wx:key="key">
-            <view wx:if="{{g.isPinned || (groups[monthIndex] && g.key === groups[monthIndex].key)}}" class="wall-section {{g.isPinned ? 'wall-section--pinned' : ''}}">
-              <view class="wall-grid {{wallSpans[g.key] ? 'wall-grid--packed' : ''}}">
-                <view
-                  wx:for="{{g.items}}"
-                  wx:for-item="item"
-                  wx:key="_id"
-                  class="wall-item press-soft"
-                  style="{{wallSpans[g.key] ? 'grid-row-end: span ' + wallSpans[g.key][item._id] : ''}}"
-                  data-group="{{g.key}}"
-                  data-id="{{item._id}}"
-                  bindtap="openEntry"
-                  bindlongpress="removeById"
-                  hover-class="none"
-                >
-                  <view class="wall-item__paper">
+          <view class="wall-stage {{monthAnimClass}}">
+            <view wx:for="{{displayGroups}}" wx:for-item="g" wx:key="key">
+              <view wx:if="{{g.isPinned || (groups[monthIndex] && g.key === groups[monthIndex].key)}}" class="wall-section {{g.isPinned ? 'wall-section--pinned' : ''}}">
+                <view class="wall-grid {{wallSpans[g.key] ? 'wall-grid--packed' : ''}}">
+                  <view
+                    wx:for="{{g.items}}"
+                    wx:for-item="item"
+                    wx:key="_id"
+                    class="wall-item press-soft"
+                    style="{{wallSpans[g.key] ? 'grid-row-end: span ' + wallSpans[g.key][item._id] : ''}}"
+                    data-group="{{g.key}}"
+                    data-id="{{item._id}}"
+                    bindtap="openEntry"
+                    bindlongpress="removeById"
+                    hover-class="none"
+                  >
+                    <view id="tl-card-{{item._id}}" class="wall-item__paper {{readerExpanded && readerHeroId === item._id ? 'is-hero-hidden' : ''}}">
                     <letter-card
                       mode="compact"
                       template-id="{{item.templateId}}"
@@ -98,6 +99,7 @@
               </view>
             </view>
           </view>
+          </view>
         </block>
 
         <!-- ============ 空状态 ============ -->
@@ -114,4 +116,111 @@
   <view wx:if="{{!loading && !conceptLayout}}" class="fab" bindtap="openCompose" aria-label="新增记录">
     <image class="fab__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
   </view>
+
+  <!-- 离屏 Canvas 2D 用于阅读态直接导出高清海报长图 -->
+  <canvas type="2d" id="tlLetterCanvas" class="tl-poster-canvas" style="width:375px;height:{{readerCanvasHeight}}px;" />
+
+  <!-- ============ 共享元素放大阅读层 ============ -->
+  <root-portal wx:if="{{readerMounted}}" enable="{{true}}">
+    <view
+      class="portal-theme app-skin skin-{{skinKey}} tl-reader-root {{conceptLayout ? 'concept-phone tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : ''}}"
+      style="{{themeStyle}}"
+    >
+      <view class="tl-reader-backdrop {{readerExpanded ? 'is-open' : ''}}" bindtap="closeReader" catchtouchmove="noop"></view>
+      <view
+        class="tl-reader-shell {{readerExpanded ? 'is-open' : ''}} {{readerClosing ? 'is-closing' : ''}} {{readerIsDarkDesk && !conceptLayout ? 'tl-reader-shell--dark' : ''}} {{conceptLayout ? 'concept-phone main-shell letter-skinned tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : ''}}"
+        style="{{readerShellStyle}}"
+      >
+        <view wx:if="{{conceptLayout}}" class="ext-view letter-skin-head tl-reader__chrome">
+          <view class="screen-head">
+            <view class="screen-head__main">
+              <view class="screen-back" bindtap="closeReader" aria-label="返回">
+                <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+              </view>
+              <text class="screen-head__title">信笺</text>
+            </view>
+            <view wx:if="{{readerIsMine}}" class="screen-action" bindtap="editReader" aria-label="编辑">编辑</view>
+          </view>
+        </view>
+
+        <view wx:if="{{readerItem}}" class="tl-reader__top tl-reader__chrome">
+          <view wx:if="{{!conceptLayout}}" class="tl-reader__back press-icon" bindtap="closeReader" aria-label="返回" aria-role="button">
+            <image class="tl-reader__back-ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+          </view>
+          <view class="avatar avatar--{{readerItem.whoClass}} tl-reader__av">
+            <image wx:if="{{readerItem.whoAvatar}}" class="avatar__img" src="{{readerItem.whoAvatar}}" mode="aspectFill" />
+            <text wx:else>{{readerItem.initial}}</text>
+          </view>
+          <view class="tl-reader__info">
+            <text class="tl-reader__name">{{readerItem.whoName}}</text>
+            <text class="tl-reader__date">{{readerItem.dateFull}}</text>
+          </view>
+          <view class="tl-reader__tags">
+            <text wx:if="{{readerItem.moodEmoji}}" class="tl-reader-pill">{{readerItem.moodEmoji}} {{readerItem.moodText}}</text>
+            <view wx:if="{{readerItem.isSelfOnly}}" class="tl-reader-pill tl-reader-pill--ic" aria-label="仅自己可见">
+              <image class="tl-reader-pill__ic" src="/images/ic/eye-off-ink.png" mode="aspectFit" />
+            </view>
+            <view wx:if="{{readerItem.isPending}}" class="tl-reader-pill tl-reader-pill--pink">
+              <image class="tl-reader-pill__ic" src="/images/ic/hourglass-pink.png" mode="aspectFit" />
+              <text>{{readerItem.pendingText}}</text>
+            </view>
+            <view wx:if="{{readerItem.pinnedAt}}" class="tl-reader-pill tl-reader-pill--ic" aria-label="已置顶">
+              <image class="tl-reader-pin" src="/images/ic/pin-ink.png" mode="aspectFit" aria-label="已置顶" />
+            </view>
+          </view>
+        </view>
+
+        <scroll-view wx:if="{{readerItem}}" class="tl-reader__scroll" scroll-y enhanced show-scrollbar="{{false}}">
+          <view class="tl-reader__stage">
+            <view
+              wx:if="{{readerItem.photos.length}}"
+              class="tl-gallery {{readerItem.photos.length >= 5 ? 'tl-gallery--mosaic' : readerItem.photos.length === 4 ? 'tl-gallery--four' : ''}}"
+              aria-label="记录照片"
+            >
+              <view
+                wx:for="{{readerItem.photos}}"
+                wx:key="url"
+                class="tl-gallery__tile"
+                data-url="{{item.url}}"
+                bindtap="previewReaderPhoto"
+                aria-role="button"
+                aria-label="查看第 {{index + 1}} 张照片"
+              >
+                <image class="tl-gallery__image" src="{{item.url}}" mode="aspectFill" lazy-load />
+              </view>
+            </view>
+
+            <letter-card
+              mode="full"
+              template-id="{{readerTemplateId}}"
+              font-id="{{readerFontId}}"
+              font-version="{{fontVersion}}"
+              align="{{readerAlign}}"
+              title="{{readerItem.title}}"
+              text="{{readerItem.text}}"
+              date="{{readerItem.date}}"
+              start-date="{{startDate}}"
+              who-name="{{readerItem.whoName}}"
+              mood-text="{{readerItem.moodText}}"
+              journal="{{readerJournal}}"
+            />
+          </view>
+        </scroll-view>
+
+        <view wx:if="{{readerItem}}" class="tl-reader__dock tl-reader__chrome">
+          <button class="tl-dock-btn press" bindtap="exportReaderPoster" disabled="{{readerExporting}}">
+            <image class="tl-dock-btn__ic" src="/images/ic/download-ink.png" mode="aspectFit" />
+            <text>保存图片</text>
+          </button>
+          <button wx:if="{{readerIsMine && !conceptLayout}}" class="tl-dock-btn tl-dock-btn--primary press" bindtap="editReader">
+            <image class="tl-dock-btn__ic" src="/images/ic/pencil-white.png" mode="aspectFit" />
+            <text>编辑</text>
+          </button>
+          <button wx:if="{{readerIsMine}}" class="tl-dock-btn tl-dock-btn--danger press" bindtap="removeReaderItem" aria-label="删除">
+            <image class="tl-dock-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          </button>
+        </view>
+      </view>
+    </view>
+  </root-portal>
 </view>

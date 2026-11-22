@@ -6,6 +6,10 @@ const stickers = require('../../utils/timeline-stickers.js');
 const photos = require('../../utils/timeline-photos.js');
 const timeline = require('../../utils/timeline.js');
 const fonts = require('../../utils/fonts.js');
+const theme = require('../../utils/theme.js');
+const journalDiy = require('../../utils/journal-diy.js');
+const posterCanvas = require('../../utils/poster-canvas.js');
+const motion = require('../../utils/motion.js');
 
 const MOODS = stationery.MOODS;
 
@@ -37,12 +41,37 @@ Component({
     today: '',
 
     conceptTitle: CONCEPT_TITLES.village,
+
+    monthAnimClass: '',
+    readerOpen: false,
+    readerMounted: false,
+    readerExpanded: false,
+    readerClosing: false,
+    readerHeroId: '',
+    readerShellStyle: '',
+    readerItem: null,
+    readerTemplateId: stationery.DEFAULT_TEMPLATE_ID,
+    readerFontId: stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).defaultFont,
+    readerAlign: 'left',
+    readerJournal: null,
+    readerDeskBg: stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).deskBg,
+    readerIsDarkDesk: false,
+    readerIsMine: true,
+    readerExporting: false,
+    readerCanvasHeight: 720,
   },
 
   lifetimes: {
     attached: function () {
       this.setData({ today: time.formatDate(new Date()) });
       this.refresh();
+    },
+    detached: function () {
+      if (this._readerOpenCancel) {
+        this._readerOpenCancel();
+        this._readerOpenCancel = null;
+      }
+      motion.clearTimers(this);
     },
   },
 
@@ -51,7 +80,9 @@ Component({
       this.setData({ conceptTitle: CONCEPT_TITLES[skinKey] || CONCEPT_TITLES.village });
     },
     'displayGroups, monthIndex, fontVersion, conceptLayout, active': function () {
-      wx.nextTick(() => this.layoutWall());
+      if (typeof wx !== 'undefined' && typeof wx.nextTick === 'function') {
+        wx.nextTick(() => this.layoutWall());
+      }
     },
   },
 
@@ -93,17 +124,28 @@ Component({
         const raw = results[0];
         const profile = results[1];
 
+        const nowMs = Date.now();
+        const visible = raw.filter((item) => timeline.isVisible(item, nowMs));
+        const mediaIds = [profile.momoAvatar, profile.taAvatar];
+        visible.forEach(function (item) {
+          photos.fromRecord(item).forEach(function (photo) {
+            mediaIds.push(photo.url);
+          });
+        });
+        const mediaUrls = await store.getMediaUrls(mediaIds);
+        const resolve = function (src) {
+          return (src && mediaUrls.get(src)) || src || '';
+        };
+
         this.setData({
           momoName: profile.momoName || '我',
           taName: profile.taName || 'Ta',
-          momoAvatar: profile.momoAvatar || '',
-          taAvatar: profile.taAvatar || '',
+          momoAvatar: resolve(profile.momoAvatar),
+          taAvatar: resolve(profile.taAvatar),
           startDate: profile.startDate || '',
         });
 
-        const nowMs = Date.now();
-        const visible = raw.filter((item) => timeline.isVisible(item, nowMs));
-        const list = visible.map((item) => this.decorate(item, profile));
+        const list = visible.map((item) => this.decorate(item, profile, mediaUrls));
         const pinned = list.filter(function (item) { return Boolean(item.pinnedAt); })
           .sort(function (a, b) { return b.pinnedAt - a.pinnedAt; });
 
@@ -146,6 +188,30 @@ Component({
           monthTitle: groups.length > 0 ? groups[monthIndex].title : '',
         });
 
+        if (this.data.readerOpen && this.data.readerItem) {
+          const updated = list.find((entry) => entry._id === this.data.readerItem._id);
+          if (updated) {
+            const state = this.buildReaderState(updated);
+            const baseBg = this.data.conceptLayout ? '' : 'background:' + state.readerDeskBg + ';';
+            this.setData({
+              readerItem: state.readerItem,
+              readerTemplateId: state.readerTemplateId,
+              readerFontId: state.readerFontId,
+              readerAlign: state.readerAlign,
+              readerJournal: state.readerJournal,
+              readerDeskBg: state.readerDeskBg,
+              readerIsDarkDesk: state.readerIsDarkDesk,
+              readerIsMine: state.readerIsMine,
+              readerShellStyle: this.data.readerExpanded
+                ? baseBg + 'transform:translate3d(0,0,0) scale(1);clip-path:inset(0px 0px 0px 0px round 0px);opacity:1;'
+                : this.data.readerShellStyle,
+            });
+            this.syncReaderNav(state.readerTpl, true);
+          } else {
+            this.closeReader();
+          }
+        }
+
         const self = this;
         const usedFonts = list.map(function (item) { return item.fontId; });
         fonts.preloadFonts(usedFonts).then(function (statuses) {
@@ -169,11 +235,14 @@ Component({
       }
     },
 
-    decorate(item, profile) {
+    decorate(item, profile, mediaUrls) {
+      const resolve = function (src) {
+        return (src && mediaUrls && mediaUrls.get(src)) || src || '';
+      };
       const p = profile || {};
       const who = item.who === 'ta' ? 'ta' : 'momo';
       const name = who === 'ta' ? p.taName || this.data.taName : p.momoName || this.data.momoName;
-      const avatar = who === 'ta' ? p.taAvatar || this.data.taAvatar : p.momoAvatar || this.data.momoAvatar;
+      const avatar = resolve(who === 'ta' ? p.taAvatar || this.data.taAvatar : p.momoAvatar || this.data.momoAvatar);
       const mood = MOODS.filter(function (m) {
         return m.text === item.mood || m.key === item.mood;
       })[0];
@@ -184,11 +253,16 @@ Component({
       const visibleDate = visibleAt > 0 ? time.formatDate(new Date(visibleAt)) : '';
       const vm = stationery.buildLetterViewModel(item, p, fonts.getFontFamilyCss);
       const sticker = stickers.forRecord(item, true);
+      const recordPhotos = photos.fromRecord(item).map(function (photo) {
+        return Object.assign({}, photo, { url: resolve(photo.url) });
+      });
 
       return Object.assign({}, item, vm, {
         title: item.title || '',
         previewText: String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
-        coverPhoto: photos.fromRecord(item)[0] || null,
+        photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
+        photos: recordPhotos,
+        coverPhoto: recordPhotos[0] || null,
         stickerSrc: sticker ? sticker.src : '',
         stickerSide: stickers.resolveSide(item.stickerSide),
         whoClass: who,
@@ -221,7 +295,24 @@ Component({
     jumpMonth(i) {
       const g = this.data.groups[i];
       if (!g) return;
-      this.setData({ monthIndex: i, monthTitle: g.title });
+      const prev = this.data.monthIndex;
+      const alt = this._monthAnimAlt ? 'b' : 'a';
+      this._monthAnimAlt = !this._monthAnimAlt;
+      const animClass = i > prev
+        ? 'wall-stage--prev-' + alt
+        : i < prev
+          ? 'wall-stage--next-' + alt
+          : '';
+      this.setData({
+        monthIndex: i,
+        monthTitle: g.title,
+        monthAnimClass: animClass,
+      });
+      if (animClass) {
+        motion.scheduleTimer(this, 'monthAnim', () => {
+          this.setData({ monthAnimClass: '' });
+        }, 260);
+      }
     },
 
     openCompose: function () {
@@ -235,10 +326,312 @@ Component({
       }
     },
 
+    readViewportSize() {
+      try {
+        if (typeof wx !== 'undefined' && typeof wx.getWindowInfo === 'function') {
+          const info = wx.getWindowInfo();
+          if (info && info.windowWidth && info.windowHeight) {
+            return { width: info.windowWidth, height: info.windowHeight };
+          }
+        }
+        if (typeof wx !== 'undefined' && typeof wx.getSystemInfoSync === 'function') {
+          const sys = wx.getSystemInfoSync();
+          if (sys && sys.windowWidth && sys.windowHeight) {
+            return { width: sys.windowWidth, height: sys.windowHeight };
+          }
+        }
+      } catch (e) {
+        /* 使用默认尺寸 */
+      }
+      return { width: 375, height: 667 };
+    },
+
+    measureCardRect(id, callback) {
+      if (!id || typeof this.createSelectorQuery !== 'function') {
+        callback(null);
+        return;
+      }
+      try {
+        this.createSelectorQuery()
+          .select('#tl-card-' + id)
+          .boundingClientRect(function (rect) {
+            callback(rect || null);
+          })
+          .exec();
+      } catch (e) {
+        callback(null);
+      }
+    },
+
+    buildReaderState(item) {
+      const tid = stationery.resolveTemplateId(item.templateId);
+      const tpl = stationery.getTemplate(tid);
+      const fid = fonts.resolveFontId(item.fontId, tid);
+      const align = stationery.resolveAlign(item.align);
+      const recordPhotos = photos.fromRecord(item);
+      const journal = tid === journalDiy.TEMPLATE_ID
+        ? journalDiy.toView(item.journal)
+        : item.journal ? journalDiy.toView(item.journal, tpl.deskBg) : null;
+      const who = item.who === 'ta' ? 'ta' : 'momo';
+      const isMine = who !== 'ta';
+      const visibleAt = Number(item.visibleAt) || 0;
+      const pending = visibleAt > 0 && Date.now() < visibleAt;
+      const isDarkDesk = tpl.navText === '#ffffff';
+      const deskBg = tpl.deskBg;
+      const whoName = item.whoName || (who === 'ta' ? this.data.taName : this.data.momoName);
+      const readerItem = Object.assign({}, item, {
+        whoClass: who,
+        whoName: whoName,
+        whoAvatar: item.whoAvatar !== undefined ? item.whoAvatar : (who === 'ta' ? this.data.taAvatar : this.data.momoAvatar),
+        initial: item.initial || String(whoName || '我').slice(0, 1),
+        dateFull: time.fullDateText(item.date) || item.date,
+        photos: recordPhotos,
+        isPending: pending,
+        pendingText: pending ? time.formatDate(new Date(visibleAt)) + ' 才可见' : '',
+      });
+      return {
+        readerItem: readerItem,
+        readerTemplateId: tid,
+        readerFontId: fid,
+        readerAlign: align,
+        readerJournal: journal,
+        readerDeskBg: deskBg,
+        readerIsDarkDesk: isDarkDesk,
+        readerIsMine: isMine,
+        readerTpl: tpl,
+      };
+    },
+
+    syncReaderNav(tpl, open) {
+      if (open && tpl) {
+        if (this.data.conceptLayout) {
+          const prof = (getApp() && getApp().globalData && getApp().globalData.profile) || null;
+          const t = theme.applyFromProfile(prof);
+          theme.syncNavBar(t.myTheme);
+        } else if (typeof wx !== 'undefined' && typeof wx.setNavigationBarColor === 'function') {
+          try {
+            wx.setNavigationBarColor({
+              frontColor: tpl.navText,
+              backgroundColor: tpl.navBg,
+              animation: { duration: 400, timingFunc: 'easeOut' },
+            });
+          } catch (e) { /* 忽略导航栏颜色异常 */ }
+        }
+        if (typeof wx !== 'undefined' && typeof wx.setNavigationBarTitle === 'function') {
+          try {
+            wx.setNavigationBarTitle({ title: this.data.conceptLayout ? '' : '时光信笺' });
+          } catch (e) { /* 忽略标题同步异常 */ }
+        }
+        return;
+      }
+      const prof = (getApp() && getApp().globalData && getApp().globalData.profile) || null;
+      const t = theme.applyFromProfile(prof);
+      theme.syncNavBar(t.myTheme);
+      if (typeof wx !== 'undefined' && typeof wx.setNavigationBarTitle === 'function') {
+        try {
+          wx.setNavigationBarTitle({ title: this.data.conceptLayout ? '' : '时光' });
+        } catch (e) { /* 忽略标题同步异常 */ }
+      }
+    },
+
+    heroStyle(rect, vp, baseBg) {
+      const hero = motion.computeHeroTransform(rect, vp.width, vp.height, this.data.conceptLayout ? 12 : 9);
+      return baseBg + (hero.valid
+        ? 'transform:' + hero.transform + ';border-radius:' + hero.radius + 'px;opacity:0;'
+        : 'transform:translate3d(0,32px,0) scale(0.9);border-radius:16px;opacity:0;');
+    },
+
     openEntry: function (e) {
       const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
       if (!id) return;
-      wx.navigateTo({ url: '/pages/letter/letter?id=' + encodeURIComponent(id) });
+      const item = (this.data.list || []).find(function (x) {
+        return x._id === id;
+      });
+      if (!item) {
+        wx.navigateTo({ url: '/pages/letter/letter?id=' + encodeURIComponent(id) });
+        return;
+      }
+
+      this._readerSeq = (this._readerSeq || 0) + 1;
+      const seq = this._readerSeq;
+      if (this._readerOpenCancel) {
+        this._readerOpenCancel();
+        this._readerOpenCancel = null;
+      }
+      motion.cancelTimer(this, 'readerFont');
+      motion.cancelTimer(this, 'readerUnmount');
+
+      const state = this.buildReaderState(item);
+      const baseBg = this.data.conceptLayout ? '' : 'background:' + state.readerDeskBg + ';';
+      const vp = this.readViewportSize();
+
+      this.measureCardRect(id, (rect) => {
+        if (seq !== this._readerSeq) return;
+        this.syncTabBar(true);
+        this.setData({
+          readerOpen: true,
+          readerMounted: true,
+          readerExpanded: false,
+          readerClosing: false,
+          readerHeroId: id,
+          readerShellStyle: this.heroStyle(rect, vp, baseBg),
+          readerItem: state.readerItem,
+          readerTemplateId: state.readerTemplateId,
+          readerFontId: state.readerFontId,
+          readerAlign: state.readerAlign,
+          readerJournal: state.readerJournal,
+          readerDeskBg: state.readerDeskBg,
+          readerIsDarkDesk: state.readerIsDarkDesk,
+          readerIsMine: state.readerIsMine,
+          readerExporting: false,
+        }, () => {
+          if (seq !== this._readerSeq || !this.data.readerOpen) return;
+          this._readerOpenCancel = motion.nextFrame(() => {
+            this._readerOpenCancel = null;
+            if (seq !== this._readerSeq || !this.data.readerOpen) return;
+            this.syncReaderNav(state.readerTpl, true);
+            this.setData({
+              readerExpanded: true,
+              readerShellStyle: baseBg + 'transform:translate3d(0,0,0) scale(1);border-radius:0px;opacity:1;',
+            });
+            if (typeof fonts.ensureFontLoaded === 'function') {
+              motion.scheduleTimer(this, 'readerFont', () => {
+                if (seq !== this._readerSeq || !this.data.readerOpen) return;
+                fonts.ensureFontLoaded(state.readerFontId).then((res) => {
+                  if (seq === this._readerSeq && this.data.readerOpen && res && res.status === 'loaded') {
+                    this.setData({ fontVersion: this.data.fontVersion + 1 });
+                  }
+                }).catch(function () {});
+              }, 540);
+            }
+          }, 36);
+        });
+      });
+    },
+
+    closeReader: function () {
+      if (!this.data.readerMounted && !this.data.readerOpen) return;
+      this._readerSeq = (this._readerSeq || 0) + 1;
+      const seq = this._readerSeq;
+      if (this._readerOpenCancel) {
+        this._readerOpenCancel();
+        this._readerOpenCancel = null;
+      }
+      motion.cancelTimer(this, 'readerFont');
+      motion.cancelTimer(this, 'readerUnmount');
+
+      const id = this.data.readerHeroId || (this.data.readerItem && this.data.readerItem._id) || '';
+      const baseBg = this.data.conceptLayout ? '' : 'background:' + (this.data.readerDeskBg || '#E8DEC8') + ';';
+      const vp = this.readViewportSize();
+
+      this.syncTabBar(false);
+      this.syncReaderNav(null, false);
+      this.setData({ readerOpen: false, readerClosing: true });
+
+      this.measureCardRect(id, (rect) => {
+        if (seq !== this._readerSeq) return;
+        const inView = rect && rect.bottom > 0 && rect.top < vp.height;
+        this.setData({
+          readerExpanded: false,
+          readerShellStyle: this.heroStyle(inView ? rect : null, vp, baseBg),
+        });
+      });
+
+      motion.scheduleTimer(this, 'readerUnmount', () => {
+        if (seq !== this._readerSeq || this.data.readerOpen) return;
+        this.setData({
+          readerMounted: false,
+          readerClosing: false,
+          readerHeroId: '',
+          readerShellStyle: '',
+          readerItem: null,
+        });
+      }, 440);
+    },
+
+    editReader: function () {
+      const item = this.data.readerItem;
+      if (!item || !item._id) return;
+      if (!this.data.readerIsMine) return this.toast('只能编辑自己的记录');
+      wx.navigateTo({
+        url: '/pages/letter/letter?id=' + encodeURIComponent(item._id) + '&mode=edit',
+      });
+    },
+
+    previewReaderPhoto: function (e) {
+      const item = this.data.readerItem;
+      if (!item || !item.photos || !item.photos.length) return;
+      const urls = item.photos.map(function (photo) { return photo.url; });
+      const url = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.url;
+      wx.previewImage({
+        urls: urls,
+        current: urls.indexOf(url) >= 0 ? url : urls[0],
+      });
+    },
+
+    async exportReaderPoster() {
+      const item = this.data.readerItem;
+      if (!item || this.data.readerExporting) return;
+      const opts = {
+        templateId: this.data.readerTemplateId,
+        fontId: this.data.readerFontId,
+        align: this.data.readerAlign,
+        title: item.title || '',
+        text: item.text || '',
+        photoUrls: (item.photos || []).map(function (photo) { return photo.url; }),
+        date: item.date || this.data.today,
+        startDate: this.data.startDate,
+        whoName: item.whoName || this.data.whoName,
+        moodText: item.moodText || item.mood || '',
+        journal: this.data.readerJournal,
+      };
+      this.setData({
+        readerExporting: true,
+        readerCanvasHeight: posterCanvas.measurePosterHeight(opts),
+      });
+      wx.showLoading({ title: '生成图片', mask: true });
+      try {
+        await fonts.ensureFontLoaded(opts.fontId);
+        const path = await posterCanvas.exportPosterTempFile(this, '#tlLetterCanvas', opts);
+        wx.hideLoading();
+        const res = await posterCanvas.saveTempFileToAlbum(path);
+        if (res && res.saved) this.toast('已保存到相册');
+      } catch (error) {
+        wx.hideLoading();
+        console.error('[timeline] 导出失败', error);
+        const errors = {
+          POSTER_PHOTO_LOAD_FAILED: '有照片加载失败，请重试',
+          POSTER_STICKER_LOAD_FAILED: '有贴纸加载失败，请重试',
+        };
+        this.toast(errors[error && error.code] || '图片生成失败');
+      } finally {
+        this.setData({ readerExporting: false });
+      }
+    },
+
+    removeReaderItem: function () {
+      const item = this.data.readerItem;
+      if (!item || !item._id) return;
+      if (!this.data.readerIsMine) return this.toast('只能删除自己的记录');
+      const snippet = String(item.text || '');
+      const self = this;
+      wx.showModal({
+        title: '删除记录？',
+        content: snippet.slice(0, 20) + (snippet.length > 20 ? '…' : ''),
+        confirmText: '删除',
+        confirmColor: '#c25e7e',
+        success: async function (res) {
+          if (!res.confirm) return;
+          try {
+            await store.removeItem('timeline', item._id);
+            self.closeReader();
+            self.refresh();
+          } catch (error) {
+            console.error('[timeline] 删除失败', error);
+            self.toast('删除失败');
+          }
+        },
+      });
     },
 
     openEdit: function (e) {

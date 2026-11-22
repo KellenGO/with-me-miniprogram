@@ -4,6 +4,7 @@ const periods = require('../../utils/periods.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
 const courseColors = require('../../utils/course-colors.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
+const motion = require('../../utils/motion.js');
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
 const CELL_HEIGHT = 100;
@@ -90,6 +91,8 @@ Component({
 
     // 课程表单
     editing: false,
+    editingMounted: false,
+    editingVisible: false,
     formId: '',
     formName: '',
     formRoom: '',
@@ -106,6 +109,8 @@ Component({
 
     // 作息自定义弹层
     editingSchedule: false,
+    editingScheduleMounted: false,
+    editingScheduleVisible: false,
     ...scheduleEditor.initialData(),
 
     // 概念版（四套皮肤）派生字段
@@ -118,6 +123,9 @@ Component({
     attached: function () {
       this.setData({ todayDay: time.weekdayIndex(new Date()) });
       this.refresh();
+    },
+    detached: function () {
+      motion.clearTimers(this);
     },
   },
 
@@ -141,6 +149,10 @@ Component({
         ]);
         const profile = results[0];
         const courses = results[1];
+        const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+        const resolve = function (src) {
+          return (src && mediaUrls.get(src)) || src || '';
+        };
 
         this._profile = profile;
         this._courses = courses;
@@ -149,8 +161,8 @@ Component({
           loading: false,
           momoName: profile.momoName || '我',
           taName: profile.taName || 'Ta',
-          momoAvatar: profile.momoAvatar || '',
-          taAvatar: profile.taAvatar || '',
+          momoAvatar: resolve(profile.momoAvatar),
+          taAvatar: resolve(profile.taAvatar),
         });
         this.applyWho(this.data.viewWho);
       } catch (error) {
@@ -288,8 +300,7 @@ Component({
           ? Number(e.currentTarget.dataset.day)
           : this.data.todayDay;
       this.syncTabBar(true);
-      this.setData({
-        editing: true,
+      motion.openSheet(this, 'editing', {
         formId: '',
         formName: '',
         formRoom: '',
@@ -309,8 +320,7 @@ Component({
 
       if (!cell) {
         this.syncTabBar(true);
-        this.setData({
-          editing: true,
+        motion.openSheet(this, 'editing', {
           formId: '',
           formName: '',
           formRoom: '',
@@ -324,8 +334,7 @@ Component({
       }
 
       this.syncTabBar(true);
-      this.setData({
-        editing: true,
+      motion.openSheet(this, 'editing', {
         formId: cell._id,
         formName: cell.fullName || cell.name,
         formRoom: cell.room,
@@ -345,7 +354,7 @@ Component({
 
     closeForm: function () {
       this.syncTabBar(false);
-      this.setData({ editing: false });
+      motion.closeSheet(this, 'editing');
     },
 
     onNameInput: function (e) {
@@ -419,7 +428,7 @@ Component({
         }
         wx.hideLoading();
         this.syncTabBar(false);
-        this.setData({ editing: false });
+        motion.closeSheet(this, 'editing');
         await this.refresh();
       } catch (error) {
         wx.hideLoading();
@@ -443,7 +452,7 @@ Component({
           try {
             await store.removeItem('course', id);
             self.syncTabBar(false);
-            self.setData({ editing: false });
+            motion.closeSheet(self, 'editing');
             self.refresh();
           } catch (error) {
             console.error('[schedule] 删除失败', error);
@@ -460,12 +469,12 @@ Component({
       const profile = this._profile || store.DEFAULT_PROFILE;
       const state = scheduleEditor.buildEditorState(profile.scheduleMomo);
       this.syncTabBar(true);
-      this.setData(Object.assign({ editingSchedule: true }, state));
+      motion.openSheet(this, 'editingSchedule', state);
     },
 
     closeScheduleEditor: function () {
       this.syncTabBar(false);
-      this.setData({ editingSchedule: false });
+      motion.closeSheet(this, 'editingSchedule');
     },
 
     ...scheduleEditor.methods,
@@ -486,7 +495,7 @@ Component({
         if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
         wx.hideLoading();
         this.syncTabBar(false);
-        this.setData({ editingSchedule: false });
+        motion.closeSheet(this, 'editingSchedule');
         this.refresh();
         if (typeof this.triggerEvent === 'function') {
           this.triggerEvent('profilechange', { source: 'schedule', profile: latest });

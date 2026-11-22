@@ -1,0 +1,62 @@
+var getSt = function (ownerInstance) {
+  var st = ownerInstance.getState();
+  if (typeof st.active === 'undefined') {
+    st.active = false; st.dragging = false; st.closingByDrag = false;
+    st.startX = 0; st.startY = 0; st.startTime = 0; st.dy = 0;
+    st.sheetSel = '.sheet--motion'; st.maskSel = '.mask--motion'; st.closeMethod = '';
+  }
+  return st;
+};
+var clearStyles = function (ownerInstance, sheetSel, maskSel) {
+  var sheet = sheetSel ? ownerInstance.selectComponent(sheetSel) : null;
+  if (sheet) sheet.setStyle({ transition: '', transform: '' });
+  var mask = maskSel ? ownerInstance.selectComponent(maskSel) : null;
+  if (mask) mask.setStyle({ transition: '', opacity: '' });
+};
+var onStart = function (e, ownerInstance) {
+  if (!e || !e.touches || e.touches.length !== 1) return;
+  var st = getSt(ownerInstance), ds = e.currentTarget ? e.currentTarget.dataset : null;
+  st.sheetSel = (ds && ds.sheet) || '.sheet--motion';
+  st.maskSel = (ds && ds.mask) || '.mask--motion';
+  st.closeMethod = (ds && ds.close) || '';
+  st.closingByDrag = false; st.startX = e.touches[0].clientX; st.startY = e.touches[0].clientY;
+  st.startTime = Date.now(); st.dy = 0; st.dragging = false; st.active = true;
+};
+var onMove = function (e, ownerInstance) {
+  var st = getSt(ownerInstance);
+  if (!st.active || !e || !e.touches || e.touches.length !== 1) return;
+  var dx = e.touches[0].clientX - st.startX, dy = e.touches[0].clientY - st.startY;
+  if (!st.dragging) { if (dy <= 6 || Math.abs(dx) > dy) return; st.dragging = true; }
+  var clamped = dy < 0 ? 0 : dy;
+  st.dy = clamped;
+  var sheet = ownerInstance.selectComponent(st.sheetSel);
+  if (sheet) sheet.setStyle({ transition: 'none', transform: 'translate3d(0,' + clamped.toFixed(1) + 'px,0)' });
+  var mask = st.maskSel ? ownerInstance.selectComponent(st.maskSel) : null;
+  if (mask) mask.setStyle({ transition: 'none', opacity: (1 - Math.min(clamped / 360, 0.65)).toFixed(3) });
+};
+var onEnd = function (e, ownerInstance) {
+  var st = getSt(ownerInstance);
+  if (!st.active) return;
+  st.active = false;
+  if (!st.dragging) return;
+  st.dragging = false;
+  var dy = st.dy || 0, dt = Date.now() - st.startTime;
+  var sheet = ownerInstance.selectComponent(st.sheetSel), mask = st.maskSel ? ownerInstance.selectComponent(st.maskSel) : null;
+  if ((dy > 85 || (dy > 36 && dt < 220)) && st.closeMethod) {
+    st.closingByDrag = true;
+    if (sheet) sheet.setStyle({ transition: 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1)', transform: 'translate3d(0, 100%, 0)' });
+    if (mask) mask.setStyle({ transition: 'opacity 240ms ease', opacity: '0' });
+    ownerInstance.callMethod(st.closeMethod);
+    return;
+  }
+  if (sheet) sheet.setStyle({ transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)', transform: '' });
+  if (mask) mask.setStyle({ transition: 'opacity 220ms ease', opacity: '' });
+};
+var onVisibleChange = function (newVal, oldVal, ownerInstance, instance) {
+  var st = getSt(ownerInstance), ds = instance && instance.getDataset ? instance.getDataset() : null;
+  var sheetSel = (ds && ds.sheet) || st.sheetSel, maskSel = (ds && ds.mask) || st.maskSel;
+  if (newVal) { st.closingByDrag = false; clearStyles(ownerInstance, sheetSel, maskSel); }
+  else if (st.closingByDrag) { st.closingByDrag = false; }
+  else { clearStyles(ownerInstance, sheetSel, maskSel); }
+};
+module.exports = { onStart: onStart, onMove: onMove, onEnd: onEnd, onVisibleChange: onVisibleChange };

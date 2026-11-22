@@ -4,7 +4,7 @@
   <swiper
     class="main-swiper"
     current="{{swiperCurrent}}"
-    duration="{{260}}"
+    duration="{{320}}"
     easing-function="easeOutCubic"
     disable-touch="{{modalOpen}}"
     data-current="{{activeTab}}"

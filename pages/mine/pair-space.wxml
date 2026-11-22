@@ -8,7 +8,7 @@
   </view>
 
   <block wx:if="{{cloudReady}}">
-    <view wx:if="{{inviteCode}}" class="pair-row">
+    <view wx:if="{{inviteCode && !partnerJoined}}" class="pair-row">
       <view class="pair-row__value">
         <text class="pair-row__label">匹配码</text>
         <text class="pair-row__code">{{inviteCode}}</text>

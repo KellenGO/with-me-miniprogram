@@ -105,11 +105,12 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
   const view = fixtures[conceptLayout ? 'letter-' + skin : 'letter-view'].data;
   const sticker = stickers.getSticker('flower-kitten');
   stickers.GROUPS.forEach((category, index) => {
-    const picker = JSON.stringify(letterPage({ ...compose, ...skinData, activePanel: 'sticker', stickerGroupIndex: index, formSticker: sticker, formStickerSide: 'left' }, {}));
+    const picker = JSON.stringify(letterPage({ ...compose, ...skinData, activePanel: 'sticker', journalStep: 'layout',
+      stickerGroupIndex: index }, {}));
     assert.equal((picker.match(/"bindtap":"pickStickerGroup"/g) || []).length, stickers.GROUPS.length);
-    assert.equal((picker.match(/"bindtap":"pickSticker"/g) || []).length, category.items.length + 1);
+    assert.equal((picker.match(/"bindtap":"pickSticker"/g) || []).length, category.items.length);
     assert.ok(category.items.every((item) => picker.includes(item.src)), skin + ' 应显示该组的全部贴纸');
-    assert.ok(picker.includes('不贴') && picker.includes('sticker-sample--left'), skin + ' 应支持不贴和位置预览');
+    assert.ok(picker.includes('sticker-picker') && !picker.includes('journal-tray') && !picker.includes('sticker-sample'), skin + ' 应使用统一贴纸抽屉');
   });
 
   const entryPhoto = '/images/journal/umbrella-pets.png';
@@ -147,14 +148,18 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
 
   for (const template of TEMPLATES) {
     const selection = { ...skinData, templateId: template.id };
-    const editor = JSON.stringify(letterPage({ ...compose, ...selection, activePanel: 'template' }, {}));
+    const editor = JSON.stringify(letterPage({ ...compose, ...selection, journalStep: 'layout', activePanel: 'template',
+      templates: [customTpl, ...TEMPLATES] }, {}));
     const reader = JSON.stringify(letterPage({ ...view, ...selection }, {}));
     const templateProp = '"templateId":"' + template.id + '"';
 
     assert.equal((editor.match(/"bindtap":"pickTemplate"/g) || []).length, TEMPLATES.length + 1, skin + ' 应显示自定义和全部模板');
-    assert.ok(editor.includes('tpl-custom') && editor.includes('自定义'), skin + ' 缺少自定义入口');
+    assert.ok(editor.includes('tpl-custom') && editor.includes('自定义'), skin + ' 缺少自定义模板入口');
     assert.ok(editor.includes('"data-id":"' + template.id + '","id":"tpl-' + template.id + '"'), skin + ' 缺少模板 ' + template.id);
-    assert.ok(editor.includes('"mode":"edit"') && editor.includes(templateProp), skin + ' 写信应使用所选模板');
+    assert.ok(editor.includes('"mode":"full"') && editor.includes(templateProp) &&
+      editor.includes('"journalEditable":true') && editor.includes('journal-paper-tabs'), skin + ' 预设信纸应使用统一纸面抽屉');
+    const writer = JSON.stringify(letterPage({ ...compose, ...selection, journalStep: 'text', activePanel: '' }, {}));
+    assert.equal((writer.match(/"adjustPosition":true/g) || []).length, 2, skin + ' 预设信纸应使用同一原生文字编辑器');
     assert.ok(reader.includes('"mode":"full"') && reader.includes(templateProp), skin + ' 阅读应使用记录的模板');
     assert.equal((editor.match(shellClass) || []).length, shellCount, skin + ' 写信外框层数错误');
     assert.equal((reader.match(shellClass) || []).length, shellCount, skin + ' 阅读外框层数错误');
@@ -164,33 +169,35 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
 
   const custom = { ...skinData, templateId: journalDiy.TEMPLATE_ID, journal };
   const customText = JSON.stringify(letterPage({ ...compose, ...custom, journalStep: 'text', activePanel: '' }, {}));
-  const customLayout = { ...compose, ...custom, journalStep: 'layout', journalSelection: 'k1', journalTrayOpen: true };
-  const customEdit = JSON.stringify(letterPage({ ...customLayout, journalTool: 'paper', journalPapers: journalDiy.PAPERS }, {}));
-  const spaceLayout = { ...customLayout, journalTool: 'space', journalRegions: journalDiy.REGIONS,
+  const customLayout = { ...compose, ...custom, journalStep: 'layout', journalSelection: 'k1' };
+  const customClean = JSON.stringify(letterPage({ ...customLayout, activePanel: '' }, {}));
+  const customEdit = JSON.stringify(letterPage({ ...customLayout, activePanel: 'paper', paperTab: 'template', journalPapers: journalDiy.PAPERS }, {}));
+  const spaceLayout = { ...customLayout, activePanel: 'paper', paperTab: 'space', journalRegions: journalDiy.REGIONS,
     journalSpacePapers: journalDiy.SPACE_PAPERS, journalSpaceMax: journalDiy.MAX_SPACE_SIZE, journalSideMax: journalDiy.MAX_SIDE_SIZE };
   const spacePicker = JSON.stringify(letterPage({ ...spaceLayout, journalRegion: 'left' }, {}));
   const headPicker = JSON.stringify(letterPage({ ...spaceLayout, journalRegion: 'head' }, {}));
-  const customStickers = JSON.stringify(letterPage({ ...customLayout, journalTool: 'sticker', stickerGroupIndex: 0 }, {}));
+  const customStickers = JSON.stringify(letterPage({ ...customLayout, activePanel: 'sticker', stickerGroupIndex: 0 }, {}));
   const customPreview = JSON.stringify(letterPage({ ...customLayout, previewing: true, activePanel: '' }, {}));
   const customView = JSON.stringify(letterPage(parseRuntimeJson(JSON.stringify({ ...view, ...custom })), {}));
   assert.equal((customText.match(/"adjustPosition":true/g) || []).length, 2, skin + ' 写字时标题和正文都应原生避让');
   assert.ok(customText.includes('"tag":"wx-input"') && customText.includes('"tag":"wx-textarea"'));
   assert.ok(!customText.includes('"tag":"wx-scroll-view"') && !customText.includes('journal-tools'));
+  assert.ok(customClean.includes('sticker-float') && !customClean.includes('journal-tray') && !customClean.includes('journal-tools'), skin + ' 选中贴纸时底部应浮出轻量调节条');
   assert.ok(customEdit.includes('"journalEditable":true') && customEdit.includes('"mode":"full"') && !customEdit.includes('"tag":"wx-textarea"'));
-  assert.ok(customPreview.includes('"journalEditable":false') && !customPreview.includes('journal-steps') && !customPreview.includes('editor-bar'));
-  assert.equal((customEdit.match(/"bindtap":"pickJournalPaper"/g) || []).length, journalDiy.PAPERS.length);
-  assert.ok(customEdit.includes('移除贴纸') && customEdit.includes('"bind:journalmove":"moveJournalSticker"'));
+  assert.ok(customPreview.includes('"journalEditable":false') && !customPreview.includes('journal-steps') && !customPreview.includes('editor-bar') && !customPreview.includes('sticker-float'));
+  assert.equal((customEdit.match(/"bindtap":"pickJournalPaper"/g) || []).length, journalDiy.PAPERS.length + journalDiy.SPACE_PAPERS.length);
+  assert.ok(customClean.includes('移除贴纸') && customClean.includes('"bind:journalmove":"moveJournalSticker"'));
   assert.ok(spacePicker.includes('页首') && spacePicker.includes('页尾') && spacePicker.includes('透明'));
   assert.ok(spacePicker.includes('左侧') && spacePicker.includes('右侧') && spacePicker.includes('宽度'));
   assert.ok(spacePicker.includes('"tag":"wx-slider"') && spacePicker.includes('"max":20') && headPicker.includes('"max":60'));
   assert.ok(spacePicker.includes('"bindchanging":"previewJournalSpaceSize"') && spacePicker.includes('"bindchange":"commitJournalSpaceSize"'));
-  assert.equal((spacePicker.match(/"bindtap":"pickJournalPaper"/g) || []).length, journalDiy.SPACE_PAPERS.length);
-  assert.ok(spacePicker.includes('journal-paper__swatch--clear') && spacePicker.includes('文字下'));
+  assert.equal((spacePicker.match(/"bindtap":"pickJournalPaper"/g) || []).length, journalDiy.PAPERS.length + journalDiy.SPACE_PAPERS.length);
+  assert.ok(spacePicker.includes('journal-paper__swatch--clear') && customClean.includes('文字下'));
   assert.equal((customStickers.match(/"bindtap":"pickSticker"/g) || []).length, stickers.GROUPS[0].items.length);
-  assert.ok(!customStickers.includes('sticker-sides') && !customStickers.includes('drawer-mask'));
-  assert.ok(customStickers.includes('写字') && customStickers.includes('撤销') && customStickers.includes('重做'));
+  assert.ok(!customStickers.includes('sticker-sides') && customStickers.includes('drawer-mask'));
+  assert.ok(!customClean.includes('写字') && !customClean.includes('撤销') && !customClean.includes('重做'));
   assert.ok(customView.includes(journal.paper.src) && customView.includes(journal.layers[0].src));
-  assert.ok(!customView.includes('journal-tools'));
+  assert.ok(!customView.includes('sticker-float'));
 }
 
 for (const [mode, journalEditable] of [['full', true], ['full', false], ['compact', false]]) {

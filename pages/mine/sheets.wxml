@@ -1,14 +1,27 @@
 <!-- 我的 · 三个编辑弹层（作息 / 状态 / 资料）。
      概念版与旧版式都要能弹出来，所以抽成一份、两边各 include 一次。 -->
   <!-- ============ 作息编辑弹层 ============ -->
-  <block wx:if="{{editingSchedule}}">
-    <view class="mask" bindtap="closeSchedule"></view>
-    <view class="sheet">
-      <view class="sheet__grab"></view>
-      <view class="sheet__head">
-        <text class="sheet__title">{{momoName}}的作息</text>
-        <view class="sheet__close press-icon" bindtap="closeSchedule" aria-label="关闭">
-          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+  <block wx:if="{{editingSchedule || editingScheduleMounted}}">
+    <view class="mask mask--motion mask--mine-sched {{editingScheduleVisible || (editingSchedule && !editingScheduleMounted) ? 'is-open' : ''}}" bindtap="closeSchedule" catchtouchmove="noop"></view>
+    <view class="sheet sheet--motion sheet--mine-sched {{editingScheduleVisible || (editingSchedule && !editingScheduleMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--mine-sched"
+        data-mask=".mask--mine-sched"
+        data-close="closeSchedule"
+        dragvisible="{{editingScheduleVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <text class="sheet__title">{{momoName}}的作息</text>
+          <view class="sheet__close press-icon" bindtap="closeSchedule" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
 
@@ -17,18 +30,31 @@
   </block>
 
   <!-- ============ 状态编辑弹层 ============ -->
-  <block wx:if="{{editingStatus}}">
-    <view class="mask" bindtap="closeStatusSheet"></view>
-    <view class="sheet">
-      <view class="sheet__grab"></view>
-      <view class="sheet__head">
-        <view class="avatar avatar--momo sheet__av">
-          <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
-          <text wx:else>{{momoName[0]}}</text>
-        </view>
-        <text class="sheet__title">当前状态</text>
-        <view class="sheet__close press-icon" bindtap="closeStatusSheet" aria-label="关闭">
-          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+  <block wx:if="{{editingStatus || editingStatusMounted}}">
+    <view class="mask mask--motion mask--mine-status {{editingStatusVisible || (editingStatus && !editingStatusMounted) ? 'is-open' : ''}}" bindtap="closeStatusSheet" catchtouchmove="noop"></view>
+    <view class="sheet sheet--motion sheet--mine-status {{editingStatusVisible || (editingStatus && !editingStatusMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--mine-status"
+        data-mask=".mask--mine-status"
+        data-close="closeStatusSheet"
+        dragvisible="{{editingStatusVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <view class="avatar avatar--momo sheet__av">
+            <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+            <text wx:else>{{momoName[0]}}</text>
+          </view>
+          <text class="sheet__title">当前状态</text>
+          <view class="sheet__close press-icon" bindtap="closeStatusSheet" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
 
@@ -73,14 +99,27 @@
   </block>
 
   <!-- ============ 资料编辑弹层 ============ -->
-  <block wx:if="{{editingProfile}}">
-    <view class="mask" bindtap="closeProfileSheet"></view>
-    <view class="sheet">
-      <view class="sheet__grab"></view>
-      <view class="sheet__head">
-        <text class="sheet__title">编辑资料</text>
-        <view class="sheet__close press-icon" bindtap="closeProfileSheet" aria-label="关闭">
-          <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+  <block wx:if="{{editingProfile || editingProfileMounted}}">
+    <view class="mask mask--motion mask--mine-profile {{editingProfileVisible || (editingProfile && !editingProfileMounted) ? 'is-open' : ''}}" bindtap="closeProfileSheet" catchtouchmove="noop"></view>
+    <view class="sheet sheet--motion sheet--mine-profile {{editingProfileVisible || (editingProfile && !editingProfileMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--mine-profile"
+        data-mask=".mask--mine-profile"
+        data-close="closeProfileSheet"
+        dragvisible="{{editingProfileVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <text class="sheet__title">编辑资料</text>
+          <view class="sheet__close press-icon" bindtap="closeProfileSheet" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
 

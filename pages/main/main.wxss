@@ -32,12 +32,13 @@ page {
   bottom: calc(10rpx + var(--tabbar-bottom-inset));
   z-index: 60;
   pointer-events: none;
-  transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform, opacity;
+  transition: opacity 240ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tabbar-wrap.is-hidden {
   opacity: 0;
-  transform: translateY(140rpx);
+  transform: translate3d(0, 140rpx, 0);
 }
 
 .tabbar {
@@ -90,6 +91,11 @@ page {
 .tabbar__ic {
   width: 42rpx;
   height: 42rpx;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tabbar__item.is-on .tabbar__ic {
+  transform: scale(1.06);
 }
 
 .tabbar__text {
@@ -97,7 +103,7 @@ page {
   font-weight: 600;
   line-height: 1.1;
   color: #7A6C63;
-  transition: color 180ms ease;
+  transition: color 220ms ease;
 }
 
 .tabbar__item.is-on .tabbar__text {

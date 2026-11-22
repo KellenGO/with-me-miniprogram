@@ -1,6 +1,7 @@
 <!-- 概念版：独立页也落在皮肤外壳里（田野圆角描边 / 报框 / 分镜粗框 / 冰箱金属门），
      复用 styles/concept-skins.wxss 里 .main-shell.<skin> 的外框规则。
      三个编辑弹层抽到 sheets.wxml，两个版式各自 include 一次。 -->
+<wxs src="../../utils/sheet-drag.wxs" module="sheetDrag" />
 <view
   wx:if="{{conceptLayout}}"
   class="app-skin skin-{{skinKey}} concept-phone main-shell mine-concept tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}}"

@@ -6,7 +6,7 @@
     show-scrollbar="{{false}}"
     scroll-top="{{scrollTop}}"
     scroll-with-animation
-    refresher-enabled="{{!naming}}"
+    refresher-enabled="{{!naming && !namingMounted}}"
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
@@ -76,10 +76,10 @@
   </scroll-view>
 
   <!-- ============ 命名弹层 ============ -->
-  <root-portal wx:if="{{naming}}" enable="{{true}}">
+  <root-portal wx:if="{{naming || namingMounted}}" enable="{{true}}">
     <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
-      <view class="mask" bindtap="closeNaming" catchtouchmove="noop"></view>
-      <view class="dialog">
+      <view class="mask mask--motion {{namingVisible || (naming && !namingMounted) ? 'is-open' : ''}}" bindtap="closeNaming" catchtouchmove="noop"></view>
+      <view class="dialog dialog--motion {{namingVisible || (naming && !namingMounted) ? 'is-open' : ''}}">
         <view class="dialog__title">{{nameMode === 'rename' ? '重命名相册' : '新建相册'}}</view>
         <input class="input dialog__input" value="{{nameValue}}" maxlength="16"
           placeholder="相册名称" focus bindinput="onNameInput" bindconfirm="saveName" />

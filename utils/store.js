@@ -12,6 +12,8 @@ const APP_ID = 'main'; // 本地与兼容测试用固定标识
 const DEFAULT_CLOUD_ENV = 'cloud1-d8gqi5is99e70295c';
 const LOCAL_KEY = 'couple_local_state';
 const PAIR_ENTERED_PREFIX = 'pair_entered_';
+const MESSAGE_SEEN_PREFIX = 'message_seen_at_';
+const MEDIA_URL_TTL_MS = 90 * 60 * 1000;
 
 const periods = require('./periods.js');
 const status = require('./status.js');
@@ -31,6 +33,8 @@ let _cloudError = '';
 let _localBypass = false;
 let readScope = 0;
 let supportsTimelineLookup = true;
+let supportsMediaUrls = true;
+const mediaUrlCache = new Map();
 const inFlightReads = new Map();
 const PROFILE_READ = 'profile';
 let _session = {
@@ -101,6 +105,7 @@ async function callCloud(action, data) {
 function resetCloudReads() {
   readScope += 1;
   inFlightReads.clear();
+  mediaUrlCache.clear();
 }
 
 function invalidateCloudRead(key) {
@@ -175,6 +180,7 @@ function applySession(res) {
 function initCloud(env) {
   resetCloudReads();
   supportsTimelineLookup = true;
+  supportsMediaUrls = true;
   try {
     if (!wx.cloud) {
       console.warn('[cloud] 基础库不支持云开发，改用本地存储');
@@ -313,6 +319,46 @@ function clearSpaceEntered(coupleId) {
   }
 }
 
+function messageSeenKey(coupleId) {
+  return MESSAGE_SEEN_PREFIX + (coupleId || getCoupleId() || APP_ID);
+}
+
+function getMessageSeenAt() {
+  try {
+    return Number(wx.getStorageSync(messageSeenKey())) || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function setMessageSeenAt(ts) {
+  const next = Number(ts) || 0;
+  if (next <= 0) return;
+  try {
+    const key = messageSeenKey();
+    const cur = Number(wx.getStorageSync(key)) || 0;
+    if (next > cur) {
+      wx.setStorageSync(key, next);
+    }
+  } catch (e) {
+    /* 忽略 */
+  }
+}
+
+function clearMessageSeenAt(coupleId) {
+  if (!coupleId) return;
+  try {
+    const key = messageSeenKey(coupleId);
+    if (typeof wx.removeStorageSync === 'function') {
+      wx.removeStorageSync(key);
+    } else {
+      wx.setStorageSync(key, 0);
+    }
+  } catch (e) {
+    /* 忽略 */
+  }
+}
+
 function setLocalBypass(enabled) {
   _localBypass = Boolean(enabled);
 }
@@ -439,7 +485,9 @@ async function leaveSpace() {
     await callCloud('leaveSpace');
   }
   clearSpaceEntered(oldCoupleId);
+  clearMessageSeenAt(oldCoupleId);
   applySession(null);
+  mediaUrlCache.clear();
   _localBypass = false;
   return true;
 }
@@ -460,6 +508,75 @@ async function getAlbumPhotoUrls(fileList) {
     }).catch(function (error) {
       console.warn('[store] 获取相册照片链接失败：', error && error.message);
     }));
+  }
+  await Promise.all(requests);
+  return urls;
+}
+
+async function getMediaUrls(fileList) {
+  const urls = new Map();
+  if (!Array.isArray(fileList) || fileList.length === 0 || !useCloudFn() || !isCloudReady()) {
+    return urls;
+  }
+
+  const ids = Array.from(new Set(fileList.filter(function (id) {
+    return typeof id === 'string' && id.indexOf('cloud://') === 0;
+  })));
+  if (ids.length === 0) return urls;
+
+  const now = Date.now();
+  const missing = [];
+  ids.forEach(function (id) {
+    const cached = mediaUrlCache.get(id);
+    if (cached && cached.expireAt > now && cached.url) {
+      urls.set(id, cached.url);
+    } else {
+      missing.push(id);
+    }
+  });
+  if (missing.length === 0) return urls;
+
+  if (!supportsMediaUrls) {
+    const fallback = await getAlbumPhotoUrls(missing);
+    fallback.forEach(function (url, id) {
+      urls.set(id, url);
+    });
+    return urls;
+  }
+
+  const scope = readScope;
+  const requests = [];
+  for (let i = 0; i < missing.length; i += 50) {
+    const chunk = missing.slice(i, i + 50);
+    requests.push(
+      callCloud('getMediaUrls', { fileList: chunk })
+        .then(function (res) {
+          const expireAt = Date.now() + MEDIA_URL_TTL_MS;
+          (res.fileList || []).forEach(function (file) {
+            if (file && file.status === 0 && file.tempFileURL) {
+              urls.set(file.fileID, file.tempFileURL);
+              if (scope === readScope) {
+                mediaUrlCache.set(file.fileID, { url: file.tempFileURL, expireAt: expireAt });
+              }
+            }
+          });
+        })
+        .catch(function (error) {
+          if (error && error.code === 'UNKNOWN_ACTION') {
+            supportsMediaUrls = false;
+            return getAlbumPhotoUrls(chunk).then(function (fallback) {
+              const expireAt = Date.now() + MEDIA_URL_TTL_MS;
+              fallback.forEach(function (url, id) {
+                urls.set(id, url);
+                if (scope === readScope) {
+                  mediaUrlCache.set(id, { url: url, expireAt: expireAt });
+                }
+              });
+            });
+          }
+          console.warn('[store] 获取媒体链接失败：', error && error.message);
+        })
+    );
   }
   await Promise.all(requests);
   return urls;
@@ -755,6 +872,8 @@ module.exports = {
   markSpaceEntered: markSpaceEntered,
   hasSpaceEntered: hasSpaceEntered,
   clearSpaceEntered: clearSpaceEntered,
+  getMessageSeenAt: getMessageSeenAt,
+  setMessageSeenAt: setMessageSeenAt,
   setLocalBypass: setLocalBypass,
   shouldShowPairGate: shouldShowPairGate,
   createSpace: createSpace,
@@ -762,6 +881,7 @@ module.exports = {
   regenerateCode: regenerateCode,
   leaveSpace: leaveSpace,
   getAlbumPhotoUrls: getAlbumPhotoUrls,
+  getMediaUrls: getMediaUrls,
   deleteCloudFiles: deleteCloudFiles,
   newId: newId,
   normalizeProfile: normalizeProfile,

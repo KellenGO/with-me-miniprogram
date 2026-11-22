@@ -63,6 +63,10 @@ Page({
   async refresh() {
     try {
       const profile = await store.loadProfile();
+      const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+      const resolve = function (src) {
+        return (src && mediaUrls.get(src)) || src || '';
+      };
       const raw = profile.statusHistory || [];
 
       // 新的在前
@@ -78,7 +82,7 @@ Page({
             at: Number(item.at) || 0,
             who: who,
             whoName: who === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我',
-            whoAvatar: who === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || '',
+            whoAvatar: resolve(who === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || ''),
             initial: (who === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我').slice(0, 1),
             icon: item.icon || 'sun',
             text: item.text || '',
@@ -118,6 +122,10 @@ Page({
         conceptLayout: theme.hasConceptLayout(t.skinKey),
       });
     } catch (error) {
+      if (error && error.code === 'NOT_PAIRED') {
+        wx.reLaunch({ url: '/pages/pair/pair' });
+        return;
+      }
       console.error('[status-history] 加载失败', error);
       this.setData({ loading: false });
       wx.showToast({ title: '加载失败', icon: 'none' });

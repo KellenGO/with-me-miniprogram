@@ -90,32 +90,32 @@ function normalize(value) {
   };
 }
 
-function boardHeight(journal) {
-  const outsideContent = journal.head.size + journal.tail.size + FOOTER_HEIGHT;
-  return journal.layers.reduce((height, layer) => Math.max(height, layer.y + geometry(layer).maxY - outsideContent), MIN_BOARD_HEIGHT);
-}
-
-function toView(value) {
+function toView(value, presetColor) {
   const journal = normalize(value);
   const paper = getPaper(journal.paperId);
+  const spaceBasePaper = presetColor ? { id: 'same', color: presetColor, src: '' } : paper;
   const spaces = {};
   for (const { id } of REGIONS) {
     const space = journal[id];
     spaces[id] = { ...space,
-      paper: space.paperId === 'same' ? paper : SPACE_PAPERS.find((item) => item.id === space.paperId),
+      paper: space.paperId === 'same' ? spaceBasePaper : SPACE_PAPERS.find((item) => item.id === space.paperId),
       clear: space.size > 0 && space.paperId === 'clear' };
   }
   const innerRatio = (100 - journal.left.size - journal.right.size) / 100;
+  const stickerBottom = journal.layers.reduce((height, layer) => Math.max(height, layer.y + geometry(layer).maxY), 0);
+  const presetHeight = Math.max(0, stickerBottom - journal.head.size - journal.tail.size);
   const underText = {};
   return {
     ...journal,
     ...spaces,
     paper,
+    spaceBasePaper,
+    presetHeight: presetHeight / innerRatio,
     underText,
     innerRatio,
     hasClearSpace: REGIONS.some(({ id }) => spaces[id].clear),
     footerHeight: FOOTER_HEIGHT / innerRatio,
-    boardHeight: boardHeight(journal) / innerRatio,
+    boardHeight: Math.max(MIN_BOARD_HEIGHT, presetHeight - FOOTER_HEIGHT) / innerRatio,
     textTop: journal.textOffset / innerRatio + TEXT_PADDING,
     layers: journal.layers.map((layer) => {
       const sticker = stickers.getSticker(layer.stickerId);
@@ -129,13 +129,13 @@ function toView(value) {
   };
 }
 
-function withSpace(journal, region, patch) {
+function withSpace(journal, region, patch, presetColor) {
   const current = journal[region];
   const side = region === 'left' || region === 'right';
   const space = normalizeSpace({ ...current, ...patch }, side ? MAX_SIDE_SIZE : MAX_SPACE_SIZE);
   const dy = region === 'head' ? space.size - current.size : 0;
   const layers = dy ? journal.layers.map((layer) => ({ ...layer, y: layer.y + dy })) : journal.layers;
-  return toView({ ...journal, [region]: space, layers });
+  return toView({ ...journal, [region]: space, layers }, presetColor);
 }
 
 module.exports = {

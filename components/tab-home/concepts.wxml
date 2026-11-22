@@ -7,14 +7,20 @@
 
 <template name="concept-message">
   <view class="concept-note-heading">
-    <text class="concept-bold concept-strong">{{message ? message.whoName + '的留言' : '留言'}}</text>
+    <view class="concept-home-heading concept-bold concept-strong">
+      <image class="concept-home-heading__icon" src="/images/ic/message-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+      <text>{{message ? message.whoName + '的留言' : '留言'}}</text>
+    </view>
     <text wx:if="{{unread > 0}}" class="concept-unread" aria-label="{{unread}}条未读">{{unread}}</text>
   </view>
   <view class="concept-paragraph">{{message ? message.text : '暂无留言'}}</view>
 </template>
 
 <template name="concept-recent">
-  <text class="concept-bold concept-strong">最近的时光</text>
+  <view class="concept-home-heading concept-bold concept-strong">
+    <image class="concept-home-heading__icon" src="/images/ic/tab-timeline-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+    <text>最近的时光</text>
+  </view>
   <view wx:if="{{record}}" class="concept-paragraph">
     <text wx:if="{{record.title}}">{{record.title}}{{record.previewText || record.text ? ' · ' : ''}}</text>
     <text>{{record.previewText || record.text}}</text>
@@ -24,7 +30,10 @@
 
 <template name="concept-next">
   <view>
-    <text class="concept-small">{{item ? item.heading + ' · ' + item.dateText : '日子'}}</text>
+    <view class="concept-home-heading">
+      <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+      <text class="concept-small">{{item ? item.heading + ' · ' + item.dateText : '日子'}}</text>
+    </view>
     <text class="concept-strong">{{item ? item.title : '新增日子'}}</text>
   </view>
   <text wx:if="{{item}}" class="concept-bold">{{item.mainText}} <text class="concept-unit">{{item.unit}}</text></text>
@@ -51,14 +60,17 @@
   </view>
   <view class="village-notes">
     <view class="village-note concept-screen-note concept-hit" bindtap="goMessage">
-      <template is="concept-message" data="{{message: lastMessage, unread: unreadCount}}" />
+      <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
     </view>
     <view class="village-note concept-screen-note concept-hit" bindtap="goCalendar" aria-label="打开日子">
-      <text class="concept-bold">{{nextMilestone ? (nextMilestone.isToday ? nextMilestone.heading : nextMilestone.heading + ' · ' + nextMilestone.dirText + ' ' + nextMilestone.mainText + ' ' + nextMilestone.unit) : '日子'}}</text>
+      <view class="concept-home-heading concept-bold">
+        <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+        <text>{{nextMilestone ? (nextMilestone.isToday ? nextMilestone.heading : nextMilestone.heading + ' · ' + nextMilestone.dirText + ' ' + nextMilestone.mainText + ' ' + nextMilestone.unit) : '日子'}}</text>
+      </view>
       <text>{{nextMilestone ? nextMilestone.title : '新增日子'}}</text>
     </view>
     <view class="village-note concept-screen-note concept-hit" bindtap="goTimeline">
-      <template is="concept-recent" data="{{record: recent[0]}}" />
+      <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
     </view>
   </view>
 </view>
@@ -84,18 +96,20 @@
     </view>
   </view>
   <view class="dispatch-note concept-screen-note concept-hit" bindtap="goMessage">
-    <template is="concept-message" data="{{message: lastMessage, unread: unreadCount}}" />
+    <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
   </view>
   <view class="press-story concept-screen-note concept-hit" bindtap="goCalendar" aria-label="打开日子">
-    <view wx:if="{{nextMilestone}}">
-      <text class="concept-strong">{{nextMilestone.title}}</text>
-      <view class="concept-paragraph">{{nextMilestone.dateText}} · {{nextMilestone.dirText}} {{nextMilestone.mainText}}{{nextMilestone.unit}}</view>
+    <view>
+      <view class="concept-home-heading concept-strong">
+        <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+        <text>{{nextMilestone ? nextMilestone.title : '新增日子'}}</text>
+      </view>
+      <view wx:if="{{nextMilestone}}" class="concept-paragraph">{{nextMilestone.dateText}} · {{nextMilestone.dirText}} {{nextMilestone.mainText}}{{nextMilestone.unit}}</view>
     </view>
-    <text wx:else class="concept-strong">新增日子</text>
     <text wx:if="{{nextMilestone}}" class="concept-unit">{{nextMilestone.shortDate || nextMilestone.dateText}}</text>
   </view>
   <view class="dispatch-note concept-screen-note concept-hit" bindtap="goTimeline">
-    <template is="concept-recent" data="{{record: recent[0]}}" />
+    <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
   </view>
 </view>
 
@@ -118,13 +132,13 @@
     </view>
   </view>
   <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goMessage">
-    <template is="concept-message" data="{{message: lastMessage, unread: unreadCount}}" />
+    <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
   </view>
   <view class="comic-panel comic-next concept-hit" bindtap="goCalendar" aria-label="打开日子">
-    <template is="concept-next" data="{{item: nextMilestone}}" />
+    <template is="concept-next" data="{{item: nextMilestone, myTint: myTint}}" />
   </view>
   <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goTimeline">
-    <template is="concept-recent" data="{{record: recent[0]}}" />
+    <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
   </view>
 </view>
 
@@ -147,12 +161,12 @@
     </view>
   </view>
   <view class="fridge-note concept-screen-note concept-hit" bindtap="goMessage">
-    <template is="concept-message" data="{{message: lastMessage, unread: unreadCount}}" />
+    <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
   </view>
   <view class="fridge-next concept-hit" bindtap="goCalendar" aria-label="打开日子">
-    <template is="concept-next" data="{{item: nextMilestone}}" />
+    <template is="concept-next" data="{{item: nextMilestone, myTint: myTint}}" />
   </view>
   <view class="fridge-memory concept-screen-note concept-hit" bindtap="goTimeline">
-    <template is="concept-recent" data="{{record: recent[0]}}" />
+    <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
   </view>
 </view>

@@ -20,7 +20,7 @@
 
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
-  <block wx:elif="{{list.length > 0}}">
+  <view wx:elif="{{list.length > 0}}" class="album-content">
     <view class="band">
       <text class="band__title">{{list.length}} 张照片</text>
     </view>
@@ -41,9 +41,9 @@
         <text class="photo-tile__meta">{{item.dateText}}</text>
       </view>
     </view>
-  </block>
+  </view>
 
-  <view wx:else class="ext-empty">
+  <view wx:else class="ext-empty album-content">
     <image class="ext-empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
     <text class="ext-empty__text">暂无照片</text>
     <view class="screen-action" bindtap="choose" aria-label="添加照片">添加照片</view>

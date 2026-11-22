@@ -12,6 +12,7 @@ const theme = require('../../utils/theme.js');
 const status = require('../../utils/status.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
 const confirmLeaveSpace = require('../../utils/pair-confirm.js');
+const motion = require('../../utils/motion.js');
 
 /** 概念版页头标题：四套皮肤都叫「我的」（见协作手册的文案表） */
 const CONCEPT_TITLE = {
@@ -68,7 +69,11 @@ Page({
     myStatus: { hasStatus: false, isManual: false, manualKind: 'idle', icon: 'sun', text: '未设置', note: '', meta: '' },
     taStatus: { hasStatus: false, isManual: false, manualKind: 'idle', icon: 'sun', text: '未设置', note: '', meta: '' },
     editingProfile: false,
+    editingProfileMounted: false,
+    editingProfileVisible: false,
     editingStatus: false,
+    editingStatusMounted: false,
+    editingStatusVisible: false,
     statusDraftKind: 'idle',
     statusDraftIcon: 'sun',
     statusDraftLabel: '空闲',
@@ -76,6 +81,8 @@ Page({
     statusGroups: status.STATUS_GROUPS,
 
     editingSchedule: '',
+    editingScheduleMounted: false,
+    editingScheduleVisible: false,
     ...scheduleEditor.initialData(),
   },
 
@@ -85,6 +92,12 @@ Page({
     theme.syncNavBar(t0.myTheme);
     this.refresh();
   },
+
+  onUnload: function () {
+    motion.clearTimers(this);
+  },
+
+  noop: function () {},
 
   onShow: function () {
     if (!this.data.loading) this.refresh();
@@ -127,6 +140,10 @@ Page({
       ]);
       const profile = results[0];
       const courses = results[1];
+      const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+      const resolve = function (src) {
+        return (src && mediaUrls.get(src)) || src || '';
+      };
       const app = getApp();
       if (app && app.globalData) {
         app.globalData.cloudReady = cloudReady;
@@ -145,8 +162,8 @@ Page({
         startDateText: time.fullDateText(profile.startDate),
         momoName: profile.momoName || '我',
         taName: profile.taName || 'Ta',
-        momoAvatar: profile.momoAvatar || '',
-        taAvatar: profile.taAvatar || '',
+        momoAvatar: resolve(profile.momoAvatar),
+        taAvatar: resolve(profile.taAvatar),
         momoBio: profile.momoBio || '',
         taBio: profile.taBio || '',
         momoGender: profile.momoGender || '',
@@ -260,8 +277,7 @@ Page({
     const gender = this.data.momoGender || '';
     this._draftMomo = name;
     this._draftMomoBio = bio;
-    this.setData({
-      editingProfile: true,
+    motion.openSheet(this, 'editingProfile', {
       draftMomoName: name,
       draftMomoBio: bio,
       draftMomoGender: gender,
@@ -269,7 +285,7 @@ Page({
   },
 
   closeProfileSheet: function () {
-    this.setData({ editingProfile: false });
+    motion.closeSheet(this, 'editingProfile');
   },
 
   pickDraftGender: function (e) {
@@ -308,7 +324,7 @@ Page({
       (profile.momoBio || '') === momoBio &&
       (profile.momoGender || '') === nextGender
     ) {
-      this.setData({ editingProfile: false });
+      motion.closeSheet(this, 'editingProfile');
       return;
     }
 
@@ -320,8 +336,7 @@ Page({
       this._draftMomo = momoName;
       this._draftMomoBio = momoBio;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      this.setData({
-        editingProfile: false,
+      motion.closeSheet(this, 'editingProfile', {
         momoName: momoName,
         momoBio: momoBio,
         momoGender: latest.momoGender || '',
@@ -381,7 +396,7 @@ Page({
       this._profile = updated || Object.assign({}, profile, patch);
       if (getApp() && getApp().globalData) getApp().globalData.profile = this._profile;
       wx.hideLoading();
-      this.setData({ momoAvatar: saved });
+      this.setData({ momoAvatar: saved.indexOf('cloud://') === 0 ? tempPath : saved });
     } catch (error) {
       wx.hideLoading();
       console.error('[mine] 头像上传失败', error);
@@ -432,8 +447,7 @@ Page({
     const cur = this.data.myStatus || {};
     const kind = cur.isManual ? cur.manualKind : 'idle';
     const opt = status.findStatus(kind) || status.findStatus('idle');
-    this.setData({
-      editingStatus: true,
+    motion.openSheet(this, 'editingStatus', {
       statusDraftKind: opt ? opt.kind : 'idle',
       statusDraftIcon: opt ? opt.icon : 'sun',
       statusDraftLabel: opt ? opt.text : '空闲',
@@ -442,7 +456,7 @@ Page({
   },
 
   closeStatusSheet: function () {
-    this.setData({ editingStatus: false });
+    motion.closeSheet(this, 'editingStatus');
   },
 
   selectStatus: function (e) {
@@ -483,8 +497,7 @@ Page({
       const latest = await store.saveMyStatus(opt, this.data.statusDraftNote);
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-      this.setData({
-        editingStatus: false,
+      motion.closeSheet(this, 'editingStatus', {
         myStatus: this.buildStatusRow(latest, this._courses || [], 'momo'),
       });
       if (clearing) wx.showToast({ title: '已清除', icon: 'none' });
@@ -502,11 +515,11 @@ Page({
     const profile = this._profile || store.DEFAULT_PROFILE;
     const state = scheduleEditor.buildEditorState(profile.scheduleMomo);
 
-    this.setData(Object.assign({ editingSchedule: who }, state));
+    motion.openSheet(this, 'editingSchedule', Object.assign({ editingSchedule: who }, state));
   },
 
   closeSchedule: function () {
-    this.setData({ editingSchedule: '' });
+    motion.closeSheet(this, 'editingSchedule', { editingSchedule: '' });
   },
 
   ...scheduleEditor.methods,
@@ -528,7 +541,7 @@ Page({
       this._profile = saved || Object.assign({}, profile, patch);
       if (getApp() && getApp().globalData) getApp().globalData.profile = this._profile;
       wx.hideLoading();
-      this.setData({ editingSchedule: '' });
+      motion.closeSheet(this, 'editingSchedule', { editingSchedule: '' });
       this.refresh();
     } catch (error) {
       wx.hideLoading();
@@ -575,7 +588,7 @@ Page({
     if (this.data.pairBusy || !this.data.cloudReady || !coupleId) return;
     this.setData({ pairBusy: true });
     try {
-      if (!await confirmLeaveSpace()) return;
+      if (!await confirmLeaveSpace({ partnerJoined: this.data.partnerJoined })) return;
       if (store.getCoupleId() !== coupleId) {
         wx.showToast({ title: '配对空间已变化，请重试', icon: 'none' });
         return;

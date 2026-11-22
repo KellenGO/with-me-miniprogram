@@ -11,6 +11,16 @@
 }
 
 .letter-skin-head .screen-head { margin-bottom: 0; }
+.letter-skin-head .letter-compose-head {
+  margin: 0;
+  padding: 10rpx 0 14rpx;
+  gap: 10rpx;
+  flex-wrap: nowrap;
+}
+.letter-compose-head .screen-head__main { gap: 10rpx; min-width: 0; flex-shrink: 1; }
+.letter-compose-head .top-pill { white-space: nowrap; flex-shrink: 0; height: 60rpx; }
+.letter-compose-head .screen-back { width: 64rpx; min-height: 60rpx; padding: 6rpx; }
+.letter-compose-head .screen-action { min-height: 60rpx; padding: 6rpx 22rpx; font-size: 25rpx; }
 .letter-skinned .edit-top { flex-shrink: 0; }
 .letter-skinned .letter-scroll { height: 0; }
 .letter-skinned .letter-scroll--view { padding-bottom: 0; }

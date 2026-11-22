@@ -2,6 +2,7 @@ const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const images = require('../../utils/images.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
+const motion = require('../../utils/motion.js');
 
 const TAB_ALL = 'all';
 
@@ -23,6 +24,8 @@ Component({
     filtersOpen: false,
 
     editing: false,
+    editingMounted: false,
+    editingVisible: false,
     formId: '',
     formTitle: '',
     formDate: '',
@@ -50,25 +53,34 @@ Component({
       this.setData({ today: time.formatDate(new Date()) });
       this.refresh();
     },
+    detached: function () {
+      motion.clearTimers(this);
+    },
   },
 
   methods: {
     async refresh() {
       try {
         const raw = await store.fetchAll('milestone');
+        const mediaUrls = await store.getMediaUrls(raw.map(function (m) {
+          return m && m.bgImage;
+        }));
         const now = new Date();
 
         const all = raw
           .map(function (m) {
+            const bgImageSrc = (m.bgImage && mediaUrls.get(m.bgImage)) || m.bgImage || '';
             const info = time.dayInfo(m, now);
             if (!info) {
               return Object.assign({}, m, {
+                bgImageSrc: bgImageSrc,
                 info: null,
                 dateText: String(m.date || ''),
                 sortKey: Number.MAX_SAFE_INTEGER,
               });
             }
             return Object.assign({}, m, {
+              bgImageSrc: bgImageSrc,
               info: info,
               dateText: info.dateText,
               weekdayText: info.weekdayText,
@@ -166,8 +178,7 @@ Component({
       this._dirTouched = false;
       this.syncTabBar(true);
       const date = this.data.today;
-      this.setData({
-        editing: true,
+      motion.openSheet(this, 'editing', {
         formId: '',
         formTitle: '',
         formDate: date,
@@ -194,8 +205,7 @@ Component({
       const date = item.date || this.data.today;
       this._dirTouched = true;
       this.syncTabBar(true);
-      this.setData({
-        editing: true,
+      motion.openSheet(this, 'editing', {
         formId: item._id,
         formTitle: item.title || '',
         formDate: date,
@@ -205,7 +215,7 @@ Component({
         formDir: dir,
         formNote: item.note || '',
         formBgImage: item.bgImage || '',
-        formBgPreview: item.bgImage || '',
+        formBgPreview: item.bgImageSrc || item.bgImage || '',
         bgUploading: false,
         previewInfo: this.buildPreview(item.title || '', date, repeat, dir),
       });
@@ -213,7 +223,7 @@ Component({
 
     closeForm: function () {
       this.syncTabBar(false);
-      this.setData({ editing: false });
+      motion.closeSheet(this, 'editing');
     },
 
     onTitleInput: function (e) {
@@ -338,7 +348,7 @@ Component({
         }
         wx.hideLoading();
         this.syncTabBar(false);
-        this.setData({ editing: false });
+        motion.closeSheet(this, 'editing');
         this.refresh();
       } catch (error) {
         wx.hideLoading();
@@ -370,7 +380,7 @@ Component({
             await store.removeItem('milestone', item._id);
             if (item.bgImage) images.remove(item.bgImage).catch(function () {});
             self.syncTabBar(false);
-            self.setData({ editing: false });
+            motion.closeSheet(self, 'editing');
             self.refresh();
           } catch (error) {
             console.error('[calendar] 删除失败', error);

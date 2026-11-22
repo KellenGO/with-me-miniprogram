@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>WithME · 时光足迹</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    --serif: "Songti SC", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+    background: #ece4d7;
+    color: #44342b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(ellipse at 40% 18%, #faf6ec 0%, transparent 75%),
+      repeating-linear-gradient(130deg, #88664b08 0 1px, transparent 1px 5px);
+  }
+  body:has(dialog[open]) { overflow: hidden; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--mp-deep, #75513c); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  h1, h2, h3, p, fieldset { margin: 0; }
+  .desk {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 22px;
+  }
+  /* Color values follow utils/theme.js. */
+  .phone-canvas[data-theme="oat"] {
+    --mp-bg: #F5EFE4; --mp-dot: rgba(140, 118, 98, 0.22); --mp-surface: #FFFDF7;
+    --mp-surface-soft: #EFE7D8; --mp-line: #E3D9C8; --mp-line-strong: #CFC1AC;
+    --mp-shadow: rgba(61, 49, 43, 0.06); --mp-shadow-deep: rgba(61, 49, 43, 0.14); --mp-ink: #3D312B;
+    --mp-ink-mid: #7A6C63; --mp-primary: #8C6249; --mp-deep: #684531;
+    --mp-soft: #F3EAE0; --mp-primary-line: #DECBB7; --mp-ta: #C4757B;
+    --mp-ta-deep: #944D53; --mp-ta-soft: #F9ECEC; --mp-ta-line: #E8CCCE;
+  }
+  .phone-canvas[data-theme="caramel"] {
+    --mp-bg: #F4E5CE; --mp-dot: rgba(148, 96, 56, 0.22); --mp-surface: #FFFBF2;
+    --mp-surface-soft: #EEDAC0; --mp-line: #E2CEB3; --mp-line-strong: #CEB28E;
+    --mp-shadow: rgba(71, 46, 30, 0.06); --mp-shadow-deep: rgba(71, 46, 30, 0.14); --mp-ink: #472E1E;
+    --mp-ink-mid: #7E5F4B; --mp-primary: #B56537; --mp-deep: #884620;
+    --mp-soft: #F9ECDC; --mp-primary-line: #E7C8AB; --mp-ta: #C4756B;
+    --mp-ta-deep: #954D45; --mp-ta-soft: #FAECEA; --mp-ta-line: #E9C8C4;
+  }
+  .phone-canvas[data-theme="matcha"] {
+    --mp-bg: #ECF0E4; --mp-dot: rgba(85, 127, 90, 0.22); --mp-surface: #FDFDF7;
+    --mp-surface-soft: #E2E8D8; --mp-line: #D4DEC9; --mp-line-strong: #BAC8AC;
+    --mp-shadow: rgba(49, 59, 50, 0.06); --mp-shadow-deep: rgba(49, 59, 50, 0.14); --mp-ink: #313B32;
+    --mp-ink-mid: #647266; --mp-primary: #557F5A; --mp-deep: #3B5F40;
+    --mp-soft: #EAF1E6; --mp-primary-line: #C2D5BE; --mp-ta: #C47D6E;
+    --mp-ta-deep: #955447; --mp-ta-soft: #FAEEEB; --mp-ta-line: #E9CDC7;
+  }
+  .phone-canvas[data-theme="rose"] {
+    --mp-bg: #F6EAE8; --mp-dot: rgba(185, 111, 123, 0.22); --mp-surface: #FFFCF9;
+    --mp-surface-soft: #EFE0DE; --mp-line: #E8D4D2; --mp-line-strong: #D6B8B6;
+    --mp-shadow: rgba(69, 49, 52, 0.06); --mp-shadow-deep: rgba(69, 49, 52, 0.14); --mp-ink: #453134;
+    --mp-ink-mid: #7D6568; --mp-primary: #B96F7B; --mp-deep: #8D4B56;
+    --mp-soft: #F9ECEE; --mp-primary-line: #E9C8CE; --mp-ta: #6A84A4;
+    --mp-ta-deep: #4B627E; --mp-ta-soft: #EDF2F7; --mp-ta-line: #CBD7E5;
+  }
+  .phone-canvas[data-theme="mist"] {
+    --mp-bg: #EAEFF4; --mp-dot: rgba(94, 126, 164, 0.22); --mp-surface: #FFFDF8;
+    --mp-surface-soft: #E1E8EF; --mp-line: #D2DCE6; --mp-line-strong: #B8C7D6;
+    --mp-shadow: rgba(49, 57, 70, 0.06); --mp-shadow-deep: rgba(49, 57, 70, 0.14); --mp-ink: #313946;
+    --mp-ink-mid: #646F7F; --mp-primary: #5E7EA4; --mp-deep: #415D80;
+    --mp-soft: #ECF1F6; --mp-primary-line: #C4D4E5; --mp-ta: #C27A86;
+    --mp-ta-deep: #92515D; --mp-ta-soft: #F9ECEE; --mp-ta-line: #E8CBD0;
+  }
+  .phone-canvas {
+    --radius: 10px;
+    --photo-radius: 4px;
+    --card-edge: var(--mp-line);
+    --card-shadow: 0 5px 11px var(--mp-shadow);
+    --page-texture: radial-gradient(var(--mp-dot) .7px, transparent .7px);
+    --texture-size: 12px 12px;
+    --post-title: var(--serif);
+    --tape: block;
+    display: grid;
+    grid-template-columns: minmax(0, 396px) minmax(0, 288px);
+    align-items: center;
+    gap: clamp(30px, 6vw, 84px);
+    color: var(--mp-ink);
+  }
+  .phone-canvas[data-skin="village"] {
+    --radius: 20px; --photo-radius: 13px; --tape: none;
+    --page-texture: radial-gradient(var(--mp-dot) 1px, transparent 1px);
+    --texture-size: 16px 16px;
+  }
+  .phone-canvas[data-skin="press"] {
+    --radius: 0px; --photo-radius: 0px; --tape: none;
+    --page-texture: repeating-linear-gradient(0deg, transparent 0 29px, var(--mp-line) 29px 30px);
+    --texture-size: auto; --card-edge: var(--mp-ink-mid); --card-shadow: 0 3px var(--mp-line);
+  }
+  .phone-canvas[data-skin="comic"] {
+    --radius: 5px; --photo-radius: 2px; --tape: none; --post-title: inherit;
+    --page-texture: radial-gradient(var(--mp-dot) 1px, transparent 1px);
+    --texture-size: 7px 7px; --card-edge: var(--mp-ink); --card-shadow: 3px 3px var(--mp-ink);
+  }
+  .phone-canvas[data-skin="fridge"] {
+    --radius: 6px; --photo-radius: 0px; --tape: none;
+    --page-texture: repeating-linear-gradient(0deg, transparent 0 23px, var(--mp-line) 23px 24px);
+    --texture-size: auto; --card-shadow: 0 6px 12px var(--mp-shadow-deep);
+  }
+  .phone {
+    width: 100%; height: min(855px, calc(100dvh - 44px)); min-height: 480px;
+    display: flex; flex-direction: column; position: relative; isolation: isolate;
+    overflow: hidden; border: 1px solid var(--mp-line-strong); border-radius: 30px;
+    background: var(--mp-bg); box-shadow: 0 18px 50px #58402a24, 0 0 0 5px #fffdf78c;
+  }
+  .page-top { padding: 15px 22px 12px; background: var(--mp-surface); border-bottom: 1px solid var(--mp-line); }
+  .status { display: flex; align-items: center; justify-content: space-between; font: 700 12px/1.2 system-ui; }
+  .status svg { width: 59px; height: 14px; }
+  .heading { display: flex; align-items: center; justify-content: space-between; min-height: 62px; }
+  h1 { font: 800 34px/1 var(--serif); letter-spacing: .07em; }
+  .heading img { width: 74px; height: 56px; object-fit: contain; transform: rotate(6deg); }
+  .segment { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--mp-line); border-radius: 14px; background: var(--mp-soft); }
+  .segment button { flex: 1; border: 0; padding: 7px 9px; border-radius: 10px; background: transparent; color: var(--mp-ink-mid); font-weight: 700; font-size: 13px; }
+  .segment button[aria-pressed="true"] { background: var(--mp-surface); color: var(--mp-deep); box-shadow: 0 1px 3px var(--mp-shadow-deep); }
+  .settings-trigger { display: none !important; }
+  .page-body {
+    position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--mp-line-strong) transparent;
+    background: var(--page-texture) var(--mp-bg); background-size: var(--texture-size);
+  }
+  .route-summary { display: flex; align-items: center; gap: 7px; margin: 13px 18px 0; }
+  .route-count { display: inline-flex; align-items: center; gap: 5px; background: var(--mp-surface); border: 1px solid var(--mp-line); padding: 5px 9px; border-radius: 999px; color: var(--mp-deep); font-size: 12px; }
+  .route-count svg { width: 14px; height: 14px; }
+  .route {
+    list-style: none; position: relative; margin: 0; padding: 4px 19px 47px; min-width: 0;
+  }
+  .route-ink { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100%; color: var(--mp-primary); }
+  .route-ink path { fill: none; stroke: currentColor; stroke-linecap: round; }
+  .trail { stroke-width: 3; opacity: .58; }
+  .trail-next { stroke-width: 2.5; stroke-dasharray: 3 6; opacity: .44; }
+  .trail-start { stroke-width: 2.5; opacity: .35; }
+  .stop { display: flex; justify-content: flex-end; align-items: center; position: relative; min-height: 135px; }
+  .stop + .stop { margin-top: 22px; }
+  .stop:nth-child(even) { justify-content: flex-start; }
+  .stop-dot {
+    position: absolute; top: 50%; left: 19%; width: 13px; height: 13px;
+    transform: translate(-50%, -50%); border-radius: 100%; border: 2px solid var(--mp-surface);
+    background: var(--mp-primary); box-shadow: 0 0 0 2px var(--mp-primary-line);
+  }
+  .stop:nth-child(even) .stop-dot { left: 81%; }
+  .stop-dot::after { content: ""; position: absolute; width: 24px; top: 4px; left: 11px; border-top: 1px dashed var(--mp-primary); opacity: .52; }
+  .stop:nth-child(even) .stop-dot::after { right: 11px; left: auto; }
+  .postcard, .letter-card {
+    display: block; text-align: left; min-width: 0; width: 100%; position: relative;
+    border: 1px solid var(--card-edge); border-radius: var(--radius);
+    background: var(--mp-surface); box-shadow: var(--card-shadow);
+    transition: transform .16s, box-shadow .16s;
+  }
+  .stop .postcard { width: 70%; --tilt: 1.4deg; transform: rotate(var(--tilt)); }
+  .stop:nth-child(even) .postcard { --tilt: -1.6deg; }
+  [data-skin="press"] .stop .postcard, [data-skin="comic"] .stop .postcard { --tilt: 0deg; }
+  .postcard:hover, .letter-card:hover { box-shadow: 0 6px 15px var(--mp-shadow-deep); }
+  .stop .postcard:active { transform: rotate(0deg) scale(.98); }
+  .postcard::before {
+    display: var(--tape); content: ""; pointer-events: none; position: absolute; z-index: 1;
+    top: -4px; right: 14px; width: 40px; height: 12px; transform: rotate(10deg);
+    background: repeating-linear-gradient(125deg, var(--mp-primary-line) 0 3px, var(--mp-soft) 3px 6px);
+    opacity: .86; clip-path: polygon(0 0, 100% 0, 95% 35%, 100% 65%, 96% 100%, 0 100%, 4% 62%, 0 37%);
+  }
+  [data-skin="fridge"] .postcard::before {
+    display: block; clip-path: none; border-radius: 50%; left: 12px; right: auto;
+    width: 12px; height: 12px; background: var(--mp-ta); box-shadow: 0 1px 3px var(--mp-shadow-deep);
+  }
+  .postcard { padding: 6px; }
+  .cover {
+    display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10;
+    overflow: hidden; border-radius: var(--photo-radius); background: var(--mp-surface-soft); color: var(--mp-ink-mid);
+  }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
+  .cover svg { width: 24px; height: 24px; opacity: .7; }
+  .stop .cover { aspect-ratio: 2.04; }
+  .stamp {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 5px;
+    padding: 7px 4px 4px;
+  }
+  .stamp strong { display: block; overflow-wrap: anywhere; font-family: var(--post-title); font-size: 19px; font-weight: 800; line-height: 1.2; }
+  .stamp time, .letter-card time { display: block; margin-top: 3px; color: var(--mp-ink-mid); font: 600 12px/1.15 Georgia, serif; }
+  .authors { display: flex; flex: none; padding-bottom: 1px; gap: 3px; }
+  .pet {
+    display: inline-grid; place-items: center; flex: none; width: 23px; height: 23px;
+    border-radius: 50%; color: var(--mp-deep); background: var(--mp-soft); border: 1px solid var(--mp-primary-line);
+  }
+  .pet.ta { color: var(--mp-ta-deep); background: var(--mp-ta-soft); border-color: var(--mp-ta-line); }
+  .pet svg { width: 14px; height: 14px; }
+  .pet.missing { opacity: .38; }
+  .bottom-bar {
+    display: flex; justify-content: space-around; gap: 3px; padding: 7px 9px 10px;
+    border-top: 1px solid var(--mp-line); background: var(--mp-surface);
+  }
+  .bottom-bar span { display: grid; justify-items: center; gap: 3px; min-width: 44px; font-size: 12px; color: var(--mp-ink-mid); }
+  .bottom-bar span[aria-current] { color: var(--mp-deep); font-weight: 800; }
+  .bottom-bar img { width: 23px; height: 23px; }
+  .add {
+    position: absolute; right: 16px; bottom: 65px; display: grid; place-items: center;
+    width: 46px; height: 46px; border: 1px solid var(--mp-surface); border-radius: 50%;
+    background: var(--mp-deep); color: #fff; box-shadow: 0 4px 12px var(--mp-shadow-deep);
+  }
+  .add svg { width: 23px; height: 23px; }
+  .add:active { transform: scale(.94); }
+  .month { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 13px 17px 11px; }
+  .month strong { font: 800 19px/1.3 var(--serif); background: var(--mp-bg); }
+  .wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 11px; padding: 4px 17px 76px; }
+  .wall .stamp { gap: 3px; flex-wrap: wrap; }
+  .wall .stamp strong { font-size: 17px; }
+  .wall .pet { width: 20px; height: 20px; }
+  .letter-card { padding: 14px 11px; min-height: 126px; }
+  .letter-card strong { font: 800 17px/1.35 var(--serif); overflow-wrap: anywhere; }
+  .letter-card p { margin: 8px 0; color: var(--mp-ink-mid); font-size: 12px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .empty { color: var(--mp-ink-mid); background: var(--mp-bg); text-align: center; font-size: 13px; margin: 40px 15px; }
+  .panel {
+    --panel-line: #ddcbb5;
+    padding: 23px 21px 18px; color: #44342b; border: 1px solid var(--panel-line); border-radius: 15px;
+    background: #fbf6eb; box-shadow: 0 12px 30px #6b51321a;
+  }
+  .panel-heading { display: flex; align-items: center; gap: 10px; padding-bottom: 15px; border-bottom: 1px dashed var(--panel-line); }
+  .panel-heading h2 { font: 800 22px/1.2 var(--serif); }
+  .panel-heading img { width: 26px; height: 26px; object-fit: contain; }
+  .panel fieldset { min-width: 0; border: 0; padding: 6px 0 0; margin-top: 16px; }
+  .panel legend { padding: 0; font-size: 13px; font-weight: 700; }
+  .choices { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px;
+    border: 1px solid var(--mp-line); border-radius: 999px; background: var(--mp-surface);
+    color: var(--mp-ink); padding: 5px 10px; font-size: 12px;
+  }
+  .chip[aria-pressed="true"] { border-color: var(--mp-deep); background: var(--mp-soft); color: var(--mp-deep); font-weight: 750; }
+  .who .chip { flex: 1; gap: 6px; }
+  .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .swatch { display: grid; justify-items: center; gap: 4px; border: 0; border-radius: 8px; padding: 4px 0; background: transparent; font-size: 12px; }
+  .swatch i { width: 24px; height: 24px; border-radius: 50%; background: var(--swatch); border: 2px solid #fbf6eb; }
+  .swatch[aria-pressed="true"] { font-weight: 800; }
+  .swatch[aria-pressed="true"] i { outline: 1px solid var(--mp-deep); }
+  .panel-footer { display: flex; justify-content: flex-end; border-top: 1px dashed var(--panel-line); margin-top: 17px; padding-top: 9px; }
+  .text-button { border: 0; background: none; padding: 6px 3px; color: var(--mp-ink-mid); font-size: 12px; }
+  .text-button:hover { text-decoration: underline; }
+  .action-row { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .action-row .danger { margin-right: auto; }
+  .icon-btn {
+    display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0;
+    border: 1px solid var(--mp-line); border-radius: 50%; background: var(--mp-surface); color: var(--mp-deep);
+  }
+  .icon-btn svg, .button svg { width: 17px; height: 17px; }
+  .icon-btn:disabled { opacity: .36; }
+  .icon-btn:not(:disabled):hover { background: var(--mp-soft); }
+  .button {
+    display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 36px;
+    padding: 6px 13px; border: 1px solid var(--mp-line); border-radius: 9px;
+    background: var(--mp-surface); color: var(--mp-deep); font-size: 13px; font-weight: 700;
+  }
+  .button.primary { background: var(--mp-deep); border-color: var(--mp-deep); color: #fff; }
+  .button.danger { color: #953d42; }
+  dialog {
+    width: min(100% - 22px, 410px); max-height: calc(100dvh - 22px);
+    padding: 17px; border: 1px solid var(--mp-line-strong); border-radius: 19px;
+    background: var(--mp-surface); color: var(--mp-ink); overflow: auto;
+    overscroll-behavior: contain; box-shadow: 0 18px 55px #38261944;
+  }
+  dialog::backdrop { background: #3b261c60; backdrop-filter: blur(2px); }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 11px; }
+  .dialog-head h2 { font: 800 24px/1.2 var(--serif); overflow-wrap: anywhere; min-width: 0; }
+  .dialog-tools { display: flex; align-items: center; gap: 5px; }
+  .reader-date { display: block; color: var(--mp-ink-mid); margin-bottom: 10px; font: 600 13px/1 Georgia, serif; }
+  .notes { display: grid; gap: 9px; margin-top: 12px; }
+  .note { padding: 9px 11px 11px; border: 1px solid var(--mp-primary-line); border-radius: var(--radius); background: var(--mp-soft); }
+  .note.ta { border-color: var(--mp-ta-line); background: var(--mp-ta-soft); }
+  .note-head { display: flex; align-items: center; gap: 7px; min-height: 32px; }
+  .note-head strong { font-size: 13px; }
+  .note-head button { margin-left: auto; width: 33px; height: 33px; }
+  .note p, .reader-copy { line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+  .note .unwritten { color: var(--mp-ink-mid); font-size: 13px; }
+  .fields { display: grid; gap: 11px; }
+  .fields fieldset { padding: 0; min-width: 0; border: 0; }
+  .fields label, .fields legend { font-size: 13px; font-weight: 700; }
+  .field { display: grid; gap: 4px; }
+  input:not([type="file"]), textarea {
+    width: 100%; min-width: 0; padding: 8px 9px; background: var(--mp-surface);
+    border: 1px solid var(--mp-line-strong); border-radius: 7px;
+    color: var(--mp-ink); font-size: 16px;
+  }
+  textarea { min-height: 75px; resize: vertical; line-height: 1.6; }
+  .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(115px, .8fr); gap: 9px; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 7px; }
+  .editor-cover { max-height: 175px; aspect-ratio: 16 / 10; }
+  .editor-cover[data-draggable="true"] { touch-action: none; cursor: grab; }
+  .editor-cover[data-draggable="true"]:active { cursor: grabbing; }
+  .editor-cover img { user-select: none; pointer-events: none; }
+  .editor-cover[hidden] + .crop-adjust { display: none; }
+  .crop-adjust { display: flex; align-items: center; gap: 9px; margin-top: 5px; }
+  .crop-adjust input { flex: 1; padding: 0; accent-color: var(--mp-deep); }
+  .form-error { color: #953d42; font-size: 13px; overflow-wrap: anywhere; }
+  .notice {
+    position: absolute; z-index: 2; top: 118px; left: 50%; transform: translateX(-50%);
+    max-width: calc(100% - 32px); width: max-content; padding: 7px 11px; border-radius: 9px;
+    background: var(--mp-deep); color: white; font-size: 12px;
+  }
+  #settings-dialog { padding: 0; }
+  #settings-dialog .panel { border: 0; box-shadow: none; }
+  #settings-dialog .panel-heading button { margin-left: auto; }
+  @media (max-width: 700px) {
+    .desk { display: block; padding: 0; }
+    .phone-canvas { display: block; max-width: 480px; margin: auto; }
+    .phone { height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+    .status { display: none; }
+    .page-top { padding: 5px 16px 9px; }
+    .heading { min-height: 53px; }
+    .heading img { height: 45px; width: 63px; margin-left: auto; margin-right: 8px; }
+    .settings-trigger { display: inline-grid !important; }
+    .panel-slot { display: none; }
+    .bottom-bar { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    .add { bottom: calc(65px + env(safe-area-inset-bottom)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="desk">
+  <div class="phone-canvas" id="canvas" data-theme="oat" data-skin="stickers">
+    <section class="phone" aria-label="时光预览">
+      <header class="page-top">
+        <div class="status" aria-hidden="true">
+          <span>9:41</span>
+          <svg viewBox="0 0 62 14" fill="currentColor"><path d="M0 10h2v3H0zm4-2h2v5H4zm4-3h2v8H8zm4-3h2v11h-2z M20 5q7-6 14 0l-1.5 1.5q-5.5-4.5-11 0zm3 3q4-3.5 8 0l-1.5 1.5q-2.5-2-5 0zm2.6 2.5q1.4-1 2.8 0L27 12z"/><rect x="39.5" y="2.5" width="19" height="10" rx="2" fill="none" stroke="currentColor"/><rect x="41" y="4" width="15" height="7" rx="1"/><path d="M60 5v5c2-.3 2-4.7 0-5"/></svg>
+        </div>
+        <div class="heading">
+          <h1>时光</h1>
+          <img id="heading-pet" src="../../images/journal/back-to-back.png" alt="">
+          <button class="icon-btn settings-trigger" id="open-settings" type="button" aria-label="预览设置" data-icon="settings"></button>
+        </div>
+        <div class="segment" id="views" role="group" aria-label="时光分类">
+          <button type="button" data-view="all" aria-pressed="false" aria-controls="all-view">全部</button>
+          <button type="button" data-view="footprints" aria-pressed="true" aria-controls="footprints-view">足迹</button>
+        </div>
+      </header>
+      <div class="page-body" id="page-body">
+        <section id="footprints-view" aria-label="足迹路线">
+          <div class="route-summary"><span class="route-count"><span data-icon="pin"></span><span id="station-count"></span></span></div>
+          <p class="empty" id="no-stops" hidden>还没有足迹</p>
+          <div class="route" id="route">
+            <svg class="route-ink" id="route-ink" aria-hidden="true"><path class="trail-next"/><path class="trail"/><path class="trail-start"/></svg>
+            <ol id="route-stops" style="margin:0;padding:0;list-style:none"></ol>
+          </div>
+        </section>
+        <section id="all-view" aria-label="手账墙" hidden>
+          <div class="month">
+            <button class="icon-btn" id="older" type="button" aria-label="上个月" data-icon="left"></button>
+            <strong id="month-label" aria-live="polite"></strong>
+            <button class="icon-btn" id="newer" type="button" aria-label="下个月" data-icon="right"></button>
+          </div>
+          <div class="wall" id="wall"></div>
+          <p class="empty" id="no-records" hidden>这个月还没有记录</p>
+        </section>
+      </div>
+      <div class="bottom-bar" aria-label="小程序底栏预览">
+        <span><img src="../../images/tab/home-grey.png" alt="">首页</span>
+        <span><img src="../../images/tab/calendar-grey.png" alt="">日子</span>
+        <span aria-current="page"><img id="timeline-icon" src="../../images/tab/timeline-oat.png" alt="">时光</span>
+        <span><img src="../../images/tab/album-grey.png" alt="">相册</span>
+        <span><img src="../../images/tab/schedule-grey.png" alt="">课表</span>
+      </div>
+      <button class="add" id="add" type="button" aria-label="新建足迹" data-icon="plus"></button>
+      <div class="notice" id="notice" role="status" hidden></div>
+    </section>
+    <div class="panel-slot" id="panel-slot">
+      <aside class="panel" id="panel" aria-labelledby="panel-title">
+        <div class="panel-heading">
+          <img src="../../images/ic/sliders-ink.png" alt="">
+          <h2 id="panel-title">预览设置</h2>
+          <button class="icon-btn" id="close-settings" type="button" aria-label="关闭预览设置" data-icon="close" hidden></button>
+        </div>
+        <fieldset><legend>身份</legend><div class="choices who" id="roles"></div></fieldset>
+        <fieldset><legend>主题色</legend><div class="swatches" id="themes"></div></fieldset>
+        <fieldset><legend>皮肤</legend><div class="choices" id="skins"></div></fieldset>
+        <div class="panel-footer"><button class="text-button" id="reset" type="button">重置示例</button></div>
+      </aside>
+    </div>
+    <dialog id="settings-dialog" aria-labelledby="panel-title" closedby="any"></dialog>
+    <dialog id="reader" aria-labelledby="reader-title" closedby="any">
+      <div class="dialog-head">
+        <h2 id="reader-title"></h2>
+        <div class="dialog-tools">
+          <button class="icon-btn" id="edit-entry" type="button" aria-label="编辑记录" data-icon="edit"></button>
+          <button class="icon-btn" type="button" data-close aria-label="关闭记录" data-icon="close" autofocus></button>
+        </div>
+      </div>
+      <div id="reader-content"></div>
+    </dialog>
+    <dialog id="editor" aria-labelledby="editor-title" closedby="any">
+      <form id="editor-form">
+        <div class="dialog-head">
+          <h2 id="editor-title"></h2>
+          <button class="icon-btn" type="button" data-close aria-label="关闭编辑" data-icon="close"></button>
+        </div>
+        <div class="fields">
+          <fieldset id="kind-field" hidden>
+            <legend>类型</legend>
+            <div class="segment" id="kinds" role="group" aria-label="记录类型">
+              <button type="button" data-kind="daily">日常</button>
+              <button type="button" data-kind="stop">足迹</button>
+            </div>
+          </fieldset>
+          <div class="field-row">
+            <label class="field"><span id="name-label">地点</span><input id="entry-name" maxlength="28" required autofocus></label>
+            <label class="field"><span>日期</span><input type="date" id="entry-date" min="1900-01-01" max="9999-12-31" required></label>
+          </div>
+          <div class="choices" id="place-presets"></div>
+          <fieldset id="cover-field">
+            <legend>封面</legend>
+            <div class="preset-row" id="cover-presets"></div>
+            <div class="cover editor-cover" id="editor-cover" hidden></div>
+            <div class="crop-adjust" id="crop-adjust" hidden><label for="crop-x">横向</label><input id="crop-x" type="range" min="0" max="100"><label for="crop-y">纵向</label><input id="crop-y" type="range" min="0" max="100"></div>
+            <input id="file" type="file" accept="image/*" hidden>
+          </fieldset>
+          <label class="field" id="entry-note-field"><span id="note-label">正文</span><textarea id="entry-note" maxlength="1600" rows="3"></textarea></label>
+          <p class="form-error" id="editor-error" role="alert" hidden></p>
+        </div>
+        <div class="action-row">
+          <button class="button danger" id="delete-entry" type="button">删除</button>
+          <button class="button" type="button" data-close>取消</button>
+          <button class="button primary" id="save-entry" type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="confirm" aria-labelledby="confirm-title">
+      <form method="dialog">
+        <div class="dialog-head"><h2 id="confirm-title"></h2></div>
+        <div class="action-row"><button class="button" value="cancel" autofocus>取消</button><button class="button primary" id="confirm-action" value="confirm"></button></div>
+      </form>
+    </dialog>
+  </div>
+</main>
+<script>
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const ROOT = '../../images/';
+  const STORAGE_KEY = 'withme-footprints-prototype-v1';
+  const PEOPLE = { me: '我 · 小满', ta: 'Ta · 阿橙' };
+  const THEMES = [
+    { key: "oat", name: "奶油", primary: "#8C6249" },
+    { key: "caramel", name: "焦糖", primary: "#B56537" },
+    { key: "matcha", name: "抹茶", primary: "#557F5A" },
+    { key: "rose", name: "玫瑰", primary: "#B96F7B" },
+    { key: "mist", name: "雾蓝", primary: "#5E7EA4" },
+  ];
+  const SKINS = {
+    stickers: ['猫狗贴纸册', 'back-to-back'],
+    village: ['宠物村', 'umbrella-pets'],
+    press: ['双人画报', 'camera-dog'],
+    comic: ['猫狗漫画', 'back-to-back'],
+    fridge: ['冰箱贴', 'envelope-kitten'],
+  };
+  const PLACES = { sea: '海南', mountain: '张家界', city: '南京' };
+  // Lucide outline icons, matching the mini-program controls.
+  const ICONS = {
+    plus: '<path d="M5 12h14m-7-7v14"/>',
+    close: '<path d="m18 6-12 12M6 6l12 12"/>',
+    left: '<path d="m15 18-6-6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    pin: '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    edit: '<path d="m13.5 6.5 4 4M4 20l4.5-1 11-11a2.83 2.83 0 0 0-4-4l-11 11Z"/>',
+    photo: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+    settings: '<path d="M21 4h-7m-4 0H3m18 8h-9m-4 0H3m18 8h-5m-4 0H3M14 2v4M8 10v4m8 4v4"/>',
+    me: '<path d="M12 5c-1.6 0-2.8.4-4 1L4 3v8c-1 1-1 2-1 3 0 4 4 7 9 7s9-3 9-7c0-1 0-2-1-3V3l-4 3c-1.2-.6-2.4-1-4-1Z"/><path d="M9 13v.01m6-.01v.01m-4 3h2l-1 1Z"/>',
+    ta: '<path d="M7 5c1.2-1 3-1.5 5-1.5S15.8 4 17 5m2 6c.5 2 1 3 1 5 0 3-3 5-8 5s-8-2-8-5c0-2 .5-3 1-5m2-6c-4-1-6 3-5 7 2 2 5-1 5-7Zm10 0c4-1 6 3 5 7-2 2-5-1-5-7ZM9 13v.01m6-.01v.01m-4 3h2l-1 1Z"/>',
+  };
+
+  function icon(name) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  }
+
+  // Illustrated sample postcards. Uploaded photos use the same framing.
+  const SCENES = {
+    sea: [
+      '#edab83', '#f9d6a5',
+      `<circle cx="312" cy="88" r="50" fill="#ffe6b3"/>
+      <path fill="#82aeb0" d="M0 144Q114 132 227 148T480 139V300H0Z"/>
+      <path fill="#578f93" d="M0 183Q130 158 265 180T480 167V300H0Z"/>
+      <path fill="#38767a" d="M0 216Q140 197 246 215T480 203V300H0Z"/>
+      <path fill="#eac797" d="M0 242Q119 216 238 248T480 233V300H0Z"/>
+      <g fill="none" stroke="#fbe4b8" stroke-linecap="round"><path stroke-width="5" d="M4 237Q128 215 242 243T477 231"/><path stroke-width="3" d="M219 157h91m-48 11h88m-41 23h43m-200 17h32M392 218h38"/></g>
+      <path fill="#475e4a" d="M31 278q28-68 51-134l8 3q-21 64-39 131Zm54-137q-15-36-53-25 23 2 45 25-35-12-59 12 34-7 62-8-31 13-40 40 17-19 45-38 21 17 22 39 13-26-13-42 25 0 45 14-13-29-48-19 25-17 48-12-30-22-54 14Z"/>
+      <path fill="none" stroke="#75745e" stroke-width="2.5" d="M161 89q9-6 17 3 8-9 17-2m-41-20q6-3 11 2 5-5 11-3"/>`,
+    ],
+    mountain: [
+      '#bac9bd', '#ebe1c4',
+      `<circle cx="367" cy="80" r="44" fill="#f8e4b3"/>
+      <path fill="#97ad9e" d="M0 179 29 145 63 165 99 108 142 126 186 171 218 126 249 147 285 85 319 101 343 160 378 131 411 153 455 116 480 141V300H0Z"/>
+      <path fill="#7b998b" d="m0 204 33-15 15-74 27-31 27 11 8 54 26 26 7 79 38 26 19-54 30-34 21-81 37-28 30 16 6 66 19 44 30 4 22-59 43-27 42 24v147H0Z"/>
+      <path fill="#54796e" d="M0 221 18 185l28-3 19 32 37 26 11-19 10-75 16-28 39 9 9 44 14 13 7 69 22 10 22-32 17-31 45-8 30 37 20-9 11-52 16-18 45 11 10 40 31 41v58H0Z"/>
+      <path fill="#365e54" d="M0 279q71-38 117-23t101 15q59-20 109 0t153-18v47H0Z"/>
+      <g fill="none" stroke="#edf0d9" stroke-linecap="round" opacity=".76"><path stroke-width="6" d="M7 192Q86 173 143 194T300 192t180-10"/><path stroke-width="4" d="M83 235q66-17 127-3t146-1m29 14h77M222 143q53-9 97 0t89-3"/></g>`,
+    ],
+    city: [
+      '#bdc5ba', '#e6c6a1',
+      `<circle cx="367" cy="87" r="48" fill="#f7dba6"/>
+      <path fill="#7b9283" d="M0 183Q70 114 141 144T288 140t192 9v151H0Z"/>
+      <path fill="#ae886d" d="M0 220h480v80H0z"/>
+      <path fill="#8e5242" d="M89 187h302v76H89z"/>
+      <path fill="#623e35" d="M0 230h480v70H0zM81 190h318l-20-12-20-15H121l-20 15Z"/>
+      <path fill="#9b5545" d="M142 127h196v48H142z"/>
+      <path fill="#573d36" d="M113 130h254q-34-13-58-37H171q-24 24-58 37Zm94 136v-37a33 33 0 0 1 66 0v37Z"/>
+      <path fill="none" stroke="#dda87d" stroke-width="3" d="M125 132h230m-197 8v25m28-25v25m28-25v25m25-25v25m26-25v25m28-25v25m27-25v25m-218 27h275m-261 14h69m106 0h70m-143 55v-31a23 23 0 0 1 46 0v31"/>
+      <path fill="#345c50" d="M0 300v-62l16 10 13-9 14 17 22-9 13 20 15-2 23 35Zm480 0v-72l-17 8-12-10-11 22-17-2-11 18-17-3-26 39Z"/>
+      <g fill="#ecc286"><circle cx="121" cy="212" r="5"/><circle cx="155" cy="212" r="5"/><circle cx="325" cy="212" r="5"/><circle cx="359" cy="212" r="5"/></g>`,
+    ],
+  };
+  const PRESET_URLS = Object.fromEntries(Object.entries(SCENES).map(([key, [top, bottom, art]]) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300"><defs>
+      <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>
+      <filter id="grain"><feTurbulence baseFrequency=".48" numOctaves="3" seed="24" type="fractalNoise"/><feColorMatrix type="saturate" values="0"/></filter>
+      </defs><path fill="url(#sky)" d="M0 0h480v300H0z"/>${art}<path fill="#000" filter="url(#grain)" opacity=".17" d="M0 0h480v300H0z"/></svg>`;
+    return [key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)];
+  }));
+
+  function initialState() {
+    return {
+      role: 'me', theme: 'oat', skin: 'stickers',
+      entries: [
+        { id: 'hainan', kind: 'stop', name: '海南', date: '2026-11-15', cover: 'sea', x: 50, y: 48, notes: {
+          me: '傍晚走到海边，鞋子拎在手上。浪追过来的时候，你比我跑得还快。',
+          ta: '捡到一枚小贝壳，回来才发现它一直躺在口袋里。',
+        } },
+        { id: 'zhangjiajie', kind: 'stop', name: '张家界', date: '2026-10-04', cover: 'mountain', x: 50, y: 50, notes: {
+          me: '在山上等了半小时，云终于散开了一点。我们把最后一块面包分了。',
+          ta: '最喜欢那段没人说话的山路，只听得到你在前面踩落叶。',
+        } },
+        { id: 'nanjing', kind: 'stop', name: '南京', date: '2026-08-23', cover: 'city', x: 50, y: 51, notes: {
+          me: '第一站。走完城墙天就黑了，最后还是绕去喝了碗鸭血粉丝汤。',
+          ta: '',
+        } },
+        { id: 'coffee', kind: 'daily', name: '两杯热可可', date: '2026-11-17', owner: 'ta', text: '回家路上开始下雨。我们一人捧一杯热可可，在店门口等到雨变小。' },
+        { id: 'window', kind: 'daily', name: '窗边的周日', date: '2026-11-08', owner: 'me', text: '把窗台擦干净，给两盆小植物挪了位置。下午的阳光终于照进来了。' },
+        { id: 'ticket', kind: 'daily', name: '夹在书里的车票', date: '2026-10-09', owner: 'me', text: '翻书时掉出上次的车票。我们约好，下次还坐靠窗的位置。' },
+      ],
+    };
+  }
+
+  function readState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && Array.isArray(saved.entries) && PEOPLE[saved.role] && SKINS[saved.skin]
+        && THEMES.some(theme => theme.key === saved.theme)) return saved;
+    } catch {
+      // Some browsers restrict local storage for file URLs.
+    }
+    return initialState();
+  }
+
+  let state = readState();
+  let currentView = 'footprints';
+  let currentMonth = monthBounds()[1];
+  let readingId = null;
+  let draft = null;
+  let confirmation = null;
+  let routeFrame;
+  let noticeTimer;
+  let drag = null;
+  const reader = $('reader');
+  const editor = $('editor');
+  const settings = $('settings-dialog');
+  const confirmDialog = $('confirm');
+  const editorForm = $('editor-form');
+
+  function persist(next) {
+    state = next;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function toast(message) {
+    clearTimeout(noticeTimer);
+    $('notice').textContent = message;
+    $('notice').hidden = false;
+    noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 2900);
+  }
+
+  function today() {
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0')].join('-');
+  }
+
+  function monthBounds() {
+    const months = state.entries.map(entry => entry.date.slice(0, 7)).concat(today().slice(0, 7)).sort();
+    return [months[0], months.at(-1)];
+  }
+
+  function sortedEntries() {
+    return [...state.entries].sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  function entryById(id) {
+    return state.entries.find(entry => entry.id === id);
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[char]);
+  }
+
+  function pet(role, written = true) {
+    return `<span class="pet ${role}${written ? '' : ' missing'}" title="${PEOPLE[role]} · ${written ? '已写' : '未写'}">${icon(role)}</span>`;
+  }
+
+  function coverImage(entry) {
+    const src = PRESET_URLS[entry.cover] || entry.cover;
+    if (!src) return icon('photo');
+    return `<img src="${escapeHtml(src)}" alt="" draggable="false" style="object-position:${Number(entry.x) || 0}% ${Number(entry.y) || 0}%">`;
+  }
+
+  function dateStamp(date) {
+    return `<time datetime="${escapeHtml(date)}">${escapeHtml(date.replaceAll('-', '.'))}</time>`;
+  }
+
+  function postcard(entry) {
+    const status = Object.keys(PEOPLE).map(role => PEOPLE[role] + (entry.notes[role] ? '已写' : '未写')).join('，');
+    return `<button type="button" class="postcard" data-entry="${escapeHtml(entry.id)}" aria-label="${escapeHtml(entry.name)}，${escapeHtml(entry.date)}，${status}">
+      <span class="cover">${coverImage(entry)}</span>
+      <span class="stamp"><span><strong>${escapeHtml(entry.name)}</strong>${dateStamp(entry.date)}</span>
+      <span class="authors">${pet('me', Boolean(entry.notes.me))}${pet('ta', Boolean(entry.notes.ta))}</span></span>
+    </button>`;
+  }
+
+  function letterCard(entry) {
+    return `<button type="button" class="letter-card" data-entry="${escapeHtml(entry.id)}">${pet(entry.owner)}
+      <strong>${escapeHtml(entry.name)}</strong><p>${escapeHtml(entry.text)}</p>${dateStamp(entry.date)}</button>`;
+  }
+
+  function render() {
+    const onRoute = currentView === 'footprints';
+    $('footprints-view').hidden = !onRoute;
+    $('all-view').hidden = onRoute;
+    $('add').setAttribute('aria-label', onRoute ? '新建足迹' : '新建记录');
+    $('views').querySelectorAll('button').forEach(button => {
+      button.setAttribute('aria-pressed', button.dataset.view === currentView);
+    });
+    const entries = sortedEntries();
+    if (onRoute) {
+      const stops = entries.filter(entry => entry.kind === 'stop');
+      $('station-count').textContent = `${stops.length} 个地点`;
+      $('no-stops').hidden = stops.length > 0;
+      $('route').hidden = stops.length === 0;
+      $('route-stops').innerHTML = stops.map(entry => `<li class="stop"><span class="stop-dot" aria-hidden="true"></span>${postcard(entry)}</li>`).join('');
+      scheduleRoute();
+    } else {
+      const [oldest, newest] = monthBounds();
+      if (currentMonth > newest) currentMonth = newest;
+      if (currentMonth < oldest) currentMonth = oldest;
+      const [year, month] = currentMonth.split('-');
+      $('month-label').textContent = `${year} 年 ${Number(month)} 月`;
+      $('older').disabled = currentMonth <= oldest;
+      $('newer').disabled = currentMonth >= newest;
+      const displayed = entries.filter(entry => entry.date.startsWith(currentMonth + '-'));
+      $('wall').innerHTML = displayed.map(entry => entry.kind === 'stop' ? postcard(entry) : letterCard(entry)).join('');
+      $('no-records').hidden = displayed.length > 0;
+    }
+  }
+
+  function drawRoute() {
+    const route = $('route');
+    const dots = [...route.querySelectorAll('.stop-dot')];
+    if (currentView !== 'footprints' || !dots.length) return;
+    const box = route.getBoundingClientRect();
+    const points = dots.map(dot => {
+      const rect = dot.getBoundingClientRect();
+      return { x: rect.left - box.left + rect.width / 2, y: rect.top - box.top + rect.height / 2 };
+    });
+    const first = points[0];
+    const last = points.at(-1);
+    const turn = last.x < box.width / 2 ? 1 : -1;
+    const main = points.slice(1).reduce((path, point, index) => {
+      const before = points[index];
+      const bend = (point.y - before.y) * .59;
+      return path + ` C ${before.x},${before.y + bend} ${point.x},${point.y - bend} ${point.x},${point.y}`;
+    }, `M ${first.x},${first.y}`);
+    const svg = $('route-ink');
+    svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+    svg.querySelector('.trail').setAttribute('d', main);
+    svg.querySelector('.trail-next').setAttribute('d', `M ${first.x},${first.y} C ${first.x},${first.y - 33} ${first.x + 15},14 ${first.x + 65},7`);
+    svg.querySelector('.trail-start').setAttribute('d', `M ${last.x},${last.y} C ${last.x},${last.y + 57} ${last.x + turn * 82},${box.height - 58} ${last.x + turn * 55},${box.height - 20}`);
+  }
+
+  function scheduleRoute() {
+    cancelAnimationFrame(routeFrame);
+    routeFrame = requestAnimationFrame(drawRoute);
+  }
+
+  function changeView(view) {
+    if (currentView === view) return;
+    currentView = view;
+    $('page-body').scrollTop = 0;
+    render();
+  }
+
+  function stepMonth(offset) {
+    const [year, month] = currentMonth.split('-').map(Number);
+    const index = year * 12 + month - 1 + offset;
+    currentMonth = `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
+    $('page-body').scrollTop = 0;
+    render();
+  }
+
+  function applyPreferences() {
+    $('canvas').dataset.theme = state.theme;
+    $('canvas').dataset.skin = state.skin;
+    $('timeline-icon').src = ROOT + 'tab/timeline-' + state.theme + '.png';
+    $('heading-pet').src = ROOT + 'journal/' + SKINS[state.skin][1] + '.png';
+    Object.entries({ role: 'roles', theme: 'themes', skin: 'skins' }).forEach(([key, id]) => {
+      $(id).querySelectorAll('button').forEach(button => {
+        button.setAttribute('aria-pressed', button.value === state[key]);
+      });
+    });
+    scheduleRoute();
+  }
+
+  function showReader(id, focusRole) {
+    const entry = entryById(id);
+    if (!entry) return;
+    readingId = id;
+    $('reader-title').textContent = entry.name;
+    $('edit-entry').hidden = entry.kind === 'daily' && entry.owner !== state.role;
+    $('edit-entry').setAttribute('aria-label', entry.kind === 'stop' ? '编辑足迹' : '编辑日常');
+    const date = `<div class="reader-date">${dateStamp(entry.date)}</div>`;
+    $('reader-content').innerHTML = entry.kind === 'stop'
+      ? date + `<div class="cover">${coverImage(entry)}</div><div class="notes">${Object.keys(PEOPLE).map(role => noteCard(entry, role)).join('')}</div>`
+      : date + `<p class="reader-copy">${escapeHtml(entry.text)}</p>`;
+    if (!reader.open) reader.showModal();
+    if (focusRole) $('reader-content').querySelector('[data-edit-note]')?.focus();
+  }
+
+  function noteCard(entry, role) {
+    const text = entry.notes[role];
+    const edit = role === state.role
+      ? `<button class="icon-btn" type="button" data-edit-note="${role}" aria-label="${text ? '编辑' : '写下'}我的记录">${icon(text ? 'edit' : 'plus')}</button>`
+      : '';
+    return `<article class="note ${role}" data-note="${role}">
+      <div class="note-head">${pet(role)}<strong>${PEOPLE[role]}</strong>${edit}</div>
+      ${text ? `<p>${escapeHtml(text)}</p>` : '<p class="unwritten">还没写</p>'}</article>`;
+  }
+
+  function openNoteEditor(role) {
+    if (role !== state.role) return;
+    const entry = entryById(readingId);
+    const card = $('reader-content').querySelector('[data-note="' + role + '"]');
+    const form = document.createElement('form');
+    form.innerHTML = `<label class="field"><span>正文</span><textarea maxlength="1600" rows="3"></textarea></label>
+      <div class="action-row"><button class="button" type="button">取消</button><button class="button primary" type="submit">保存</button></div>`;
+    const textarea = form.querySelector('textarea');
+    textarea.value = entry.notes[role];
+    card.querySelector('p').replaceWith(form);
+    card.querySelector('[data-edit-note]').hidden = true;
+    textarea.focus();
+    form.querySelector('[type=button]').addEventListener('click', () => showReader(entry.id, true));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const next = { ...entry, notes: { ...entry.notes, [role]: textarea.value.trim() } };
+      const stored = commitEntry(next);
+      showReader(entry.id, true);
+      reader.querySelector('.note[data-note="' + role + '"]').append(statusMessage(stored));
+    });
+  }
+
+  function statusMessage(stored) {
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.className = 'unwritten';
+    status.textContent = stored ? '已保存' : '仅在本次打开期间保留';
+    setTimeout(() => status.remove(), 2700);
+    return status;
+  }
+
+  function openEditor(entry) {
+    draft = {
+      id: entry?.id, kind: entry?.kind || (currentView === 'all' ? 'daily' : 'stop'),
+      cover: entry?.cover || '', x: entry?.x ?? 50, y: entry?.y ?? 50,
+      uploading: false,
+    };
+    editorForm.reset();
+    $('entry-name').setCustomValidity('');
+    $('entry-name').value = entry?.name || '';
+    $('entry-date').value = entry?.date || (currentView === 'all' && currentMonth !== today().slice(0, 7) ? currentMonth + '-01' : today());
+    $('entry-note').value = entry?.kind === 'daily' ? entry.text : '';
+    $('kind-field').hidden = Boolean(entry) || currentView === 'footprints';
+    $('delete-entry').hidden = !entry;
+    $('editor-error').hidden = true;
+    $('save-entry').disabled = false;
+    renderEditor();
+    editor.showModal();
+  }
+
+  function renderEditor() {
+    const isStop = draft.kind === 'stop';
+    $('editor-title').textContent = (draft.id ? '编辑' : '新建') + (isStop ? '足迹' : '日常');
+    $('name-label').textContent = isStop ? '地点' : '标题';
+    $('note-label').textContent = isStop ? '我的记录' : '正文';
+    $('entry-note-field').hidden = isStop && Boolean(draft.id);
+    $('place-presets').hidden = !isStop || Boolean(draft.id);
+    $('cover-field').hidden = !isStop;
+    $('kinds').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button.dataset.kind === draft.kind));
+    renderCoverEditor();
+  }
+
+  function renderCoverEditor() {
+    $('cover-presets').querySelectorAll('[data-cover]').forEach(button => {
+      button.setAttribute('aria-pressed', button.dataset.cover === draft.cover);
+    });
+    const preview = $('editor-cover');
+    preview.hidden = !draft.cover;
+    preview.dataset.draggable = String(Boolean(draft.cover));
+    $('crop-adjust').hidden = !draft.cover;
+    preview.innerHTML = draft.cover ? coverImage(draft) : '';
+    applyCrop();
+  }
+
+  function applyCrop() {
+    $('crop-x').value = draft.x;
+    $('crop-y').value = draft.y;
+    const img = $('editor-cover').querySelector('img');
+    if (img) img.style.objectPosition = `${draft.x}% ${draft.y}%`;
+  }
+
+  async function uploadCover(file) {
+    const target = draft;
+    target.uploading = true;
+    $('save-entry').disabled = true;
+    $('editor-error').hidden = true;
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (draft !== target || !editor.open) return;
+      const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fffdf7';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      draft.cover = canvas.toDataURL('image/jpeg', .82);
+      draft.x = draft.y = 50;
+      renderCoverEditor();
+    } catch {
+      if (draft === target && editor.open) {
+        $('editor-error').textContent = '无法读取这张图片';
+        $('editor-error').hidden = false;
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+      if (draft === target) {
+        target.uploading = false;
+        $('save-entry').disabled = false;
+        $('file').value = '';
+      }
+    }
+  }
+
+  function commitEntry(entry) {
+    const entries = state.entries.some(item => item.id === entry.id)
+      ? state.entries.map(item => item.id === entry.id ? entry : item)
+      : [entry, ...state.entries];
+    const stored = persist({ ...state, entries });
+    render();
+    return stored;
+  }
+
+  function saveEntry(event) {
+    event.preventDefault();
+    if (draft.uploading) return;
+    const input = $('entry-name');
+    const name = input.value.trim();
+    if (!name) {
+      input.setCustomValidity(draft.kind === 'stop' ? '请输入地点' : '请输入标题');
+      input.reportValidity();
+      return;
+    }
+    const original = entryById(draft.id);
+    const common = { id: draft.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      kind: draft.kind, name, date: $('entry-date').value };
+    const text = $('entry-note').value.trim();
+    const entry = draft.kind === 'stop'
+      ? { ...common, cover: draft.cover, x: draft.x, y: draft.y, notes: original?.notes || { me: '', ta: '', [state.role]: text } }
+      : { ...common, owner: original?.owner || state.role, text };
+    currentMonth = entry.date.slice(0, 7);
+    const stored = commitEntry(entry);
+    editor.close();
+    if (reader.open) showReader(entry.id);
+    else if (!original) $('page-body').scrollTop = 0;
+    const message = stored ? '已保存' : '仅在本次打开期间保留';
+    if (reader.open) $('reader-content').append(statusMessage(stored));
+    else toast(message);
+  }
+
+  function ask(title, action, afterConfirm) {
+    confirmation = afterConfirm;
+    $('confirm-title').textContent = title;
+    $('confirm-action').textContent = action;
+    confirmDialog.returnValue = '';
+    confirmDialog.showModal();
+  }
+
+  function deleteEntry() {
+    const entry = entryById(draft.id);
+    ask(`删除「${entry.name}」？`, '删除', () => {
+      const stored = persist({ ...state, entries: state.entries.filter(item => item.id !== entry.id) });
+      editor.close();
+      if (reader.open) reader.close();
+      render();
+      $('add').focus({ preventScroll: true });
+      toast(stored ? '已删除' : '仅在本次打开期间删除');
+    });
+  }
+
+  function wireDialogs() {
+    document.querySelectorAll('[data-close]').forEach(button => {
+      button.addEventListener('click', () => button.closest('dialog').close());
+    });
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      document.querySelectorAll('dialog[closedby="any"]').forEach(dialog => {
+        let outsideStart = false;
+        const outside = event => {
+          const rect = dialog.getBoundingClientRect();
+          return event.clientX < rect.left || event.clientX > rect.right
+            || event.clientY < rect.top || event.clientY > rect.bottom;
+        };
+        dialog.addEventListener('pointerdown', event => { outsideStart = outside(event); });
+        dialog.addEventListener('pointerup', event => {
+          if (outsideStart && outside(event)) dialog.close();
+          outsideStart = false;
+        });
+      });
+    }
+    document.addEventListener('keydown', event => {
+      const target = event.target;
+      if (event.key !== 'Enter' || !target.form) return;
+      if (event.isComposing || event.keyCode === 229) {
+        // Let the IME commit its candidate. Only custom submit handlers need to bail out.
+        return;
+      }
+      if (target.matches('textarea') && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        target.form.requestSubmit();
+      }
+    });
+    settings.addEventListener('close', () => {
+      $('panel-slot').append($('panel'));
+      $('close-settings').hidden = true;
+    });
+    confirmDialog.addEventListener('close', () => {
+      const action = confirmation;
+      confirmation = null;
+      const confirmed = confirmDialog.returnValue === 'confirm';
+      confirmDialog.returnValue = '';
+      if (confirmed) action?.();
+    });
+  }
+
+  function setupControls() {
+    document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
+    $('roles').innerHTML = Object.entries(PEOPLE).map(([key, name]) => `<button class="chip" type="button" value="${key}">${pet(key)}${name}</button>`).join('');
+    $('themes').innerHTML = THEMES.map(({ key, name, primary }) => `<button class="swatch" type="button" value="${key}"><i style="--swatch:${primary}"></i>${name}</button>`).join('');
+    $('skins').innerHTML = Object.entries(SKINS).map(([key, [name]]) => `<button class="chip" type="button" value="${key}">${name}</button>`).join('');
+    $('place-presets').innerHTML = Object.entries(PLACES).map(([key, place]) => `<button class="chip" type="button" data-place="${key}">${place}</button>`).join('');
+    $('cover-presets').innerHTML = Object.entries(PLACES).map(([key, place]) => `<button class="chip" type="button" data-cover="${key}">${place}</button>`).join('')
+      + '<button class="chip" type="button" data-cover="">无封面</button><button class="chip" type="button" id="upload">上传图片</button>';
+    Object.entries({ role: 'roles', theme: 'themes', skin: 'skins' }).forEach(([key, id]) => {
+      $(id).addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        persist({ ...state, [key]: button.value });
+        applyPreferences();
+      });
+    });
+    $('open-settings').addEventListener('click', () => {
+      settings.append($('panel'));
+      $('close-settings').hidden = false;
+      settings.showModal();
+    });
+    $('close-settings').addEventListener('click', () => settings.close());
+    matchMedia('(max-width: 700px)').addEventListener('change', event => {
+      if (!event.matches && settings.open) settings.close();
+    });
+    $('reset').addEventListener('click', () => ask('重置示例？', '重置', () => {
+      const stored = persist(initialState());
+      currentView = 'footprints';
+      currentMonth = monthBounds()[1];
+      if (settings.open) settings.close();
+      $('page-body').scrollTop = 0;
+      applyPreferences();
+      render();
+      toast(stored ? '已重置' : '仅在本次打开期间重置');
+    }));
+    $('views').addEventListener('click', event => {
+      const button = event.target.closest('[data-view]');
+      if (button) changeView(button.dataset.view);
+    });
+    $('older').addEventListener('click', () => stepMonth(-1));
+    $('newer').addEventListener('click', () => stepMonth(1));
+    $('page-body').addEventListener('click', event => {
+      const button = event.target.closest('[data-entry]');
+      if (button) showReader(button.dataset.entry);
+    });
+    $('reader-content').addEventListener('click', event => {
+      const button = event.target.closest('[data-edit-note]');
+      if (button) openNoteEditor(button.dataset.editNote);
+    });
+    $('edit-entry').addEventListener('click', () => openEditor(entryById(readingId)));
+    $('add').addEventListener('click', () => openEditor());
+    $('delete-entry').addEventListener('click', deleteEntry);
+    $('entry-name').addEventListener('input', event => event.target.setCustomValidity(''));
+    editorForm.addEventListener('submit', saveEntry);
+    $('kinds').addEventListener('click', event => {
+      const button = event.target.closest('[data-kind]');
+      if (!button) return;
+      draft.kind = button.dataset.kind;
+      $('entry-name').setCustomValidity('');
+      renderEditor();
+    });
+    $('place-presets').addEventListener('click', event => {
+      const button = event.target.closest('[data-place]');
+      if (!button) return;
+      $('entry-name').value = PLACES[button.dataset.place];
+      $('entry-name').setCustomValidity('');
+      if (!draft.cover && !draft.uploading) {
+        draft.cover = button.dataset.place;
+        renderCoverEditor();
+      }
+    });
+    $('cover-presets').addEventListener('click', event => {
+      const button = event.target.closest('[data-cover]');
+      if (!button || draft.uploading) return;
+      draft.cover = button.dataset.cover;
+      draft.x = draft.y = 50;
+      $('editor-error').hidden = true;
+      renderCoverEditor();
+    });
+    $('upload').addEventListener('click', () => {
+      if (!draft.uploading) $('file').click();
+    });
+    $('file').addEventListener('change', event => {
+      const file = event.target.files[0];
+      if (file) uploadCover(file);
+    });
+    ['x', 'y'].forEach(axis => {
+      $('crop-' + axis).addEventListener('input', event => {
+        draft[axis] = Number(event.target.value);
+        applyCrop();
+      });
+    });
+    const preview = $('editor-cover');
+    preview.addEventListener('pointerdown', event => {
+      if (!draft.cover || !event.isPrimary || event.button !== 0) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, baseX: draft.x, baseY: draft.y };
+      preview.setPointerCapture(event.pointerId);
+    });
+    preview.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId) return;
+      const clamp = value => Math.min(100, Math.max(0, Math.round(value)));
+      draft.x = clamp(drag.baseX - (event.clientX - drag.x) / preview.clientWidth * 100);
+      draft.y = clamp(drag.baseY - (event.clientY - drag.y) / preview.clientHeight * 100);
+      applyCrop();
+    });
+    preview.addEventListener('lostpointercapture', () => { drag = null; });
+  }
+
+  setupControls();
+  wireDialogs();
+  applyPreferences();
+  render();
+  new ResizeObserver(scheduleRoute).observe($('route'));
+</script>
+</body>
+</html>

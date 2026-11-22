@@ -77,9 +77,15 @@ page {
   --pink-soft: #F9ECEC;
   --pink-line: #E8CCCE;
 
-  /* ---------- 动效（柔和克制，无回弹抖动） ---------- */
-  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --dur: 180ms;
+  /* ---------- 动效（柔和克制，丝滑无回弹抖动） ---------- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur: 240ms;
+  --dur-mid: 320ms;
+  --dur-sheet-in: 360ms;
+  --dur-sheet-out: 280ms;
 
   /* ---------- 字号阶梯 ---------- */
   --t-hero: 112rpx;
@@ -155,8 +161,14 @@ page button:not([size='mini'])::after {
 
 .portal-theme {
   --font-serif: Georgia, "Songti SC", "STSong", "Times New Roman", serif;
-  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --dur: 180ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur: 240ms;
+  --dur-mid: 320ms;
+  --dur-sheet-in: 360ms;
+  --dur-sheet-out: 280ms;
   color: var(--ink);
   font-family: -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
   font-size: var(--t-body);
@@ -311,7 +323,9 @@ page button.btn:not([size='mini']) {
   border: 2rpx solid var(--primary-deep);
   line-height: 1;
   box-shadow: 0 5rpx 0 var(--paper-shadow);
-  transition: opacity var(--dur) var(--ease-out),
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
     background-color var(--dur) var(--ease-out);
 }
 
@@ -320,7 +334,8 @@ page button.btn:not([size='mini']) {
 }
 
 .btn:active {
-  opacity: 0.84;
+  opacity: 0.86;
+  transform: scale(0.96);
 }
 
 .btn__ic {
@@ -483,18 +498,51 @@ page button.btn--block:not([size='mini']) {
   max-height: 88vh;
   overflow-y: auto;
   box-shadow: 0 -10rpx 32rpx var(--shadow-deep);
-  animation: sheet-up 200ms var(--ease-out) both;
+  animation: sheet-up 300ms var(--ease-out) both;
 }
 
 @keyframes sheet-up {
   from {
     opacity: 0;
-    transform: translateY(32rpx);
+    transform: translate3d(0, 64rpx, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
+}
+
+.sheet--motion {
+  animation: none;
+  transform: translate3d(0, 100%, 0);
+  transition: transform var(--dur-sheet-out) var(--ease-in-out);
+  will-change: transform;
+}
+
+.sheet--motion.is-open {
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--dur-sheet-in) var(--ease-out);
+}
+
+.sheet__drag {
+  touch-action: pan-x;
+}
+
+.dialog--motion {
+  opacity: 0;
+  transform: translate3d(0, -50%, 0) scale(0.92);
+  transition:
+    opacity 220ms var(--ease-in-out),
+    transform 240ms var(--ease-in-out);
+  will-change: transform, opacity;
+}
+
+.dialog--motion.is-open {
+  opacity: 1;
+  transform: translate3d(0, -50%, 0) scale(1);
+  transition:
+    opacity 240ms var(--ease-out),
+    transform 300ms var(--ease-out);
 }
 
 .sheet__grab {
@@ -548,7 +596,9 @@ page button.btn--block:not([size='mini']) {
   border: 1.5rpx solid var(--line-strong);
   box-shadow: inset 0 2rpx 4rpx var(--shadow);
   flex-shrink: 0;
-  transition: border-color 260ms cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 260ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition:
+    border-color 280ms var(--ease-out),
+    box-shadow 280ms var(--ease-out);
 }
 
 .spring-switch::before {
@@ -562,7 +612,7 @@ page button.btn--block:not([size='mini']) {
   background: var(--primary);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 260ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: opacity 280ms var(--ease-out);
 }
 
 .spring-switch--pink::before {
@@ -596,7 +646,7 @@ page button.btn--block:not([size='mini']) {
   box-shadow: 0 2rpx 6rpx var(--shadow-deep);
   transform: translate3d(0, 0, 0);
   will-change: transform;
-  transition: transform 280ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: transform 300ms var(--ease-out);
 }
 
 .spring-switch.is-on .spring-switch__thumb {
@@ -717,7 +767,7 @@ page button.btn--block:not([size='mini']) {
   bottom: 0;
   background: rgba(45, 36, 30, 0.38);
   z-index: 90;
-  animation: mask-in 180ms var(--ease-out) both;
+  animation: mask-in 240ms var(--ease-out) both;
 }
 
 @keyframes mask-in {
@@ -727,6 +777,19 @@ page button.btn--block:not([size='mini']) {
   to {
     opacity: 1;
   }
+}
+
+.mask--motion {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms var(--ease-out);
+  will-change: opacity;
+}
+
+.mask--motion.is-open {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* ---------- 底部浮起的操作按钮（手账印章钮） ---------- */
@@ -746,7 +809,9 @@ page button.btn--block:not([size='mini']) {
   align-items: center;
   justify-content: center;
   z-index: 80;
-  transition: opacity var(--dur) var(--ease-out);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .tab-pane .fab {
@@ -759,25 +824,34 @@ page button.btn--block:not([size='mini']) {
 }
 
 .fab:active {
-  opacity: 0.85;
+  opacity: 0.86;
+  transform: scale(0.95);
 }
 
 /* =====================================================================
-   按压反馈（仅柔和透明度变化，消除缩放/位移动画造成的抖动感）
+   按压反馈（轻柔阻尼缩放 + 透明度，丝滑克制无抖动）
    ===================================================================== */
 .press,
 .press-soft,
 .press-icon {
-  transition: opacity var(--dur) var(--ease-out);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
-.press:active,
+.press:active {
+  opacity: 0.8;
+  transform: scale(0.975);
+}
+
 .press-icon:active {
-  opacity: 0.78;
+  opacity: 0.76;
+  transform: scale(0.95);
 }
 
 .press-soft:active {
-  opacity: 0.88;
+  opacity: 0.9;
+  transform: scale(0.985);
 }
 
 /* 列表置顶图钉标记 */
@@ -854,11 +928,32 @@ page button.btn--block:not([size='mini']) {
   flex-shrink: 0;
 }
 
+.sched-builder__chev {
+  margin-left: auto;
+  transition: transform 240ms var(--ease-out);
+}
+
+.sched-builder__chev.is-open {
+  transform: rotate(90deg);
+}
+
 .sched-builder__grid {
   display: flex;
   flex-direction: column;
   gap: 12rpx;
   margin-top: 16rpx;
+  animation: sched-grid-in 220ms var(--ease-out) both;
+}
+
+@keyframes sched-grid-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10rpx, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .sched-builder__row {
@@ -1100,11 +1195,16 @@ page button.btn--block:not([size='mini']) {
   border-radius: 18rpx;
   background: var(--surface-soft);
   border: 2rpx solid var(--line);
-  transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
+  transition:
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    opacity 180ms var(--ease-out);
 }
 
 .stgrid__item:active {
-  opacity: 0.78;
+  opacity: 0.8;
+  transform: scale(0.96);
 }
 
 .stgrid__item.is-on {
@@ -1169,7 +1269,13 @@ page button.btn--block:not([size='mini']) {
   .stgrid__ic,
   .sheet__av,
   .sheet,
+  .sheet--motion,
   .mask,
+  .mask--motion,
+  .dialog--motion,
+  .sched-builder__chev,
+  .sched-builder__grid,
+  .tabbar-wrap,
   .seg__thumb,
   .tabs__thumb {
     animation: none !important;

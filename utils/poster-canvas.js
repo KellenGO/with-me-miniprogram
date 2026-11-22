@@ -188,6 +188,21 @@ function journalLayout(journal) {
   };
 }
 
+function presetJournal(opts, tpl) {
+  if (!opts.journal || tpl.id === journalDiy.TEMPLATE_ID) return null;
+  const journal = journalDiy.toView(opts.journal, tpl.deskBg);
+  return journal.layers.length || journalDiy.REGIONS.some(({ id }) => journal[id].size) ? journal : null;
+}
+
+function presetJournalLayout(journal) {
+  return {
+    x: JOURNAL_MARGIN + journalPixels(journal.left.size),
+    y: JOURNAL_MARGIN + journalPixels(journal.head.size),
+    scale: JOURNAL_WIDTH * journal.innerRatio / POSTER_WIDTH,
+    extraHeight: 2 * JOURNAL_MARGIN + journalPixels(journal.head.size + journal.tail.size),
+  };
+}
+
 /** 计算导图逻辑高度（逻辑宽 375）。 */
 function measurePosterHeight(options) {
   const opts = options || {};
@@ -216,15 +231,33 @@ function measurePosterHeight(options) {
     const board = Math.max(journalPixels(journal.boardHeight * journal.innerRatio), bodyBottom) + journalPixels(journal.head.size + journal.tail.size);
     return Math.ceil(2 * JOURNAL_MARGIN + board + JOURNAL_FOOTER) + galleryHeight;
   }
-  return Math.max(MIN_HEIGHT, Math.ceil(m.top + Math.max(m.bodyMin, bodyH) + m.bottom)) + galleryHeight;
+  const presetHeight = Math.max(MIN_HEIGHT, Math.ceil(m.top + Math.max(m.bodyMin, bodyH) + m.bottom));
+  const collage = presetJournal(opts, stationery.getTemplate(tid));
+  if (!collage) return presetHeight + galleryHeight;
+  const layout = presetJournalLayout(collage);
+  return Math.ceil(Math.max(presetHeight * layout.scale, journalPixels(collage.presetHeight * collage.innerRatio)) +
+    layout.extraHeight) + galleryHeight;
 }
 
-function resolveDrawableSrc(src) {
-  if (!src) return Promise.resolve('');
-  if (src.indexOf('cloud://') === 0 && typeof wx !== 'undefined' && wx.cloud && typeof wx.cloud.downloadFile === 'function') {
-    return wx.cloud.downloadFile({ fileID: src }).then(function (r) { return r.tempFilePath || ''; });
+async function resolveDrawableSrc(src) {
+  if (!src) return '';
+  if (src.indexOf('cloud://') === 0) {
+    try {
+      const store = require('./store.js');
+      if (store && typeof store.getMediaUrls === 'function') {
+        const urls = await store.getMediaUrls([src]);
+        const signed = urls && urls.get(src);
+        if (signed) return signed;
+      }
+    } catch (e) {
+      /* 回退到云端下载 */
+    }
+    if (typeof wx !== 'undefined' && wx.cloud && typeof wx.cloud.downloadFile === 'function') {
+      const r = await wx.cloud.downloadFile({ fileID: src });
+      return (r && r.tempFilePath) || '';
+    }
   }
-  return Promise.resolve(src);
+  return src;
 }
 
 function loadCanvasImage(canvas, src) {
@@ -456,7 +489,7 @@ function drawJournalPaper(ctx, x, y, width, height, paper, imgs, rounded = false
   ctx.restore();
 }
 
-function drawJournalShell(ctx, height, imgs, journal) {
+function drawJournalShell(ctx, height, imgs, journal, drawBase = true) {
   const margin = JOURNAL_MARGIN;
   const width = JOURNAL_WIDTH;
   const headHeight = journalPixels(journal.head.size);
@@ -471,7 +504,7 @@ function drawJournalShell(ctx, height, imgs, journal) {
   ctx.clip();
   drawJournalPaper(ctx, margin, margin, width, headHeight, journal.head.paper, imgs);
   drawJournalPaper(ctx, margin, y, left, bodyHeight, journal.left.paper, imgs);
-  drawJournalPaper(ctx, margin + left, y, width - left - right, bodyHeight, journal.paper, imgs, journal.hasClearSpace);
+  if (drawBase) drawJournalPaper(ctx, margin + left, y, width - left - right, bodyHeight, journal.paper, imgs, journal.hasClearSpace);
   drawJournalPaper(ctx, margin + width - right, y, right, bodyHeight, journal.right.paper, imgs);
   drawJournalPaper(ctx, margin, bottom - tailHeight, width, tailHeight, journal.tail.paper, imgs);
   ctx.restore();
@@ -908,16 +941,20 @@ async function renderLetterToCanvas(canvas, options) {
   const align = stationery.resolveAlign(opts.align);
   const d = stationery.formatLetterDate(opts.date, opts.startDate);
   const journal = tid === journalDiy.TEMPLATE_ID ? journalDiy.toView(opts.journal) : null;
+  const collage = presetJournal(opts, tpl);
+  const artwork = journal || collage;
   const m = journal ? journalLayout(journal) : LAYOUT[tid] || LAYOUT.lined;
   const gallery = photoGallery(opts.photoUrls);
   const inlinePhotoUrl = Array.isArray(opts.photoUrls) ? '' : opts.photoUrl;
 
-  const assetPaths = journal
+  const templatePaths = TEMPLATE_ASSETS[tid] || [];
+  const assetPaths = artwork
     ? Array.from(new Set([
-      journal.paper.src, ...journalDiy.REGIONS.map(({ id }) => journal[id].size && journal[id].paper.src),
-      ...journal.layers.map((layer) => layer.src),
+      ...templatePaths, journal && journal.paper.src,
+      ...journalDiy.REGIONS.map(({ id }) => artwork[id].size && artwork[id].paper.src),
+      ...artwork.layers.map((layer) => layer.src),
     ].filter(Boolean)))
-    : TEMPLATE_ASSETS[tid] || [];
+    : templatePaths;
   const loadedEntries = await Promise.all(
     assetPaths.map(function (p) { return loadCanvasImage(canvas, p).then(function (img) { return [p, img]; }); })
       .concat([loadCanvasImage(canvas, inlinePhotoUrl).then(function (img) { return ['__photo__', img]; })])
@@ -945,7 +982,7 @@ async function renderLetterToCanvas(canvas, options) {
   const W = POSTER_WIDTH;
   const H = measurePosterHeight({
     templateId: tid,
-    journal: journal,
+    journal: artwork,
     titleLines: titleLines,
     textLines: textLines,
     photoUrl: photoImg && !(tpl.slice && tpl.slice.photo) ? inlinePhotoUrl : '',
@@ -980,7 +1017,27 @@ async function renderLetterToCanvas(canvas, options) {
     ctx.translate(0, gallery.height);
   }
 
-  drawTemplateShell(ctx, tid, tpl, d, opts, H, imgs, journal);
+  let paperHeight = H;
+  if (collage) {
+    const { x, y, scale, extraHeight } = presetJournalLayout(collage);
+    paperHeight = (H - extraHeight) / scale;
+    if (!collage.hasClearSpace) {
+      ctx.fillStyle = tpl.deskBg;
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawJournalShell(ctx, H, imgs, collage, false);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    drawTemplateShell(ctx, tid, tpl, d, opts, paperHeight, imgs, null);
+    ctx.restore();
+    drawJournalStickers(ctx, imgs, collage, true);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+  } else {
+    drawTemplateShell(ctx, tid, tpl, d, opts, paperHeight, imgs, journal);
+  }
 
   const ruledColor = tid === 'botanical'
     ? 'rgba(89, 130, 104, 0.38)'
@@ -988,7 +1045,7 @@ async function renderLetterToCanvas(canvas, options) {
       ? 'rgba(184, 92, 118, 0.28)'
       : undefined;
   if (tpl.ruled !== 'none') {
-    drawRuledLines(ctx, tpl.ruled, m.padX, m.top, m.bodyWidth, H - m.top - m.bottom, ruledColor);
+    drawRuledLines(ctx, tpl.ruled, m.padX, m.top, m.bodyWidth, paperHeight - m.top - m.bottom, ruledColor);
   }
 
   // 绘制标题与正文
@@ -1024,7 +1081,12 @@ async function renderLetterToCanvas(canvas, options) {
 
   // 信封口袋前景必须画在纸张之后，才有“插进信封里”的层次
   if (tid === 'envelope' && imgs['/images/stationery/env-pocket.png']) {
-    ctx.drawImage(imgs['/images/stationery/env-pocket.png'], 14, H - 178, W - 28, 164);
+    ctx.drawImage(imgs['/images/stationery/env-pocket.png'], 14, paperHeight - 178, W - 28, 164);
+  }
+
+  if (collage) {
+    ctx.restore();
+    drawJournalStickers(ctx, imgs, collage, false);
   }
 
   if (gallery.height) ctx.restore();

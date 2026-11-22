@@ -1,3 +1,4 @@
+<wxs src="../../utils/sheet-drag.wxs" module="sheetDrag" />
 <view class="tab-pane app-skin skin-{{skinKey}}">
   <scroll-view
     class="tab-scroll"
@@ -6,7 +7,7 @@
     show-scrollbar="{{false}}"
     scroll-top="{{scrollTop}}"
     scroll-with-animation
-    refresher-enabled="{{!statusSheet}}"
+    refresher-enabled="{{!statusSheet && !statusSheetMounted}}"
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
@@ -216,33 +217,46 @@
   </scroll-view>
 
   <!-- ============ 状态面板（仅修改自己的状态） ============ -->
-  <root-portal wx:if="{{statusSheet}}" enable="{{true}}">
+  <root-portal wx:if="{{statusSheet || statusSheetMounted}}" enable="{{true}}">
     <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
-      <view class="mask" bindtap="closeStatusSheet" catchtouchmove="noop"></view>
-      <view class="sheet">
-        <view class="sheet__grab"></view>
-        <view class="sheet__head">
-          <view class="avatar avatar--momo sheet__av">
-            <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
-            <text wx:else>{{momoName[0]}}</text>
-          </view>
-          <text class="sheet__title">{{statusMode === 'auto' ? '自动状态' : '当前状态'}}</text>
-          <view class="sheet__actions">
-            <view class="sheet__pill press {{statusMode === 'auto' ? 'is-on' : ''}}" bindtap="toggleAutoMode" aria-label="自动状态">
-              <image class="sheet__pill-ic" src="/images/ic/wand-{{myTint}}.png" mode="aspectFit" />
-              <text>自动</text>
+      <view class="mask mask--motion mask--status {{statusSheetVisible || (statusSheet && !statusSheetMounted) ? 'is-open' : ''}}" bindtap="closeStatusSheet" catchtouchmove="noop"></view>
+      <view class="sheet sheet--motion sheet--status {{statusSheetVisible || (statusSheet && !statusSheetMounted) ? 'is-open' : ''}}">
+        <view
+          class="sheet__drag"
+          data-sheet=".sheet--status"
+          data-mask=".mask--status"
+          data-close="closeStatusSheet"
+          dragvisible="{{statusSheetVisible}}"
+          change:dragvisible="{{sheetDrag.onVisibleChange}}"
+          bindtouchstart="{{sheetDrag.onStart}}"
+          catchtouchmove="{{sheetDrag.onMove}}"
+          bindtouchend="{{sheetDrag.onEnd}}"
+          bindtouchcancel="{{sheetDrag.onEnd}}"
+        >
+          <view class="sheet__grab"></view>
+          <view class="sheet__head">
+            <view class="avatar avatar--momo sheet__av">
+              <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+              <text wx:else>{{momoName[0]}}</text>
             </view>
-            <view class="sheet__pill press" bindtap="goStatusHistory" aria-label="状态记录">
-              <image class="sheet__pill-ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
-              <text>记录</text>
+            <text class="sheet__title">{{statusMode === 'auto' ? '自动状态' : '当前状态'}}</text>
+            <view class="sheet__actions">
+              <view class="sheet__pill press {{statusMode === 'auto' ? 'is-on' : ''}}" bindtap="toggleAutoMode" aria-label="自动状态">
+                <image class="sheet__pill-ic" src="/images/ic/wand-{{myTint}}.png" mode="aspectFit" />
+                <text>自动</text>
+              </view>
+              <view class="sheet__pill press" bindtap="goStatusHistory" aria-label="状态记录">
+                <image class="sheet__pill-ic" src="/images/ic/clock-{{myTint}}.png" mode="aspectFit" />
+                <text>记录</text>
+              </view>
             </view>
-          </view>
-          <view class="sheet__close press-icon" bindtap="closeStatusSheet" aria-label="关闭">
-            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            <view class="sheet__close press-icon" bindtap="closeStatusSheet" aria-label="关闭">
+              <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            </view>
           </view>
         </view>
 
-        <block wx:if="{{statusMode === 'manual'}}">
+        <view wx:if="{{statusMode === 'manual'}}" class="sheet-mode-pane">
           <view class="stcompose">
             <view class="stcompose__tag">
               <image class="stcompose__ic" src="/images/st/{{statusDraftIcon}}-{{myTint}}.png" mode="aspectFit" />
@@ -280,9 +294,9 @@
               <text>清除</text>
             </button>
           </view>
-        </block>
+        </view>
 
-        <block wx:else>
+        <view wx:else class="sheet-mode-pane">
           <scroll-view class="stauto-scroll" scroll-y>
             <view class="opt-group stauto-group">
               <view class="opt-row" bindtap="toggleAutoClass" aria-role="switch" aria-label="上课时段" aria-checked="{{autoClassEnabled}}">
@@ -350,7 +364,7 @@
               </view>
             </view>
           </scroll-view>
-        </block>
+        </view>
       </view>
     </view>
   </root-portal>

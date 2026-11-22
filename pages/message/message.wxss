@@ -109,6 +109,7 @@
   border-top: 2rpx solid var(--line-strong);
   box-shadow: 0 -6rpx 18rpx var(--shadow);
   flex-shrink: 0;
+  transition: padding-bottom 240ms var(--ease-out);
 }
 
 .composer__input {
@@ -133,16 +134,46 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background 0.18s ease, box-shadow 0.18s ease;
+  transform: scale(0.94);
+  transition:
+    background-color 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
 }
 
 .composer__send.is-on {
   background: var(--primary);
   border: 1.5rpx solid var(--primary-deep);
   box-shadow: 0 3rpx 0 var(--paper-shadow);
+  transform: scale(1);
 }
 
 .composer__ic {
   width: 34rpx;
   height: 34rpx;
+}
+
+.bubble--sent {
+  animation: msg-bubble-in 240ms var(--ease-out) both;
+}
+
+@keyframes msg-bubble-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10rpx, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer,
+  .composer__send {
+    transition: none !important;
+  }
+  .bubble--sent {
+    animation: none !important;
+  }
 }

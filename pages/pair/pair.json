@@ -1,3 +1,4 @@
 {
-  "navigationBarTitleText": "With ME"
+  "navigationBarTitleText": "With ME",
+  "enablePullDownRefresh": true
 }

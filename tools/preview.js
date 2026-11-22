@@ -231,6 +231,10 @@ function renderLetterCard(attrs) {
     photoUrl: attrs['photo-url'] || attrs.photoUrl || '',
     whoName: attrs['who-name'] || attrs.whoName || '',
     moodText: attrs['mood-text'] || attrs.moodText || '',
+    journal: attrs.journal || null,
+    journalEditable: Boolean(attrs['journal-editable']),
+    journalSelection: attrs['journal-selection'] || '',
+    journalDrag: null,
   };
   return renderChildren(_letterCardTree.children, childCtx, {});
 }

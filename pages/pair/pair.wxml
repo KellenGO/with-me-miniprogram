@@ -94,8 +94,8 @@
         </view>
       </view>
 
-      <!-- 若自己还未与第二人配对，且从分享卡片带入了别人的匹配码，允许直接加入对方 -->
-      <view wx:if="{{!partnerJoined && hasIncomingCode}}" class="card">
+      <!-- 若自己还未与第二人配对，允许直接输入对方的匹配码加入 -->
+      <view wx:if="{{!partnerJoined}}" class="card">
         <view class="sect">
           <image class="sect__ic" src="/images/ic/sparkles-pink.png" mode="aspectFit" />
           <text class="sect__title">加入空间</text>

@@ -1624,9 +1624,9 @@ test('T1-F5-05', 1, 'F5', function () {
 test('T1-F6-01', 1, 'F6', function () {
   const wxml = fs.readFileSync(path.join(ROOT, 'components', 'letter-card', 'letter-card.wxml'), 'utf8');
   const ast = parseWxml(wxml);
-  const lcNodes = queryByClass(ast, 'lc');
-  assert.strictEqual(lcNodes.length, 1, 'Expected single root .lc container');
-  const branches = lcNodes[0].children.filter(function (c) {
+  const presets = queryElements(ast, (node) => node.tag === 'template' && node.attrs.name === 'lc-preset');
+  assert.strictEqual(presets.length, 1, 'Expected shared preset paper template');
+  const branches = presets[0].children.filter(function (c) {
     return c.type === 'element' && (c.attrs['wx:if'] || c.attrs['wx:elif'] || c.attrs['wx:else']);
   });
   const conds = branches.map(function (b) { return b.attrs['wx:if'] || b.attrs['wx:elif'] || ''; });
@@ -1658,16 +1658,18 @@ test('T1-F6-02', 1, 'F6', async function () {
       whoName: '测试',
       moodText: '开心',
     });
-    const modes = ['compact', 'full', 'edit'];
+    const journal = require('../utils/journal-diy.js').toView();
+    const modes = [['compact', null], ['full', null], ['full', journal]];
     EXPECTED_TEMPLATE_IDS.forEach(function (id) {
       const tpl = stationery.getTemplate(id);
-      modes.forEach(function (mode) {
-        comp.setProps({ templateId: id, mode: mode });
+      modes.forEach(function ([mode, layout]) {
+        comp.setProps({ templateId: id, mode, journal: layout });
         const dom = renderWxmlAst(wxmlAst, comp.data);
         assert.strictEqual(queryByClass(dom, 'lc--' + id).length, 1, id + '/' + mode + ' missing .lc--' + id);
         assert.strictEqual(queryByClass(dom, 'lc--' + mode).length, 1, id + '/' + mode + ' missing .lc--' + mode);
         const bodies = queryByClass(dom, 'lc-body--' + tpl.ruled);
         assert.strictEqual(bodies.length, 1, id + '/' + mode + ' expected single .lc-body--' + tpl.ruled);
+        assert.strictEqual(queryByClass(dom, 'diy-board__preset-card').length, layout ? 1 : 0);
       });
     });
   });
@@ -1692,23 +1694,18 @@ test('T1-F6-04', 1, 'F6', async function () {
   const wxMock = createWxMock();
   await withRuntime(wxMock, async function (h) {
     const comp = h.loadComponent('components/letter-card/letter-card.js', {
-      mode: 'edit',
+      mode: 'full',
+      journalEditable: true,
       photoUrl: 'wxfile://pic.jpg',
     });
-    comp.onTitleInput({ detail: { value: 'New Title' } });
-    comp.onTextInput({ detail: { value: 'Body' } });
-    comp.onKeyboardHeight({ detail: { height: 260 } });
-    comp.onEditorBlur();
+    comp.onJournalTextTap();
     comp.onPhotoTap();
-    comp.onClearPhoto();
+    comp.setProps({ journalEditable: false });
+    comp.onJournalTextTap();
 
     assert.deepStrictEqual(comp._emitted, [
-      { name: 'titleinput', detail: { value: 'New Title' }, options: {} },
-      { name: 'textinput', detail: { value: 'Body' }, options: {} },
-      { name: 'keyboardheightchange', detail: { height: 260 }, options: {} },
-      { name: 'editorblur', detail: {}, options: {} },
+      { name: 'journalwrite', detail: {}, options: {} },
       { name: 'previewphoto', detail: { url: 'wxfile://pic.jpg' }, options: {} },
-      { name: 'clearphoto', detail: {}, options: {} },
     ]);
   });
 });
@@ -1717,7 +1714,7 @@ test('T1-F6-05', 1, 'F6', async function () {
   const wxmlAst = parseWxml(fs.readFileSync(path.join(ROOT, 'components', 'letter-card', 'letter-card.wxml'), 'utf8'));
   const wxMock = createWxMock();
   await withRuntime(wxMock, async function (h) {
-    ['full', 'edit'].forEach(function (mode) {
+    ['full', 'compact'].forEach(function (mode) {
       const comp = h.loadComponent('components/letter-card/letter-card.js', {
         mode,
         templateId: 'lined',
@@ -1727,11 +1724,6 @@ test('T1-F6-05', 1, 'F6', async function () {
       const photos = queryByClass(dom, 'lc-photo');
       assert.strictEqual(photos.length, 1);
       assert(typeof photos[0].attrs['aria-label'] === 'string' && photos[0].attrs['aria-label'].trim().length > 0, mode + ' .lc-photo missing aria-label');
-      if (mode === 'edit') {
-        const clears = queryByClass(dom, 'lc-photo__x');
-        assert.strictEqual(clears.length, 1);
-        assert.strictEqual(clears[0].attrs['aria-label'], '移除图片');
-      }
     });
   });
 });
@@ -1842,7 +1834,7 @@ test('T1-F8-01', 1, 'F8', function () {
     notFound: false,
     mode: 'edit',
     activePanel: 'template',
-    templates: stationery.TEMPLATES,
+    templates: [stationery.getTemplate('custom'), ...stationery.TEMPLATES],
     templateId: 'grid',
     fontList: require('../utils/fonts.js').FONT_LIST,
     fontId: 'cute',
@@ -1854,7 +1846,7 @@ test('T1-F8-01', 1, 'F8', function () {
   assert.strictEqual(strips.length, 1);
   assert.strictEqual(strips[0].tag, 'scroll-view');
   const thumbs = queryByClass(strips[0], 'tpl-thumb');
-  assert.strictEqual(thumbs.length, 24, 'Expected 24 .tpl-thumb items');
+  assert.strictEqual(thumbs.length, 25, 'Expected the blank paper and 24 preset .tpl-thumb items');
   const activeThumbs = thumbs.filter(function (t) { return hasClass(t, 'is-on'); });
   assert.strictEqual(activeThumbs.length, 1, 'Expected 1 active .tpl-thumb.is-on');
   const hasCheckBadge = queryElements(activeThumbs[0], function (el) {
@@ -1983,12 +1975,13 @@ test('T1-F8-05', 1, 'F8', async function () {
     const page = h.loadPage('pages/letter/letter.js');
     await page.initPage({ mode: 'compose' });
     assert.strictEqual(page.data.fontManual, false);
+    const { deskBg, isDarkDesk } = page.data;
     for (let i = 0; i < stationery.TEMPLATES.length; i += 1) {
       const tpl = stationery.TEMPLATES[i];
       page.pickTemplate(h.ev({ id: tpl.id }));
       assert.strictEqual(page.data.templateId, tpl.id);
-      assert.strictEqual(page.data.deskBg, tpl.deskBg);
-      assert.strictEqual(page.data.isDarkDesk, tpl.navText === '#ffffff');
+      assert.strictEqual(page.data.deskBg, deskBg);
+      assert.strictEqual(page.data.isDarkDesk, isDarkDesk);
       assert.strictEqual(page.data.fontId, tpl.defaultFont, 'pickTemplate(' + tpl.id + ') should auto-switch fontId');
     }
   });
@@ -2008,28 +2001,42 @@ test('T1-F8-06', 1, 'F8', async function () {
     const journalDiy = require('../utils/journal-diy.js');
     const page = h.loadPage('pages/letter/letter.js', canvas);
     await page.initPage({ mode: 'compose' });
+    assert.strictEqual(page.data.journalStep, 'text');
+    assert.strictEqual(page.data.activePanel, '');
     page.pickTemplate(h.ev({ id: 'custom' }));
     await page.submit();
     assert.deepStrictEqual(await store.fetchAll('timeline'), []);
     assert.strictEqual(page.data.journalStep, 'layout');
     page.openJournalWriting();
     assert.strictEqual(page.data.journalStep, 'text');
+    assert.strictEqual(page.data.writingFocus, true);
     page.onTitleInput(h.ev({}, { value: '手账标题' }));
     page.onTextInput(h.ev({}, { value: '新正文\n'.repeat(20).trim() }));
     page.changeJournalStep(h.ev({ step: 'layout' }));
     assert.strictEqual(page.data.journalStep, 'layout');
+    assert.strictEqual(page.data.writingFocus, false);
+    page.togglePanel(h.ev({ panel: 'paper' }));
+    assert.strictEqual(page.data.activePanel, 'paper');
+    assert.strictEqual(page.data.paperTab, 'template');
+    page.pickTemplate(h.ev({ id: 'custom' }));
+    assert.strictEqual(page.data.templateId, 'custom');
     page.pickJournalPaper(h.ev({ id: 'sage' }));
+    page.togglePanel(h.ev({ panel: 'sticker' }));
+    assert.strictEqual(page.data.activePanel, 'sticker');
     page.pickSticker(h.ev({ id: 'flower-kitten' }));
     page.pickSticker(h.ev({ id: 'flower-kitten' }));
     const [first, second] = page.data.journal.layers;
     assert.notStrictEqual(first.key, second.key);
+    assert.strictEqual(page.data.activePanel, '');
     page.changeJournalSticker(h.ev({ action: 'remove' }));
     assert.strictEqual(page.data.journal.layers.length, 1);
     page.stepJournalHistory(h.ev({ direction: 'undo' }));
     assert.strictEqual(page.data.journal.layers.length, 2);
+    assert.strictEqual(page.data.journalCanRedo, true);
     page.stepJournalHistory(h.ev({ direction: 'redo' }));
     assert.strictEqual(page.data.journal.layers.length, 1);
-    assert.strictEqual(page.data.journalTrayOpen, true);
+    assert.strictEqual(page.data.journalCanUndo, true);
+    assert.strictEqual(page.data.journalCanRedo, false);
 
     const card = h.loadComponent('components/letter-card/letter-card.js', { templateId: 'custom', journalEditable: true, journal: page.data.journal });
     let measureBoard;
@@ -2099,10 +2106,31 @@ test('T1-F8-06', 1, 'F8', async function () {
     assert.deepStrictEqual(journalDiy.normalize(legacy), legacy);
 
     await reader.initPage({ id: saved._id, mode: 'edit' });
-    reader.pickTemplate(h.ev({ id: 'lined' }));
+    reader.pickTemplate(h.ev({ id: 'envelope' }));
+    reader.stepJournalHistory(h.ev({ direction: 'undo' }));
+    assert.strictEqual(reader.data.templateId, 'custom');
+    reader.stepJournalHistory(h.ev({ direction: 'redo' }));
+    assert.strictEqual(reader.data.templateId, 'envelope');
     reader.onTextInput(h.ev({}, { value: '改用预设' }));
     await reader.submit();
-    assert.strictEqual((await store.loadTimelineRecord(saved._id)).journal, null);
+    const revised = await store.loadTimelineRecord(saved._id);
+    assert.strictEqual(revised.templateId, 'envelope');
+    assert.deepStrictEqual(revised.journal, saved.journal);
+
+    const presetCanvas = createCanvasMock();
+    Object.assign(presetCanvas._ctx, { clip() {}, translate() {}, rotate() {}, scale() {} });
+    const spaced = journalDiy.withSpace(revised.journal, 'left', { size: 20, paperId: 'clear' });
+    const journal = { ...spaced, layers: spaced.layers.map((layer, index) => ({ ...layer, underText: index === 0 })) };
+    const opts = { ...revised, journal };
+    const poster = require('../utils/poster-canvas.js');
+    const dimensions = await poster.renderLetterToCanvas(presetCanvas, opts);
+    assert.strictEqual(dimensions.height, poster.measurePosterHeight(opts));
+    const calls = presetCanvas._calls;
+    const body = calls.findIndex((call) => call.text === '改用预设');
+    const under = calls.findIndex((call) => call.src === journal.layers[0].src);
+    const above = calls.findIndex((call) => call.src === journal.layers[1].src);
+    assert(body > under && under !== -1 && above > body, '预设导图应保留文字上下的贴纸图层');
+    assert(calls.some((call) => call.src === '/images/stationery/env-pocket.png'), '保留信封样式');
   });
 });
 
@@ -2148,7 +2176,10 @@ test('T1-F8-07', 1, 'F8', async function () {
     assert.strictEqual(page.data.journal.head.size, 55);
     page.moveJournalSticker(h.ev({}, { key: first.key, x: 38, y: 55 }));
     page.changeJournalSticker(h.ev({ action: 'under-text' }));
-    page.pickJournalRegion(h.ev({ region: 'tail' }));
+    page.pickJournalRegion({ detail: { region: 'tail' } });
+    assert.strictEqual(page.data.activePanel, 'paper');
+    assert.strictEqual(page.data.paperTab, 'space');
+    assert.strictEqual(page.data.journalRegion, 'tail');
     page.pickJournalPaper(h.ev({ id: 'sage', space: true }));
     page.commitJournalSpaceSize(h.ev({ region: 'tail' }, { value: 21 }));
     page.pickJournalRegion(h.ev({}, { region: 'left' }));
@@ -2196,6 +2227,74 @@ test('T1-F8-07', 1, 'F8', async function () {
   });
 });
 
+test('T1-F8-08', 1, 'F8', async function () {
+  const wxmlAst = parseWxml(fs.readFileSync(path.join(ROOT, 'pages', 'letter', 'letter.wxml'), 'utf8'));
+  const composeHeadAst = parseWxml(fs.readFileSync(path.join(ROOT, 'pages', 'letter', 'concept-compose.wxml'), 'utf8'));
+  await withRuntime(createWxMock(), async function (h) {
+    const page = h.loadPage('pages/letter/letter.js');
+    await page.initPage({ mode: 'compose' });
+    // 新建默认进入写作纸面且不自动展开底部抽屉
+    assert.strictEqual(page.data.journalStep, 'text');
+    assert.strictEqual(page.data.activePanel, '');
+
+    // 切换至纸面抽屉时自动回到画布并打开统一纸面面板（仅 模板 / 留白 两项）
+    page.togglePanel(h.ev({ panel: 'paper' }));
+    assert.strictEqual(page.data.journalStep, 'layout');
+    assert.strictEqual(page.data.activePanel, 'paper');
+    assert.strictEqual(page.data.paperTab, 'template');
+    assert.strictEqual(page.data.tplScrollTarget, 'tpl-' + page.data.templateId);
+
+    // 无操作历史时隐藏撤销/重做，且旧栏位已移除
+    const cleanDom = renderWxmlAst(wxmlAst, { ...page.data, activePanel: '', activePanelMounted: false, activePanelVisible: false });
+    assert.strictEqual(queryByClass(cleanDom, 'journal-tray').length, 0);
+    assert.strictEqual(queryByClass(cleanDom, 'journal-tools').length, 0);
+    assert.strictEqual(queryByClass(cleanDom, 'history-group').length, 0);
+    assert.strictEqual(queryByClass(cleanDom, 'sticker-float').length, 0);
+
+    // 选中「自定义」后直接在下方展开底板区，无需跳转二级页或返回箭头；点选模板不触发滚动跳位
+    page.pickTemplate(h.ev({ id: 'custom' }));
+    assert.strictEqual(page.data.templateId, 'custom');
+    assert.strictEqual(page.data.tplScrollTarget, '');
+    const customPaperDom = renderWxmlAst(wxmlAst, { ...page.data, activePanel: 'paper', activePanelMounted: true, activePanelVisible: true });
+    assert.strictEqual(queryByClass(customPaperDom, 'tpl-strip').length, 1);
+    assert.strictEqual(queryByClass(customPaperDom, 'custom-paper-tray').filter((el) => hasClass(el, 'is-open')).length, 1);
+    assert.strictEqual(queryByClass(customPaperDom, 'journal-paper-grid').length, 2);
+    assert.strictEqual(queryByClass(customPaperDom, 'journal-subhead__back').length, 0);
+    page.pickTemplate(h.ev({ id: 'lined' }));
+    assert.strictEqual(page.data.tplScrollTarget, '');
+    const presetDom = renderWxmlAst(wxmlAst, { ...page.data, activePanel: 'paper', activePanelMounted: true, activePanelVisible: true });
+    assert.strictEqual(queryByClass(presetDom, 'custom-paper-tray').filter((el) => hasClass(el, 'is-open')).length, 0);
+    page.pickPaperTab(h.ev({ tab: 'space' }));
+    assert.strictEqual(page.data.paperTab, 'space');
+    const spaceDom = renderWxmlAst(wxmlAst, { ...page.data, activePanel: 'paper', activePanelMounted: true, activePanelVisible: true });
+    assert.strictEqual(queryByClass(spaceDom, 'journal-paper-viewport--space').length, 1);
+    assert.strictEqual(queryByClass(spaceDom, 'journal-paper-track--space').length, 1);
+    page.pickPaperTab(h.ev({ tab: 'template' }));
+    assert.strictEqual(page.data.paperTab, 'template');
+    const tplAgainDom = renderWxmlAst(wxmlAst, { ...page.data, activePanel: 'paper', activePanelMounted: true, activePanelVisible: true });
+    assert.strictEqual(queryByClass(tplAgainDom, 'journal-paper-viewport--space').length, 0);
+    assert.strictEqual(queryByClass(tplAgainDom, 'journal-paper-track--space').length, 0);
+    page.closePanel();
+    page.setData({ activePanel: '', activePanelMounted: false, activePanelVisible: false });
+
+    // 有操作后出现撤销/重做；选中贴纸时底部浮出轻量调节条
+    page.pickSticker(h.ev({ id: 'flower-kitten' }));
+    assert.strictEqual(page.data.journalCanUndo, true);
+    assert(page.data.journalSelection.length > 0);
+    page.setData({ activePanel: '', activePanelMounted: false, activePanelVisible: false });
+    const selectedDom = renderWxmlAst(wxmlAst, page.data);
+    assert.strictEqual(queryByClass(selectedDom, 'history-group').length, 1);
+    assert.strictEqual(queryByClass(selectedDom, 'sticker-float').length, 1);
+
+    // 概念皮肤仅渲染单行合并顶栏，不再叠加 .edit-top
+    const conceptDom = renderWxmlAst(wxmlAst, { ...page.data, conceptLayout: true });
+    assert.strictEqual(queryByClass(conceptDom, 'edit-top').length, 0);
+    const conceptHeadDom = renderWxmlAst(composeHeadAst, { ...page.data, conceptLayout: true });
+    assert.strictEqual(queryByClass(conceptHeadDom, 'letter-compose-head').length, 1);
+    assert.strictEqual(queryByClass(conceptHeadDom, 'history-group').length, 1);
+  });
+});
+
 // --- F9: Official -white.png icons & orphan cleanup ---
 test('T1-F9-01', 1, 'F9', function () {
   ['pencil-white.png', 'template-white.png', 'eye-white.png'].forEach(function (name) {
@@ -2235,19 +2334,20 @@ test('T1-F9-03', 1, 'F9', function () {
     '.dock-btn--primary must render static /images/ic/pencil-white.png'
   );
 
-  const editDom = renderWxmlAst(ast, {
+  const editData = {
     loading: false,
     notFound: false,
     mode: 'edit',
     previewing: true,
-    activePanel: 'template',
+    activePanel: '',
     templateId: 'lined',
     templates: require('../utils/stationery.js').TEMPLATES,
     fontList: require('../utils/fonts.js').FONT_LIST,
     fontStatusMap: {},
     moods: [],
     formText: 'hi',
-  });
+  };
+  const editDom = renderWxmlAst(ast, editData);
   const activeTopPill = queryElements(editDom, function (el) {
     return hasClass(el, 'top-pill') && hasClass(el, 'is-on');
   })[0];
@@ -2256,7 +2356,8 @@ test('T1-F9-03', 1, 'F9', function () {
     queryElements(activeTopPill, function (el) { return el.tag === 'image' && el.attrs.src === '/images/ic/eye-white.png'; }).length === 1,
     'Active .top-pill.is-on must switch to /images/ic/eye-white.png'
   );
-  const activeTplBtn = queryElements(editDom, function (el) {
+  const templateDom = renderWxmlAst(ast, { ...editData, previewing: false, activePanel: 'template' });
+  const activeTplBtn = queryElements(templateDom, function (el) {
     return hasClass(el, 'tpl-btn') && hasClass(el, 'is-on');
   })[0];
   assert(activeTplBtn, 'Missing active .tpl-btn.is-on when activePanel=template');
@@ -2331,19 +2432,16 @@ test('T1-F10-03', 1, 'F10', async function () {
   await withRuntime(wxMock, async function (h) {
     const page = h.loadPage('pages/letter/letter.js');
     await page.initPage({ mode: 'compose' });
-    page.onKeyboardHeight({ detail: { height: 280 } });
-    assert.strictEqual(page.data.keyboardHeight, 280);
-
-    const dom = renderWxmlAst(wxmlAst, page.data);
-    const bar = queryByClass(dom, 'editor-bar')[0];
-    assert(bar && /bottom\s*:\s*280px/.test(bar.attrs.style || ''), '.editor-bar must shift to bottom:280px');
-    const scroll = queryByClass(dom, 'letter-scroll--edit')[0];
-    assert(scroll, 'Missing .letter-scroll--edit');
-    const scrollStyle = (scroll.attrs.style || '').replace(/\s+/g, '');
-    assert(/280/.test(scrollStyle), '.letter-scroll--edit must accommodate keyboardHeight (280) when keyboard is open');
-
-    page.onEditorBlur();
-    assert.strictEqual(page.data.keyboardHeight, 0);
+    for (const id of ['custom', 'envelope']) {
+      page.pickTemplate(h.ev({ id }));
+      page.setJournalStep('text');
+      const dom = renderWxmlAst(wxmlAst, page.data);
+      for (const field of ['journal-writing__title', 'journal-writing__text']) {
+        assert.strictEqual(queryByClass(dom, field)[0].attrs['adjust-position'], 'true');
+      }
+      assert.strictEqual(queryByClass(dom, 'letter-scroll--edit').length, 0);
+      page.setJournalStep('layout');
+    }
   });
 });
 
@@ -2362,6 +2460,7 @@ test('T1-F10-04', 1, 'F10', async function () {
     const page = h.loadPage('pages/letter/letter.js', canvas);
     await page.initPage({ mode: 'compose' });
     page.onTextInput({ detail: { value: 'Hello poster' } });
+    page.setJournalStep('layout');
 
     const domBefore = renderWxmlAst(wxmlAst, page.data);
     const toggleBefore = queryElements(domBefore, function (el) { return el.attrs.bindtap === 'togglePreview'; })[0];
@@ -2371,7 +2470,7 @@ test('T1-F10-04', 1, 'F10', async function () {
     assert.strictEqual(page.data.previewing, true);
     const domAfter = renderWxmlAst(wxmlAst, page.data);
     const toggleAfter = queryElements(domAfter, function (el) { return el.attrs.bindtap === 'togglePreview'; })[0];
-    assert.strictEqual(toggleAfter.attrs['aria-label'], '写作', 'togglePreview aria-label must switch to 写作 when previewing=true');
+    assert.strictEqual(toggleAfter.attrs['aria-label'], '编辑');
 
     const exportPromise = page.exportPoster();
     assert.strictEqual(page.data.exporting, true, 'exporting must become true immediately');

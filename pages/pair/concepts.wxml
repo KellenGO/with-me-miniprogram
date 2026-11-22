@@ -5,7 +5,7 @@
 <view class="ext-view pair-view">
   <view class="screen-head">
     <view class="screen-head__main">
-      <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+      <view wx:if="{{canGoBack}}" class="screen-back" bindtap="onConceptBack" aria-label="返回">
         <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
       </view>
       <text class="screen-head__title">配对</text>
@@ -63,8 +63,8 @@
         </view>
       </view>
 
-      <!-- 带着别人的匹配码点开分享卡片时，允许直接加入 -->
-      <view wx:if="{{!partnerJoined && hasIncomingCode}}" class="detail-block detail-block--join">
+      <!-- 还未与第二人配对时，也允许直接输入对方的匹配码加入 -->
+      <view wx:if="{{!partnerJoined}}" class="detail-block detail-block--join">
         <text class="detail-block__title">加入空间</text>
         <view class="join-form">
           <input

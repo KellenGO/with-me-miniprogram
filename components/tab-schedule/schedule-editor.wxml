@@ -7,7 +7,7 @@
   <view class="sched-builder__toggle press" bindtap="toggleSchedBuilder">
     <image class="sched-builder__ic" src="/images/ic/sliders-{{myTint}}.png" mode="aspectFit" />
     <text>按节数与时长生成</text>
-    <image class="chev" style="margin-left:auto;" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+    <image class="chev sched-builder__chev {{schedBuilderOpen ? 'is-open' : ''}}" src="/images/ic/chevron-ink.png" mode="aspectFit" />
   </view>
 
   <view wx:if="{{schedBuilderOpen}}" class="sched-builder__grid">

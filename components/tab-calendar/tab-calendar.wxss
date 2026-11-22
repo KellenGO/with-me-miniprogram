@@ -19,22 +19,23 @@
   width: calc((100% - 12rpx) / 3);
   border-radius: 28rpx;
   background: var(--primary);
-  transform: translateX(0);
-  transition: transform 240ms var(--ease-out);
+  transform: translate3d(0, 0, 0);
+  transition: transform 300ms var(--ease-out);
+  will-change: transform;
   pointer-events: none;
   z-index: 0;
 }
 
 .tabs__thumb--all {
-  transform: translateX(0);
+  transform: translate3d(0, 0, 0);
 }
 
 .tabs__thumb--backward {
-  transform: translateX(100%);
+  transform: translate3d(100%, 0, 0);
 }
 
 .tabs__thumb--forward {
-  transform: translateX(200%);
+  transform: translate3d(200%, 0, 0);
 }
 
 .tabs__item {
@@ -361,6 +362,12 @@
   border-radius: 20rpx;
   background: var(--surface-soft);
   border: 2rpx solid var(--line-strong);
+  transition:
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .kind__ic {
@@ -432,6 +439,7 @@
   background: var(--surface);
   border: 2rpx solid var(--line-strong);
   box-shadow: 0 6rpx 0 var(--paper-shadow);
+  transition: border-color 240ms var(--ease-out), box-shadow 240ms var(--ease-out);
 }
 
 .cal-hero--forward {
@@ -505,6 +513,7 @@
   color: var(--primary-deep);
   font-variant-numeric: tabular-nums;
   letter-spacing: -4rpx;
+  transition: color 240ms var(--ease-out);
 }
 
 .cal-hero--backward .cal-hero__num {

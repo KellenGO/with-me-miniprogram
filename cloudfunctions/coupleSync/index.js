@@ -64,12 +64,59 @@ async function findSpaceByOpenid(openid) {
   const res = await db
     .collection(COUPLE_COL)
     .where(_.or([{ slotAOpenid: openid }, { slotBOpenid: openid }]))
+    .orderBy('_createdAt', 'asc')
     .limit(1)
     .get();
   const doc = res.data && res.data[0];
   if (!doc) return null;
   const role = doc.slotAOpenid === openid ? 'A' : 'B';
   return { doc: doc, role: role };
+}
+
+async function fetchCollectionByCouple(colName, coupleId) {
+  const PAGE = 100;
+  let out = [];
+  let skip = 0;
+
+  for (;;) {
+    const res = await db
+      .collection(colName)
+      .where({ coupleId: coupleId })
+      .orderBy('_createdAt', 'desc')
+      .skip(skip)
+      .limit(PAGE)
+      .get();
+    const chunk = res.data || [];
+    out = out.concat(chunk);
+    if (chunk.length < PAGE || skip >= 5000) break;
+    skip += PAGE;
+  }
+  return out;
+}
+
+async function cleanupSpaceRecords(coupleId) {
+  if (!coupleId) return;
+  const cols = Array.from(DATA_COLS);
+  for (let i = 0; i < cols.length; i += 1) {
+    const colName = cols[i];
+    try {
+      for (let batch = 0; batch < 50; batch += 1) {
+        const res = await db
+          .collection(colName)
+          .where({ coupleId: coupleId })
+          .limit(100)
+          .get();
+        const docs = (res && res.data) || [];
+        if (docs.length === 0) break;
+        for (let j = 0; j < docs.length; j += 1) {
+          await db.collection(colName).doc(docs[j]._id).remove().catch(function () {});
+        }
+        if (docs.length < 100) break;
+      }
+    } catch (e) {
+      /* 忽略清理异常 */
+    }
+  }
 }
 
 function translateWho(who, role) {
@@ -153,6 +200,8 @@ function buildSession(found) {
 
 function translateItem(item, role) {
   const out = Object.assign({}, item);
+  delete out._openid;
+  delete out._creatorOpenid;
   if (out.who === 'momo' || out.who === 'ta') {
     out.who = translateWho(out.who, role);
   }
@@ -179,12 +228,12 @@ function toStorageData(data, role) {
 
 function ownsRecord(collection, item, openid, role) {
   const myStorageWho = role === 'A' ? 'momo' : 'ta';
-  if (collection === 'message') {
+  if (collection === 'message' || collection === 'timeline' || collection === 'course') {
     if (item._creatorOpenid) return item._creatorOpenid === openid;
-    const sender = item.from === 'ta' || item.who === 'ta' ? 'ta' : 'momo';
-    return sender === myStorageWho;
-  }
-  if (collection === 'timeline' || collection === 'course') {
+    if (collection === 'message') {
+      const sender = item.from === 'ta' || item.who === 'ta' ? 'ta' : 'momo';
+      return sender === myStorageWho;
+    }
     return !item.who || item.who === myStorageWho;
   }
   return true;
@@ -194,7 +243,8 @@ function mergeStatusHistory(existingList, incomingList, role) {
   const map = {};
   const addEntry = function (entry, needTranslate) {
     if (!entry || !entry.at) return;
-    const who = needTranslate ? toStorageWho(entry.who, role) : entry.who === 'ta' ? 'ta' : 'momo';
+    if (needTranslate && entry.who === 'ta') return;
+    const who = needTranslate ? toStorageWho('momo', role) : entry.who === 'ta' ? 'ta' : 'momo';
     const normalized = Object.assign({}, entry, { who: who });
     const key = who + ':' + Number(entry.at);
     map[key] = normalized;
@@ -294,12 +344,13 @@ async function handleJoinSpace(openid, event) {
     return errRes('SPACE_FULL', '该空间已配对满两人');
   }
 
-  // 若此前仅在空单人空间里等待，加入成功后清理旧的单人占位记录
+  // 若此前仅在空单人空间里等待，加入成功后清理旧的单人占位记录及其数据
   if (existing && existing.doc._id !== target._id) {
     const oldDoc = existing.doc;
     const otherSlot = existing.role === 'A' ? oldDoc.slotBOpenid : oldDoc.slotAOpenid;
     if (!otherSlot) {
       await db.collection(COUPLE_COL).doc(oldDoc._id).remove().catch(function () {});
+      await cleanupSpaceRecords(oldDoc._id).catch(function () {});
     }
   }
 
@@ -331,12 +382,27 @@ async function handleLeaveSpace(openid) {
 
   if (!otherOpenid) {
     await db.collection(COUPLE_COL).doc(doc._id).remove();
+    await cleanupSpaceRecords(doc._id);
     return { ok: true };
   }
 
+  const isA = found.role === 'A';
+  const myPrefix = isA ? 'momo' : 'ta';
+  const myCap = isA ? 'Momo' : 'Ta';
+  const inviteCode = await generateUniqueCode();
   await db.collection(COUPLE_COL).doc(doc._id).update({
     data: {
       [slotField]: '',
+      inviteCode: inviteCode,
+      [myPrefix + 'Name']: '',
+      [myPrefix + 'Avatar']: '',
+      [myPrefix + 'Bio']: '',
+      [myPrefix + 'Gender']: '',
+      [myPrefix + 'Theme']: '',
+      [myPrefix + 'Skin']: '',
+      ['status' + myCap]: { kind: 'idle', text: '', at: 0 },
+      ['statusAuto' + myCap]: null,
+      ['schedule' + myCap]: null,
       _updatedAt: Date.now(),
     },
   });
@@ -409,8 +475,12 @@ async function handleSaveProfile(openid, event) {
   };
 }
 
-function canReadTimeline(item, role, now) {
-  if (translateWho(item.who, role) === 'momo') return true;
+function canReadTimeline(item, openid, role, now) {
+  if (item && item._creatorOpenid) {
+    if (item._creatorOpenid === openid) return true;
+  } else if (translateWho(item && item.who, role) === 'momo') {
+    return true;
+  }
   if (item.visibility === 'self') return false;
   const visibleAt = Number(item.visibleAt) || 0;
   return visibleAt <= 0 || now >= visibleAt;
@@ -427,7 +497,7 @@ async function handleLoadTimelineRecord(openid, event) {
   const item = res.data && res.data[0];
   return {
     ok: true,
-    item: item && canReadTimeline(item, found.role, Date.now()) ? translateItem(item, found.role) : null,
+    item: item && canReadTimeline(item, openid, found.role, Date.now()) ? translateItem(item, found.role) : null,
   };
 }
 
@@ -440,29 +510,13 @@ async function handleFetchAll(openid, event) {
 
   const coupleId = found.doc._id;
   const role = found.role;
-  const PAGE = 100;
-  let out = [];
-  let skip = 0;
-
-  for (;;) {
-    const res = await db
-      .collection(colName)
-      .where({ coupleId: coupleId })
-      .orderBy('_createdAt', 'desc')
-      .skip(skip)
-      .limit(PAGE)
-      .get();
-    const chunk = res.data || [];
-    out = out.concat(chunk);
-    if (chunk.length < PAGE || skip >= 1000) break;
-    skip += PAGE;
-  }
+  const out = await fetchCollectionByCouple(colName, coupleId);
 
   const nowMs = Date.now();
   const filtered =
     colName === 'timeline'
       ? out.filter(function (item) {
-          return canReadTimeline(item, role, nowMs);
+          return canReadTimeline(item, openid, role, nowMs);
         })
       : out;
 
@@ -486,9 +540,11 @@ async function handleAddItem(openid, event) {
     _creatorOpenid: openid,
     _createdAt: Date.now(),
   });
-  if (colName === 'message') {
-    payload.from = toStorageWho('momo', found.role);
-    payload.who = payload.from;
+  if (colName === 'message' || colName === 'timeline' || colName === 'course') {
+    payload.who = toStorageWho('momo', found.role);
+    if (colName === 'message') {
+      payload.from = payload.who;
+    }
   }
   const res = await db.collection(colName).add({ data: payload });
   return {
@@ -505,8 +561,13 @@ async function handleUpdateItem(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
 
-  const existingRes = await db.collection(colName).doc(id).get();
-  const existing = existingRes && existingRes.data;
+  let existing = null;
+  try {
+    const existingRes = await db.collection(colName).doc(id).get();
+    existing = existingRes && existingRes.data;
+  } catch (e) {
+    existing = null;
+  }
   if (!existing || existing.coupleId !== found.doc._id) {
     return errRes('FORBIDDEN', '无权修改该记录');
   }
@@ -518,7 +579,7 @@ async function handleUpdateItem(openid, event) {
   const payload = Object.assign(toStorageData(event && event.data, found.role), {
     _updatedAt: Date.now(),
   });
-  if (colName === 'message') {
+  if (colName === 'message' || colName === 'timeline' || colName === 'course') {
     delete payload.from;
     delete payload.who;
   }
@@ -534,8 +595,13 @@ async function handleRemoveItem(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
 
-  const existingRes = await db.collection(colName).doc(id).get();
-  const existing = existingRes && existingRes.data;
+  let existing = null;
+  try {
+    const existingRes = await db.collection(colName).doc(id).get();
+    existing = existingRes && existingRes.data;
+  } catch (e) {
+    existing = null;
+  }
   if (!existing || existing.coupleId !== found.doc._id) {
     return errRes('FORBIDDEN', '无权删除该记录');
   }
@@ -548,14 +614,33 @@ async function handleRemoveItem(openid, event) {
   return { ok: true };
 }
 
+function parseCloudFile(fileID) {
+  if (typeof fileID !== 'string') return '';
+  const match = /^cloud:\/\/[\w.-]+\/([^\\]+)$/.exec(fileID);
+  if (!match) return '';
+  const rel = match[1];
+  if (!rel || rel.charAt(0) === '/' || rel.indexOf('//') >= 0) return '';
+  const parts = rel.split('/');
+  for (let i = 0; i < parts.length; i += 1) {
+    if (!parts[i] || parts[i] === '.' || parts[i] === '..') return '';
+  }
+  return rel;
+}
+
 async function handleDeleteFiles(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
 
-  const rawList = Array.isArray(event && event.fileList) ? event.fileList : [];
+  const rawList = Array.isArray(event && event.fileList) ? event.fileList.slice(0, 50) : [];
   const prefix = 'couples/' + found.doc._id + '/';
   const allowed = rawList.filter(function (id) {
-    return typeof id === 'string' && id.indexOf('cloud://') === 0 && id.indexOf(prefix) >= 0;
+    const rel = parseCloudFile(id);
+    if (!rel || rel.indexOf(prefix) !== 0) return false;
+    const sub = rel.slice(prefix.length);
+    return (
+      /^(?:avatars|milestone|timeline|album)\/[a-z0-9._-]+$/i.test(sub) ||
+      /^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(sub)
+    );
   });
 
   if (allowed.length === 0) return { ok: true, deleted: 0 };
@@ -568,14 +653,105 @@ async function handleGetAlbumPhotoUrls(openid, event) {
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
 
   const prefix = 'couples/' + found.doc._id + '/couple-photos/';
-  const requested = Array.isArray(event.fileList) ? event.fileList.slice(0, 50) : [];
+  const requested = Array.isArray(event && event.fileList) ? event.fileList.slice(0, 50) : [];
   const allowed = requested.filter(function (id) {
-    const match = typeof id === 'string' && /^cloud:\/\/[\w.-]+\/(.*)$/.exec(id);
-    if (!match || match[1].indexOf(prefix) !== 0) return false;
-    return /^\d{4}-\d{2}-\d{2}\/[a-z0-9]+\.[a-z0-9]+$/i.test(match[1].slice(prefix.length));
+    const rel = parseCloudFile(id);
+    if (!rel || rel.indexOf(prefix) !== 0) return false;
+    return /^\d{4}-\d{2}-\d{2}\/[a-z0-9]+\.[a-z0-9]+$/i.test(rel.slice(prefix.length));
   });
   if (allowed.length === 0) return { ok: true, fileList: [] };
 
+  const res = await cloud.getTempFileURL({ fileList: allowed });
+  return { ok: true, fileList: res.fileList || [] };
+}
+
+async function handleGetMediaUrls(openid, event) {
+  const found = await findSpaceByOpenid(openid);
+  if (!found) return errRes('NOT_PAIRED', '尚未配对');
+
+  const prefix = 'couples/' + found.doc._id + '/';
+  const requested = Array.isArray(event && event.fileList) ? event.fileList.slice(0, 50) : [];
+  const seen = Object.create(null);
+  const directAllowed = [];
+  const timelineCandidates = [];
+  const legacyMilestoneCandidates = [];
+  const legacyPhotoCandidates = [];
+
+  for (let i = 0; i < requested.length; i += 1) {
+    const id = requested[i];
+    if (typeof id !== 'string' || seen[id]) continue;
+    seen[id] = true;
+
+    const rel = parseCloudFile(id);
+    if (!rel || rel.indexOf('fonts/') === 0) continue;
+
+    if (rel.indexOf('couples/') === 0) {
+      if (rel.indexOf(prefix) !== 0) continue;
+      const sub = rel.slice(prefix.length);
+      if (/^(?:avatars|milestone)\/[a-z0-9._-]+$/i.test(sub)) {
+        directAllowed.push(id);
+      } else if (/^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(sub)) {
+        directAllowed.push(id);
+      } else if (/^timeline\/[a-z0-9._-]+$/i.test(sub)) {
+        timelineCandidates.push(id);
+      }
+      continue;
+    }
+
+    if (id === found.doc.momoAvatar || id === found.doc.taAvatar) {
+      directAllowed.push(id);
+    } else if (/^timeline\/[a-z0-9._-]+$/i.test(rel)) {
+      timelineCandidates.push(id);
+    } else if (/^milestone\/[a-z0-9._-]+$/i.test(rel)) {
+      legacyMilestoneCandidates.push(id);
+    } else if (/^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(rel)) {
+      legacyPhotoCandidates.push(id);
+    }
+  }
+
+  const allowed = directAllowed.slice();
+  const nowMs = Date.now();
+
+  if (timelineCandidates.length > 0) {
+    const items = await fetchCollectionByCouple('timeline', found.doc._id);
+    const visibleUrls = new Set();
+    items.forEach(function (item) {
+      if (!canReadTimeline(item, openid, found.role, nowMs)) return;
+      if (typeof item.photoUrl === 'string' && item.photoUrl) visibleUrls.add(item.photoUrl);
+      if (Array.isArray(item.photos)) {
+        item.photos.forEach(function (p) {
+          if (p && typeof p.url === 'string' && p.url) visibleUrls.add(p.url);
+        });
+      }
+    });
+    timelineCandidates.forEach(function (id) {
+      if (visibleUrls.has(id)) allowed.push(id);
+    });
+  }
+
+  if (legacyMilestoneCandidates.length > 0) {
+    const milestones = await fetchCollectionByCouple('milestone', found.doc._id);
+    const bgUrls = new Set();
+    milestones.forEach(function (m) {
+      if (typeof m.bgImage === 'string' && m.bgImage) bgUrls.add(m.bgImage);
+    });
+    legacyMilestoneCandidates.forEach(function (id) {
+      if (bgUrls.has(id)) allowed.push(id);
+    });
+  }
+
+  if (legacyPhotoCandidates.length > 0) {
+    const photos = await fetchCollectionByCouple('photo', found.doc._id);
+    const photoIds = new Set();
+    photos.forEach(function (p) {
+      if (typeof p.fileID === 'string' && p.fileID) photoIds.add(p.fileID);
+    });
+    legacyPhotoCandidates.forEach(function (id) {
+      if (photoIds.has(id)) allowed.push(id);
+    });
+  }
+
+  if (allowed.length === 0) return { ok: true, fileList: [] };
   const res = await cloud.getTempFileURL({ fileList: allowed });
   return { ok: true, fileList: res.fileList || [] };
 }
@@ -630,6 +806,8 @@ exports.main = async function (event) {
         return await handleDeleteFiles(openid, event);
       case 'getAlbumPhotoUrls':
         return await handleGetAlbumPhotoUrls(openid, event);
+      case 'getMediaUrls':
+        return await handleGetMediaUrls(openid, event);
       case 'getFontUrls':
         return await handleGetFontUrls(event);
       default:

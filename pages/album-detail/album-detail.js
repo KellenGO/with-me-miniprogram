@@ -101,6 +101,10 @@ Page({
         conceptLayout: theme.hasConceptLayout(t.skinKey),
       });
     } catch (error) {
+      if (error && error.code === 'NOT_PAIRED') {
+        wx.reLaunch({ url: '/pages/pair/pair' });
+        return;
+      }
       console.error('[album-detail] 加载失败', error);
       this.setData({ loading: false });
       wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });

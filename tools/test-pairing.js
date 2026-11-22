@@ -507,25 +507,241 @@ async function main() {
     assert.strictEqual(profA2.scheduleTa.length, 6);
   });
 
-  await check('解除配对后保留对方数据，自己可重新加入新空间', async function () {
+  await check('解除配对后旧匹配码作废且隔离前任隐私，本人用新码重入仍可见自己记录', async function () {
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
     await clientB.store.ensureSession();
+    const bPrivate = await clientB.store.addItem('timeline', {
+      who: 'momo',
+      title: 'B的私密日记',
+      visibility: 'self',
+    });
+    const bScheduled = await clientB.store.addItem('timeline', {
+      who: 'momo',
+      title: 'B的定时信',
+      visibleAt: Date.now() + 60000,
+    });
+
     await clientB.store.leaveSpace();
     const sB = await clientB.store.ensureSession(true);
     assert.strictEqual(sB.paired, false);
 
-    // A 依然在原空间里，且数据完好，状态变为等待加入
+    // 旧匹配码已作废，原伴侣无法直接凭旧码回到原空间
+    await assert.rejects(clientB.store.joinSpace(couple1Code), /匹配码不存在/);
+
+    // A 依然在原空间里，收到新匹配码，数据完好，且 B 的个人资料已清空
     clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
     const sA = await clientA.store.ensureSession(true);
     assert.strictEqual(sA.paired, true);
     assert.strictEqual(sA.partnerJoined, false);
+    assert.ok(sA.inviteCode && sA.inviteCode !== couple1Code);
     assert.strictEqual((await clientA.store.fetchAll('timeline')).length, 2);
+    const profA = await clientA.store.loadProfile();
+    assert.strictEqual(profA.taName, 'Ta');
+    assert.strictEqual(profA.taBio, '');
+    assert.strictEqual(profA.taAvatar, '');
+    assert.strictEqual(profA.taGender, '');
+    assert.strictEqual(profA.statusTa.kind, 'idle');
+    assert.strictEqual(profA.scheduleTa.length, 10);
 
-    // B 重新输入原匹配码可再次回到 A 的空间
+    // 新用户 E 顶替空槽位后，继承不到前任 B 的资料/皮肤，也读写不了 B 的私密/定时/课程/留言记录
+    const clientE = makeClientFor('openid_E', cloudEnv, coupleSync.main);
+    await clientE.store.joinSpace(sA.inviteCode);
+    const profE = await clientE.store.loadProfile();
+    assert.strictEqual(profE.momoName, '我');
+    assert.strictEqual(profE.momoSkin, 'stickers');
+    assert.strictEqual(profE.momoGender, '');
+    const eTimeline = await clientE.store.fetchAll('timeline');
+    assert.strictEqual(eTimeline.some(function (it) { return it._id === bPrivate._id || it._id === bScheduled._id; }), false);
+    assert.strictEqual(await clientE.store.loadTimelineRecord(bPrivate._id), null);
+    assert.strictEqual(await clientE.store.loadTimelineRecord(bScheduled._id), null);
+    await assert.rejects(clientE.store.updateItem('timeline', bPrivate._id, { title: '篡改' }), /只能修改自己的记录/);
+    await assert.rejects(clientE.store.removeItem('timeline', bPrivate._id), /只能删除自己的记录/);
+
+    const aCourses = await clientA.store.fetchAll('course');
+    const aMsgs = await clientA.store.fetchAll('message');
+    await assert.rejects(clientE.store.removeItem('course', aCourses[0]._id), /只能删除自己的记录/);
+    await assert.rejects(clientE.store.removeItem('message', aMsgs[0]._id), /只能删除自己的记录/);
+
+    // E 退出后刷新匹配码，原伴侣 B 用最新匹配码重新加入仍可读回自己的私密记录
+    await clientE.store.leaveSpace();
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    const sA2 = await clientA.store.ensureSession(true);
+    assert.ok(sA2.inviteCode && sA2.inviteCode !== sA.inviteCode);
+
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
-    const rejoined = await clientB.store.joinSpace(couple1Code);
+    const rejoined = await clientB.store.joinSpace(sA2.inviteCode);
     assert.strictEqual(rejoined.coupleId, couple1Id);
     assert.strictEqual(rejoined.partnerJoined, true);
+    assert.strictEqual((await clientB.store.loadTimelineRecord(bPrivate._id))._id, bPrivate._id);
+  });
+
+  await check('删除文件严格校验路径穿越与目录白名单', async function () {
+    const beforeCount = cloudEnv.deletedFiles.length;
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+
+    const traversal = 'cloud://cloud1-d8gqi5is99e70295c/couples/' + couple1Id + '/../other/avatars/x.jpg';
+    const fontFile = 'cloud://cloud1-d8gqi5is99e70295c/fonts/cute.woff2';
+    const arbitrary = 'cloud://cloud1-d8gqi5is99e70295c/other/x.jpg';
+    const validAvatar = 'cloud://cloud1-d8gqi5is99e70295c/couples/' + couple1Id + '/avatars/me-123.jpg';
+    const validPhoto = 'cloud://cloud1-d8gqi5is99e70295c/couples/' + couple1Id + '/couple-photos/2026-11-22/abc.jpg';
+
+    await clientA.store.deleteCloudFiles([traversal, fontFile, arbitrary, validAvatar, validPhoto]);
+    const newlyDeleted = cloudEnv.deletedFiles.slice(beforeCount);
+    assert.deepStrictEqual(newlyDeleted, [validAvatar, validPhoto]);
+  });
+
+  await check('getMediaUrls 为同空间双方签名头像/日子/相册/可见时光，拦截私密与跨情侣注入', async function () {
+    const reqBefore = cloudEnv.photoUrlRequests.length;
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+
+    const avatarA = await clientA.images.save('tmp/av.jpg', 'avatars/me-av1.jpg');
+    await clientA.store.saveProfile({ momoAvatar: avatarA }, true);
+    const milestoneBg = await clientA.images.save('tmp/ms.jpg', 'milestone/123-ms.jpg');
+    await clientA.store.addItem('milestone', { title: '纪念', date: '2026-11-22', bgImage: milestoneBg });
+    const albumPhoto = await clientA.images.save('tmp/al.jpg', 'couple-photos/2026-11-22/al1.jpg');
+    await clientA.store.addItem('photo', { fileID: albumPhoto });
+
+    const tlPub = await clientA.images.save('tmp/tp.jpg', 'timeline/1-pub.jpg');
+    const tlPriv = await clientA.images.save('tmp/tv.jpg', 'timeline/2-priv.jpg');
+    const tlSched = await clientA.images.save('tmp/ts.jpg', 'timeline/3-sched.jpg');
+    await clientA.store.addItem('timeline', { who: 'momo', title: '公开图', photoUrl: tlPub, photos: [{ url: tlPub, x: 50, y: 50 }] });
+    await clientA.store.addItem('timeline', { who: 'momo', title: '私密图', visibility: 'self', photoUrl: tlPriv, photos: [{ url: tlPriv, x: 50, y: 50 }] });
+    await clientA.store.addItem('timeline', { who: 'momo', title: '定时图', visibleAt: Date.now() + 60000, photoUrl: tlSched, photos: [{ url: tlSched, x: 50, y: 50 }] });
+
+    const allFiles = [avatarA, milestoneBg, albumPhoto, tlPub, tlPriv, tlSched];
+    const urlsA = await clientA.store.getMediaUrls(allFiles);
+    assert.strictEqual(urlsA.size, 6);
+    assert.strictEqual(cloudEnv.photoUrlRequests.length, reqBefore + 1);
+    // 命中本地缓存，不再请求云函数
+    const urlsACached = await clientA.store.getMediaUrls(allFiles);
+    assert.strictEqual(urlsACached.size, 6);
+    assert.strictEqual(cloudEnv.photoUrlRequests.length, reqBefore + 1);
+
+    // 伴侣 B 可拿头像/日子/相册/公开时光图，但拿不到私密和未到时间的时光图
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    await clientB.store.ensureSession();
+    const urlsB = await clientB.store.getMediaUrls(allFiles.concat(['cloud://cloud1-d8gqi5is99e70295c/fonts/cute.woff2']));
+    assert.strictEqual(urlsB.size, 4);
+    assert.ok(urlsB.has(avatarA) && urlsB.has(milestoneBg) && urlsB.has(albumPhoto) && urlsB.has(tlPub));
+    assert.strictEqual(urlsB.has(tlPriv), false);
+    assert.strictEqual(urlsB.has(tlSched), false);
+
+    // 另一对情侣 C 即使把情侣 1 的 fileID 写入自己的资料或时光，也无法换链
+    clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
+    await clientC.store.ensureSession();
+    await clientC.store.saveProfile({ momoAvatar: avatarA }, true);
+    await clientC.store.addItem('timeline', { who: 'momo', title: '偷图', photoUrl: tlPub, photos: [{ url: tlPub, x: 50, y: 50 }] });
+    const urlsC = await clientC.store.getMediaUrls(allFiles);
+    assert.strictEqual(urlsC.size, 0);
+  });
+
+  await check('防伪造伴侣身份写入记录与状态历史，且返回记录剥离 _openid / _creatorOpenid', async function () {
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    await clientB.store.ensureSession();
+    const forgedTl = await clientB.store.addItem('timeline', { who: 'ta', title: '防伪造' });
+    assert.strictEqual(forgedTl.who, 'momo');
+    assert.strictEqual(forgedTl._creatorOpenid, undefined);
+    assert.strictEqual(forgedTl._openid, undefined);
+
+    const forgedCourse = await clientB.store.addItem('course', { who: 'ta', name: '伪造课', day: 2, start: 1, end: 2 });
+    assert.strictEqual(forgedCourse.who, 'momo');
+    assert.strictEqual(forgedCourse._creatorOpenid, undefined);
+
+    await clientB.store.updateItem('timeline', forgedTl._id, { who: 'ta', title: '改后标题' });
+    await clientB.store.saveProfile({ statusHistory: [{ who: 'ta', kind: 'sleep', text: '伪造睡觉', at: 987654 }] }, true);
+
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+    const aRead = await clientA.store.loadTimelineRecord(forgedTl._id);
+    assert.strictEqual(aRead.who, 'ta');
+    assert.strictEqual(aRead._creatorOpenid, undefined);
+    const profA = await clientA.store.loadProfile();
+    assert.strictEqual(
+      profA.statusHistory.some(function (h) { return h.at === 987654; }),
+      false
+    );
+  });
+
+  await check('同机多空间 message_seen_at 按 coupleId 隔离并在退出空间时清理', async function () {
+    const sharedStorage = {};
+    function makeSameDeviceClient(openid) {
+      global.wx = {
+        getStorageSync: function (k) { return sharedStorage[k] === undefined ? '' : sharedStorage[k]; },
+        setStorageSync: function (k, v) { sharedStorage[k] = JSON.parse(JSON.stringify(v)); },
+        removeStorageSync: function (k) { delete sharedStorage[k]; },
+        cloud: {
+          init: function () {},
+          callFunction: async function (opts) {
+            cloudEnv.setOpenid(openid);
+            return { result: await coupleSync.main(opts.data || {}) };
+          },
+        },
+      };
+      delete require.cache[require.resolve('../utils/store.js')];
+      const store = require('../utils/store.js');
+      store.initCloud(store.DEFAULT_CLOUD_ENV);
+      return store;
+    }
+
+    const s1Store = makeSameDeviceClient('openid_dev1');
+    const sp1 = await s1Store.createSpace();
+    s1Store.setMessageSeenAt(5000);
+    assert.strictEqual(s1Store.getMessageSeenAt(), 5000);
+    assert.strictEqual(sharedStorage['message_seen_at_' + sp1.coupleId], 5000);
+    await s1Store.leaveSpace();
+    assert.strictEqual(sharedStorage['message_seen_at_' + sp1.coupleId], undefined);
+
+    const s2Store = makeSameDeviceClient('openid_dev2');
+    const sp2 = await s2Store.createSpace();
+    assert.strictEqual(s2Store.getMessageSeenAt(), 0);
+    s2Store.setMessageSeenAt(8000);
+    assert.strictEqual(sharedStorage['message_seen_at_' + sp2.coupleId], 8000);
+    await s2Store.leaveSpace();
+  });
+
+  await check('单人空空间退出与加入新空间清理残留记录，且单人退出弹窗只需一次确认', async function () {
+    const f1 = makeClientFor('openid_solo1', cloudEnv, coupleSync.main);
+    const spSolo1 = await f1.store.createSpace();
+    await f1.store.addItem('timeline', { who: 'momo', title: '单人日记' });
+    await f1.store.addItem('milestone', { title: '单人日子', date: '2026-11-22' });
+    assert.strictEqual(cloudEnv.tables.timeline.some(function (d) { return d.coupleId === spSolo1.coupleId; }), true);
+    await f1.store.leaveSpace();
+    assert.strictEqual(cloudEnv.tables.couple.some(function (d) { return d._id === spSolo1.coupleId; }), false);
+    assert.strictEqual(cloudEnv.tables.timeline.some(function (d) { return d.coupleId === spSolo1.coupleId; }), false);
+    assert.strictEqual(cloudEnv.tables.milestone.some(function (d) { return d.coupleId === spSolo1.coupleId; }), false);
+
+    // 单人空间直接输入他人匹配码加入时，旧单人空间及数据一并清理
+    const host = makeClientFor('openid_host', cloudEnv, coupleSync.main);
+    const hostSpace = await host.store.createSpace();
+    const f2 = makeClientFor('openid_solo2', cloudEnv, coupleSync.main);
+    const spSolo2 = await f2.store.createSpace();
+    await f2.store.addItem('timeline', { who: 'momo', title: '将被清理的草稿' });
+    await f2.store.joinSpace(hostSpace.inviteCode);
+    assert.strictEqual(cloudEnv.tables.couple.some(function (d) { return d._id === spSolo2.coupleId; }), false);
+    assert.strictEqual(cloudEnv.tables.timeline.some(function (d) { return d.coupleId === spSolo2.coupleId; }), false);
+
+    // pair-confirm: 未配对单人退出只弹一次确认，已配对保留二次口令确认
+    const modals = [];
+    global.wx = {
+      showModal: function (opts) {
+        modals.push(opts);
+        opts.success({ confirm: true, content: opts.editable ? '确定解除配对' : '' });
+      },
+      showToast: function () {},
+    };
+    delete require.cache[require.resolve('../utils/pair-confirm.js')];
+    const confirmLeaveSpace = require('../utils/pair-confirm.js');
+
+    assert.strictEqual(await confirmLeaveSpace({ partnerJoined: false }), true);
+    assert.strictEqual(modals.length, 1);
+    assert.strictEqual(Boolean(modals[0].editable), false);
+
+    modals.length = 0;
+    assert.strictEqual(await confirmLeaveSpace({ partnerJoined: true }), true);
+    assert.strictEqual(modals.length, 2);
+    assert.strictEqual(Boolean(modals[1].editable), true);
   });
 
   await check('共享在途读取，后续读取独立，写入和换空间不会复用旧结果', async function () {

@@ -1,5 +1,6 @@
 const store = require('../../utils/store.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
+const motion = require('../../utils/motion.js');
 
 const UNFILED = '__unfiled__';
 
@@ -21,6 +22,8 @@ Component({
     totalPhotos: 0,
 
     naming: false,
+    namingMounted: false,
+    namingVisible: false,
     nameMode: 'create',
     nameValue: '',
     renameId: '',
@@ -32,6 +35,9 @@ Component({
   lifetimes: {
     attached: function () {
       this.refresh();
+    },
+    detached: function () {
+      motion.clearTimers(this);
     },
   },
 
@@ -132,8 +138,7 @@ Component({
 
     openCreate: function () {
       this.syncTabBar(true);
-      this.setData({
-        naming: true,
+      motion.openSheet(this, 'naming', {
         nameMode: 'create',
         nameValue: '',
         renameId: '',
@@ -147,8 +152,7 @@ Component({
       })[0];
       if (!album) return;
       this.syncTabBar(true);
-      this.setData({
-        naming: true,
+      motion.openSheet(this, 'naming', {
         nameMode: 'rename',
         nameValue: album.name,
         renameId: id,
@@ -157,7 +161,7 @@ Component({
 
     closeNaming: function () {
       this.syncTabBar(false);
-      this.setData({ naming: false });
+      motion.closeSheet(this, 'naming', null, 260);
     },
 
     onNameInput: function (e) {
@@ -180,7 +184,7 @@ Component({
         }
         wx.hideLoading();
         this.syncTabBar(false);
-        this.setData({ naming: false });
+        motion.closeSheet(this, 'naming', null, 260);
         this.refresh();
       } catch (error) {
         wx.hideLoading();

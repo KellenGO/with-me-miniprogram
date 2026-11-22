@@ -3,6 +3,7 @@ const time = require('../../utils/time.js');
 const status = require('../../utils/status.js');
 const timeline = require('../../utils/timeline.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
+const motion = require('../../utils/motion.js');
 
 const MOOD_EMOJI = {
   happy: '😊', 开心: '😊',
@@ -49,6 +50,8 @@ Component({
     taStatusAutoTag: '',
 
     statusSheet: false,
+    statusSheetMounted: false,
+    statusSheetVisible: false,
     statusMode: 'manual',
     statusDraftKind: 'idle',
     statusDraftIcon: 'sun',
@@ -80,6 +83,9 @@ Component({
     attached: function () {
       this.refresh();
     },
+    detached: function () {
+      motion.clearTimers(this);
+    },
   },
 
   methods: {
@@ -100,9 +106,25 @@ Component({
           store.fetchAll('timeline'),
           store.fetchAll('message'),
         ]);
-        this.render(results[0], results[1], results[2], results[3], results[4]);
+        const profile = results[0];
+        const milestones = results[1];
+        const courses = results[2];
+        const records = results[3];
+        const messages = results[4];
+        const now = new Date();
+        const nextMilestone = this.findNext(milestones, now);
+        const recent = this.recentList(records, profile);
+        const mediaIds = [
+          profile.momoAvatar,
+          profile.taAvatar,
+          nextMilestone && nextMilestone.bgImage,
+        ].concat(recent.map(function (item) { return item.photo; }));
+        const mediaUrls = typeof store.getMediaUrls === 'function'
+          ? await store.getMediaUrls(mediaIds)
+          : new Map();
+        this.render(profile, milestones, courses, records, messages, mediaUrls);
         if (getApp() && getApp().globalData) {
-          getApp().globalData.profile = results[0];
+          getApp().globalData.profile = profile;
         }
       } catch (error) {
         if (error && error.code === 'NOT_PAIRED') {
@@ -117,14 +139,26 @@ Component({
       }
     },
 
-    render(profile, milestones, courses, timeline, messages) {
+    render(profile, milestones, courses, timeline, messages, mediaUrls) {
+      const resolve = function (src) {
+        return (src && mediaUrls && mediaUrls.get(src)) || src || '';
+      };
       const now = new Date();
       const start = time.parseDate(profile.startDate);
 
       const momo = this.buildPerson(profile, courses, 'momo', now);
       const ta = this.buildPerson(profile, courses, 'ta', now);
       const autoMomo = status.normalizeAutoConfig(profile.statusAutoMomo);
-      const recent = this.recentList(timeline, profile);
+      const rawNext = this.findNext(milestones, now);
+      const nextMilestone = rawNext && rawNext.bgImage
+        ? Object.assign({}, rawNext, { bgImage: resolve(rawNext.bgImage) })
+        : rawNext;
+      const recent = this.recentList(timeline, profile).map(function (item) {
+        return Object.assign({}, item, {
+          photo: resolve(item.photo),
+          whoAvatar: resolve(item.whoAvatar),
+        });
+      });
 
       this.setData({
         loading: false,
@@ -135,8 +169,8 @@ Component({
         weekdayText: time.weekdayText(now),
         momoName: profile.momoName || '我',
         taName: profile.taName || 'Ta',
-        momoAvatar: profile.momoAvatar || '',
-        taAvatar: profile.taAvatar || '',
+        momoAvatar: resolve(profile.momoAvatar),
+        taAvatar: resolve(profile.taAvatar),
         myBio: momo.bio,
         taBio: ta.bio,
         myStatusHas: momo.hasStatus,
@@ -156,7 +190,7 @@ Component({
         autoClassEnabled: autoMomo.classEnabled,
         autoRules: this.decorAutoRules(autoMomo.rules),
         ...this.summarizeMessages(messages, profile),
-        nextMilestone: this.findNext(milestones, now),
+        nextMilestone: nextMilestone,
         recent: recent,
         hasRecent: recent.length > 0,
       });
@@ -194,7 +228,9 @@ Component({
     summarizeMessages(messages, profile) {
       let seenAt = 0;
       try {
-        seenAt = Number(wx.getStorageSync('message_seen_at')) || 0;
+        seenAt = typeof store.getMessageSeenAt === 'function'
+          ? store.getMessageSeenAt()
+          : (Number(wx.getStorageSync('message_seen_at')) || 0);
       } catch (e) {
         /* 本地读取失败时按未读处理 */
       }
@@ -311,8 +347,7 @@ Component({
       const prof = (getApp().globalData && getApp().globalData.profile) || {};
       const autoMomo = status.normalizeAutoConfig(prof.statusAutoMomo);
       this.syncTabBar(true);
-      this.setData({
-        statusSheet: true,
+      motion.openSheet(this, 'statusSheet', {
         statusMode: 'manual',
         statusDraftKind: opt ? opt.kind : 'idle',
         statusDraftIcon: opt ? opt.icon : 'sun',
@@ -332,7 +367,7 @@ Component({
 
     closeStatusSheet: function () {
       this.syncTabBar(false);
-      this.setData({ statusSheet: false, rulePickingKind: false });
+      motion.closeSheet(this, 'statusSheet', { rulePickingKind: false });
     },
 
     toggleAutoMode: function () {
@@ -344,7 +379,7 @@ Component({
 
     goStatusHistory: function () {
       this.syncTabBar(false);
-      this.setData({ statusSheet: false });
+      motion.closeSheet(this, 'statusSheet');
       wx.navigateTo({ url: '/pages/status-history/status-history' });
     },
 
@@ -386,8 +421,7 @@ Component({
         const next = latest.statusMomo;
         const isIdle = next.kind === 'idle';
         this.syncTabBar(false);
-        this.setData({
-          statusSheet: false,
+        motion.closeSheet(this, 'statusSheet', {
           rulePickingKind: clearing ? false : this.data.rulePickingKind,
           myStatusHas: !isIdle,
           myStatusKind: next.kind,

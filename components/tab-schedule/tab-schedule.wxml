@@ -1,3 +1,4 @@
+<wxs src="../../utils/sheet-drag.wxs" module="sheetDrag" />
 <view class="tab-pane app-skin skin-{{skinKey}}">
   <scroll-view
     class="tab-scroll"
@@ -6,7 +7,7 @@
     show-scrollbar="{{false}}"
     scroll-top="{{scrollTop}}"
     scroll-with-animation
-    refresher-enabled="{{!editing && !editingSchedule}}"
+    refresher-enabled="{{!editing && !editingMounted && !editingSchedule && !editingScheduleMounted}}"
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
@@ -139,15 +140,28 @@
   </scroll-view>
 
   <!-- ============ 课程编辑弹层 ============ -->
-  <root-portal wx:if="{{editing}}" enable="{{true}}">
+  <root-portal wx:if="{{editing || editingMounted}}" enable="{{true}}">
     <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
-      <view class="mask" bindtap="closeForm" catchtouchmove="noop"></view>
-      <view class="sheet">
-        <view class="sheet__grab"></view>
-        <view class="sheet__head">
-          <text class="sheet__title">{{formId ? '编辑课程' : '新增课程'}}</text>
-          <view class="sheet__close press-icon" bindtap="closeForm" aria-label="关闭">
-            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+      <view class="mask mask--motion mask--course {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}}" bindtap="closeForm" catchtouchmove="noop"></view>
+      <view class="sheet sheet--motion sheet--course {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}}">
+        <view
+          class="sheet__drag"
+          data-sheet=".sheet--course"
+          data-mask=".mask--course"
+          data-close="closeForm"
+          dragvisible="{{editingVisible}}"
+          change:dragvisible="{{sheetDrag.onVisibleChange}}"
+          bindtouchstart="{{sheetDrag.onStart}}"
+          catchtouchmove="{{sheetDrag.onMove}}"
+          bindtouchend="{{sheetDrag.onEnd}}"
+          bindtouchcancel="{{sheetDrag.onEnd}}"
+        >
+          <view class="sheet__grab"></view>
+          <view class="sheet__head">
+            <text class="sheet__title">{{formId ? '编辑课程' : '新增课程'}}</text>
+            <view class="sheet__close press-icon" bindtap="closeForm" aria-label="关闭">
+              <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            </view>
           </view>
         </view>
 
@@ -219,15 +233,28 @@
   </root-portal>
 
   <!-- ============ 作息自定义弹层 ============ -->
-  <root-portal wx:if="{{editingSchedule}}" enable="{{true}}">
+  <root-portal wx:if="{{editingSchedule || editingScheduleMounted}}" enable="{{true}}">
     <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
-      <view class="mask" bindtap="closeScheduleEditor" catchtouchmove="noop"></view>
-      <view class="sheet">
-        <view class="sheet__grab"></view>
-        <view class="sheet__head">
-          <text class="sheet__title">{{momoName}}的作息</text>
-          <view class="sheet__close press-icon" bindtap="closeScheduleEditor" aria-label="关闭">
-            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+      <view class="mask mask--motion mask--sched {{editingScheduleVisible || (editingSchedule && !editingScheduleMounted) ? 'is-open' : ''}}" bindtap="closeScheduleEditor" catchtouchmove="noop"></view>
+      <view class="sheet sheet--motion sheet--sched {{editingScheduleVisible || (editingSchedule && !editingScheduleMounted) ? 'is-open' : ''}}">
+        <view
+          class="sheet__drag"
+          data-sheet=".sheet--sched"
+          data-mask=".mask--sched"
+          data-close="closeScheduleEditor"
+          dragvisible="{{editingScheduleVisible}}"
+          change:dragvisible="{{sheetDrag.onVisibleChange}}"
+          bindtouchstart="{{sheetDrag.onStart}}"
+          catchtouchmove="{{sheetDrag.onMove}}"
+          bindtouchend="{{sheetDrag.onEnd}}"
+          bindtouchcancel="{{sheetDrag.onEnd}}"
+        >
+          <view class="sheet__grab"></view>
+          <view class="sheet__head">
+            <text class="sheet__title">{{momoName}}的作息</text>
+            <view class="sheet__close press-icon" bindtap="closeScheduleEditor" aria-label="关闭">
+              <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            </view>
           </view>
         </view>
 

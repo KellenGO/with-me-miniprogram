@@ -480,12 +480,13 @@ async function runTimeline() {
   const c1 = openLetterPage({ mode: 'compose' });
   await tick();
   check('写信页默认模板为 lined', c1.data.templateId, 'lined');
+  const editorNavColor = navColor && navColor.backgroundColor;
   c1.pickTemplate(ev({ id: 'envelope' }));
-  check('切到信封模板后桌面切蓝并同步导航栏色', [c1.data.templateId, navColor && navColor.backgroundColor], ['envelope', '#769DD0']);
+  check('切到信封模板后仍在同一个布置界面', [c1.data.templateId, c1.data.journalStep, navColor && navColor.backgroundColor], ['envelope', 'layout', editorNavColor]);
   c1.pickFont(ev({ id: 'serif' }));
   c1.toggleAlign();
   c1.pickSticker(ev({ id: 'flower-kitten' }));
-  c1.pickStickerSide(ev({ side: 'left' }));
+  c1.moveJournalSticker(ev({}, { key: c1.data.journalSelection, x: 24, y: 40 }));
   c1.onTitleInput(ev({}, { value: '秋日来信' }));
   c1.onTextInput(ev({}, { value: '今天很开心' }));
   await c1.submit();
@@ -494,7 +495,7 @@ async function runTimeline() {
   let saved = global.wx.getStorageSync('couple_local_state');
   check('新写的一条存住了', saved.timeline.length, 1);
   check('存下了信纸模板、字体与居中对齐', [saved.timeline[0].templateId, saved.timeline[0].fontId, saved.timeline[0].align], ['envelope', 'serif', 'center']);
-  check('存下了贴纸和位置', [saved.timeline[0].stickerId, saved.timeline[0].stickerSide], ['flower-kitten', 'left']);
+  check('存下了贴纸和位置', [saved.timeline[0].stickerId, saved.timeline[0].stickerSide, saved.timeline[0].journal.layers[0].x], ['flower-kitten', 'left', 24]);
   check('默认两个人可见', saved.timeline[0].visibility, 'both');
   check('默认不定时', saved.timeline[0].visibleAt, 0);
   check('保存后自动返回列表', navBacks, 1);
@@ -568,7 +569,12 @@ async function runTimeline() {
     delete wx.loadFontFace;
   }
   tl.openEntry(ev({ id: first._id }));
-  check('点击卡片跳往信笺阅读页', navUrls[navUrls.length - 1], '/pages/letter/letter?id=' + first._id);
+  await tick();
+  check('从时光卡片打开阅读浮层并保留预设上的贴纸', [tl.data.readerItem._id, tl.data.readerJournal.layers[0].x], [first._id, 24]);
+  tl.editReader();
+  check('点击浮层编辑进入统一编辑页', navUrls[navUrls.length - 1], '/pages/letter/letter?id=' + first._id + '&mode=edit');
+  tl.closeReader();
+  check('关闭时光阅读浮层立即复位状态', tl.data.readerOpen, false);
 
   // 6. 打开阅读态 -> 切编辑改字并保存
   const v1 = openLetterPage({ id: first._id });
@@ -577,7 +583,7 @@ async function runTimeline() {
   v1.enterEdit();
   check('点击编辑进入编辑态', v1.data.mode, 'edit');
   check('内容与标题回填了', [v1.data.formTitle, v1.data.formText, v1.data.templateId], ['秋日来信', '今天很开心', 'envelope']);
-  check('编辑回填原贴纸和位置', [v1.data.formSticker.id, v1.data.formStickerSide], ['flower-kitten', 'left']);
+  check('编辑回填原贴纸和位置', [v1.data.journal.layers[0].stickerId, v1.data.journal.layers[0].x], ['flower-kitten', 24]);
   v1.onTextInput(ev({}, { value: '今天非常开心' }));
   await v1.submit();
   await tick();
@@ -591,15 +597,15 @@ async function runTimeline() {
   check('只改正文时原贴纸仍保留', edited.stickerId, 'flower-kitten');
   check('阅读态触发编辑保存后回到阅读态', v1.data.mode, 'view');
 
-  // 7. 编辑可见性与键盘避让
+  // 7. 编辑文字、可见性与贴纸
   const e2 = openLetterPage({ id: first._id, mode: 'edit' });
   await tick();
-  e2.onKeyboardHeight(ev({}, { height: 290 }));
-  check('键盘弹起时记录高度用于避让底栏', e2.data.keyboardHeight, 290);
-  e2.onEditorBlur();
-  check('输入框失焦回落底栏', e2.data.keyboardHeight, 0);
+  e2.openJournalWriting();
+  check('已有信封记录也能打开统一文字编辑器', e2.data.journalStep, 'text');
+  e2.setJournalStep('layout');
   e2.toggleVisibility();
-  e2.pickSticker(ev({ id: '' }));
+  e2.selectJournalSticker(ev({}, { key: e2.data.journal.layers[0].key }));
+  e2.changeJournalSticker(ev({ action: 'remove' }));
   await e2.submit();
   await tick();
   saved = global.wx.getStorageSync('couple_local_state');

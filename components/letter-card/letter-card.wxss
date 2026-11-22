@@ -1,4 +1,4 @@
-/* 信纸卡片：compact（双列墙）/ full（阅读与预览）/ edit（直接落纸写作） */
+/* 信纸卡片：compact（双列墙）/ full（阅读与预览） */
 
 .lc {
   position: relative;
@@ -11,16 +11,13 @@
   border-radius: 18rpx;
 }
 
-.lc--full,
-.lc--edit {
+.lc--full {
   border-radius: 14rpx;
 }
 
 .diy-page {
   position: relative;
 }
-.lc--custom.lc--full,
-.lc--custom.lc--edit { overflow: visible; }
 .diy-board__papers { overflow: hidden; border-radius: 14rpx; }
 
 .diy-page__texture,
@@ -62,20 +59,28 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .diy-board__size,
+.diy-board__preset-card,
 .diy-board .diy-page__write { grid-area: 1 / 1; }
-.diy-board__sticker { position: absolute; top: 0; z-index: 3; pointer-events: none; }
+.diy-board__preset-card { border-radius: 0; }
+.diy-board__preset-card .lc-body { z-index: 2; }
+.diy-board__preset-card .env__flap,
+.diy-board__preset-card .env__paper,
+.diy-board__preset-card .au__tab,
+.diy-board__preset-card .au__paper { z-index: auto; }
+.diy-board__sticker { position: absolute; top: 0; z-index: 5; pointer-events: none; }
 .diy-board__sticker--under { z-index: 1; }
-.diy-board__sticker--target-under { z-index: 4; }
-.diy-board__sticker--target { z-index: 5; }
+.diy-board__sticker--target-under { z-index: 6; }
+.diy-board__sticker--target { z-index: 7; }
 .diy-board__sticker.is-selected { outline: 2rpx dashed #785c73; border-radius: 10rpx; }
 .diy-board__hit { touch-action: none; pointer-events: auto; }
 
 .diy-page__write { position: relative; z-index: 2; padding: 6%; }
+.diy-page__placeholder { font-size: 28rpx; line-height: 1.6; opacity: 0.36; }
 .diy-board--edit .diy-page__write { align-self: start; }
 .diy-board--edit .diy-page__date { pointer-events: none; }
 .diy-page__write .lc-body { min-height: 0; }
-.diy-board .lc-body__title,
-.diy-board .lc-body__text { line-height: 56rpx; }
+.diy-page__write .lc-body__title,
+.diy-page__write .lc-body__text { line-height: 56rpx; }
 .diy-board .lc-body__text { overflow-wrap: anywhere; }
 .diy-board .lc-body__title:last-child { margin-bottom: 0; }
 
@@ -125,35 +130,6 @@
   white-space: pre-wrap;
 }
 
-.lc-body__title--input {
-  width: 100%;
-  height: 56rpx;
-  font-size: 32rpx;
-  font-weight: 700;
-  color: inherit;
-  font-family: inherit;
-  text-align: inherit;
-}
-
-.lc-body__text--input {
-  width: 100%;
-  min-height: 160px;
-  font-size: 30rpx;
-  line-height: 1.85;
-  color: inherit;
-  font-family: inherit;
-  text-align: inherit;
-}
-
-.lc-ph {
-  color: rgba(80, 74, 68, 0.34);
-}
-
-.lc--night .lc-ph,
-.lc-ph--dark {
-  color: rgba(238, 242, 250, 0.52);
-}
-
 /* 严格 px 行高 + 等周期横线背景，避免不同机型 rpx 取整漂移 */
 .lc-body--dotted {
   background-image: radial-gradient(circle at 2px 30.5px, rgba(125, 135, 154, 0.42) 0.85px, transparent 1px);
@@ -192,21 +168,6 @@
   font-size: 15px;
   line-height: 32px;
   margin-bottom: 0;
-}
-
-.lc-body--dotted .lc-body__title--input,
-.lc-body--solid .lc-body__title--input,
-.lc-body--grid .lc-body__title--input {
-  height: 32px;
-  min-height: 32px;
-  line-height: 32px;
-}
-
-.lc-body--dotted .lc-body__text--input,
-.lc-body--solid .lc-body__text--input,
-.lc-body--grid .lc-body__text--input {
-  min-height: 192px;
-  line-height: 32px;
 }
 
 /* 列表紧凑态 */
@@ -291,26 +252,6 @@
   display: block;
   border-radius: 2rpx;
   background: #f2f4f9;
-}
-
-.lc-photo__x {
-  position: absolute;
-  top: -12rpx;
-  right: -12rpx;
-  width: 42rpx;
-  height: 42rpx;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1rpx solid #e2e7f0;
-  box-shadow: 0 3rpx 10rpx rgba(24, 29, 38, 0.16);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.lc-photo__xic {
-  width: 20rpx;
-  height: 20rpx;
 }
 
 .lc--compact .lc-photo {
@@ -435,18 +376,6 @@
   height: 210rpx;
   z-index: 3;
   pointer-events: none;
-}
-
-/* edit 态：信封袋排在纸下，绝不遮挡正文输入区 */
-.lc--edit .env__paper {
-  padding-bottom: 42rpx;
-}
-
-.lc--edit .env__pocket {
-  position: relative;
-  display: block;
-  margin-top: 10rpx;
-  height: 140rpx;
 }
 
 /* compact 态 */

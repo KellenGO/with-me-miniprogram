@@ -367,7 +367,7 @@ function syncNavBar(themeKey) {
       wx.setNavigationBarColor({
         frontColor: '#000000',
         backgroundColor: palette.navBg,
-        animation: { duration: 160, timingFunc: 'easeIn' },
+        animation: { duration: 280, timingFunc: 'easeOut' },
       });
     }
   } catch (e) {

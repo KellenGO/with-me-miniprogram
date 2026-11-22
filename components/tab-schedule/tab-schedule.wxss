@@ -19,14 +19,15 @@
   width: calc(50% - 6rpx);
   border-radius: 28rpx;
   background: var(--primary);
-  transform: translateX(0);
-  transition: transform 240ms var(--ease-out), background-color 240ms var(--ease-out);
+  transform: translate3d(0, 0, 0);
+  transition: transform 300ms var(--ease-out), background-color 280ms var(--ease-out);
+  will-change: transform;
   pointer-events: none;
   z-index: 0;
 }
 
 .seg__thumb--ta {
-  transform: translateX(100%);
+  transform: translate3d(100%, 0, 0);
   background: var(--ta);
 }
 
@@ -532,6 +533,7 @@
   font-weight: 650;
   color: var(--ink-mid);
   flex-shrink: 0;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out);
 }
 
 .course-color-auto.is-on {
@@ -549,10 +551,19 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 .course-swatch.is-on {
+  transform: scale(1.1);
   outline: 3rpx solid var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-color-auto,
+  .course-swatch {
+    transition: none !important;
+  }
 }
 
 .course-swatch__ic {

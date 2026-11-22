@@ -22,7 +22,7 @@
     <view wx:for="{{list}}" wx:key="_id"
       class="concept-event concept-hit {{skinKey === 'village' ? 'village-stop' : skinKey === 'press' ? (index === 0 ? 'edition-feature' : 'concept-li') : skinKey === 'comic' ? 'comic-panel comic-date' : 'fridge-date'}} {{item.bgImage ? 'concept-event--photo' : ''}} {{item.pinnedAt ? 'concept-event--pinned' : ''}}"
       data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById">
-      <image wx:if="{{item.bgImage}}" class="concept-event__photo" src="{{item.bgImage}}" mode="aspectFill" />
+      <image wx:if="{{item.bgImage}}" class="concept-event__photo" src="{{item.bgImageSrc || item.bgImage}}" mode="aspectFill" />
       <view wx:if="{{item.bgImage}}" class="concept-event__scrim"></view>
       <image wx:if="{{item.pinnedAt && item.bgImage}}" class="concept-event__pin" src="/images/ic/pin-line-white.png" mode="aspectFit" aria-label="已置顶" />
       <image wx:elif="{{item.pinnedAt}}" class="concept-event__pin" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />

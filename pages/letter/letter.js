@@ -12,6 +12,7 @@ const journalDiy = require('../../utils/journal-diy.js');
 const photos = require('../../utils/timeline-photos.js');
 const fonts = require('../../utils/fonts.js');
 const posterCanvas = require('../../utils/poster-canvas.js');
+const motion = require('../../utils/motion.js');
 
 function formatDateChip(dateStr) {
   const d = time.parseDate(dateStr);
@@ -26,6 +27,28 @@ function moodTextOf(keyOrText) {
   return m ? m.text : String(keyOrText || '');
 }
 
+function presetColor(templateId) {
+  return templateId === journalDiy.TEMPLATE_ID ? '' : stationery.getTemplate(templateId).deskBg;
+}
+
+function buildWritingTheme(state) {
+  const tid = stationery.resolveTemplateId(state.templateId);
+  const tpl = stationery.getTemplate(tid);
+  const fid = fonts.resolveFontId(state.fontId, tid);
+  const paper = tid === journalDiy.TEMPLATE_ID && state.journal && state.journal.paper
+    ? state.journal.paper
+    : null;
+  return {
+    writingPaperBg: paper ? paper.color : tpl.paperBg,
+    writingPaperSrc: paper ? paper.src : '',
+    writingInkColor: tpl.inkColor,
+    writingAccentColor: tpl.accentColor,
+    writingMutedColor: tpl.mutedColor,
+    writingRuled: tpl.ruled || 'none',
+    writingFontCss: fonts.getFontFamilyCss(fid),
+  };
+}
+
 Page({
   data: {
     loading: true,
@@ -35,7 +58,10 @@ Page({
     editId: '',
     isMine: true,
 
-    templates: stationery.TEMPLATES,
+    templates: [
+      stationery.getTemplate(journalDiy.TEMPLATE_ID),
+      ...stationery.TEMPLATES,
+    ],
     journalPapers: journalDiy.PAPERS,
     journalSpacePapers: journalDiy.SPACE_PAPERS,
     journalSpaceMax: journalDiy.MAX_SPACE_SIZE,
@@ -43,12 +69,20 @@ Page({
     journalSliderColor: theme.getTheme('oat').primary,
     journalRegions: journalDiy.REGIONS,
     journalRegion: 'head',
+    paperTab: 'template', // template | space
+    tplScrollTarget: '',
     journal: journalDiy.toView(),
     journalSpacePreview: null,
     journalSelection: '',
     journalStep: 'layout',
-    journalTool: 'sticker',
-    journalTrayOpen: true,
+    writingFocus: false,
+    writingPaperBg: stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).paperBg,
+    writingPaperSrc: '',
+    writingInkColor: stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).inkColor,
+    writingAccentColor: stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).accentColor,
+    writingMutedColor: stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).mutedColor,
+    writingRuled: stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).ruled,
+    writingFontCss: fonts.getFontFamilyCss(stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).defaultFont),
     journalCanUndo: false,
     journalCanRedo: false,
     journalScrollTop: 0,
@@ -78,8 +112,6 @@ Page({
     photoIndex: 0,
     photoLimit: photos.MAX_PHOTOS,
     photoDrag: null,
-    formSticker: null,
-    formStickerSide: 'right',
     photoUploading: false,
     formVisibility: 'both',
     formPinned: false,
@@ -96,8 +128,10 @@ Page({
     startDate: '',
     today: '',
 
-    keyboardHeight: 0,
     activePanel: '', // '' | 'template' | 'font' | 'sticker' | 'photos' | 'options'
+    activePanelMounted: false,
+    activePanelVisible: false,
+    panelType: '',
     exporting: false,
     canvasHeight: 720,
     themeStyle: theme.buildThemeStyle('oat'),
@@ -112,6 +146,10 @@ Page({
     this.setData({ today: today });
     this._openedAsEdit = q.mode === 'compose' || q.mode === 'edit';
     this.initPage(q);
+  },
+
+  onUnload: function () {
+    motion.clearTimers(this);
   },
 
   async initPage(q) {
@@ -129,8 +167,20 @@ Page({
         journalSliderColor: theme.getTheme(t.myTheme).primary });
 
       if (isNew) {
+        const avatarUrls = await store.getMediaUrls([profile && profile.momoAvatar]);
+        const rawAvatar = (profile && profile.momoAvatar) || '';
+        const whoAvatar = (rawAvatar && avatarUrls.get(rawAvatar)) || rawAvatar;
         const tid = stationery.resolveTemplateId(q.templateId || (conceptLayout ? 'envelope' : undefined));
         const fid = fonts.resolveFontId(q.fontId, tid);
+        const initialJournal = journalDiy.toView(null, presetColor(tid));
+        this._journalUndo = [];
+        this._journalRedo = [];
+        this._journalBeforeWriting = {
+          journal: journalDiy.normalize(initialJournal),
+          templateId: tid,
+          formTitle: '',
+          formText: '',
+        };
         this.applyDeskTheme(tid, true, false);
         this.setData({
           loading: false,
@@ -150,11 +200,14 @@ Page({
           formDateText: formatDateChip(today),
           formPhotos: [],
           photoIndex: 0,
-          formSticker: null,
-          formStickerSide: 'right',
-          journal: journalDiy.toView(),
+          journal: initialJournal,
           journalSelection: '',
-          journalStep: 'layout',
+          journalStep: 'text',
+          writingFocus: false,
+          paperTab: 'template',
+          journalCanUndo: false,
+          journalCanRedo: false,
+          ...buildWritingTheme({ templateId: tid, fontId: fid, journal: initialJournal }),
           formVisibility: 'both',
           formPinned: false,
           formPinnedAt: 0,
@@ -162,7 +215,7 @@ Page({
           formVisibleAtText: '',
           hasOptionsDot: false,
           whoName: (profile && profile.momoName) || '我',
-          whoAvatar: (profile && profile.momoAvatar) || '',
+          whoAvatar: whoAvatar,
           whoClass: 'momo',
           whoInitial: ((profile && profile.momoName) || '我').slice(0, 1),
           startDate: startDate,
@@ -179,15 +232,26 @@ Page({
         return;
       }
 
-      this.fillFromRecord(item, profile, q.mode === 'edit');
+      const itemWho = item.who === 'ta' ? 'ta' : 'momo';
+      const rawAvatar = profile ? (itemWho === 'ta' ? profile.taAvatar : profile.momoAvatar) || '' : '';
+      const mediaIds = [rawAvatar].concat(photos.fromRecord(item).map(function (p) { return p.url; }));
+      const mediaUrls = await store.getMediaUrls(mediaIds);
+      this.fillFromRecord(item, profile, q.mode === 'edit', mediaUrls);
     } catch (error) {
+      if (error && error.code === 'NOT_PAIRED') {
+        wx.reLaunch({ url: '/pages/pair/pair' });
+        return;
+      }
       console.error('[letter] 加载失败', error);
       this.setData({ loading: false });
       this.toast('加载失败');
     }
   },
 
-  fillFromRecord(item, profile, wantEdit) {
+  fillFromRecord(item, profile, wantEdit, mediaUrls) {
+    const resolve = function (src) {
+      return (src && mediaUrls && mediaUrls.get(src)) || src || '';
+    };
     this._journalUndo = [];
     this._journalRedo = [];
     this._journalBeforeWriting = null;
@@ -195,7 +259,7 @@ Page({
     const who = item.who === 'ta' ? 'ta' : 'momo';
     const isMine = who !== 'ta';
     const whoName = who === 'ta' ? p.taName || 'Ta' : p.momoName || '我';
-    const whoAvatar = who === 'ta' ? p.taAvatar || '' : p.momoAvatar || '';
+    const whoAvatar = resolve(who === 'ta' ? p.taAvatar || '' : p.momoAvatar || '');
     const tid = stationery.resolveTemplateId(item.templateId);
     const fid = fonts.resolveFontId(item.fontId, tid);
     const align = stationery.resolveAlign(item.align);
@@ -212,6 +276,9 @@ Page({
     const pending = visibleAt > 0 && Date.now() < visibleAt;
     const openEdit = Boolean(wantEdit && isMine);
     const recordPhotos = photos.fromRecord(item);
+    const viewPhotos = recordPhotos.map(function (photo) {
+      return Object.assign({}, photo, { url: resolve(photo.url) });
+    });
 
     const viewItem = Object.assign({}, item, {
       whoClass: who,
@@ -224,10 +291,11 @@ Page({
       isSelfOnly: visibility === 'self',
       isPending: pending,
       pendingText: pending ? time.formatDate(new Date(visibleAt)) + ' 才可见' : '',
-      photos: recordPhotos,
-      photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
+      photos: viewPhotos,
+      photoUrl: viewPhotos.length ? viewPhotos[0].url : '',
     });
 
+    const filledJournal = this.getRecordJournal(item, tid, openEdit);
     this.applyDeskTheme(tid, openEdit, true);
     this.setData({
       loading: false,
@@ -235,6 +303,9 @@ Page({
       mode: openEdit ? 'edit' : 'view',
       previewing: false,
       activePanel: '',
+      activePanelMounted: false,
+      activePanelVisible: false,
+      panelType: '',
       editId: item._id,
       isMine: isMine,
       templateId: tid,
@@ -247,14 +318,15 @@ Page({
       formMoodText: moodText,
       formDate: item.date || this.data.today,
       formDateText: formatDateChip(item.date || this.data.today),
-      formPhotos: recordPhotos.map((photo) => ({ ...photo, preview: photo.url })),
+      formPhotos: recordPhotos.map((photo) => ({ ...photo, preview: resolve(photo.url) })),
       photoIndex: 0,
-      formSticker: tid === journalDiy.TEMPLATE_ID ? null : stickers.forRecord(item, this.data.conceptLayout),
-      formStickerSide: stickers.resolveSide(item.stickerSide),
-      journal: journalDiy.toView(tid === journalDiy.TEMPLATE_ID ? item.journal : null),
+      journal: filledJournal,
       journalSpacePreview: null,
       journalSelection: '',
       journalStep: 'layout',
+      writingFocus: false,
+      paperTab: 'template',
+      ...buildWritingTheme({ templateId: tid, fontId: fid, journal: filledJournal }),
       journalCanUndo: false,
       journalCanRedo: false,
       formVisibility: visibility,
@@ -273,8 +345,18 @@ Page({
     this.loadSelectedFont(fid);
   },
 
+  getRecordJournal(item, tid, editing) {
+    let journal = item.journal;
+    if (!journal && editing && stickers.getSticker(item.stickerId)) {
+      const x = stickers.resolveSide(item.stickerSide) === 'left' ? 23 : 77;
+      journal = journalDiy.normalize();
+      journal.layers.push({ key: 'cover-' + item._id, stickerId: item.stickerId, x, y: 38 });
+    }
+    return journalDiy.toView(journal, presetColor(tid));
+  },
+
   applyDeskTheme(templateId, isEdit, hasId) {
-    const tpl = stationery.getTemplate(templateId);
+    const tpl = stationery.getTemplate(isEdit ? journalDiy.TEMPLATE_ID : templateId);
     this.setData({
       deskBg: tpl.deskBg,
       isDarkDesk: tpl.navText === '#ffffff',
@@ -285,7 +367,7 @@ Page({
       wx.setNavigationBarColor({
         frontColor: tpl.navText,
         backgroundColor: tpl.navBg,
-        animation: { duration: 180, timingFunc: 'easeOut' },
+        animation: { duration: 280, timingFunc: 'easeOut' },
       });
     }
     if (typeof wx.setNavigationBarTitle === 'function') {
@@ -306,6 +388,7 @@ Page({
     this.setData({
       fontLoading: false,
       fontVersion: this.data.fontVersion + 1,
+      writingFontCss: fonts.getFontFamilyCss(this.data.fontId),
     });
   },
 
@@ -332,17 +415,38 @@ Page({
 
   enterEdit: function () {
     if (!this.data.isMine) return this.toast('只能编辑自己的记录');
+    const journal = this.getRecordJournal(this.data.viewItem, this.data.templateId, true);
     this.applyDeskTheme(this.data.templateId, true, Boolean(this.data.editId));
-    this.setData({ mode: 'edit', previewing: false, activePanel: '' });
+    this.setData({
+      mode: 'edit',
+      previewing: false,
+      activePanel: '',
+      activePanelMounted: false,
+      activePanelVisible: false,
+      panelType: '',
+      journalStep: 'layout',
+      writingFocus: false,
+      paperTab: 'template',
+      journal: journal,
+      ...buildWritingTheme({ templateId: this.data.templateId, fontId: this.data.fontId, journal }),
+    });
   },
 
   togglePreview: function () {
     this.dismissJournalKeyboard();
+    const nextPreview = !this.data.previewing;
+    if (this.data.activePanel) {
+      motion.closeSheet(this, 'activePanel', {
+        previewing: nextPreview,
+        writingFocus: false,
+        journalSpacePreview: null,
+      }, 280, { panelType: '' });
+      return;
+    }
     this.setData({
-      previewing: !this.data.previewing,
+      previewing: nextPreview,
+      writingFocus: false,
       journalSpacePreview: null,
-      activePanel: '',
-      keyboardHeight: 0,
     });
   },
 
@@ -351,16 +455,25 @@ Page({
   },
 
   openJournalWriting: function () {
-    this.setJournalStep('text');
+    this.setJournalStep('text', true);
   },
 
-  setJournalStep: function (step) {
-    if (this.data.templateId !== journalDiy.TEMPLATE_ID || this.data.previewing ||
+  onWritingBlur: function () {
+    if (this.data.writingFocus) this.setData({ writingFocus: false });
+  },
+
+  setJournalStep: function (step, autoFocus, keepPanel) {
+    if (this.data.mode !== 'edit' || this.data.previewing ||
         step === this.data.journalStep || (step !== 'text' && step !== 'layout')) return;
     if (step === 'text') this._journalBeforeWriting = this.journalDraft();
     this.dismissJournalKeyboard();
     this.cancelPhotoDrag();
-    const patch = { journalStep: step, journalScrollTarget: '', journalSpacePreview: null, activePanel: '', keyboardHeight: 0 };
+    const patch = {
+      journalStep: step,
+      writingFocus: step === 'text' ? Boolean(autoFocus) : false,
+      journalScrollTarget: '',
+      journalSpacePreview: null,
+    };
     if (step === 'layout') {
       patch.journalScrollTop = this._journalViewportTop || 0;
       this.applyJournalDraft(patch, this._journalBeforeWriting);
@@ -368,22 +481,25 @@ Page({
     } else {
       this.setData(patch);
     }
+    if (!keepPanel && this.data.activePanel) {
+      motion.closeSheet(this, 'activePanel', null, 280, { panelType: '' });
+    }
   },
 
   onJournalScroll: function (e) {
-    if (this.data.templateId === journalDiy.TEMPLATE_ID && !this.data.previewing) this._journalViewportTop = e.detail.scrollTop;
+    if (!this.data.previewing) this._journalViewportTop = e.detail.scrollTop;
   },
 
   journalDraft: function () {
-    const { journal, formTitle, formText } = this.data;
-    return { journal: journalDiy.normalize(journal), formTitle, formText };
+    const { journal, templateId, formTitle, formText } = this.data;
+    return { journal: journalDiy.normalize(journal), templateId, formTitle, formText };
   },
 
   applyJournalDraft: function (patch, before) {
     const current = before || this.journalDraft();
     const next = { ...this.journalDraft(), ...patch, journal: journalDiy.normalize(patch.journal || this.data.journal) };
     if (JSON.stringify(current.journal) !== JSON.stringify(next.journal) ||
-        current.formTitle !== next.formTitle || current.formText !== next.formText) {
+        current.templateId !== next.templateId || current.formTitle !== next.formTitle || current.formText !== next.formText) {
       const undo = this._journalUndo || (this._journalUndo = []);
       undo.push(current);
       if (undo.length > 40) undo.shift();
@@ -391,7 +507,18 @@ Page({
       patch.journalCanUndo = true;
       patch.journalCanRedo = false;
     }
-    this.setData({ ...patch, journalSpacePreview: null });
+    const templateId = next.templateId;
+    const viewJournal = journalDiy.toView(next.journal, presetColor(templateId));
+    const nextFontId = templateId !== current.templateId && !this.data.fontManual
+      ? fonts.resolveFontId('', templateId)
+      : this.data.fontId;
+    this.setData({
+      ...patch,
+      journal: viewJournal,
+      journalSpacePreview: null,
+      ...buildWritingTheme({ templateId, fontId: nextFontId, journal: viewJournal }),
+    });
+    if (templateId !== current.templateId) this.applyTemplateFont(templateId);
   },
 
   stepJournalHistory: function (e) {
@@ -403,14 +530,25 @@ Page({
     if (!target) return;
     (isUndo ? redo : undo).push(this.journalDraft());
     const { journalSelection } = this.data;
-    this.setData({ ...target, journal: journalDiy.toView(target.journal),
+    const templateChanged = target.templateId !== this.data.templateId;
+    const viewJournal = journalDiy.toView(target.journal, presetColor(target.templateId));
+    const nextFontId = templateChanged && !this.data.fontManual
+      ? fonts.resolveFontId('', target.templateId)
+      : this.data.fontId;
+    this.setData({
+      ...target,
+      journal: viewJournal,
       journalSpacePreview: null,
       journalSelection: target.journal.layers.some((layer) => layer.key === journalSelection) ? journalSelection : '',
-      journalCanUndo: undo.length > 0, journalCanRedo: redo.length > 0 });
+      journalCanUndo: undo.length > 0,
+      journalCanRedo: redo.length > 0,
+      ...buildWritingTheme({ templateId: target.templateId, fontId: nextFontId, journal: viewJournal }),
+    });
+    if (templateChanged) this.applyTemplateFont(target.templateId);
   },
 
   dismissJournalKeyboard: function () {
-    if (this.data.templateId === journalDiy.TEMPLATE_ID && this.data.journalStep === 'text' &&
+    if (this.data.journalStep === 'text' &&
         !this.data.previewing && typeof wx.hideKeyboard === 'function') {
       wx.hideKeyboard({ fail: function () {} });
     }
@@ -428,56 +566,68 @@ Page({
     this.setData({ formText: val });
   },
 
-  onKeyboardHeight: function (e) {
-    const h = Math.max(0, Number(e && e.detail && e.detail.height) || 0);
-    const patch = { keyboardHeight: h };
-    if (h > 0 && this.data.activePanel) patch.activePanel = '';
-    this.setData(patch);
-  },
-
-  onEditorBlur: function () {
-    if (this.data.keyboardHeight !== 0) {
-      this.setData({ keyboardHeight: 0 });
-    }
-  },
-
   // ---------------- 工具栏与抽屉面板 ----------------
 
   togglePanel: function (e) {
     const panel = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.panel;
     if (!panel) return;
-    const next = this.data.activePanel === panel ? '' : panel;
+    const current = this.data.activePanel === 'template' ? 'paper' : this.data.activePanel;
+    const target = panel === 'template' ? 'paper' : panel;
+    const next = current === target ? '' : target;
     if (next) this.dismissJournalKeyboard();
     if (this.data.activePanel === 'photos' || next === 'photos') this.cancelPhotoDrag();
-    const patch = { activePanel: next, keyboardHeight: 0, journalSpacePreview: null };
-    if (next === 'sticker' && this.data.templateId === journalDiy.TEMPLATE_ID) patch.journalScrollTarget = '';
-    if (next === 'sticker' && this.data.formSticker && this.data.templateId !== journalDiy.TEMPLATE_ID) {
-      patch.stickerGroupIndex = this.data.formSticker.groupIndex;
+    if (!next) {
+      motion.closeSheet(this, 'activePanel', { journalSpacePreview: null, writingFocus: false }, 280, { panelType: '' });
+      return;
     }
-    this.setData(patch);
+    if ((next === 'paper' || next === 'sticker') && this.data.journalStep === 'text') {
+      this.setJournalStep('layout', false, true);
+    }
+    const patch = {
+      activePanel: next,
+      panelType: next,
+      writingFocus: false,
+      journalSpacePreview: null,
+      ...(next === 'paper' ? { tplScrollTarget: 'tpl-' + this.data.templateId } : {}),
+      ...(panel === 'template' ? { paperTab: 'template', tplScrollTarget: 'tpl-' + this.data.templateId } : {}),
+    };
+    if (this.data.activePanel && this.data.activePanelVisible) {
+      this.setData(patch);
+      return;
+    }
+    motion.openSheet(this, 'activePanel', patch);
   },
 
   closePanel: function () {
     this.cancelPhotoDrag();
-    if (this.data.activePanel) this.setData({ activePanel: '' });
+    if (this.data.activePanel) {
+      motion.closeSheet(this, 'activePanel', { journalSpacePreview: null, tplScrollTarget: '' }, 280, { panelType: '' });
+    }
+  },
+
+  pickPaperTab: function (e) {
+    const tab = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab;
+    if (tab !== 'template' && tab !== 'space') return;
+    const patch = {
+      paperTab: tab,
+      journalSpacePreview: null,
+      tplScrollTarget: tab === 'template' ? 'tpl-' + this.data.templateId : '',
+    };
+    if (this.data.activePanel === 'template' || this.data.panelType === 'template') {
+      patch.activePanel = 'paper';
+      patch.panelType = 'paper';
+    }
+    this.setData(patch);
   },
 
   pickSticker: function (e) {
     const sticker = stickers.getSticker(e.currentTarget.dataset.id);
-    if (this.data.templateId === journalDiy.TEMPLATE_ID) {
-      if (sticker) this.addJournalSticker(sticker.id);
-      return;
-    }
-    this.setData({ formSticker: sticker });
+    if (sticker) this.addJournalSticker(sticker.id);
   },
 
   pickStickerGroup: function (e) {
     const index = Number(e.currentTarget.dataset.index);
     if (stickers.GROUPS[index]) this.setData({ stickerGroupIndex: index });
-  },
-
-  pickStickerSide: function (e) {
-    this.setData({ formStickerSide: stickers.resolveSide(e.currentTarget.dataset.side) });
   },
 
   pickJournalPaper: function (e) {
@@ -488,30 +638,44 @@ Page({
       this.updateJournalSpace({ paperId: id, size: current.size || (side ? journalDiy.DEFAULT_SIDE_SIZE : journalDiy.DEFAULT_SPACE_SIZE) });
       return;
     }
+    const before = this.data.journalStep === 'text' ? this._journalBeforeWriting : null;
     this.applyJournalDraft({
+      templateId: journalDiy.TEMPLATE_ID,
       journal: journalDiy.toView({ ...this.data.journal, paperId: id }),
-      activePanel: '',
-    });
+      journalStep: 'layout',
+      writingFocus: false,
+      journalScrollTop: this._journalViewportTop || 0,
+    }, before);
+    this._journalBeforeWriting = null;
   },
 
   pickJournalRegion: function (e) {
-    const region = e.detail && e.detail.region || e.currentTarget.dataset.region;
-    if (journalDiy.REGIONS.some((item) => item.id === region)) {
-      this.setData({ journalRegion: region, journalTool: 'space', journalTrayOpen: true, journalSpacePreview: null });
+    const fromCanvas = Boolean(e && e.detail && e.detail.region);
+    const region = fromCanvas ? e.detail.region : (e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.region);
+    if (!journalDiy.REGIONS.some((item) => item.id === region)) return;
+    if (fromCanvas) {
+      this.dismissJournalKeyboard();
+      const patch = {
+        activePanel: 'paper',
+        panelType: 'paper',
+        paperTab: 'space',
+        journalRegion: region,
+        writingFocus: false,
+        journalSpacePreview: null,
+      };
+      if (this.data.activePanel && this.data.activePanelVisible) {
+        this.setData(patch);
+      } else {
+        motion.openSheet(this, 'activePanel', patch);
+      }
+      return;
     }
-  },
-
-  pickJournalTool: function (e) {
-    this.setData({ journalTool: e.currentTarget.dataset.tool, journalTrayOpen: true, journalScrollTarget: '', journalSpacePreview: null });
-  },
-
-  toggleJournalTray: function () {
-    this.setData({ journalTrayOpen: !this.data.journalTrayOpen, journalSpacePreview: null });
+    this.setData({ journalRegion: region, journalSpacePreview: null });
   },
 
   previewJournalSpaceSize: function (e) {
     if (e.currentTarget.dataset.region !== this.data.journalRegion) return;
-    const journal = journalDiy.withSpace(this.data.journal, this.data.journalRegion, { size: e.detail.value });
+    const journal = journalDiy.withSpace(this.data.journal, this.data.journalRegion, { size: e.detail.value }, presetColor(this.data.templateId));
     this.setData({ journalSpacePreview: journal });
   },
 
@@ -531,7 +695,8 @@ Page({
   addJournalSticker: function (stickerId) {
     const positions = [[50, 38], [26, 23], [74, 50], [73, 22], [27, 53], [50, 18], [50, 57]];
     const place = (viewport, board) => {
-      if (this.data.previewing || this.data.templateId !== journalDiy.TEMPLATE_ID || this.data.journalStep !== 'layout') return;
+      if (this.data.mode !== 'edit' || this.data.previewing) return;
+      const before = this.data.journalStep === 'text' ? this._journalBeforeWriting : null;
       const { journal } = this.data;
       if (journal.layers.length >= journalDiy.MAX_LAYERS) return this.toast('最多添加 ' + journalDiy.MAX_LAYERS + ' 张贴纸');
       const [x, defaultY] = positions[journal.layers.length % positions.length];
@@ -551,11 +716,14 @@ Page({
       }
       const key = store.newId();
       this.applyJournalDraft({
+        journalStep: 'layout',
+        writingFocus: false,
         journal: journalDiy.toView({ ...journal, layers: journal.layers.concat({ key, stickerId, x, y }) }),
         journalSelection: key,
         journalScrollTarget: scrollToPaper ? 'journal-sheet' : '',
-        activePanel: '',
-      });
+      }, before);
+      this._journalBeforeWriting = null;
+      this.closePanel();
     };
     const card = typeof this.selectComponent === 'function' ? this.selectComponent('#journal-card') : null;
     if (!card) return place();
@@ -598,30 +766,29 @@ Page({
 
   pickTemplate: function (e) {
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
-    const tid = stationery.resolveTemplateId(id);
-    const tpl = stationery.getTemplate(tid);
-    const patch = { templateId: tid };
-    if (tid === journalDiy.TEMPLATE_ID || this.data.templateId === journalDiy.TEMPLATE_ID) {
-      patch.activePanel = '';
-      patch.journalSpacePreview = null;
-      patch.keyboardHeight = 0;
-      this.dismissJournalKeyboard();
-      if (tid === journalDiy.TEMPLATE_ID) patch.journalStep = 'layout';
-    }
-    let fid = this.data.fontId;
+    const before = this.data.journalStep === 'text' ? this._journalBeforeWriting : null;
+    this.applyJournalDraft({
+      templateId: stationery.resolveTemplateId(id),
+      journalStep: 'layout',
+      writingFocus: false,
+      tplScrollTarget: '',
+      journalScrollTop: this._journalViewportTop || 0,
+    }, before);
+    this._journalBeforeWriting = null;
+  },
+
+  applyTemplateFont: function (templateId) {
     if (!this.data.fontManual) {
-      fid = fonts.resolveFontId(tpl.defaultFont, tid);
-      patch.fontId = fid;
+      const fontId = fonts.resolveFontId('', templateId);
+      this.setData({ fontId, writingFontCss: fonts.getFontFamilyCss(fontId) });
+      this.loadSelectedFont(fontId);
     }
-    this.applyDeskTheme(tid, this.data.mode === 'edit', Boolean(this.data.editId));
-    this.setData(patch);
-    this.loadSelectedFont(fid);
   },
 
   pickFont: function (e) {
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const fid = fonts.resolveFontId(id, this.data.templateId);
-    this.setData({ fontId: fid, fontManual: true });
+    this.setData({ fontId: fid, fontManual: true, writingFontCss: fonts.getFontFamilyCss(fid) });
     this.loadSelectedFont(fid);
   },
 
@@ -809,15 +976,15 @@ Page({
     if (this.data.photoUploading) return this.toast('图片处理中');
     const text = String(this.data.formText || '').trim();
     const title = String(this.data.formTitle || '').trim();
-    const journal = this.data.templateId === journalDiy.TEMPLATE_ID ? journalDiy.normalize(this.data.journal) : null;
-    if (!text && !(journal && (title || journal.layers.length || this.data.formPhotos.length))) {
-      return this.toast(journal ? '请添加手账内容' : '请输入记录内容');
+    const journal = journalDiy.normalize(this.data.journal);
+    if (!text && !title && !journal.layers.length && !this.data.formPhotos.length) {
+      return this.toast('请添加手账内容');
     }
     if (!time.parseDate(this.data.formDate)) return this.toast('请选择有效日期');
 
     const mood = stationery.MOODS.filter((m) => m.key === this.data.formMood)[0];
     const recordPhotos = this.data.formPhotos.map(({ url, x, y }) => ({ url, x, y }));
-    const sticker = journal ? journal.layers[0] : this.data.formSticker;
+    const sticker = journal.layers[0];
     const payload = {
       who: 'momo',
       pinnedAt: this.data.formPinned ? this.data.formPinnedAt || Date.now() : 0,
@@ -827,15 +994,15 @@ Page({
       date: this.data.formDate,
       photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
       photos: recordPhotos,
-      stickerId: sticker ? (journal ? sticker.stickerId : sticker.id) : '',
-      stickerSide: sticker && !journal ? this.data.formStickerSide : 'right',
+      stickerId: sticker ? sticker.stickerId : '',
+      stickerSide: sticker && sticker.x < 50 ? 'left' : 'right',
       visibility: this.data.formVisibility,
       visibleAt: this.data.formVisibility === 'both' ? Number(this.data.formVisibleAt) || 0 : 0,
       templateId: this.data.templateId,
       fontId: this.data.fontId,
       align: this.data.align,
+      journal: journal,
     };
-    if (journal || (this.data.viewItem && this.data.viewItem.journal)) payload.journal = journal;
 
     wx.showLoading({ title: '保存中', mask: true });
     try {
@@ -851,7 +1018,12 @@ Page({
         if (typeof wx.navigateBack === 'function') wx.navigateBack();
       } else {
         const profile = await store.loadProfile();
-        this.fillFromRecord(saved || Object.assign({ _id: this.data.editId }, payload), profile, false);
+        const record = saved || Object.assign({ _id: this.data.editId }, payload);
+        const mediaIds = [profile && profile.momoAvatar].concat(
+          photos.fromRecord(record).map(function (p) { return p.url; })
+        );
+        const mediaUrls = await store.getMediaUrls(mediaIds);
+        this.fillFromRecord(record, profile, false, mediaUrls);
       }
     } catch (error) {
       wx.hideLoading();
@@ -908,7 +1080,7 @@ Page({
       startDate: this.data.startDate,
       whoName: this.data.whoName,
       moodText: this.data.formMoodText || item.moodText || item.mood || '',
-      journal: this.data.journal,
+      journal: isView && !item.journal ? null : this.data.journal,
     };
 
     this.setData({ exporting: true, canvasHeight: posterCanvas.measurePosterHeight(opts) });

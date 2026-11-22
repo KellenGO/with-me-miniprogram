@@ -41,7 +41,7 @@
               <image wx:if="{{item.avatar}}" class="concept-avatar__photo" src="{{item.avatar}}" mode="aspectFill" />
               <text wx:else>{{item.initial}}</text>
             </view>
-            <view class="chat-bubble" data-id="{{item._id}}" bindlongpress="deleteMsg">{{item.text}}</view>
+            <view class="chat-bubble {{item._id === justSentId ? 'bubble--sent' : ''}}" data-id="{{item._id}}" bindlongpress="deleteMsg">{{item.text}}</view>
           </view>
         </block>
       </block>

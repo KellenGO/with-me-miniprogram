@@ -12,6 +12,7 @@ const courseColors = require('../utils/course-colors.js');
 const theme = require('../utils/theme.js');
 const stickers = require('../utils/timeline-stickers.js');
 const timelinePhotos = require('../utils/timeline-photos.js');
+const journalDiy = require('../utils/journal-diy.js');
 
 // ---------------- 首页 ----------------
 
@@ -498,7 +499,31 @@ const letterEditFull = {
   previewing: false,
   editId: 'e1',
   isMine: true,
-  templates: stationery.TEMPLATES,
+  templates: [stationery.getTemplate(journalDiy.TEMPLATE_ID), ...stationery.TEMPLATES],
+  journalPapers: journalDiy.PAPERS,
+  journalSpacePapers: journalDiy.SPACE_PAPERS,
+  journalSpaceMax: journalDiy.MAX_SPACE_SIZE,
+  journalSideMax: journalDiy.MAX_SIDE_SIZE,
+  journalSliderColor: theme.getTheme('oat').primary,
+  journalRegions: journalDiy.REGIONS,
+  journalRegion: 'head',
+  paperTab: 'template',
+  journal: journalDiy.toView({
+    layers: [{ key: 's1', stickerId: 'flower-kitten', x: 76, y: 42, size: 26, rotation: 0 }],
+  }, stationery.getTemplate('lined').deskBg),
+  journalSpacePreview: null,
+  journalSelection: '',
+  journalStep: 'layout',
+  writingFocus: false,
+  writingPaperBg: stationery.getTemplate('lined').paperBg,
+  writingPaperSrc: '',
+  writingInkColor: stationery.getTemplate('lined').inkColor,
+  writingAccentColor: stationery.getTemplate('lined').accentColor,
+  writingMutedColor: stationery.getTemplate('lined').mutedColor,
+  writingRuled: stationery.getTemplate('lined').ruled,
+  writingFontCss: fonts.getFontFamilyCss('cute'),
+  journalCanUndo: false,
+  journalCanRedo: false,
   stickerGroups: stickers.GROUPS,
   stickerGroupIndex: 0,
   formSticker: null,
@@ -533,6 +558,9 @@ const letterEditFull = {
   today: '2026-11-16',
   keyboardHeight: 0,
   activePanel: '',
+  activePanelMounted: false,
+  activePanelVisible: false,
+  panelType: '',
   canvasHeight: 720,
 };
 
@@ -1132,10 +1160,59 @@ module.exports = {
       }),
     },
     'letter-edit': { page: 'letter', data: letterEditFull },
+    'letter-edit-sticker': {
+      page: 'letter',
+      data: Object.assign({}, letterEditFull, {
+        journalSelection: 's1',
+        journalCanUndo: true,
+      }),
+    },
+    'letter-edit-paper': {
+      page: 'letter',
+      data: Object.assign({}, letterEditFull, {
+        activePanel: 'paper',
+        panelType: 'paper',
+        paperTab: 'template',
+        activePanelMounted: true,
+        activePanelVisible: true,
+      }),
+    },
+    'letter-edit-custom-paper': {
+      page: 'letter',
+      data: Object.assign({}, letterEditFull, {
+        templateId: 'custom',
+        activePanel: 'paper',
+        panelType: 'paper',
+        paperTab: 'template',
+        activePanelMounted: true,
+        activePanelVisible: true,
+      }),
+    },
+    'letter-edit-space': {
+      page: 'letter',
+      data: Object.assign({}, letterEditFull, {
+        activePanel: 'paper',
+        panelType: 'paper',
+        paperTab: 'space',
+        activePanelMounted: true,
+        activePanelVisible: true,
+      }),
+    },
+    'letter-edit-writing': {
+      page: 'letter',
+      data: Object.assign({}, letterEditFull, {
+        journalStep: 'text',
+        formTitle: '',
+        formText: '',
+      }),
+    },
     'letter-edit-self': {
       page: 'letter',
       data: Object.assign({}, letterEditFull, {
         activePanel: 'options',
+        panelType: 'options',
+        activePanelMounted: true,
+        activePanelVisible: true,
         formText: '只想自己知道',
         formVisibility: 'self',
         formVisibleAt: 0,
