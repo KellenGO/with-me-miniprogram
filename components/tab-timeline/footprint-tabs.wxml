@@ -1,4 +1,4 @@
 <view class="trip-tabs">
-  <button class="trip-tab {{!footprintView ? 'trip-tab--active' : ''}}" data-view="all" bindtap="switchView">全部</button>
-  <button class="trip-tab {{footprintView ? 'trip-tab--active' : ''}}" data-view="footprints" bindtap="switchView">足迹</button>
+  <view class="trip-tab {{!footprintView ? 'trip-tab--active' : ''}}" data-view="all" bindtap="switchView" aria-role="button" aria-label="{{footprintView ? '全部' : '全部，已选中'}}"><text>全部</text></view>
+  <view class="trip-tab {{footprintView ? 'trip-tab--active' : ''}}" data-view="footprints" bindtap="switchView" aria-role="button" aria-label="{{footprintView ? '足迹，已选中' : '足迹'}}"><text>足迹</text></view>
 </view>

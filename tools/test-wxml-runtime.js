@@ -74,11 +74,20 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
 }
 
 for (const skin of ['classic', 'village', 'press', 'comic', 'fridge']) {
-  const view = render('tab-timeline', { data: {} }, {
-    conceptLayout: skin !== 'classic', skinKey: skin, footprintView: true,
-    footprints: [{ _id: 'example', place: '秦淮河', date: '2026-11-10' }],
-  });
-  assert.ok(view.includes('一起走过') && view.includes('秦淮河') && view.includes('trip-card'), skin);
+  const footprints = [];
+  for (const place of ['南京', '长沙', '武汉']) {
+    footprints.unshift({ _id: place, place, date: '2026-11-23' });
+    const view = render('tab-timeline', { data: {} }, {
+      conceptLayout: skin !== 'classic', skinKey: skin, footprintView: true, footprints,
+    });
+    assert.ok(view.includes('一起走过') && view.includes('trip-card'), skin);
+    const rows = view.split('"class":"trip-row ').slice(1);
+    assert.equal(rows.length, footprints.length);
+    rows.forEach((row, i) => {
+      assert.ok(row.includes(footprints[i].place), skin);
+      assert.equal(row.startsWith('trip-row--right'), footprints[i].place === '长沙', skin);
+    });
+  }
 }
 const letterPage = runtime.$gwx('./pages/letter/letter.wxml');
 const letterCard = runtime.$gwx('./components/letter-card/letter-card.wxml');

@@ -1,7 +1,7 @@
 <view wx:if="{{loading}}" class="loading">加载中…</view>
 <view wx:elif="{{footprints.length}}" class="trip-map">
   <view class="trip-map__head"><text>一起走过</text><text class="trip-count">{{footprints.length}} 站</text></view>
-  <view wx:for="{{footprints}}" wx:key="_id" class="trip-row {{index % 2 ? 'trip-row--right' : ''}}">
+  <view wx:for="{{footprints}}" wx:key="_id" class="trip-row {{(footprints.length - 1 - index) % 2 ? 'trip-row--right' : ''}}">
     <view class="trip-arc"></view><view class="trip-dot"></view>
     <view class="trip-card" bindtap="openEntry" data-id="{{item._id}}" aria-role="button" aria-label="{{item.place}}，{{item.date}}">
       <view class="trip-tape"></view>

@@ -4,11 +4,35 @@
   padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
 }
 
-/* ---------- 月份切换（日期印章胶囊） ---------- */
-.trip-tabs { display: flex; width: 264rpx; margin: 8rpx auto 28rpx; padding: 5rpx; border: 2rpx solid var(--line-strong); border-radius: 32rpx; background: var(--surface); }
-.trip-tab { flex: 1; margin: 0; padding: 0; border-radius: 28rpx; background: transparent; color: var(--ink-mid); font-size: 26rpx; line-height: 60rpx; }
-.trip-tab::after { border: 0; }
-.trip-tab--active { background: var(--primary); color: white; font-weight: 600; }
+.trip-tabs {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin: 0 0 12rpx;
+}
+.trip-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88rpx;
+  min-height: 84rpx;
+  font-size: 28rpx;
+  color: var(--ink-mid);
+}
+.trip-tab--active {
+  color: var(--primary-deep);
+  font-weight: 700;
+}
+.trip-tab--active::after {
+  content: '';
+  position: absolute;
+  bottom: 9rpx;
+  width: 34rpx;
+  height: 5rpx;
+  border-radius: 4rpx;
+  background: var(--primary);
+}
 .trip-map { padding: 26rpx 18rpx 50rpx; border: 2rpx solid var(--line); border-radius: 14rpx; background-color: var(--surface); background-image: radial-gradient(var(--bg-dot) 1rpx, transparent 2rpx); background-size: 14rpx 14rpx; }
 .trip-map__head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 8rpx 26rpx; padding-bottom: 12rpx; border-bottom: 2rpx solid var(--primary); color: var(--ink); font: bold 40rpx/1.5 var(--font-serif); }
 .trip-count, .trip-date { color: var(--ink-mid); font-size: 23rpx; font-weight: normal; }
