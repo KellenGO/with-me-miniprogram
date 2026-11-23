@@ -856,6 +856,56 @@ async function removeItem(name, id) {
   }
 }
 
+async function mutateFootprint(operation, id, data) {
+  const cloud = await ensureMode();
+  if (cloud) {
+    if (!useCloudFn()) throw new Error('双人足迹需要 coupleSync 云函数');
+    const result = await callCloud('mutateFootprint', { operation, id, data });
+    invalidateCloudRead('collection:timeline');
+    return result;
+  }
+
+  const local = localRead();
+  const entries = local.timeline || [];
+  const cover = data.cover;
+  const details = { place: data.place, title: data.place, date: data.date,
+    photos: cover ? [cover] : [], photoUrl: cover ? cover.url : '' };
+  if (operation === 'create') {
+    const existing = entries.find(entry => entry.kind === 'footprint' && entry.requestId === data.requestId);
+    if (existing) return { item: existing };
+    const item = Object.assign(details, {
+      _id: newId(), _createdAt: Date.now(), kind: 'footprint', who: 'momo',
+      requestId: data.requestId, footprintRevision: 0, canDeleteFootprint: true,
+      footprintNotes: { momo: data.text || '', ta: '' },
+    });
+    local.timeline = entries.concat(item);
+    localWrite(local);
+    return { item };
+  }
+  const item = entries.find(entry => entry._id === id && entry.kind === 'footprint');
+  if (!item) throw new Error('足迹不存在或已删除');
+  let retiredCover = '';
+  if (operation === 'note') {
+    item.footprintNotes = Object.assign({}, item.footprintNotes, { momo: data.text });
+  } else {
+    if (item.footprintRevision !== data.revision) {
+      throw Object.assign(new Error('足迹已更新，请重新打开'), { code: 'FOOTPRINT_CONFLICT' });
+    }
+    if (operation === 'delete') {
+      if (!item.canDeleteFootprint) throw new Error('只有创建者可以删除足迹');
+      retiredCover = item.photoUrl;
+      local.timeline = entries.filter(entry => entry !== item);
+    } else if (operation === 'details') {
+      if (details.photoUrl !== item.photoUrl) retiredCover = item.photoUrl;
+      Object.assign(item, details, { footprintRevision: data.revision + 1 });
+    } else {
+      throw new Error('无效操作');
+    }
+  }
+  localWrite(local);
+  return { retiredCover };
+}
+
 module.exports = {
   APP_ID: APP_ID,
   DEFAULT_CLOUD_ENV: DEFAULT_CLOUD_ENV,
@@ -890,6 +940,7 @@ module.exports = {
   saveMyStatus: saveMyStatus,
   fetchAll: fetchAll,
   loadTimelineRecord: loadTimelineRecord,
+  mutateFootprint,
   addItem: addItem,
   updateItem: updateItem,
   removeItem: removeItem,

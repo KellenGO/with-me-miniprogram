@@ -1,0 +1,4 @@
+<view class="trip-tabs">
+  <button class="trip-tab {{!footprintView ? 'trip-tab--active' : ''}}" data-view="all" bindtap="switchView">全部</button>
+  <button class="trip-tab {{footprintView ? 'trip-tab--active' : ''}}" data-view="footprints" bindtap="switchView">足迹</button>
+</view>

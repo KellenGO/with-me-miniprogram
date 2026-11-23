@@ -9,12 +9,15 @@
       </view>
       <text class="screen-head__title">{{conceptTitle}}</text>
     </view>
-    <view class="screen-action" bindtap="openCompose" aria-label="写信">
+    <view class="screen-action" bindtap="openCompose" aria-label="{{footprintView ? '记一站' : '写信'}}">
       <image class="screen-action__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
-      <text>写信</text>
+      <text>{{footprintView ? '记一站' : '写信'}}</text>
     </view>
   </view>
 
+  <include src="./footprint-tabs.wxml" />
+  <view wx:if="{{footprintView}}"><include src="./footprint-route.wxml" /></view>
+  <block wx:else>
   <view class="band">
     <text class="band__title">{{monthTitle}}</text>
     <view class="person-switch">
@@ -63,4 +66,5 @@
     <text class="ext-empty__text">暂无记录</text>
     <view class="screen-action" bindtap="openCompose">新增记录</view>
   </view>
+  </block>
 </view>

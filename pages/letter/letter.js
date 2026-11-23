@@ -160,6 +160,10 @@ Page({
         isNew ? null : store.loadTimelineRecord(q.id),
       ]);
       const t = theme.applyFromProfile(profile);
+      if (item && item.kind === 'footprint') {
+        wx.redirectTo({ url: '/pages/footprint/footprint?id=' + encodeURIComponent(item._id) });
+        return;
+      }
       const today = this.data.today || time.formatDate(new Date());
       const startDate = (profile && profile.startDate) || '';
       const conceptLayout = theme.hasConceptLayout(t.skinKey);

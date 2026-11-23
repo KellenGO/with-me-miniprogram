@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一起走过 · WithME</title>
+<style>
+*{box-sizing:border-box} :root{--ink:#243f37;--faded:#64796c;--red:#b44734;--rule:#c8c6b4;--paper:#faf6e9;--serif:Georgia,"Songti SC","Noto Serif CJK SC",SimSun,serif}
+body{margin:0;color:var(--ink);background:#dedbcf;font:15px/1.55 "PingFang SC","Microsoft YaHei",sans-serif}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #bc694a;outline-offset:3px}
+h1,h2,h3,p{margin:0}button{border:0;background:none}img{display:block;max-width:100%}[hidden]{display:none!important}
+.book{max-width:1030px;min-height:calc(100vh - 60px);margin:30px auto;display:grid;grid-template-columns:33% 1fr;border:1px solid #b4b4a0;border-left:12px solid #39594b;border-radius:5px 13px 13px 5px;background:var(--paper);box-shadow:1px 4px #e7e4d6,2px 6px #acae9f,0 15px 45px #454d4026}
+.index{padding:33px clamp(24px,3.6vw,48px);background:linear-gradient(90deg,#f2ecd9 84%,#ded9c5);border-right:1px solid #bcbba7}
+.index-inner{position:sticky;top:34px}.brand,.toolbar,.row,.meta,.signature{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font:italic bold 21px Georgia;border-bottom:1px solid var(--ink);padding-bottom:12px}.brand span{font:12px sans-serif;letter-spacing:2px}
+h1{font:700 clamp(44px,5vw,68px)/1.15 var(--serif);letter-spacing:-2px;margin:45px 0 18px}.dates,time,.count{font:14px/1.5 "Courier New",monospace}
+.mascot{width:125px;height:120px;object-fit:contain;transform:rotate(-6deg);margin:22px auto 28px}.views{display:flex;border:1px solid #839283;border-radius:5px;padding:3px;gap:3px}.views button{flex:1;padding:6px;border-radius:3px}.views button[aria-pressed=true],.solid{background:var(--ink);color:#fffaf0}
+.directory{margin-top:30px}.directory h2{font:700 17px var(--serif);border-bottom:1px solid var(--rule);padding-bottom:11px}.directory button{width:100%;text-align:left;display:flex;align-items:baseline;gap:9px;padding:10px 0;border-bottom:1px dotted var(--rule)}.directory button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.directory time{font-size:12px;color:var(--faded)}.directory-list{max-height:32vh;overflow:auto}
+.leaf{min-width:0;padding:30px clamp(18px,4vw,48px) 40px;background:radial-gradient(#988d641b .8px,transparent 1px) 0 0/7px 7px}
+.toolbar{padding-bottom:15px;border-bottom:2px solid var(--ink)}.toolbar h2{font:700 27px var(--serif)}.solid,.light{padding:8px 14px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;gap:5px}.light{border:1px solid var(--rule);background:#fffcf1}.icon{width:16px;height:16px}.meta{margin-top:10px;color:var(--faded);font-size:12px}
+.route{position:relative;padding:24px 0 12px}.road{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.station{position:relative;display:flex;align-items:center;margin-bottom:-6px;pointer-events:none}.station:nth-of-type(even){justify-content:flex-end}
+.postcard{pointer-events:auto;position:relative;width:46%;background:#fffdf4;color:var(--ink);padding:8px 8px 10px;text-align:left;transform:rotate(-3deg);box-shadow:1px 4px 7px #4e44342a;border:1px solid #d7d1bb;transition:transform .15s}.station:nth-of-type(even) .postcard{transform:rotate(3deg)}.postcard:hover,.station .postcard:focus-visible{transform:rotate(0)}.postcard:before{content:"";position:absolute;width:31%;height:14px;left:35%;top:-8px;background:repeating-linear-gradient(135deg,#d5bd8880 0 3px,#e7daba99 3px 6px);z-index:1;transform:rotate(-5deg)}
+.cover{width:100%;aspect-ratio:1.78;object-fit:cover;background:#dfdfc9}.postcard h3{font:700 clamp(22px,2.8vw,32px)/1.3 var(--serif);margin:5px 4px 0;overflow-wrap:anywhere}.postcard time{margin-left:5px;color:var(--faded);font-size:12px}
+.month{margin:25px 0 10px;font:700 22px var(--serif)}.list-item{display:flex;gap:15px;align-items:center;width:100%;text-align:left;border-bottom:1px solid var(--rule);padding:11px 0}.list-item img{width:92px;height:61px;object-fit:cover}.list-item b{display:block;font:700 19px var(--serif);overflow-wrap:anywhere}
+dialog{width:min(490px,94vw);max-height:88dvh;overflow:auto;padding:24px;background:var(--paper);color:var(--ink);border:1px solid #c1bda9;border-radius:9px;box-shadow:0 16px 70px #20332f44}dialog::backdrop{background:#253c3466}dialog h2{font:700 28px var(--serif);overflow-wrap:anywhere}dialog .row{margin-bottom:16px}.close{font-size:26px}.detail-cover{margin:12px 0 18px}.note{padding:13px 0;border-top:1px solid var(--rule)}.note p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px}.signature button{color:var(--red);text-decoration:underline}.identity{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--faded);margin-top:15px;flex-wrap:wrap}.identity button{border-bottom:2px solid transparent}.identity [aria-pressed=true]{color:var(--ink);border-color:var(--red)}
+label{display:block;margin:15px 0 5px;font-weight:600}input,textarea{border:1px solid var(--rule);width:100%;background:#fffdf6;border-radius:4px;padding:8px}textarea{resize:vertical;min-height:100px}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:17px}.error{color:#a23925}.file-preview{max-height:120px;margin:10px auto;object-fit:contain}
+@media(max-width:740px){.book{margin:0;display:block;min-height:100vh;border:0;border-left:5px solid #39594b;border-radius:0}.index{padding:15px 21px 16px;border:0;border-bottom:1px solid var(--rule);background:#f2ecd9}.index-inner{position:relative;top:0}.brand{font-size:17px;padding-bottom:7px}.brand span{font-size:11px}h1{font-size:39px;margin:14px 0 2px}.dates{font-size:12px}.mascot{position:absolute;right:5px;top:33px;width:74px;height:68px;margin:0}.views{width:170px;margin-top:12px}.views button{padding:3px}.directory{display:none}.leaf{padding:18px 18px 38px}.toolbar h2{font-size:23px}.station{margin-bottom:4px}.postcard{width:46%;padding:5px 5px 7px}.postcard h3{font-size:22px}.postcard time{font-size:11px}.route{padding-top:28px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main class="book"><aside class="index"><div class="index-inner">
+<div class="brand">WithME <span>时光手账</span></div><h1>一起走过</h1><div class="dates" id="range"></div>
+<img class="mascot" src="../../images/journal/camera-dog.png" alt="">
+<nav class="views" aria-label="时光分类"><button data-view="all">全部</button><button data-view="stops">足迹</button></nav>
+<div class="directory"><h2>地点索引</h2><div id="directory" class="directory-list"></div></div>
+</div></aside><section class="leaf"><header class="toolbar"><h2 id="heading"></h2><button class="solid" id="add"><img class="icon" src="../../images/ic/plus-white.png" alt="">记一站</button></header>
+<div class="meta"><span id="subtitle"></span><span id="count" class="count"></span></div><div id="pages"></div></section></main>
+<dialog id="reader"><div class="row"><h2 id="title"></h2><button class="close" aria-label="关闭" data-close>×</button></div><div class="row"><time id="when"></time><button id="editPlace" class="light">编辑足迹</button></div><img class="cover detail-cover" id="detailCover" alt=""><div id="notes"></div><div class="identity" id="identity">模拟身份 <button data-role="me">我</button><button data-role="ta">Ta</button></div></dialog>
+<dialog id="editor"><form id="form"><div class="row"><h2 id="formTitle"></h2><button class="close" type="button" aria-label="关闭" data-close>×</button></div>
+<div id="fields"><label for="place">地点</label><input id="place" required maxlength="60"><label for="date">日期</label><input type="date" id="date" required><label for="file">封面照片</label><input type="file" id="file" accept="image/*"><img id="preview" class="file-preview" alt="封面预览" hidden></div>
+<label for="words" id="wordsLabel"></label><textarea maxlength="6000" id="words"></textarea><p role="alert" class="error" id="error"></p><div class="actions"><button type="button" class="light" data-close>取消</button><button class="solid" id="save">保存</button></div></form></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const key = 'withme.travel-sketchbook.v1';
+const seed = [
+ {id:'coast',place:'海南 · 万宁',date:'2026-10-05',art:'coast',me:'拖鞋拎在手上，走过那排椰树的时候，海一下子就出现了。',ta:'你说浪花像汽水。我在岸边等了半天，终于拍到你踩中白浪的那张。'},
+ {id:'hills',place:'张家界',date:'2026-05-03',art:'hills',me:'等雾散的十分钟，你把最后一块饼干分给了我。',ta:''},
+ {id:'city',place:'南京',date:'2025-11-16',art:'city',me:'天黑以后，桥洞里也亮起了灯。',ta:'回去的路上又买了一份桂花糖芋苗。'},
+ {id:'letter',place:'窗边的下午茶',date:'2026-10-12',daily:true,me:'下了一下午雨，我们把两杯茶喝成了晚饭。'}
+];
+// Small landscape prints for the sample postcards. All artwork is drawn locally.
+function printLandscape(scene){
+ const c=document.createElement('canvas');c.width=600;c.height=320;
+ const g=c.getContext('2d');let randomSeed=71;
+ const random=()=>((randomSeed=randomSeed*16807%2147483647)/2147483647);
+ function shape(color,points){g.fillStyle=color;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()}
+ function disc(color,x,y,r){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill()}
+ function rect(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h)}
+ rect(scene==='coast'?'#eedda8':'#ead7b5',0,0,600,320);disc('#de7950',430,78,40);
+ if(scene==='coast'){
+  shape('#87a59a',[[0,180],[74,164],[122,169],[183,144],[236,151],[292,177],[370,182],[600,178],[600,320],[0,320]]);
+  rect('#78b7b3',0,184,600,136);shape('#f3dfb2',[[0,201],[76,214],[182,250],[293,270],[418,286],[600,300],[600,320],[0,320]]);
+  for(let i=0;i<110;i++){let x=random()*600,y=190+random()*105;if(y<204+x*.16)rect('#c5ded0',x,y,4+random()*29,2)}
+  function palm(x,y,s){g.save();g.translate(x,y);g.scale(s,s);shape('#35574b',[[0,0],[9,-64],[34,-143],[40,-143],[20,-62],[14,0]]);
+   for(let i=0;i<12;i++){const a=i*Math.PI/7-3.55;g.save();g.translate(37,-140);g.rotate(a);g.fillStyle='#345b4b';g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(39,-31,96,12);g.quadraticCurveTo(41,-8,0,0);g.fill();for(let j=1;j<10;j++)shape('#345b4b',[[j*8,-7],[j*8+14,1+Math.abs(j-5)*1.5],[j*8+5,-9]]);g.restore()}g.restore()}
+  palm(30,267,1.05);palm(104,244,.67);
+ }else if(scene==='hills'){
+  ['#b3bdac','#87a59b','#597d73','#385f54'].forEach((color,k)=>{let p=[[0,320]],y=140+36*k;
+   for(let x=-30;x<640;){let w=22+random()*50,h=25+random()*100;p.push([x,y],[x+5,y-h*.82],[x+w*.31,y-h],[x+w*.60,y-h-4],[x+w*.75,y-h*.85],[x+w*.89,y-6]);x+=w}
+   shape(color,[...p,[660,320]]);for(let i=0;i<26;i++)rect('#f3e6c75e',random()*600,y+random()*10,random()*63,2)});
+ }else{
+  rect('#9fb6a8',0,202,600,118);
+  for(let i=0;i<8;i++){let x=i*84-24,y=153+random()*22;rect('#e4c89d',x,y,79,202-y);shape('#405e57',[[x-6,y],[x+17,y-7],[x+36,y-32],[x+45,y-31],[x+63,y-9],[x+86,y]]);for(let j=0;j<4;j++)rect('#916f51',x+8+j*18,y+8,9,15)}
+  g.fillStyle='#52685c';g.beginPath();g.moveTo(115,224);g.quadraticCurveTo(305,106,500,224);g.lineTo(500,236);g.lineTo(372,219);g.quadraticCurveTo(308,141,242,219);g.lineTo(115,236);g.fill();
+  for(let i=0;i<110;i++)rect(i%3?'#cadabc':'#72968e',random()*600,232+random()*85,random()*38,2)
+ }
+ for(let i=0;i<12500;i++)rect(i%2?'#fff5d61c':'#3843310d',random()*600,random()*320,1+random()*2,1.5);
+ return c.toDataURL();
+}
+const art=Object.fromEntries(['coast','hills','city'].map(name=>[name,printLandscape(name)]));
+let entries=seed,role='me',view='stops',active=null,mode='',photo='',fileGeneration=0;
+try{const stored=JSON.parse(localStorage.getItem(key));if(Array.isArray(stored)&&stored.every(e=>typeof e?.id==='string'&&typeof e.date==='string'&&typeof e.place==='string'))entries=stored}catch{}
+const cover=e=>e.photo||art[e.art]||'';
+const ordered=()=>[...entries].sort((a,b)=>b.date.localeCompare(a.date));
+function node(tag,value,cls){const el=document.createElement(tag);if(value!=null)el.textContent=value;if(cls)el.className=cls;return el}
+function showPicture(img,url){img.hidden=!url;if(url)img.src=url;else img.removeAttribute('src')}
+function entryButton(entry,cls){const b=node('button',null,cls);b.onclick=()=>read(entry.id);return b}
+function drawRoad(route){
+ const cards=[...route.querySelectorAll('.postcard')],w=route.clientWidth,h=route.clientHeight;
+ if(!cards.length||!w)return;
+ const svg=route.firstChild;svg.setAttribute('viewBox','0 0 '+w+' '+h);
+ const points=cards.map((card,i)=>({x:w*(i%2?.49:.51),y:card.parentElement.offsetTop+card.offsetHeight*.76}));
+ let path='M '+w*.56+' 0';let last={x:w*.56,y:0};
+ for(const p of points){const middle=(last.y+p.y)/2;path+=' C '+(last.x+w*.23)+' '+middle+' '+(p.x-w*.22)+' '+middle+' '+p.x+' '+p.y;last=p}
+ svg.innerHTML='<path d="'+path+'" fill="none" stroke="#ac6b50" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/>'+points.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="6" fill="#af543b" stroke="#fff7e3" stroke-width="3"/>').join('');
+}
+const observer=new ResizeObserver(()=>{const r=$('pages').querySelector('.route');if(r)drawRoad(r)});
+function render(){
+ observer.disconnect();const rows=ordered(),stops=rows.filter(e=>!e.daily),pages=$('pages');pages.replaceChildren();$('directory').replaceChildren();
+ $('range').textContent=stops.length?stops.at(-1).date.slice(0,7).replace('-','.')+' — '+stops[0].date.slice(0,7).replace('-','.'):'';
+ stops.forEach(e=>{let b=entryButton(e);b.append(node('span',e.place),node('time',e.date.slice(5).replace('-','.')));$('directory').append(b)});
+ document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
+ $('heading').textContent=view==='stops'?'旅行路线':'全部时光';$('subtitle').textContent=view==='stops'?'按出发日期':'按月翻阅';$('count').textContent=view==='stops'?stops.length+' 站':rows.length+' 篇';
+ if(view==='stops'){
+  const route=node('div',null,'route'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('road');svg.setAttribute('aria-hidden','true');route.append(svg);
+  stops.forEach(e=>{const station=node('article',null,'station'),b=entryButton(e,'postcard'),img=node('img',null,'cover');img.alt='';showPicture(img,cover(e));b.append(img,node('h3',e.place),node('time',e.date.replaceAll('-','.')));station.append(b);route.append(station)});
+  pages.append(route);observer.observe(route);drawRoad(route);
+ }else{let month='';rows.forEach(e=>{if(month!==e.date.slice(0,7)){month=e.date.slice(0,7);pages.append(node('h3',month.replace('-',' / '),'month'))}const b=entryButton(e,'list-item'),img=node('img'),text=node('span');img.alt='';showPicture(img,e.daily?'../../docs/素材库/样图/照片/两杯茶.jpg':cover(e));text.append(node('b',e.place),node('time',e.date.replaceAll('-','.')+' · '+(e.daily?'日常':'足迹')));b.append(img,text);pages.append(b)})}
+}
+function read(id){
+ active=id;const e=entries.find(item=>item.id===id);$('title').textContent=e.place;$('when').textContent=e.date.replaceAll('-','.');showPicture($('detailCover'),cover(e));$('editPlace').hidden=$('identity').hidden=!!e.daily;
+ const notes=$('notes');notes.replaceChildren();for(const who of e.daily?['me']:['me','ta']){const section=node('section',null,'note'),head=node('div',null,'signature');head.append(node('strong',who==='me'?'我写的':'Ta 写的'));if(!e.daily&&who===role){const b=node('button',e[who]?'编辑':'写几句');b.onclick=()=>edit('note');head.append(b)}section.append(head,node('p',e[who]||'还没落笔'));notes.append(section)}
+ document.querySelectorAll('[data-role]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===role));if(!$('reader').open)$('reader').showModal();
+}
+function edit(next){
+ mode=next;const e=mode==='new'?{}:entries.find(item=>item.id===active);
+ fileGeneration++;$('form').reset();$('error').textContent='';$('save').disabled=false;photo=e.photo||'';const today=new Date();
+ $('place').value=e.place||'';$('date').value=e.date||[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+ $('fields').hidden=$('fields').inert=mode==='note';$('place').disabled=$('date').disabled=mode==='note';
+ $('words').value=e[role]||'';$('wordsLabel').textContent=role==='me'?'我写的':'Ta 写的';$('formTitle').textContent={new:'记一站',note:$('wordsLabel').textContent,place:'编辑足迹'}[mode];showPicture($('preview'),cover(e));$('editor').showModal();
+}
+$('file').onchange=async event=>{
+ const token=++fileGeneration,file=event.target.files[0];if(!file)return;$('save').disabled=true;$('error').textContent='';let url=URL.createObjectURL(file);
+ try{const img=new Image();img.src=url;await img.decode();if(token!==fileGeneration)return;const c=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.79);showPicture($('preview'),photo)}
+ catch{if(token===fileGeneration)$('error').textContent='图片读取失败，请重新选择。'}finally{URL.revokeObjectURL(url);if(token===fileGeneration)$('save').disabled=false}
+};
+$('form').onsubmit=event=>{
+ event.preventDefault();const creating=mode==='new',entry=creating?{id:crypto.randomUUID(),me:'',ta:''}:{...entries.find(e=>e.id===active)};
+ if(mode!=='note'){if(!$('place').value.trim()){$('error').textContent='请填写地点。';$('place').focus();return}Object.assign(entry,{place:$('place').value.trim(),date:$('date').value,photo})}
+ entry[role]=$('words').value.trim();const next=creating?[...entries,entry]:entries.map(e=>e.id===entry.id?entry:e);
+ try{localStorage.setItem(key,JSON.stringify(next))}catch{$('error').textContent='浏览器未能保存，请检查本地存储空间或权限。';return}
+ entries=next;$('editor').close();render();read(entry.id);
+};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;read(active)});
+$('editPlace').onclick=()=>edit('place');$('add').onclick=()=>edit('new');render();
+</script>
+</html>

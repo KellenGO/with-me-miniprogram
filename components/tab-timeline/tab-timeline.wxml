@@ -22,7 +22,9 @@
         <text class="phead__title">时光</text>
       </view>
 
-      <view wx:if="{{loading}}" class="loading">加载中…</view>
+      <include src="./footprint-tabs.wxml" />
+      <view wx:if="{{footprintView}}"><include src="./footprint-route.wxml" /></view>
+      <view wx:elif="{{loading}}" class="loading">加载中…</view>
 
       <block wx:else>
         <!-- ============ 月份切换 ============ -->
@@ -113,7 +115,7 @@
   </scroll-view>
 
   <!-- ============ 写一封信：悬浮按钮（概念版用页头动作，不重复悬浮球） ============ -->
-  <view wx:if="{{!loading && !conceptLayout}}" class="fab" bindtap="openCompose" aria-label="新增记录">
+  <view wx:if="{{!loading && !conceptLayout}}" class="fab" bindtap="openCompose" aria-label="{{footprintView ? '记一站' : '新增记录'}}">
     <image class="fab__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
   </view>
 

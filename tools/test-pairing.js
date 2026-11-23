@@ -79,6 +79,11 @@ function createInMemoryCloudSdk() {
         });
         return { stats: { updated: updated } };
       },
+      remove: async function () {
+        const size = tables[name].length;
+        tables[name] = tables[name].filter(d => !matchCond(d, cond));
+        return { stats: { removed: size - tables[name].length } };
+      },
     };
     return q;
   }
@@ -92,7 +97,8 @@ function createInMemoryCloudSdk() {
     collection: function (name) {
       const base = makeQuery(name, null, null, null, 0, undefined);
       base.add = async function (opts) {
-        const id = name + '_' + seq++;
+        const id = opts.data._id || name + '_' + seq++;
+        if (tables[name].some(d => d._id === id)) throw new Error('duplicate id');
         const doc = Object.assign({ _id: id }, clone(opts.data));
         tables[name].push(doc);
         return { _id: id };
@@ -386,6 +392,31 @@ async function main() {
       clientC.store.removeItem('timeline', aTimelineId),
       /无权删除该记录/
     );
+  });
+
+  await check('足迹并发创建、双方留言、修改冲突与创建者删除', async function () {
+    function write(member, operation, id, data) {
+      cloudEnv.setOpenid('openid_' + member);
+      return coupleSync.main({ action: 'mutateFootprint', operation, id, data });
+    }
+    const details = { place: '南京', date: '2026-11-10', requestId: 'sample001', text: '出发' };
+    const creates = await Promise.all([write('A', 'create', '', details), write('A', 'create', '', details)]);
+    const id = creates[0].item._id;
+    assert.equal(creates[1].item._id, id);
+    const results = await Promise.all([write('A', 'note', id, { text: '桥边' }), write('B', 'note', id, { text: '河岸' })]);
+    assert.ok(results.every(result => result.ok));
+    const changed = { ...details, revision: 0, place: '秦淮河' };
+    assert.ok((await write('B', 'details', id, changed)).ok);
+    assert.equal((await write('A', 'details', id, changed)).code, 'FOOTPRINT_CONFLICT');
+    assert.equal((await write('C', 'note', id, { text: '其他空间' })).ok, false);
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    const b = await clientB.store.loadTimelineRecord(id);
+    assert.deepEqual(b.footprintNotes, { momo: '河岸', ta: '桥边' });
+    assert.equal(b.title, '秦淮河');
+    assert.equal(b.canDeleteFootprint, false);
+    assert.equal((await write('B', 'delete', id, { revision: 1 })).ok, false);
+    assert.ok((await write('A', 'delete', id, { revision: 1 })).ok);
+    assert.equal(await clientB.store.loadTimelineRecord(id), null);
   });
 
   await check('云存储按空间前缀隔离上传与删除', async function () {

@@ -1,0 +1,14 @@
+<view wx:if="{{loading}}" class="loading">加载中…</view>
+<view wx:elif="{{footprints.length}}" class="trip-map">
+  <view class="trip-map__head"><text>一起走过</text><text class="trip-count">{{footprints.length}} 站</text></view>
+  <view wx:for="{{footprints}}" wx:key="_id" class="trip-row {{index % 2 ? 'trip-row--right' : ''}}">
+    <view class="trip-arc"></view><view class="trip-dot"></view>
+    <view class="trip-card" bindtap="openEntry" data-id="{{item._id}}" aria-role="button" aria-label="{{item.place}}，{{item.date}}">
+      <view class="trip-tape"></view>
+      <cover-photo wx:if="{{item.coverPhoto}}" src="{{item.coverPhoto.url}}" x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" />
+      <image wx:else class="trip-pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+      <text class="trip-place">{{item.place}}</text><text class="trip-date">{{item.date}}</text>
+    </view>
+  </view>
+</view>
+<view wx:else class="empty"><image class="empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" /><text>还没有足迹</text></view>

@@ -1,4 +1,5 @@
 const cloud = require('wx-server-sdk');
+const crypto = require('crypto');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
@@ -198,7 +199,7 @@ function buildSession(found) {
   };
 }
 
-function translateItem(item, role) {
+function translateItem(item, role, space) {
   const out = Object.assign({}, item);
   delete out._openid;
   delete out._creatorOpenid;
@@ -207,6 +208,18 @@ function translateItem(item, role) {
   }
   if (out.from === 'momo' || out.from === 'ta') {
     out.from = translateWho(out.from, role);
+  }
+  if (out.kind === 'footprint') {
+    const note = function (slot) {
+      const value = item['footprintNote' + slot];
+      const member = space['slot' + slot + 'Openid'];
+      return value && member && value.author === member ? value.text : '';
+    };
+    out.footprintNotes = { momo: note(role), ta: note(role === 'A' ? 'B' : 'A') };
+    out.canDeleteFootprint = item._creatorOpenid === space['slot' + role + 'Openid'];
+    delete out.footprintNoteA;
+    delete out.footprintNoteB;
+    delete out.footprintRequest;
   }
   return out;
 }
@@ -497,7 +510,7 @@ async function handleLoadTimelineRecord(openid, event) {
   const item = res.data && res.data[0];
   return {
     ok: true,
-    item: item && canReadTimeline(item, openid, found.role, Date.now()) ? translateItem(item, found.role) : null,
+    item: item && canReadTimeline(item, openid, found.role, Date.now()) ? translateItem(item, found.role, found.doc) : null,
   };
 }
 
@@ -523,7 +536,7 @@ async function handleFetchAll(openid, event) {
   return {
     ok: true,
     list: filtered.map(function (item) {
-      return translateItem(item, role);
+      return translateItem(item, role, found.doc);
     }),
   };
 }
@@ -531,6 +544,7 @@ async function handleFetchAll(openid, event) {
 async function handleAddItem(openid, event) {
   const colName = String((event && event.collection) || '');
   if (!DATA_COLS.has(colName)) return errRes('INVALID_COLLECTION', '无效集合');
+  if (event.data && event.data.kind === 'footprint') return errRes('INVALID_ARGS', '请通过足迹入口保存');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
@@ -549,7 +563,7 @@ async function handleAddItem(openid, event) {
   const res = await db.collection(colName).add({ data: payload });
   return {
     ok: true,
-    item: translateItem(Object.assign({ _id: res._id }, payload), found.role),
+    item: translateItem(Object.assign({ _id: res._id }, payload), found.role, found.doc),
   };
 }
 
@@ -570,6 +584,9 @@ async function handleUpdateItem(openid, event) {
   }
   if (!existing || existing.coupleId !== found.doc._id) {
     return errRes('FORBIDDEN', '无权修改该记录');
+  }
+  if (existing.kind === 'footprint' || (event.data && event.data.kind === 'footprint')) {
+    return errRes('INVALID_ARGS', '请通过足迹入口保存');
   }
 
   if (!ownsRecord(colName, existing, openid, found.role)) {
@@ -605,6 +622,7 @@ async function handleRemoveItem(openid, event) {
   if (!existing || existing.coupleId !== found.doc._id) {
     return errRes('FORBIDDEN', '无权删除该记录');
   }
+  if (existing.kind === 'footprint') return errRes('INVALID_ARGS', '请通过足迹入口删除');
 
   if (!ownsRecord(colName, existing, openid, found.role)) {
     return errRes('FORBIDDEN', '只能删除自己的记录');
@@ -612,6 +630,84 @@ async function handleRemoveItem(openid, event) {
 
   await db.collection(colName).doc(id).remove();
   return { ok: true };
+}
+
+function footprintDetails(data, coupleId) {
+  const place = typeof data.place === 'string' ? data.place.trim() : '';
+  const date = validDateStr(data.date);
+  if (!place || place.length > 28 || !date) return null;
+  const cover = data.cover;
+  if (!cover) return { place, title: place, date, photoUrl: '', photos: [] };
+  const prefix = 'couples/' + coupleId + '/timeline/';
+  const path = parseCloudFile(cover.url);
+  if (!path.startsWith(prefix) || !/^footprint-[a-z0-9.-]+$/.test(path.slice(prefix.length))) return null;
+  const focus = value => Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
+  return { place, title: place, date, photoUrl: cover.url, photos: [
+    { url: cover.url, x: focus(cover.x), y: focus(cover.y) },
+  ] };
+}
+
+async function handleMutateFootprint(openid, event) {
+  const found = await findSpaceByOpenid(openid);
+  if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  const coupleId = found.doc._id;
+  const data = event.data || {};
+  const op = event.operation;
+  const records = db.collection('timeline');
+  const now = Date.now();
+  const noteKey = 'footprintNote' + found.role;
+  const note = { author: openid, text: typeof data.text === 'string' ? data.text.trim().slice(0, 1600) : '' };
+  const details = op === 'create' || op === 'details' ? footprintDetails(data, coupleId) : null;
+  if ((op === 'create' || op === 'details') && !details) return errRes('INVALID_ARGS', '地点、日期或封面无效');
+  if (op === 'create') {
+    if (typeof data.requestId !== 'string' || !/^[a-z0-9]{8,32}$/.test(data.requestId)) {
+      return errRes('INVALID_ARGS', '参数无效');
+    }
+    const scope = { coupleId, _creatorOpenid: openid, kind: 'footprint', footprintRequest: data.requestId };
+    const { data: matches } = await records.where(scope).limit(1).get();
+    if (matches[0]) return { ok: true, item: translateItem(matches[0], found.role, found.doc) };
+    const payload = Object.assign(details, scope, {
+      who: toStorageWho('momo', found.role), visibility: 'both', _createdAt: now,
+      footprintRevision: 0, [noteKey]: note,
+    });
+    // The same request can reach two function instances before either lookup sees it.
+    payload._id = crypto.createHash('sha256').update(JSON.stringify([coupleId, openid, data.requestId])).digest('hex').slice(0, 32);
+    try {
+      await records.add({ data: payload });
+    } catch (error) {
+      const retry = await records.where(scope).limit(1).get();
+      if (!retry.data[0]) throw error;
+      return { ok: true, item: translateItem(retry.data[0], found.role, found.doc) };
+    }
+    return { ok: true, item: translateItem(payload, found.role, found.doc) };
+  }
+
+  if (typeof event.id !== 'string' || !event.id || !['note', 'details', 'delete'].includes(op)) {
+    return errRes('INVALID_ARGS', '参数无效');
+  }
+  const scope = { _id: event.id, coupleId, kind: 'footprint' };
+  if (op === 'note') {
+    // Each identity updates its own field. Neither writer replaces the other writer's note.
+    const res = await records.where(scope).update({ data: { [noteKey]: note, _updatedAt: now } });
+    return res.stats.updated === 1 ? { ok: true } : errRes('FORBIDDEN', '足迹不存在或已删除');
+  }
+
+  const { data: matches } = await records.where(scope).limit(1).get();
+  const current = matches[0];
+  if (!current) return errRes('FORBIDDEN', '足迹不存在或已删除');
+  if (op === 'delete' && !ownsRecord('timeline', current, openid, found.role)) {
+    return errRes('FORBIDDEN', '只有创建者可以删除足迹');
+  }
+  const revision = data.revision;
+  if (current.footprintRevision !== revision) return errRes('FOOTPRINT_CONFLICT', '足迹已更新，请重新打开');
+  const target = records.where(Object.assign(scope, { footprintRevision: revision }));
+  const result = op === 'delete' ? await target.remove() : await target.update({
+    data: Object.assign(details, { footprintRevision: revision + 1, _updatedAt: now }),
+  });
+  const changed = op === 'delete' ? result.stats.removed : result.stats.updated;
+  if (changed !== 1) return errRes('FOOTPRINT_CONFLICT', '足迹已更新，请重新打开');
+  const previousCover = current.photoUrl || '';
+  return { ok: true, retiredCover: previousCover !== (details && details.photoUrl) ? previousCover : '' };
 }
 
 function parseCloudFile(fileID) {
@@ -796,6 +892,8 @@ exports.main = async function (event) {
         return await handleFetchAll(openid, event);
       case 'loadTimelineRecord':
         return await handleLoadTimelineRecord(openid, event);
+      case 'mutateFootprint':
+        return await handleMutateFootprint(openid, event);
       case 'addItem':
         return await handleAddItem(openid, event);
       case 'updateItem':

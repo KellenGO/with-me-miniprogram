@@ -73,6 +73,13 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
   }
 }
 
+for (const skin of ['classic', 'village', 'press', 'comic', 'fridge']) {
+  const view = render('tab-timeline', { data: {} }, {
+    conceptLayout: skin !== 'classic', skinKey: skin, footprintView: true,
+    footprints: [{ _id: 'example', place: '秦淮河', date: '2026-11-10' }],
+  });
+  assert.ok(view.includes('一起走过') && view.includes('秦淮河') && view.includes('trip-card'), skin);
+}
 const letterPage = runtime.$gwx('./pages/letter/letter.wxml');
 const letterCard = runtime.$gwx('./components/letter-card/letter-card.wxml');
 const journal = journalDiy.toView({

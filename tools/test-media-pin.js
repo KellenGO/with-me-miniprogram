@@ -136,6 +136,27 @@ function dragPhoto(page, from, to, cancel) {
 }
 
 async function main() {
+  await check('足迹页面本地保存照片、留言，路线与全部使用同一条记录', async function () {
+    const r = runtime();
+    const page = r.page('footprint');
+    page.onLoad({});
+    await tick();
+    page.setData({ place: '湖边', words: '出发', date: '2026-03-05' });
+    await page.chooseCover();
+    await page.save();
+    assert.equal(page.data.mode, 'read');
+    assert.equal(page.data.cover.url, 'saved/tmp/photo.jpg');
+    page.edit({ currentTarget: { dataset: { mode: 'note' } } });
+    page.setData({ words: '看夕阳' });
+    await page.save();
+    assert.deepEqual(page.data.item.footprintNotes, { momo: '看夕阳', ta: '' });
+    await r.store.addItem('timeline', { date: '2026-03-10', text: '日常' });
+    const tab = r.page('timeline');
+    await tab.refresh();
+    assert.equal(tab.data.footprints.length, 1);
+    assert.equal(tab.data.groups[0].items.length, 2);
+    assert.equal(tab.data.footprints[0]._id, page.id);
+  });
   await check('本地图片保存为持久路径，删除时不调用云端', async function () {
     const r = runtime();
     const path = await r.images.save('tmp/a.jpg', 'cloud/a.jpg');

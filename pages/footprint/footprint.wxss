@@ -1,0 +1,17 @@
+.trip-page { min-height: 100vh; padding: 40rpx 28rpx; box-sizing: border-box; color: var(--ink); background: var(--bg); }
+.trip-sheet { padding: 34rpx; background: var(--surface); border: 2rpx solid var(--line); border-radius: 12rpx; box-shadow: 0 6rpx 0 var(--paper-shadow); }
+.trip-heading, .trip-actions { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.trip-title { display: block; font: bold 48rpx/1.4 var(--font-serif); overflow-wrap: anywhere; }
+.trip-date { font-size: 24rpx; color: var(--ink-mid); }
+.trip-photo, .trip-textarea { margin-top: 24rpx; }
+.trip-note { border-top: 2rpx dashed var(--line-strong); padding-top: 22rpx; margin-top: 28rpx; color: var(--primary-deep); font-weight: 600; }
+.trip-note--ta { color: var(--ta-deep); }
+.trip-words { display: block; margin-top: 12rpx; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); line-height: 1.8; font-weight: 400; }
+.trip-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 72rpx; height: 72rpx; padding: 0; margin: 0; background: var(--surface-soft); border-radius: 50%; }
+.trip-icon image { width: 32rpx; height: 32rpx; }
+.trip-label { display: block; margin: 30rpx 0 10rpx; font-weight: 600; }
+.trip-input { box-sizing: border-box; width: 100%; height: auto; min-height: 78rpx; border: 2rpx solid var(--line); border-radius: 10rpx; background: var(--surface-soft); padding: 15rpx; }
+.trip-textarea { height: 260rpx; }
+.trip-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 22rpx; }
+.trip-actions button { margin: 0; }
+.trip-error { display: block; margin: 20rpx; color: var(--pink-deep); }

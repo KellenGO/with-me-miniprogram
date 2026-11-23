@@ -26,6 +26,8 @@ Component({
   data: {
     loading: true,
     list: [],
+    footprintView: false,
+    footprints: [],
     groups: [],
     displayGroups: [],
     wallSpans: {},
@@ -181,6 +183,8 @@ Component({
         this.setData({
           loading: false,
           list: list,
+          footprints: list.filter(item => item.kind === 'footprint').sort(timeline.newestFirst)
+            .map(({ _id, place, date, coverPhoto }) => ({ _id, place, date, coverPhoto })),
           groups: groups,
           displayGroups: displayGroups,
           wallSpans: wallSpans,
@@ -315,8 +319,16 @@ Component({
       }
     },
 
+    switchView(e) {
+      const footprintView = e.currentTarget.dataset.view === 'footprints';
+      this.setData({ footprintView }, () => {
+        this.scrollToTop();
+        if (!footprintView) this.layoutWall();
+      });
+    },
+
     openCompose: function () {
-      wx.navigateTo({ url: '/pages/letter/letter?mode=compose' });
+      wx.navigateTo({ url: this.data.footprintView ? '/pages/footprint/footprint' : '/pages/letter/letter?mode=compose' });
     },
 
     /** 概念版页头的返回：回到首页标签 */
@@ -449,6 +461,10 @@ Component({
       });
       if (!item) {
         wx.navigateTo({ url: '/pages/letter/letter?id=' + encodeURIComponent(id) });
+        return;
+      }
+      if (item.kind === 'footprint') {
+        wx.navigateTo({ url: '/pages/footprint/footprint?id=' + encodeURIComponent(id) });
         return;
       }
 
@@ -645,6 +661,7 @@ Component({
         return x._id === id;
       })[0];
       if (!item) return;
+      if (item.kind === 'footprint') return this.openEntry(e);
       if (item.whoClass === 'ta' || item.who === 'ta') {
         return this.toast('只能删除自己的记录');
       }
