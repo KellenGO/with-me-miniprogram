@@ -1448,6 +1448,150 @@ ok('store.importCourses 本地模式支持替换保留 Ta 课程与追加防冲�
 });
 
 // ======================================================================
+console.log('\n【约定：状态、排序与首页摘要】');
+// ======================================================================
+
+const promiseUtil = require('../utils/promise.js');
+
+ok('getState、formatDotDate、排序与首页摘要逻辑正确', function () {
+  eq(promiseUtil.formatDotDate('2026-11-24'), '2026.11.24');
+  eq(promiseUtil.formatDotDate('2026-02-30'), '');
+
+  eq(promiseUtil.getState({ myAgreed: false, taAgreed: true, done: false }), 'need_my_agree');
+  eq(promiseUtil.getState({ myAgreed: true, taAgreed: false, done: false }), 'need_ta_agree');
+  eq(promiseUtil.getState({ myAgreed: true, taAgreed: true, done: false }), 'agreed');
+  eq(promiseUtil.getState({ myAgreed: false, taAgreed: false, done: true }), 'done');
+
+  const raw = [
+    { _id: 'p1', title: '一般待兑现', myAgreed: true, taAgreed: true, pinnedAt: 0, _createdAt: 300 },
+    { _id: 'p2', title: '置顶待兑现', myAgreed: true, taAgreed: false, pinnedAt: 10, _createdAt: 100 },
+    { _id: 'p3', title: '等我拉钩', myAgreed: false, taAgreed: true, pinnedAt: 0, _createdAt: 50 },
+    { _id: 'p4', title: '早完成', done: true, doneDate: '2026-11-01', pinnedAt: 0, _createdAt: 400 },
+    { _id: 'p5', title: '新完成', done: true, doneDate: '2026-11-20', pinnedAt: 0, _createdAt: 200 },
+    { _id: 'p6', title: '置顶已完成', done: true, doneDate: '2026-10-01', pinnedAt: 20, _createdAt: 10 },
+  ];
+
+  const split = promiseUtil.splitLists(raw);
+  deepEq(split.pending.map(function (x) { return x._id; }), ['p3', 'p2', 'p1']);
+  deepEq(split.done.map(function (x) { return x._id; }), ['p6', 'p5', 'p4']);
+  deepEq(split.counts, { pending: 3, done: 3, total: 6, needMyAgree: 1 });
+
+  const summary = promiseUtil.summarizeForHome(raw);
+  eq(summary.highlightTitle, '等我拉钩');
+  eq(summary.highlightState, 'need_my_agree');
+  eq(summary.needMyAgreeCount, 1);
+  eq(summary.progressText, '3/6');
+
+  const doneOnly = promiseUtil.summarizeForHome([raw[3], raw[4]]);
+  eq(doneOnly.highlightTitle, '新完成');
+  eq(doneOnly.highlightState, 'done');
+  eq(doneOnly.progressText, '2/2');
+
+  const emptySummary = promiseUtil.summarizeForHome([]);
+  eq(emptySummary.highlightTitle, '');
+  eq(emptySummary.highlightState, 'empty');
+  eq(emptySummary.progressText, '');
+});
+
+ok('store.mutatePromise 本地模式支持完整生命周期与伴侣一句互不覆盖', async function () {
+  const savedWx = global.wx;
+  const storage = {};
+  global.wx = {
+    getStorageSync: function (k) {
+      return storage[k] === undefined ? '' : storage[k];
+    },
+    setStorageSync: function (k, v) {
+      storage[k] = JSON.parse(JSON.stringify(v));
+    },
+  };
+  delete require.cache[require.resolve('../utils/store.js')];
+  const localStore = require('../utils/store.js');
+  localStore.initCloud();
+
+  const created = await localStore.mutatePromise('create', '', {
+    title: '冬天一起去滑雪',
+    note: '崇礼',
+    pinnedAt: 0,
+    createdDate: '2026-11-24',
+  });
+  eq(created.ok, true);
+  eq(created.item.title, '冬天一起去滑雪');
+  eq(created.item.myAgreed, true);
+  eq(created.item.taAgreed, false);
+
+  // 模拟对方发起的一条待我拉钩
+  storage.couple_local_state.promise.push({
+    _id: 'ta_p1',
+    who: 'ta',
+    title: '看海上日出',
+    note: '',
+    pinnedAt: 0,
+    createdDate: '2026-11-23',
+    myAgreed: false,
+    taAgreed: true,
+    done: false,
+    doneDate: '',
+    donePhoto: '',
+    doneNotes: { momo: '', ta: '' },
+    _createdAt: 100,
+  });
+  const agreed = await localStore.mutatePromise('agree', 'ta_p1');
+  eq(agreed.item.myAgreed, true);
+  eq(agreed.item.taAgreed, true);
+
+  const edited = await localStore.mutatePromise('edit', created.item._id, {
+    title: '冬天去崇礼滑雪',
+    note: '带上护具',
+    pinnedAt: 12345,
+  });
+  eq(edited.item.title, '冬天去崇礼滑雪');
+  eq(edited.item.pinnedAt, 12345);
+
+  // 预置对方留念，验证 fulfill 与 note 不覆盖对方的话
+  storage.couple_local_state.promise[0].doneNotes = { momo: '', ta: '记得带暖宝宝' };
+  const fulfilled = await localStore.mutatePromise('fulfill', created.item._id, {
+    doneDate: '2026-11-25',
+    donePhoto: 'saved://ski-1.jpg',
+    myNote: '摔了三跤但开心',
+  });
+  eq(fulfilled.item.done, true);
+  eq(fulfilled.item.donePhoto, 'saved://ski-1.jpg');
+  deepEq(fulfilled.item.doneNotes, { momo: '摔了三跤但开心', ta: '记得带暖宝宝' });
+
+  const noted = await localStore.mutatePromise('note', created.item._id, { myNote: '下次冲中级道' });
+  deepEq(noted.item.doneNotes, { momo: '下次冲中级道', ta: '记得带暖宝宝' });
+
+  const replaced = await localStore.mutatePromise('edit', created.item._id, {
+    title: '冬天去崇礼滑雪',
+    note: '带上护具',
+    pinnedAt: 12345,
+    doneDate: '2026-11-25',
+    donePhoto: 'saved://ski-2.jpg',
+    myNote: '下次冲中级道',
+  });
+  eq(replaced.retiredPhoto, 'saved://ski-1.jpg');
+
+  const reopened = await localStore.mutatePromise('reopen', created.item._id);
+  eq(reopened.retiredPhoto, 'saved://ski-2.jpg');
+  eq(reopened.item.done, false);
+  eq(reopened.item.donePhoto, '');
+  deepEq(reopened.item.doneNotes, { momo: '', ta: '' });
+
+  await localStore.mutatePromise('fulfill', created.item._id, {
+    doneDate: '2026-11-26',
+    donePhoto: 'saved://ski-3.jpg',
+    myNote: '再滑一次',
+  });
+  const deleted = await localStore.mutatePromise('delete', created.item._id);
+  eq(deleted.retiredPhoto, 'saved://ski-3.jpg');
+  const left = await localStore.fetchAll('promise');
+  eq(left.length, 1);
+
+  global.wx = savedWx;
+  delete require.cache[require.resolve('../utils/store.js')];
+});
+
+// ======================================================================
 
 runAsyncCases().then(function () {
   console.log('\n' + '='.repeat(50));

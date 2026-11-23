@@ -314,8 +314,9 @@
   word-break: break-all;
 }
 
-/* ---------- 留言入口（信封便签条） ---------- */
-.msgcard {
+/* ---------- 留言 / 约定入口（便签条） ---------- */
+.msgcard,
+.promcard {
   display: flex;
   align-items: center;
   gap: 18rpx;
@@ -328,11 +329,17 @@
   box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
 }
 
-.msgcard--ta {
+.promcard {
+  margin-bottom: 26rpx;
+}
+
+.msgcard--ta,
+.promcard--agree {
   border-left-color: var(--ta);
 }
 
-.msgcard__ic-wrap {
+.msgcard__ic-wrap,
+.promcard__ic-wrap {
   width: 64rpx;
   height: 64rpx;
   border-radius: 16rpx;
@@ -344,28 +351,47 @@
   flex-shrink: 0;
 }
 
-.msgcard__ic-wrap--ta {
+.msgcard__ic-wrap--ta,
+.promcard__ic-wrap--ta {
   background: var(--ta-soft);
   border-color: var(--ta-line);
 }
 
-.msgcard__ic {
+.msgcard__ic,
+.promcard__ic {
   width: 32rpx;
   height: 32rpx;
 }
 
-.msgcard__body {
+.msgcard__body,
+.promcard__body {
   flex: 1;
   min-width: 0;
 }
 
-.msgcard__title {
+.promcard__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10rpx;
+}
+
+.msgcard__title,
+.promcard__title {
   font-size: 22rpx;
   font-weight: 650;
   color: var(--ink-soft);
 }
 
-.msgcard__text {
+.promcard__progress {
+  font-family: var(--font-serif);
+  font-size: 21rpx;
+  font-weight: 700;
+  color: var(--primary-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.msgcard__text,
+.promcard__text {
   font-size: 28rpx;
   font-weight: 600;
   color: var(--ink);
@@ -375,12 +401,14 @@
   text-overflow: ellipsis;
 }
 
-.msgcard__text--muted {
+.msgcard__text--muted,
+.promcard__text--muted {
   color: var(--ink-soft);
   font-weight: 500;
 }
 
-.msgcard__dot {
+.msgcard__dot,
+.promcard__dot {
   min-width: 36rpx;
   height: 36rpx;
   border-radius: 18rpx;
@@ -403,7 +431,7 @@
   align-items: center;
   gap: 18rpx;
   padding: 22rpx 26rpx;
-  margin-bottom: 26rpx;
+  margin-bottom: 20rpx;
 }
 
 .ms__bg {

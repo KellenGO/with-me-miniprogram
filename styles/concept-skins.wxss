@@ -464,6 +464,17 @@
 .fridge-next .concept-strong { font-size: 28.1rpx; }
 .fridge-next .concept-bold { white-space: nowrap; font: 800 56.3rpx/.95 Georgia, serif; color: var(--deep); }
 .fridge-next .concept-bold .concept-unit { font: 700 23.4rpx system-ui, sans-serif; }
+.fridge-promise {
+  position: relative; padding: 18.8rpx 23.4rpx; margin: 0 9.4rpx 21.1rpx 7rpx;
+  background: #f5f8ea; border: 2.3rpx solid #9aa99b; border-radius: 14.1rpx 21.1rpx 11.7rpx 18.8rpx;
+  box-shadow: 2.3rpx 6rpx 7rpx #354e402a; transform: rotate(-1.5deg);
+}
+.fridge-promise::before {
+  content: ""; position: absolute; top: -11.7rpx; left: 37.5rpx; width: 25.8rpx; height: 25.8rpx;
+  border: 2.3rpx solid var(--deep); border-radius: 50%; background: var(--accent);
+  box-shadow: 2.3rpx 4.7rpx 0 #0003;
+}
+.fridge-promise .concept-home-heading { color: var(--deep); font-size: 25.8rpx; margin-bottom: 4.7rpx; }
 .fridge-memory { color: #35473e; border-top: 2.3rpx dashed #8e9f93; padding: 14.1rpx 0 11.7rpx; margin: 21.1rpx 7rpx 0; }
 .fridge-memory .concept-home-heading { font-size: 25.8rpx; margin-bottom: 4.7rpx; }
 .fridge .concept-nav .tabbar { display: flex; justify-content: center; gap: 18.8rpx; padding: 16.4rpx 0 4.7rpx; }

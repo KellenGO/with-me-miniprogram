@@ -1,0 +1,368 @@
+/* =====================================================================
+   四套概念皮肤 · 约定页（pages/promise）
+   复用 styles/concept-pages.wxss 的 .ext-view / .screen-head /
+   .concept-filters / .concept-avatar / .ext-empty 结构与色板变量。
+   ===================================================================== */
+
+.main-shell.concept-phone.promise-concept {
+  position: relative;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+.concept-phone.village .promise-view,
+.concept-phone.press-paper .promise-view,
+.concept-phone.comic .promise-view,
+.concept-phone.fridge .promise-view {
+  padding-top: 21.1rpx;
+}
+
+.promise-view .concept-filters {
+  margin-bottom: 24rpx;
+  animation: none;
+}
+
+.promise-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.promise-card {
+  position: relative;
+  padding: 22rpx 22rpx;
+  border: 2.3rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--paper);
+}
+
+.promise-card__pin {
+  position: absolute;
+  top: 14rpx;
+  right: 16rpx;
+  width: 24rpx;
+  height: 24rpx;
+  z-index: 2;
+}
+
+.promise-card__row {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.promise-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.promise-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+}
+
+.promise-card__pin-inline {
+  width: 24rpx;
+  height: 24rpx;
+  flex-shrink: 0;
+}
+
+.promise-card__title {
+  display: block;
+  font-size: 30.5rpx;
+  font-weight: 750;
+  color: var(--ink-local);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.promise-card__note {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: var(--deep);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.promise-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+
+.promise-card__avs {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.promise-card__av {
+  width: 44rpx;
+  height: 44rpx;
+  flex-basis: 44rpx;
+  font-size: 20rpx;
+}
+
+.promise-card__av.is-wait {
+  opacity: 0.35;
+  border: 2rpx dashed var(--line-local);
+}
+
+.promise-card__seal {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.promise-card__date {
+  font-size: 22rpx;
+  color: var(--deep);
+  font-family: var(--font-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.promise-card__ops {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-shrink: 0;
+}
+
+.promise-agree-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 60rpx;
+  padding: 0 20rpx;
+  border-radius: var(--skin-control);
+  background: var(--partner-deep);
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.promise-agree-pill__ic {
+  width: 26rpx;
+  height: 26rpx;
+}
+
+.promise-done-circle {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: var(--skin-control);
+  background: var(--deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.promise-done-circle__ic {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.promise-del-btn {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: var(--skin-control);
+  border: 2rpx solid var(--pink-line);
+  background: var(--pink-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.promise-del-btn__ic {
+  width: 26rpx;
+  height: 26rpx;
+}
+
+/* ---------- 已兑现（概念皮肤） ---------- */
+.promise-card--photo .promise-card__pin {
+  top: 38rpx;
+  right: 38rpx;
+  width: 42rpx;
+  height: 42rpx;
+  padding: 8rpx;
+  border-radius: 50%;
+  background: rgba(255, 253, 247, 0.92);
+  box-shadow: 0 2rpx 6rpx rgba(45, 34, 28, 0.18);
+}
+
+.promise-card__media {
+  position: relative;
+  margin-bottom: 16rpx;
+}
+
+.promise-card__photo {
+  display: block;
+  width: 100%;
+  height: 330rpx;
+  border-radius: var(--skin-control);
+  border: 2rpx solid var(--line-local);
+  background: var(--wash);
+}
+
+.promise-card__date-badge {
+  position: absolute;
+  right: 12rpx;
+  bottom: 12rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(36, 29, 23, 0.72);
+  color: #fff;
+  font-size: 21rpx;
+  font-family: var(--font-serif);
+}
+
+.promise-card__done-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.promise-card__stamp {
+  width: 38rpx;
+  height: 38rpx;
+  flex-shrink: 0;
+}
+
+.promise-card__done-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.promise-done-notes {
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 2rpx dashed var(--line-local);
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.promise-done-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+  padding: 10rpx 14rpx;
+  border-radius: var(--skin-control);
+  background: var(--wash);
+}
+
+.promise-done-note--ta {
+  background: var(--ta-soft);
+}
+
+.promise-done-note__av {
+  width: 40rpx;
+  height: 40rpx;
+  flex-basis: 40rpx;
+  font-size: 18rpx;
+}
+
+.promise-done-note__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.promise-done-note__write {
+  padding: 4rpx 16rpx;
+  border: 2rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--paper);
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--deep);
+}
+
+.promise-done-note__edit {
+  width: 40rpx;
+  height: 40rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.promise-done-note__edit-ic {
+  width: 22rpx;
+  height: 22rpx;
+}
+
+/* ---------- 四套皮肤差异 ---------- */
+.concept-phone.village .promise-card {
+  border-radius: 18rpx 34rpx 24rpx 16rpx;
+  background: #fffdf0;
+  box-shadow: 0 6rpx 0 #a5b28a3d;
+}
+.concept-phone.village .promise-card:nth-child(even) {
+  background: #f8f6e4;
+}
+
+.concept-phone.press-paper .promise-card {
+  border: 0;
+  border-bottom: 2.3rpx solid var(--line-local);
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 4rpx;
+}
+.concept-phone.press-paper .promise-card__title {
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+.concept-phone.comic .promise-card {
+  border: 4.7rpx solid var(--line-local);
+  border-radius: 4.7rpx;
+  background: #fffaf0;
+  box-shadow: 4.7rpx 4.7rpx 0 var(--line-local);
+}
+.concept-phone.comic .promise-card:nth-child(even) {
+  background: #e4eddf;
+}
+.concept-phone.comic .promise-card--need {
+  background: var(--comic-event);
+}
+
+.concept-phone.fridge .promise-card {
+  padding-top: 28rpx;
+  border: 2.3rpx solid #b2b6a6;
+  border-radius: 9.4rpx 18.8rpx 14.1rpx 9.4rpx;
+  background: #fffaed;
+  box-shadow: 2.3rpx 7rpx 7rpx #243a2e30;
+  transform: rotate(-1deg);
+}
+.concept-phone.fridge .promise-card:nth-child(even) {
+  transform: rotate(1deg);
+  background: #f7e2e5;
+}
+.concept-phone.fridge .promise-card::before {
+  content: "";
+  position: absolute;
+  top: -10rpx;
+  left: 36rpx;
+  width: 22rpx;
+  height: 22rpx;
+  border: 2.3rpx solid var(--deep);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 2rpx 4rpx 0 #55493955;
+}
+
+.promise-view .ext-empty__ic {
+  width: 120rpx;
+  height: 120rpx;
+  opacity: 0.8;
+}

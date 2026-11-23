@@ -121,6 +121,8 @@ const ICON_JOBS = [
   { name: 'text-align-center', source: 'lucide', out: 'ic/align-center', sizes: [[64, 'ink', INK]] },
   { name: 'layout-template', source: 'lucide', out: 'ic/template', sizes: [[64, 'ink', INK], [64, 'white', WHITE]] },
   { name: 'eye', source: 'lucide', out: 'ic/eye', sizes: [[64, 'ink', INK], [64, 'white', WHITE]] },
+  { name: 'heart-handshake', source: 'lucide', out: 'ic/promise', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
+  { name: 'badge-check', source: 'lucide', out: 'ic/stamp', sizes: THEME_SIZES_64 },
 ];
 
 const JOBS = [...tabJobs, ...ICON_JOBS, ...statusJobs];

@@ -3,6 +3,7 @@ const store = require('./store.js');
 
 async function save(filePath, cloudPath) {
   if (await store.ensureMode()) {
+    if (store.isEncryptionProtected()) return store.uploadProtectedImage(filePath);
     const coupleId = typeof store.getCoupleId === 'function' ? store.getCoupleId() : '';
     const targetPath =
       coupleId && String(cloudPath).indexOf('couples/') !== 0

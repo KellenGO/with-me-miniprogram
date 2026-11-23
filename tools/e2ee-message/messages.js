@@ -1,4 +1,6 @@
 const nacl = require('./vendor/nacl-fast.js');
+const { createContentClient, makeContent, readContent } = require('./content.js');
+const { createMediaStore } = require('./media.js');
 
 // 此环境中的原型通过专用测试函数同步。
 const SHARED_TEST_ENV = 'cloud1-d8gqi5is99e70295c';
@@ -62,20 +64,53 @@ function createCodec(api) {
     });
   }
 
-  async function sealMessage(message, key) {
-    const secret = keyBytes(key);
+  async function sealBytes(bytes, key) {
     const nonce = await randomBytes(nacl.secretbox.nonceLength);
-    const ciphertext = nacl.secretbox(encodeText(JSON.stringify(message)), nonce, secret);
+    return { nonce: nonce, ciphertext: nacl.secretbox(bytes, nonce, keyBytes(key)) };
+  }
+
+  function openBytes(ciphertext, nonce, secret) {
+    const bytes = nacl.secretbox.open(ciphertext, nonce, secret);
+    if (!bytes) throw new Error('密文校验失败');
+    return bytes;
+  }
+
+  async function sealObject(value, key, maxLength) {
+    const bytes = encodeText(JSON.stringify(value));
+    if (Math.ceil((bytes.length + nacl.secretbox.overheadLength) / 3) * 4 > maxLength) {
+      throw new Error('内容超过加密记录大小限制');
+    }
+    const { nonce, ciphertext } = await sealBytes(bytes, key);
     return { version: VERSION, nonce: toBase64(nonce), ciphertext: toBase64(ciphertext) };
   }
 
-  function openMessage(encrypted, scope, secret) {
+  function openObject(encrypted, secret, maxLength) {
     if (encrypted.version !== VERSION) throw new Error('加密版本无效');
     const nonce = fromBase64(encrypted.nonce, 32);
-    const ciphertext = fromBase64(encrypted.ciphertext, MAX_CIPHERTEXT_LENGTH);
-    const bytes = nacl.secretbox.open(ciphertext, nonce, secret);
-    if (!bytes) throw new Error('密文校验失败');
-    const message = JSON.parse(decodeText(bytes));
+    const ciphertext = fromBase64(encrypted.ciphertext, maxLength);
+    return JSON.parse(decodeText(openBytes(ciphertext, nonce, secret)));
+  }
+
+  async function sealFile(bytes, key) {
+    const { nonce, ciphertext } = await sealBytes(bytes, key);
+    const packet = new Uint8Array(1 + nonce.length + ciphertext.length);
+    packet[0] = VERSION;
+    packet.set(nonce, 1);
+    packet.set(ciphertext, 1 + nonce.length);
+    return packet.buffer;
+  }
+
+  function openFile(packet, key) {
+    const bytes = new Uint8Array(packet);
+    const offset = 1 + nacl.secretbox.nonceLength;
+    if (bytes[0] !== VERSION || bytes.length <= offset + nacl.secretbox.overheadLength) {
+      throw new Error('图片密文格式无效');
+    }
+    return openBytes(bytes.subarray(offset), bytes.subarray(1, offset), keyBytes(key));
+  }
+
+  function openMessage(encrypted, scope, secret) {
+    const message = openObject(encrypted, secret, MAX_CIPHERTEXT_LENGTH);
     if (message.scope !== scope || (message.role !== 'A' && message.role !== 'B') ||
         typeof message.text !== 'string' || !Number.isSafeInteger(message.sentAt)) {
       throw new Error('加密留言格式无效');
@@ -110,8 +145,14 @@ function createCodec(api) {
 
   return {
     newKey: async function () { return toBase64(await randomBytes(nacl.secretbox.keyLength)); },
+    newFileId: async function () {
+      return Array.from(await randomBytes(16), byte => byte.toString(16).padStart(2, '0')).join('');
+    },
     keyBytes: keyBytes,
-    sealMessage: sealMessage,
+    sealObject: sealObject,
+    openObject: openObject,
+    sealFile: sealFile,
+    openFile: openFile,
     openMessage: openMessage,
     devicePublicKey: devicePublicKey,
     pairingCode: pairingCode,
@@ -131,9 +172,24 @@ async function checkDevice(api) {
   const keyA = codec.pairKey(privateA, publicB);
   const keyB = codec.pairKey(privateB, publicA);
   const sample = { scope: 'local-check', role: 'A', text: '加密留言 🌙\n本机自检', sentAt: 1 };
-  const encrypted = await codec.sealMessage(sample, keyA);
+  const encrypted = await codec.sealObject(sample, keyA, MAX_CIPHERTEXT_LENGTH);
   const opened = codec.openMessage(encrypted, sample.scope, codec.keyBytes(keyB));
   if (opened.text !== sample.text) throw new Error('本机解密校验失败');
+
+  const fileKey = await codec.newKey();
+  const sampleImage = fromSampleImage(api);
+  const packet = await codec.sealFile(sampleImage, fileKey);
+  const photo = makeContent(sample.scope, 'A', 'photo', { name: '合照', fileKey: fileKey });
+  const sealedPhoto = await codec.sealObject(photo, keyA, MAX_CIPHERTEXT_LENGTH);
+  const openedPhoto = readContent(codec.openObject(sealedPhoto, codec.keyBytes(keyB), MAX_CIPHERTEXT_LENGTH), sample.scope);
+  const decodedImage = codec.openFile(packet, openedPhoto.data.fileKey);
+  if (!nacl.verify(sampleImage, decodedImage)) throw new Error('本机图片解密校验失败');
+}
+
+function fromSampleImage(api) {
+  // 固定的一像素 PNG，用于无需选取个人照片的本机自检。
+  const sample = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPc0AAAAASUVORK5CYII=';
+  return new Uint8Array(api.base64ToArrayBuffer(sample));
 }
 
 function createClient(api, env, accessCode) {
@@ -247,7 +303,7 @@ function createClient(api, env, accessCode) {
       text: text,
       sentAt: Date.now(),
     };
-    const encrypted = await codec.sealMessage(message, key);
+    const encrypted = await codec.sealObject(message, key, MAX_CIPHERTEXT_LENGTH);
     const result = await call('addItem', {
       collection: 'message',
       data: { encrypted: encrypted },
@@ -283,7 +339,7 @@ function createClient(api, env, accessCode) {
     return saveKey(session, key);
   }
 
-  return {
+  const client = {
     getSession: function () { return call('getSession'); },
     createSpace: function () { return call('createSpace'); },
     joinSpace: function (code) { return call('joinSpace', { inviteCode: code }); },
@@ -295,6 +351,23 @@ function createClient(api, env, accessCode) {
     sendMessage: sendMessage,
     readMessages: readMessages,
   };
+  if (sharedTestEnv) {
+    const content = createContentClient(api, codec, call, scopeFor, loadKey);
+    const media = createMediaStore(api, codec, env);
+    client.sendContent = content.sendContent;
+    client.readContents = content.readContents;
+    client.privateRecoveryCode = content.privateRecoveryCode;
+    client.recoverPrivateKey = content.recoverPrivateKey;
+    client.uploadImage = function (session, filePath) {
+      if (!session || !session.partnerJoined || !loadKey(session)) throw new Error('请先核对测试设备');
+      return media.upload(session.coupleId, filePath);
+    };
+    client.readImage = function (session, mediaRef) {
+      if (!session || !session.partnerJoined || !loadKey(session)) throw new Error('请先核对测试设备');
+      return media.read(session.coupleId, mediaRef);
+    };
+  }
+  return client;
 }
 
 module.exports = { createClient: createClient, checkDevice: checkDevice, SHARED_TEST_ENV: SHARED_TEST_ENV };

@@ -39,6 +39,17 @@
   <text wx:if="{{item}}" class="concept-bold">{{item.mainText}} <text class="concept-unit">{{item.unit}}</text></text>
 </template>
 
+<template name="concept-promise">
+  <view class="concept-note-heading">
+    <view class="concept-home-heading concept-bold concept-strong">
+      <image class="concept-home-heading__icon" src="/images/ic/promise-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+      <text>约定{{summary && summary.progressText ? ' · ' + summary.progressText : ''}}</text>
+    </view>
+    <text wx:if="{{summary && summary.needMyAgreeCount > 0}}" class="concept-unread" aria-label="{{summary.needMyAgreeCount}}条待拉钩">{{summary.needMyAgreeCount}}</text>
+  </view>
+  <view class="concept-paragraph">{{summary && summary.highlightTitle ? summary.highlightTitle : '暂无约定'}}</view>
+</template>
+
 <view wx:if="{{skinKey === 'village'}}">
   <view class="village-field">
     <view class="field-counter concept-hit" bindtap="goMine" aria-label="在一起{{daysTogether}}天，打开我的">
@@ -68,6 +79,9 @@
         <text>{{nextMilestone ? (nextMilestone.isToday ? nextMilestone.heading : nextMilestone.heading + ' · ' + nextMilestone.dirText + ' ' + nextMilestone.mainText + ' ' + nextMilestone.unit) : '日子'}}</text>
       </view>
       <text>{{nextMilestone ? nextMilestone.title : '新增日子'}}</text>
+    </view>
+    <view class="village-note concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
+      <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
     </view>
     <view class="village-note concept-screen-note concept-hit" bindtap="goTimeline">
       <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
@@ -108,6 +122,9 @@
     </view>
     <text wx:if="{{nextMilestone}}" class="concept-unit">{{nextMilestone.shortDate || nextMilestone.dateText}}</text>
   </view>
+  <view class="dispatch-note concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
+    <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
+  </view>
   <view class="dispatch-note concept-screen-note concept-hit" bindtap="goTimeline">
     <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
   </view>
@@ -137,6 +154,9 @@
   <view class="comic-panel comic-next concept-hit" bindtap="goCalendar" aria-label="打开日子">
     <template is="concept-next" data="{{item: nextMilestone, myTint: myTint}}" />
   </view>
+  <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
+    <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
+  </view>
   <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goTimeline">
     <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
   </view>
@@ -165,6 +185,9 @@
   </view>
   <view class="fridge-next concept-hit" bindtap="goCalendar" aria-label="打开日子">
     <template is="concept-next" data="{{item: nextMilestone, myTint: myTint}}" />
+  </view>
+  <view class="fridge-promise concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
+    <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
   </view>
   <view class="fridge-memory concept-screen-note concept-hit" bindtap="goTimeline">
     <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />

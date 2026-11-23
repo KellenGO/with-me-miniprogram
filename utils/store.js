@@ -37,6 +37,7 @@ let readScope = 0;
 let supportsTimelineLookup = true;
 let supportsMediaUrls = true;
 const mediaUrlCache = new Map();
+const protectedMedia = new Map();
 const inFlightReads = new Map();
 const PROFILE_READ = 'profile';
 let _session = {
@@ -104,10 +105,58 @@ async function callCloud(action, data) {
   return result;
 }
 
+async function encryptionSetup() {
+  if (!await ensureMode() || !useCloudFn()) throw new Error('加密同步需要连接云端');
+  const { createEncryptionSetup } = require('./e2ee/setup.js');
+  const scope = readScope;
+  return createEncryptionSetup(wx, async function (action, data) {
+    checkReadScope(scope);
+    const result = await callCloud(action, data);
+    checkReadScope(scope);
+    return result;
+  }, getMediaUrls, protectedMedia);
+}
+
+function isEncryptionProtected() {
+  return Boolean(_session.encryptionProtected);
+}
+
+async function encryptedRecords() {
+  if (!_session.encryptionGeneration) throw new Error('加密空间需要重新核对设备');
+  const session = _session;
+  const setup = await encryptionSetup();
+  return setup.liveRecords(session);
+}
+
+async function uploadProtectedImage(filePath) {
+  return (await encryptedRecords()).uploadImage(filePath);
+}
+
+async function encryptedProfile(base) {
+  const live = await encryptedRecords();
+  const [people, shared] = await Promise.all([live.list('profile'), live.read('spaceProfile', 'common')]);
+  const merged = Object.assign({}, base, shared ? { startDate: shared.startDate } : {});
+  const history = [];
+  for (const person of people) {
+    const self = person._id === _session.role;
+    const prefix = self ? 'momo' : 'ta';
+    const suffix = self ? 'Momo' : 'Ta';
+    ['Name', 'Bio', 'Avatar', 'Gender', 'Theme', 'Skin'].forEach(function (key) {
+      if (person['momo' + key] !== undefined) merged[prefix + key] = person['momo' + key];
+    });
+    if (person.statusMomo !== undefined) merged['status' + suffix] = person.statusMomo;
+    if (person.statusAutoMomo !== undefined) merged['statusAuto' + suffix] = person.statusAutoMomo;
+    for (const entry of person.statusHistory || []) history.push(Object.assign({}, entry, { who: self ? 'momo' : 'ta' }));
+  }
+  merged.statusHistory = history.sort((left, right) => left.at - right.at).slice(-60);
+  return normalizeProfile(merged);
+}
+
 function resetCloudReads() {
   readScope += 1;
   inFlightReads.clear();
   mediaUrlCache.clear();
+  protectedMedia.clear();
 }
 
 function invalidateCloudRead(key) {
@@ -161,13 +210,19 @@ function cloneCloudData(value) {
 function applySession(res) {
   const coupleId = (res && res.coupleId) || '';
   const role = (res && res.role) || '';
-  if (_session.coupleId !== coupleId || _session.role !== role) resetCloudReads();
+  const encryptionProtected = Boolean(res && res.encryptionProtected);
+  const encryptionGeneration = (res && res.encryptionGeneration) || '';
+  if (_session.coupleId !== coupleId || _session.role !== role || Boolean(_session.encryptionProtected) !== encryptionProtected ||
+      (_session.encryptionGeneration || '') !== encryptionGeneration) resetCloudReads();
   _session = {
     paired: Boolean(res && res.paired),
     partnerJoined: Boolean(res && res.partnerJoined),
     coupleId: coupleId,
     inviteCode: (res && res.inviteCode) || '',
     role: role,
+    encryptionMigrationAvailable: Boolean(res && res.encryptionMigrationAvailable),
+    encryptionProtected,
+    encryptionGeneration,
     profile: res && res.profile ? normalizeProfile(res.profile) : null,
   };
   return _session;
@@ -180,6 +235,9 @@ function applySession(res) {
  * @returns {boolean}
  */
 function initCloud(env) {
+  if (wx.env && typeof wx.getFileSystemManager === 'function') {
+    require('./e2ee/legacy-media.js').clearRenderedImages(wx);
+  }
   resetCloudReads();
   supportsTimelineLookup = true;
   supportsMediaUrls = true;
@@ -499,6 +557,7 @@ async function leaveSpace() {
 }
 
 async function getAlbumPhotoUrls(fileList) {
+  if (isEncryptionProtected()) return (await encryptedRecords()).openImages(fileList);
   const urls = new Map();
   if (!useCloudFn() || !isCloudReady()) return urls;
 
@@ -520,6 +579,7 @@ async function getAlbumPhotoUrls(fileList) {
 }
 
 async function getMediaUrls(fileList) {
+  if (isEncryptionProtected()) return (await encryptedRecords()).openImages(fileList);
   const urls = new Map();
   if (!Array.isArray(fileList) || fileList.length === 0 || !useCloudFn() || !isCloudReady()) {
     return urls;
@@ -616,6 +676,7 @@ async function loadProfile() {
 
   if (useCloudFn()) {
     const res = await readCloud(PROFILE_READ, 'loadProfile');
+    if (isEncryptionProtected()) return encryptedProfile(res.profile);
     return normalizeProfile(res.profile);
   }
 
@@ -654,6 +715,25 @@ async function saveProfile(profile, partial, historyEntry) {
   }
 
   if (useCloudFn()) {
+    if (isEncryptionProtected()) {
+      const live = await encryptedRecords();
+      const shared = {};
+      const schedule = {};
+      const person = {};
+      ['momoName', 'momoBio', 'momoAvatar', 'momoGender', 'momoTheme', 'momoSkin', 'statusMomo', 'statusAutoMomo']
+        .forEach(function (key) { if (payload[key] !== undefined) person[key] = payload[key]; });
+      ['scheduleMomo', 'termStartMomo'].forEach(function (key) { if (payload[key] !== undefined) schedule[key] = payload[key]; });
+      if (time.parseDate(payload.startDate)) shared.startDate = payload.startDate;
+      if (Object.keys(person).length || historyEntry) {
+        await live.putFixed('profile', _session.role, function (current) {
+          return historyEntry ? Object.assign({}, person, { statusHistory: status.pushHistory(current.statusHistory, historyEntry) }) : person;
+        });
+      }
+      if (Object.keys(shared).length) await live.putFixed('spaceProfile', 'common', shared);
+      if (Object.keys(schedule).length) await callCloud('saveProfile', { profile: schedule });
+      invalidateCloudRead(PROFILE_READ);
+      return loadProfile();
+    }
     if (historyEntry) payload.statusHistory = [historyEntry];
     const scope = readScope;
     const res = await callCloud('saveProfile', { profile: payload });
@@ -707,6 +787,9 @@ async function fetchAll(name) {
   }
 
   if (useCloudFn()) {
+    if (isEncryptionProtected() && name !== 'course' && name !== 'promise') {
+      return (await encryptedRecords()).list(name);
+    }
     const res = await readCloud('collection:' + name, 'fetchAll', { collection: name });
     return res.list || [];
   }
@@ -738,6 +821,7 @@ async function fetchAll(name) {
 async function loadTimelineRecord(id) {
   const cloud = await ensureMode();
   const scope = readScope;
+  if (cloud && useCloudFn() && isEncryptionProtected()) return (await encryptedRecords()).read('timeline', id);
   if (cloud && useCloudFn() && supportsTimelineLookup) {
     try {
       const res = await callCloud('loadTimelineRecord', { id: id });
@@ -777,6 +861,9 @@ async function addItem(name, data) {
   }
 
   if (useCloudFn()) {
+    if (isEncryptionProtected() && name !== 'course' && name !== 'promise') {
+      return (await encryptedRecords()).add(name, data);
+    }
     const res = await callCloud('addItem', { collection: name, data: data });
     invalidateCloudRead('collection:' + name);
     return res.item;
@@ -817,6 +904,9 @@ async function updateItem(name, id, data) {
   }
 
   if (useCloudFn()) {
+    if (isEncryptionProtected() && name !== 'course' && name !== 'promise') {
+      return (await encryptedRecords()).update(name, id, data);
+    }
     await callCloud('updateItem', { collection: name, id: id, data: data });
     invalidateCloudRead('collection:' + name);
     return;
@@ -849,6 +939,9 @@ async function removeItem(name, id) {
   }
 
   if (useCloudFn()) {
+    if (isEncryptionProtected() && name !== 'course' && name !== 'promise') {
+      return (await encryptedRecords()).remove(name, id);
+    }
     await callCloud('removeItem', { collection: name, id: id });
     invalidateCloudRead('collection:' + name);
     return;
@@ -912,6 +1005,7 @@ async function mutateFootprint(operation, id, data) {
   const cloud = await ensureMode();
   if (cloud) {
     if (!useCloudFn()) throw new Error('双人足迹需要 coupleSync 云函数');
+    if (isEncryptionProtected()) return (await encryptedRecords()).mutateFootprint(operation, id, data || {});
     const result = await callCloud('mutateFootprint', { operation, id, data });
     invalidateCloudRead('collection:timeline');
     return result;
@@ -981,6 +1075,185 @@ async function mutateFootprint(operation, id, data) {
     localWrite(local);
     return { ok: true, footprintRevision: nextRevision, retiredPhotos, retiredCover: retiredPhotos[0] || '' };
   }
+  throw new Error('无效操作');
+}
+
+function parseLocalPromisePinnedAt(val, fallback) {
+  if (val === undefined) return fallback;
+  if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
+    throw new Error('置顶参数无效');
+  }
+  return Math.floor(val);
+}
+
+async function mutatePromise(operation, id, data) {
+  const cloud = await ensureMode();
+  if (cloud) {
+    if (isEncryptionProtected()) throw new Error('此空间的约定尚未接入加密同步');
+    if (!useCloudFn()) throw new Error('约定需要 coupleSync 云函数');
+    const result = await callCloud('mutatePromise', { operation: operation, id: id, data: data });
+    invalidateCloudRead('collection:promise');
+    return result;
+  }
+
+  const local = localRead();
+  const entries = Array.isArray(local.promise) ? local.promise.slice() : [];
+  const payload = data && typeof data === 'object' ? data : {};
+  const now = Date.now();
+
+  if (operation === 'create') {
+    const title = typeof payload.title === 'string' ? payload.title.trim() : '';
+    if (!title || title.length > 24) throw new Error('请输入 1 到 24 字的约定名称');
+    if (payload.note !== undefined && typeof payload.note !== 'string') throw new Error('备注无效');
+    const note = typeof payload.note === 'string' ? payload.note.trim().slice(0, 120) : '';
+    const pinnedAt = parseLocalPromisePinnedAt(payload.pinnedAt, 0);
+    if (payload.createdDate !== undefined && payload.createdDate !== '' && !time.parseDate(payload.createdDate)) {
+      throw new Error('创建日期无效');
+    }
+    const createdDate = time.parseDate(payload.createdDate)
+      ? String(payload.createdDate).trim()
+      : time.formatDate(new Date());
+    const item = {
+      _id: newId(),
+      coupleId: getCoupleId() || APP_ID,
+      who: 'momo',
+      title: title,
+      note: note,
+      pinnedAt: pinnedAt,
+      createdDate: createdDate,
+      myAgreed: true,
+      taAgreed: false,
+      myAgreedAt: now,
+      taAgreedAt: 0,
+      done: false,
+      doneDate: '',
+      donePhoto: '',
+      doneNotes: { momo: '', ta: '' },
+      _createdAt: now,
+      _updatedAt: now,
+    };
+    entries.push(item);
+    local.promise = entries;
+    localWrite(local);
+    return { ok: true, item: item };
+  }
+
+  const idx = entries.findIndex(function (entry) {
+    return entry && entry._id === id;
+  });
+  if (idx < 0) throw new Error('约定不存在或已删除');
+  const existing = entries[idx];
+
+  if (operation === 'agree') {
+    if (existing.myAgreed) return { ok: true, item: existing };
+    const updated = Object.assign({}, existing, {
+      myAgreed: true,
+      myAgreedAt: now,
+      _updatedAt: now,
+    });
+    entries[idx] = updated;
+    local.promise = entries;
+    localWrite(local);
+    return { ok: true, item: updated };
+  }
+
+  if (operation === 'edit') {
+    const title = typeof payload.title === 'string' ? payload.title.trim() : '';
+    if (!title || title.length > 24) throw new Error('请输入 1 到 24 字的约定名称');
+    if (payload.note !== undefined && typeof payload.note !== 'string') throw new Error('备注无效');
+    const note = payload.note === undefined ? String(existing.note || '') : payload.note.trim().slice(0, 120);
+    const pinnedAt = parseLocalPromisePinnedAt(payload.pinnedAt, Number(existing.pinnedAt) || 0);
+    const updated = Object.assign({}, existing, {
+      title: title,
+      note: note,
+      pinnedAt: pinnedAt,
+      _updatedAt: now,
+    });
+    let retiredPhoto = '';
+    if (existing.done === true) {
+      if (payload.doneDate !== undefined) {
+        if (payload.doneDate && !time.parseDate(payload.doneDate)) throw new Error('兑现日期无效');
+        updated.doneDate = payload.doneDate ? String(payload.doneDate).trim() : (existing.doneDate || time.formatDate(new Date()));
+      }
+      if (payload.donePhoto !== undefined) {
+        const nextPhoto = typeof payload.donePhoto === 'string' ? payload.donePhoto : '';
+        if (existing.donePhoto && existing.donePhoto !== nextPhoto) retiredPhoto = existing.donePhoto;
+        updated.donePhoto = nextPhoto;
+      }
+      if (payload.myNote !== undefined) {
+        const myText = typeof payload.myNote === 'string' ? payload.myNote.trim().slice(0, 80) : '';
+        updated.doneNotes = Object.assign({ momo: '', ta: '' }, existing.doneNotes, { momo: myText });
+      }
+    }
+    entries[idx] = updated;
+    local.promise = entries;
+    localWrite(local);
+    return { ok: true, item: updated, retiredPhoto: retiredPhoto };
+  }
+
+  if (operation === 'fulfill') {
+    if (payload.doneDate !== undefined && payload.doneDate !== '' && !time.parseDate(payload.doneDate)) {
+      throw new Error('兑现日期无效');
+    }
+    const doneDate = time.parseDate(payload.doneDate) ? String(payload.doneDate).trim() : time.formatDate(new Date());
+    const nextPhoto = payload.donePhoto !== undefined
+      ? (typeof payload.donePhoto === 'string' ? payload.donePhoto : '')
+      : (existing.donePhoto || '');
+    const retiredPhoto = existing.donePhoto && existing.donePhoto !== nextPhoto ? existing.donePhoto : '';
+    const nextNotes = Object.assign({ momo: '', ta: '' }, existing.doneNotes);
+    if (payload.myNote !== undefined) {
+      nextNotes.momo = typeof payload.myNote === 'string' ? payload.myNote.trim().slice(0, 80) : '';
+    }
+    const updated = Object.assign({}, existing, {
+      done: true,
+      doneDate: doneDate,
+      donePhoto: nextPhoto,
+      doneNotes: nextNotes,
+      _updatedAt: now,
+    });
+    entries[idx] = updated;
+    local.promise = entries;
+    localWrite(local);
+    return { ok: true, item: updated, retiredPhoto: retiredPhoto };
+  }
+
+  if (operation === 'note') {
+    if (existing.done !== true) throw new Error('约定尚未兑现');
+    const myText = typeof payload.myNote === 'string' ? payload.myNote.trim().slice(0, 80) : '';
+    const updated = Object.assign({}, existing, {
+      doneNotes: Object.assign({ momo: '', ta: '' }, existing.doneNotes, { momo: myText }),
+      _updatedAt: now,
+    });
+    entries[idx] = updated;
+    local.promise = entries;
+    localWrite(local);
+    return { ok: true, item: updated };
+  }
+
+  if (operation === 'reopen') {
+    const retiredPhoto = existing.donePhoto || '';
+    const updated = Object.assign({}, existing, {
+      done: false,
+      doneDate: '',
+      donePhoto: '',
+      doneNotes: { momo: '', ta: '' },
+      _updatedAt: now,
+    });
+    entries[idx] = updated;
+    local.promise = entries;
+    localWrite(local);
+    return { ok: true, item: updated, retiredPhoto: retiredPhoto };
+  }
+
+  if (operation === 'delete') {
+    const retiredPhoto = existing.donePhoto || '';
+    local.promise = entries.filter(function (entry) {
+      return entry && entry._id !== id;
+    });
+    localWrite(local);
+    return { ok: true, retiredPhoto: retiredPhoto };
+  }
+
   throw new Error('无效操作');
 }
 
@@ -1221,6 +1494,9 @@ module.exports = {
   joinSpace: joinSpace,
   regenerateCode: regenerateCode,
   leaveSpace: leaveSpace,
+  encryptionSetup,
+  isEncryptionProtected,
+  uploadProtectedImage,
   getAlbumPhotoUrls: getAlbumPhotoUrls,
   getMediaUrls: getMediaUrls,
   deleteCloudFiles: deleteCloudFiles,
@@ -1232,6 +1508,7 @@ module.exports = {
   fetchAll: fetchAll,
   loadTimelineRecord: loadTimelineRecord,
   mutateFootprint,
+  mutatePromise: mutatePromise,
   addItem: addItem,
   updateItem: updateItem,
   removeItem: removeItem,

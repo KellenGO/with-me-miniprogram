@@ -1,0 +1,413 @@
+<wxs src="../../utils/sheet-drag.wxs" module="sheetDrag" />
+<view
+  wx:if="{{conceptLayout}}"
+  class="app-skin skin-{{skinKey}} concept-phone main-shell tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}} promise-concept"
+  style="{{themeStyle}}"
+>
+  <include src="./concepts.wxml" />
+</view>
+
+<view wx:else class="app-skin skin-{{skinKey}} page promise-page" style="{{themeStyle}}">
+  <!-- ============ 页头 ============ -->
+  <view class="phead">
+    <view class="phead__badge">
+      <image class="phead__ic" src="/images/ic/promise-{{myTint}}.png" mode="aspectFit" />
+    </view>
+    <text class="phead__title">约定</text>
+    <text wx:if="{{counts.total > 0}}" class="prom-head-count">{{counts.done}}/{{counts.total}}</text>
+    <view class="phead__action press-icon" bindtap="openAdd" aria-label="新增约定">
+      <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- ============ 分段切换 ============ -->
+  <view wx:if="{{!loading && !errorText && counts.total > 0}}" class="prom-tabs">
+    <view class="prom-tabs__thumb prom-tabs__thumb--{{tab}}"></view>
+    <view
+      wx:for="{{tabs}}"
+      wx:key="key"
+      class="prom-tabs__item {{tab === item.key ? 'prom-tabs__item--on' : ''}}"
+      data-tab="{{item.key}}"
+      bindtap="switchTab"
+    >
+      <text>{{item.text}}</text>
+      <text class="prom-tabs__num">{{item.key === 'done' ? counts.done : counts.pending}}</text>
+    </view>
+  </view>
+
+  <!-- ============ 内容区 ============ -->
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <view wx:elif="{{errorText}}" class="empty">
+    <view class="empty__halo">
+      <image class="empty__ic" src="/images/ic/alert-{{myTint}}.png" mode="aspectFit" />
+    </view>
+    <text>{{errorText}}</text>
+  </view>
+
+  <block wx:elif="{{tab === 'pending'}}">
+    <view wx:if="{{list.length > 0}}" class="prom-list">
+      <view
+        wx:for="{{list}}"
+        wx:key="_id"
+        class="prom-card press-soft {{item.state === 'need_my_agree' ? 'prom-card--need' : ''}}"
+        data-id="{{item._id}}"
+        bindtap="openEdit"
+        bindlongpress="removeById"
+        hover-class="none"
+      >
+        <view class="prom-card__main">
+          <view class="prom-card__left">
+            <view class="prom-card__head">
+              <view class="prom-card__title">{{item.title}}</view>
+              <image wx:if="{{item.pinnedAt}}" class="prom-card__pin-inline" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
+            </view>
+            <view wx:if="{{item.note}}" class="prom-card__note">{{item.note}}</view>
+
+            <view class="prom-card__foot">
+              <view class="prom-avs">
+                <view class="avatar avatar--momo prom-av {{item.myAgreed ? '' : 'is-wait'}}" aria-label="{{momoName}}{{item.myAgreed ? '已拉钩' : '待拉钩'}}">
+                  <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+                  <text wx:else>{{momoInitial}}</text>
+                </view>
+                <view class="avatar avatar--ta prom-av {{item.taAgreed ? '' : 'is-wait'}}" aria-label="{{taName}}{{item.taAgreed ? '已拉钩' : '待拉钩'}}">
+                  <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
+                  <text wx:else>{{taInitial}}</text>
+                </view>
+                <image wx:if="{{item.myAgreed && item.taAgreed}}" class="prom-seal" src="/images/journal/heart-wax.png" mode="aspectFit" aria-label="双方已拉钩" />
+              </view>
+              <text wx:if="{{item.createdDateDot}}" class="prom-card__date">{{item.createdDateDot}}</text>
+            </view>
+          </view>
+
+          <view class="prom-card__right">
+            <view
+              wx:if="{{item.state === 'need_my_agree'}}"
+              class="prom-agree-btn press"
+              data-id="{{item._id}}"
+              catchtap="agreePromise"
+              aria-label="拉钩"
+            >
+              <image class="prom-agree-btn__ic" src="/images/ic/promise-white.png" mode="aspectFit" />
+              <text>拉钩</text>
+            </view>
+            <view
+              wx:else
+              class="prom-done-btn press-icon"
+              data-id="{{item._id}}"
+              catchtap="openFulfill"
+              aria-label="完成"
+            >
+              <image class="prom-done-btn__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+            </view>
+            <view
+              class="prom-del-btn press-icon"
+              data-id="{{item._id}}"
+              catchtap="removeById"
+              aria-label="删除约定"
+            >
+              <image class="prom-del-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="empty">
+      <image class="empty__pet" src="/images/journal/umbrella-pets.png" mode="aspectFit" />
+      <text>暂无约定</text>
+      <button class="btn btn--small" bindtap="openAdd">新增约定</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view wx:if="{{list.length > 0}}" class="done-list">
+      <view
+        wx:for="{{list}}"
+        wx:key="_id"
+        class="done-card press-soft {{item.donePhoto ? 'done-card--photo' : ''}}"
+        data-id="{{item._id}}"
+        bindtap="openEdit"
+        bindlongpress="removeById"
+        hover-class="none"
+      >
+        <image wx:if="{{item.pinnedAt && item.donePhoto}}" class="done-card__pin" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
+
+        <view wx:if="{{item.donePhoto}}" class="done-card__media">
+          <image class="done-card__tape" src="/images/journal/washi-tape.png" mode="aspectFit" />
+          <image
+            class="done-card__photo"
+            src="{{item.donePhotoSrc || item.donePhoto}}"
+            mode="aspectFill"
+            data-src="{{item.donePhotoSrc || item.donePhoto}}"
+            catchtap="previewPhoto"
+            aria-label="约定照片"
+          />
+          <view wx:if="{{item.doneDateDot}}" class="done-card__date-tag">{{item.doneDateDot}}</view>
+        </view>
+
+        <view class="done-card__head">
+          <image class="done-card__stamp" src="/images/ic/stamp-{{myTint}}.png" mode="aspectFit" aria-label="已兑现" />
+          <view class="done-card__title-wrap">
+            <view class="done-card__title-row">
+              <view class="done-card__title">{{item.title}}</view>
+              <image wx:if="{{item.pinnedAt && !item.donePhoto}}" class="done-card__pin-inline" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
+            </view>
+            <text wx:if="{{!item.donePhoto && item.doneDateDot}}" class="done-card__date-inline">{{item.doneDateDot}}</text>
+          </view>
+          <view
+            class="done-del-btn press-icon"
+            data-id="{{item._id}}"
+            catchtap="removeById"
+            aria-label="删除约定"
+          >
+            <image class="done-del-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          </view>
+        </view>
+
+        <view wx:if="{{item.note}}" class="done-card__orig">{{item.note}}</view>
+
+        <view class="done-notes">
+          <view class="done-note done-note--momo">
+            <view class="avatar avatar--momo done-note__av">
+              <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+              <text wx:else>{{momoInitial}}</text>
+            </view>
+            <text wx:if="{{item.doneNotes && item.doneNotes.momo}}" class="done-note__text">{{item.doneNotes.momo}}</text>
+            <view wx:else class="done-note__write press" data-id="{{item._id}}" catchtap="openNoteSheet" aria-label="写一句话">写一句</view>
+            <view
+              wx:if="{{item.doneNotes && item.doneNotes.momo}}"
+              class="done-note__edit press-icon"
+              data-id="{{item._id}}"
+              catchtap="openNoteSheet"
+              aria-label="修改一句话"
+            >
+              <image class="done-note__edit-ic" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+            </view>
+          </view>
+
+          <view wx:if="{{item.doneNotes && item.doneNotes.ta}}" class="done-note done-note--ta">
+            <view class="avatar avatar--ta done-note__av">
+              <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
+              <text wx:else>{{taInitial}}</text>
+            </view>
+            <text class="done-note__text">{{item.doneNotes.ta}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="empty">
+      <image class="empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+      <text>暂无已兑现约定</text>
+    </view>
+  </block>
+</view>
+
+<!-- ============ 弹层一：新增 / 编辑约定 ============ -->
+<root-portal wx:if="{{editing || editingMounted}}" enable="{{true}}">
+  <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+    <view class="mask mask--motion mask--prom-edit {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}}" bindtap="closeEdit" catchtouchmove="noop"></view>
+    <view class="sheet sheet--motion sheet--prom-edit {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--prom-edit"
+        data-mask=".mask--prom-edit"
+        data-close="closeEdit"
+        dragvisible="{{editingVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <text class="sheet__title">{{formId ? '编辑约定' : '新增约定'}}</text>
+          <view class="sheet__close press-icon" bindtap="closeEdit" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <scroll-view class="prom-sheet-scroll" scroll-y>
+        <view class="field">
+          <view class="field__label">名称</view>
+          <input class="input" value="{{formTitle}}" maxlength="24" placeholder="一起去滑雪、看海等" bindinput="onTitleInput" />
+        </view>
+
+        <view class="field">
+          <view class="field__label">备注</view>
+          <textarea class="textarea prom-textarea" value="{{formNote}}" maxlength="120" placeholder="选填" bindinput="onNoteInput" />
+        </view>
+
+        <block wx:if="{{formId && formDone}}">
+          <view class="field">
+            <view class="field__label">日期</view>
+            <picker mode="date" value="{{formDoneDate}}" bindchange="onDoneDateChange">
+              <view class="input picker-value">
+                <text>{{formDoneDate || '选择日期'}}</text>
+                <image class="picker-value__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+              </view>
+            </picker>
+          </view>
+
+          <view wx:if="{{formDonePhotoPreview}}" class="field">
+            <view class="field__label">照片</view>
+            <view class="prom-photo-box" data-mode="edit" bindtap="chooseDonePhoto">
+              <image class="prom-photo-box__img" src="{{formDonePhotoPreview}}" mode="aspectFill" />
+              <view class="prom-photo-box__del press-icon" data-mode="edit" catchtap="clearDonePhoto" aria-label="移除照片">
+                <image class="prom-photo-box__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+              </view>
+            </view>
+          </view>
+
+          <view class="field">
+            <view class="field__label">我的一句话</view>
+            <textarea class="textarea prom-textarea" value="{{formMyNote}}" maxlength="80" placeholder="选填" bindinput="onMyNoteInput" />
+          </view>
+
+          <view wx:if="{{formTaNote}}" class="field">
+            <view class="field__label">{{taName}}</view>
+            <view class="prom-ta-readonly">{{formTaNote}}</view>
+          </view>
+        </block>
+
+        <view class="opt-group">
+          <view class="opt-row" bindtap="toggleFormPin" aria-role="switch" aria-label="置顶" aria-checked="{{formPinned}}">
+            <image class="opt-row__ic" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" />
+            <text class="opt-row__label">置顶</text>
+            <view class="spring-switch {{formPinned ? 'is-on' : ''}}">
+              <view class="spring-switch__thumb"></view>
+            </view>
+          </view>
+
+          <view wx:if="{{formId && formDone}}" class="opt-row press" data-mode="edit" bindtap="chooseDonePhoto" aria-label="{{formDonePhotoPreview ? '更换照片' : '添加照片'}}">
+            <image class="opt-row__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+            <text class="opt-row__label">{{formDonePhotoPreview ? '更换照片' : '添加照片'}}</text>
+            <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+          </view>
+
+          <view wx:if="{{formId && formDone}}" class="opt-row press" bindtap="reopenPromise" aria-label="恢复待兑现">
+            <image class="opt-row__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
+            <text class="opt-row__label">恢复待兑现</text>
+            <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="btn-row prom-sheet-foot">
+        <button class="btn grow" disabled="{{saving}}" bindtap="saveEdit">保存</button>
+        <button wx:if="{{formId}}" class="btn btn--danger" disabled="{{saving}}" bindtap="removeById" aria-label="删除">
+          <image class="btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          <text>删除</text>
+        </button>
+      </view>
+    </view>
+  </view>
+</root-portal>
+
+<!-- ============ 弹层二：兑现约定 ============ -->
+<root-portal wx:if="{{fulfilling || fulfillingMounted}}" enable="{{true}}">
+  <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+    <view class="mask mask--motion mask--prom-fulfill {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}}" bindtap="closeFulfill" catchtouchmove="noop"></view>
+    <view class="sheet sheet--motion sheet--prom-fulfill {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--prom-fulfill"
+        data-mask=".mask--prom-fulfill"
+        data-close="closeFulfill"
+        dragvisible="{{fulfillingVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <text class="sheet__title">{{fulfillTitle || '兑现约定'}}</text>
+          <view class="sheet__close press-icon" bindtap="closeFulfill" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <scroll-view class="prom-sheet-scroll" scroll-y>
+        <view class="field">
+          <view class="field__label">日期</view>
+          <picker mode="date" value="{{fulfillDoneDate}}" bindchange="onDoneDateChange">
+            <view class="input picker-value">
+              <text>{{fulfillDoneDate || '选择日期'}}</text>
+              <image class="picker-value__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+            </view>
+          </picker>
+        </view>
+
+        <view class="field">
+          <view class="field__label">照片</view>
+          <view wx:if="{{fulfillPhotoPreview}}" class="prom-photo-box" data-mode="fulfill" bindtap="chooseDonePhoto">
+            <image class="prom-photo-box__img" src="{{fulfillPhotoPreview}}" mode="aspectFill" />
+            <view class="prom-photo-box__del press-icon" data-mode="fulfill" catchtap="clearDonePhoto" aria-label="移除照片">
+              <image class="prom-photo-box__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            </view>
+          </view>
+          <view wx:else class="opt-group prom-photo-pick">
+            <view class="opt-row press" data-mode="fulfill" bindtap="chooseDonePhoto" aria-label="添加照片">
+              <image class="opt-row__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+              <text class="opt-row__label">添加照片</text>
+              <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+
+        <view class="field">
+          <view class="field__label">我的一句话</view>
+          <textarea class="textarea prom-textarea" value="{{fulfillMyNote}}" maxlength="80" placeholder="选填" bindinput="onMyNoteInput" />
+        </view>
+      </scroll-view>
+
+      <view class="btn-row prom-sheet-foot">
+        <button class="btn grow" disabled="{{saving}}" bindtap="saveFulfill">完成</button>
+      </view>
+    </view>
+  </view>
+</root-portal>
+
+<!-- ============ 弹层三：补写我的一句话 ============ -->
+<root-portal wx:if="{{noting || notingMounted}}" enable="{{true}}">
+  <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+    <view class="mask mask--motion mask--prom-note {{notingVisible || (noting && !notingMounted) ? 'is-open' : ''}}" bindtap="closeNoteSheet" catchtouchmove="noop"></view>
+    <view class="sheet sheet--motion sheet--prom-note {{notingVisible || (noting && !notingMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--prom-note"
+        data-mask=".mask--prom-note"
+        data-close="closeNoteSheet"
+        dragvisible="{{notingVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <text class="sheet__title">{{noteTitle || '我的一句话'}}</text>
+          <view class="sheet__close press-icon" bindtap="closeNoteSheet" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <view class="field">
+        <view class="field__label">我的一句话</view>
+        <textarea class="textarea prom-textarea" value="{{noteDraft}}" maxlength="80" placeholder="选填" bindinput="onQuickNoteInput" />
+      </view>
+
+      <view class="btn-row prom-sheet-foot">
+        <button class="btn grow" disabled="{{saving}}" bindtap="saveMyNote">保存</button>
+      </view>
+    </view>
+  </view>
+</root-portal>

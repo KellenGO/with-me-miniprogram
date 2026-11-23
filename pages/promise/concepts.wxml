@@ -1,0 +1,189 @@
+<!-- 约定 · 四套概念皮肤统一外框与内容呈现。 -->
+<view class="ext-view promise-view">
+  <view class="screen-head">
+    <view class="screen-head__main">
+      <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
+        <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <text class="screen-head__title">约定</text>
+    </view>
+    <view class="screen-action" bindtap="openAdd" aria-label="新增约定">
+      <image class="screen-action__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+      <text>新增</text>
+    </view>
+  </view>
+
+  <view wx:if="{{!loading && !errorText && counts.total > 0}}" class="concept-filters" aria-label="约定切换">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="key"
+      class="concept-filter {{tab === item.key ? 'is-on' : ''}}"
+      data-tab="{{item.key}}"
+      bindtap="switchTab"
+    >
+      {{item.text}} {{item.key === 'done' ? counts.done : counts.pending}}
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <view wx:elif="{{errorText}}" class="ext-empty">
+    <image class="ext-empty__ic" src="/images/ic/alert-{{myTint}}.png" mode="aspectFit" />
+    <text class="ext-empty__text">{{errorText}}</text>
+  </view>
+
+  <block wx:elif="{{tab === 'pending'}}">
+    <view wx:if="{{list.length > 0}}" class="promise-cards promise-cards--pending">
+      <view
+        wx:for="{{list}}"
+        wx:key="_id"
+        class="promise-card {{item.state === 'need_my_agree' ? 'promise-card--need' : ''}}"
+        data-id="{{item._id}}"
+        bindtap="openEdit"
+        bindlongpress="removeById"
+      >
+        <view class="promise-card__row">
+          <view class="promise-card__body">
+            <view class="promise-card__head">
+              <text class="promise-card__title">{{item.title}}</text>
+              <image wx:if="{{item.pinnedAt}}" class="promise-card__pin-inline" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
+            </view>
+            <view wx:if="{{item.note}}" class="promise-card__note">{{item.note}}</view>
+
+            <view class="promise-card__meta">
+              <view class="promise-card__avs">
+                <view class="concept-avatar promise-card__av {{item.myAgreed ? '' : 'is-wait'}}">
+                  <image wx:if="{{momoAvatar}}" class="concept-avatar__photo" src="{{momoAvatar}}" mode="aspectFill" />
+                  <text wx:else>{{momoInitial}}</text>
+                </view>
+                <view class="concept-avatar concept-avatar--ta promise-card__av {{item.taAgreed ? '' : 'is-wait'}}">
+                  <image wx:if="{{taAvatar}}" class="concept-avatar__photo" src="{{taAvatar}}" mode="aspectFill" />
+                  <text wx:else>{{taInitial}}</text>
+                </view>
+                <image wx:if="{{item.myAgreed && item.taAgreed}}" class="promise-card__seal" src="/images/journal/heart-wax.png" mode="aspectFit" aria-label="双方已拉钩" />
+              </view>
+              <text wx:if="{{item.createdDateDot}}" class="promise-card__date">{{item.createdDateDot}}</text>
+            </view>
+          </view>
+
+          <view class="promise-card__ops">
+            <view
+              wx:if="{{item.state === 'need_my_agree'}}"
+              class="promise-agree-pill"
+              data-id="{{item._id}}"
+              catchtap="agreePromise"
+              aria-label="拉钩"
+            >
+              <image class="promise-agree-pill__ic" src="/images/ic/promise-white.png" mode="aspectFit" />
+              <text>拉钩</text>
+            </view>
+            <view
+              wx:else
+              class="promise-done-circle"
+              data-id="{{item._id}}"
+              catchtap="openFulfill"
+              aria-label="完成"
+            >
+              <image class="promise-done-circle__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+            </view>
+            <view
+              class="promise-del-btn"
+              data-id="{{item._id}}"
+              catchtap="removeById"
+              aria-label="删除约定"
+            >
+              <image class="promise-del-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="ext-empty">
+      <image class="ext-empty__pet" src="/images/journal/umbrella-pets.png" mode="aspectFit" />
+      <text class="ext-empty__text">暂无约定</text>
+      <view class="screen-action" bindtap="openAdd" aria-role="button" aria-label="新增约定">新增约定</view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view wx:if="{{list.length > 0}}" class="promise-cards promise-cards--done">
+      <view
+        wx:for="{{list}}"
+        wx:key="_id"
+        class="promise-card promise-card--done {{item.donePhoto ? 'promise-card--photo' : ''}}"
+        data-id="{{item._id}}"
+        bindtap="openEdit"
+        bindlongpress="removeById"
+      >
+        <image wx:if="{{item.pinnedAt && item.donePhoto}}" class="promise-card__pin" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
+
+        <view wx:if="{{item.donePhoto}}" class="promise-card__media">
+          <image
+            class="promise-card__photo"
+            src="{{item.donePhotoSrc || item.donePhoto}}"
+            mode="aspectFill"
+            data-src="{{item.donePhotoSrc || item.donePhoto}}"
+            catchtap="previewPhoto"
+            aria-label="约定照片"
+          />
+          <text wx:if="{{item.doneDateDot}}" class="promise-card__date-badge">{{item.doneDateDot}}</text>
+        </view>
+
+        <view class="promise-card__done-head">
+          <image class="promise-card__stamp" src="/images/ic/stamp-{{myTint}}.png" mode="aspectFit" aria-label="已兑现" />
+          <view class="promise-card__done-title-wrap">
+            <view class="promise-card__head">
+              <text class="promise-card__title">{{item.title}}</text>
+              <image wx:if="{{item.pinnedAt && !item.donePhoto}}" class="promise-card__pin-inline" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
+            </view>
+            <text wx:if="{{!item.donePhoto && item.doneDateDot}}" class="promise-card__date">{{item.doneDateDot}}</text>
+          </view>
+          <view
+            class="promise-del-btn"
+            data-id="{{item._id}}"
+            catchtap="removeById"
+            aria-label="删除约定"
+          >
+            <image class="promise-del-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          </view>
+        </view>
+
+        <view wx:if="{{item.note}}" class="promise-card__note">{{item.note}}</view>
+
+        <view class="promise-done-notes">
+          <view class="promise-done-note promise-done-note--momo">
+            <view class="concept-avatar promise-done-note__av">
+              <image wx:if="{{momoAvatar}}" class="concept-avatar__photo" src="{{momoAvatar}}" mode="aspectFill" />
+              <text wx:else>{{momoInitial}}</text>
+            </view>
+            <text wx:if="{{item.doneNotes && item.doneNotes.momo}}" class="promise-done-note__text">{{item.doneNotes.momo}}</text>
+            <view wx:else class="promise-done-note__write" data-id="{{item._id}}" catchtap="openNoteSheet" aria-label="写一句话">写一句</view>
+            <view
+              wx:if="{{item.doneNotes && item.doneNotes.momo}}"
+              class="promise-done-note__edit"
+              data-id="{{item._id}}"
+              catchtap="openNoteSheet"
+              aria-label="修改一句话"
+            >
+              <image class="promise-done-note__edit-ic" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+            </view>
+          </view>
+
+          <view wx:if="{{item.doneNotes && item.doneNotes.ta}}" class="promise-done-note promise-done-note--ta">
+            <view class="concept-avatar concept-avatar--ta promise-done-note__av">
+              <image wx:if="{{taAvatar}}" class="concept-avatar__photo" src="{{taAvatar}}" mode="aspectFill" />
+              <text wx:else>{{taInitial}}</text>
+            </view>
+            <text class="promise-done-note__text">{{item.doneNotes.ta}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="ext-empty">
+      <image class="ext-empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+      <text class="ext-empty__text">暂无已兑现约定</text>
+    </view>
+  </block>
+</view>

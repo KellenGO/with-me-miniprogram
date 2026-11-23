@@ -361,6 +361,7 @@ const PAGE_CSS = {
   'status-history': 'pages/status-history/status-history.wxss',
   letter: 'pages/letter/letter.wxss',
   footprint: 'pages/footprint/footprint.wxss',
+  promise: 'pages/promise/promise.wxss',
 };
 
 const TAB_INDEX = { home: 0, calendar: 1, timeline: 2, album: 3, schedule: 4 };

@@ -2,7 +2,7 @@
   <view class="hint">仅使用虚构内容进行测试</view>
   <view class="row" wx:if="{{!connected}}">
     <button bindtap="checkDevice" disabled="{{busy}}" size="mini">本机自检</button>
-    <text wx:if="{{checkPassed}}">配对与加解密通过</text>
+    <text wx:if="{{checkPassed}}">配对、记录与图片加解密通过</text>
   </view>
   <view class="row" wx:if="{{!connected}}">
     <input data-field="envInput" bindinput="onInput" value="{{envInput}}" placeholder="测试云环境 ID" maxlength="80" disabled="{{busy}}" />

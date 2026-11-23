@@ -7,7 +7,8 @@
     "pages/status-history/status-history",
     "pages/mine/mine",
     "pages/letter/letter",
-    "pages/footprint/footprint"
+    "pages/footprint/footprint",
+    "pages/promise/promise"
   ],
   "window": {
     "backgroundTextStyle": "light",

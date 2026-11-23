@@ -2,6 +2,7 @@ const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const status = require('../../utils/status.js');
 const timeline = require('../../utils/timeline.js');
+const promiseUtil = require('../../utils/promise.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const motion = require('../../utils/motion.js');
 
@@ -74,6 +75,15 @@ Component({
     lastMessage: null,
     unreadCount: 0,
     nextMilestone: null,
+    promiseSummary: {
+      totalCount: 0,
+      pendingCount: 0,
+      doneCount: 0,
+      needMyAgreeCount: 0,
+      highlightTitle: '',
+      highlightState: 'empty',
+      progressText: '',
+    },
     recent: [],
     hasRecent: false,
     statusGroups: status.STATUS_GROUPS,
@@ -105,12 +115,17 @@ Component({
           store.fetchAll('course'),
           store.fetchAll('timeline'),
           store.fetchAll('message'),
+          store.fetchAll('promise').catch(function (err) {
+            console.warn('[home] 约定暂不可用', err);
+            return [];
+          }),
         ]);
         const profile = results[0];
         const milestones = results[1];
         const courses = results[2];
         const records = results[3];
         const messages = results[4];
+        const promises = results[5];
         const now = new Date();
         const nextMilestone = this.findNext(milestones, now);
         const recent = this.recentList(records, profile);
@@ -122,7 +137,7 @@ Component({
         const mediaUrls = typeof store.getMediaUrls === 'function'
           ? await store.getMediaUrls(mediaIds)
           : new Map();
-        this.render(profile, milestones, courses, records, messages, mediaUrls);
+        this.render(profile, milestones, courses, records, messages, mediaUrls, promises);
         if (getApp() && getApp().globalData) {
           getApp().globalData.profile = profile;
         }
@@ -139,7 +154,7 @@ Component({
       }
     },
 
-    render(profile, milestones, courses, timeline, messages, mediaUrls) {
+    render(profile, milestones, courses, timeline, messages, mediaUrls, promises) {
       const resolve = function (src) {
         return (src && mediaUrls && mediaUrls.get(src)) || src || '';
       };
@@ -191,6 +206,7 @@ Component({
         autoRules: this.decorAutoRules(autoMomo.rules),
         ...this.summarizeMessages(messages, profile),
         nextMilestone: nextMilestone,
+        promiseSummary: promiseUtil.summarizeForHome(promises),
         recent: recent,
         hasRecent: recent.length > 0,
       });
@@ -334,6 +350,10 @@ Component({
 
     goMessage: function () {
       wx.navigateTo({ url: '/pages/message/message' });
+    },
+
+    goPromise: function () {
+      wx.navigateTo({ url: '/pages/promise/promise' });
     },
 
     goMine: function () {

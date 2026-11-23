@@ -2,14 +2,26 @@ const cloud = require('wx-server-sdk');
 const crypto = require('crypto');
 const http = require('http');
 const https = require('https');
+const { createMigrationHandlers, encryptedGeneration } = require('./encryption-migration.js');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const db = cloud.database();
 const _ = db.command;
 
+const encryptionMigration = createMigrationHandlers(db, {
+  fetchCollection: fetchCollectionByCouple,
+  fetchOne: async function (collection, coupleId, id) {
+    const result = await db.collection(collection).where({ _id: id, coupleId }).limit(1).get();
+    return result.data || [];
+  },
+  translateItem,
+  translateProfile,
+  error: errRes,
+});
+
 const COUPLE_COL = 'couple';
-const DATA_COLS = new Set(['milestone', 'timeline', 'photo', 'album', 'course', 'message']);
+const DATA_COLS = new Set(['milestone', 'timeline', 'photo', 'album', 'course', 'message', 'promise']);
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const HISTORY_MAX = 60;
 const VALID_THEMES = {
@@ -188,6 +200,21 @@ function translateProfile(doc, role) {
   return out;
 }
 
+function requireLegacyAccess(found) {
+  if (!found.doc.encryptionGeneration) return null;
+  return errRes('ENCRYPTION_REQUIRED', '此空间需要加密读写');
+}
+
+function profileForSession(found) {
+  const { doc, role } = found;
+  const profile = translateProfile(doc, role);
+  if (!doc.encryptionGeneration) return profile;
+  const scheduled = {};
+  ['_id', 'myRole', 'inviteCode', 'partnerJoined', 'scheduleMomo', 'scheduleTa', 'termStartMomo', 'termStartTa']
+    .forEach(key => { scheduled[key] = profile[key]; });
+  return scheduled;
+}
+
 function buildSession(found) {
   if (!found || !found.doc) {
     return {
@@ -208,7 +235,10 @@ function buildSession(found) {
     coupleId: doc._id,
     inviteCode: doc.inviteCode || '',
     role: found.role,
-    profile: translateProfile(doc, found.role),
+    encryptionMigrationAvailable: true,
+    encryptionProtected: Boolean(doc.encryptionGeneration),
+    encryptionGeneration: encryptedGeneration(doc),
+    profile: profileForSession(found),
   };
 }
 
@@ -242,6 +272,55 @@ function translateItem(item, role, space) {
     delete out.footprintNoteB;
     delete out.footprintRequest;
   }
+  return out;
+}
+
+function readPromiseAgree(item, slot, space) {
+  const value = item && item['agreed' + slot];
+  const member = space && space['slot' + slot + 'Openid'];
+  if (!value || !member || value.author !== member) {
+    return { agreed: false, at: 0 };
+  }
+  const at = Number(value.at);
+  return {
+    agreed: true,
+    at: Number.isFinite(at) && at > 0 ? Math.floor(at) : 0,
+  };
+}
+
+function readPromiseDoneNote(item, slot, space) {
+  const value = item && item['doneNote' + slot];
+  const member = space && space['slot' + slot + 'Openid'];
+  if (!value || !member || value.author !== member || typeof value.text !== 'string') {
+    return '';
+  }
+  return value.text;
+}
+
+function translatePromiseItem(item, role, space) {
+  const out = translateItem(item, role, space);
+  const otherRole = role === 'A' ? 'B' : 'A';
+  const myAgree = readPromiseAgree(item, role, space);
+  const taAgree = readPromiseAgree(item, otherRole, space);
+  const done = item && item.done === true;
+  out.who = translateWho(item && item.who, role);
+  out.myAgreed = myAgree.agreed;
+  out.taAgreed = taAgree.agreed;
+  out.myAgreedAt = myAgree.at;
+  out.taAgreedAt = taAgree.at;
+  out.done = done;
+  out.doneDate = done && typeof item.doneDate === 'string' ? item.doneDate : '';
+  out.donePhoto = done && typeof item.donePhoto === 'string' ? item.donePhoto : '';
+  out.doneNotes = done
+    ? {
+        momo: readPromiseDoneNote(item, role, space),
+        ta: readPromiseDoneNote(item, otherRole, space),
+      }
+    : { momo: '', ta: '' };
+  delete out.agreedA;
+  delete out.agreedB;
+  delete out.doneNoteA;
+  delete out.doneNoteB;
   return out;
 }
 
@@ -451,6 +530,9 @@ async function handleSaveProfile(openid, event) {
   const doc = found.doc;
   const role = found.role;
   const incoming = (event && event.profile) || {};
+  if (doc.encryptionGeneration && Object.keys(incoming).some(function (key) {
+    return !['scheduleMomo', 'termStartMomo', '_updatedAt'].includes(key);
+  })) return requireLegacyAccess(found);
   const isA = role === 'A';
   const myPrefix = isA ? 'momo' : 'ta';
   const myCap = isA ? 'Momo' : 'Ta';
@@ -515,7 +597,7 @@ async function handleSaveProfile(openid, event) {
   const latest = await db.collection(COUPLE_COL).doc(doc._id).get();
   return {
     ok: true,
-    profile: translateProfile(latest.data, role),
+    profile: profileForSession({ doc: latest.data, role }),
   };
 }
 
@@ -536,6 +618,7 @@ async function handleLoadTimelineRecord(openid, event) {
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   const res = await db.collection('timeline').where({ _id: id, coupleId: found.doc._id }).limit(1).get();
   const item = res.data && res.data[0];
@@ -551,6 +634,7 @@ async function handleFetchAll(openid, event) {
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (colName !== 'course' && requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   const coupleId = found.doc._id;
   const role = found.role;
@@ -567,7 +651,9 @@ async function handleFetchAll(openid, event) {
   return {
     ok: true,
     list: filtered.map(function (item) {
-      return translateItem(item, role, found.doc);
+      return colName === 'promise'
+        ? translatePromiseItem(item, role, found.doc)
+        : translateItem(item, role, found.doc);
     }),
   };
 }
@@ -575,10 +661,12 @@ async function handleFetchAll(openid, event) {
 async function handleAddItem(openid, event) {
   const colName = String((event && event.collection) || '');
   if (!DATA_COLS.has(colName)) return errRes('INVALID_COLLECTION', '无效集合');
+  if (colName === 'promise') return errRes('INVALID_ARGS', '请通过约定入口操作');
   if (event.data && event.data.kind === 'footprint') return errRes('INVALID_ARGS', '请通过足迹入口保存');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (colName !== 'course' && requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   const payload = Object.assign(toStorageData(event && event.data, found.role), {
     coupleId: found.doc._id,
@@ -605,9 +693,11 @@ async function handleUpdateItem(openid, event) {
   const colName = String((event && event.collection) || '');
   const id = String((event && event.id) || '');
   if (!DATA_COLS.has(colName) || !id) return errRes('INVALID_ARGS', '参数无效');
+  if (colName === 'promise') return errRes('INVALID_ARGS', '请通过约定入口操作');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (colName !== 'course' && requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   let existing = null;
   try {
@@ -645,9 +735,11 @@ async function handleRemoveItem(openid, event) {
   const colName = String((event && event.collection) || '');
   const id = String((event && event.id) || '');
   if (!DATA_COLS.has(colName) || !id) return errRes('INVALID_ARGS', '参数无效');
+  if (colName === 'promise') return errRes('INVALID_ARGS', '请通过约定入口操作');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (colName !== 'course' && requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   let existing = null;
   try {
@@ -771,6 +863,7 @@ function footprintDetails(data, coupleId) {
 async function handleMutateFootprint(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
   const coupleId = found.doc._id;
   const data = event.data || {};
   const op = event.operation;
@@ -864,6 +957,236 @@ function parseCloudFile(fileID) {
   return rel;
 }
 
+function parsePromisePinnedAt(val, fallback) {
+  if (val === undefined) return fallback;
+  if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) return null;
+  return Math.floor(val);
+}
+
+function validatePromisePhoto(url, coupleId) {
+  if (url === undefined || url === null || url === '') return '';
+  if (typeof url !== 'string') return null;
+  const prefix = 'couples/' + coupleId + '/promise/';
+  const rel = parseCloudFile(url);
+  if (!rel || rel.indexOf(prefix) !== 0) return null;
+  const fileName = rel.slice(prefix.length);
+  return /^[a-z0-9._-]+$/i.test(fileName) ? url : null;
+}
+
+async function handleMutatePromise(openid, event) {
+  const found = await findSpaceByOpenid(openid);
+  if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
+  const coupleId = found.doc._id;
+  const role = found.role;
+  const otherRole = role === 'A' ? 'B' : 'A';
+  const op = String((event && event.operation) || '');
+  const data = event && event.data && typeof event.data === 'object' ? event.data : {};
+  const records = db.collection('promise');
+  const now = Date.now();
+
+  if (op === 'create') {
+    const title = typeof data.title === 'string' ? data.title.trim() : '';
+    if (!title || title.length > 24) {
+      return errRes('INVALID_ARGS', '请输入 1 到 24 字的约定名称');
+    }
+    if (data.note !== undefined && typeof data.note !== 'string') {
+      return errRes('INVALID_ARGS', '备注无效');
+    }
+    const note = typeof data.note === 'string' ? data.note.trim().slice(0, 120) : '';
+    const pinnedAt = parsePromisePinnedAt(data.pinnedAt, 0);
+    if (pinnedAt === null) {
+      return errRes('INVALID_ARGS', '置顶参数无效');
+    }
+    if (data.createdDate !== undefined && data.createdDate !== '' && !validDateStr(data.createdDate)) {
+      return errRes('INVALID_ARGS', '创建日期无效');
+    }
+    const createdDate = validDateStr(data.createdDate) || todayStr();
+    const payload = {
+      coupleId: coupleId,
+      _creatorOpenid: openid,
+      who: toStorageWho('momo', role),
+      title: title,
+      note: note,
+      pinnedAt: pinnedAt,
+      createdDate: createdDate,
+      ['agreed' + role]: { author: openid, at: now },
+      ['agreed' + otherRole]: null,
+      done: false,
+      doneDate: '',
+      donePhoto: '',
+      doneNoteA: null,
+      doneNoteB: null,
+      _createdAt: now,
+      _updatedAt: now,
+    };
+    const added = await records.add({ data: payload });
+    return {
+      ok: true,
+      item: translatePromiseItem(Object.assign({ _id: added._id }, payload), role, found.doc),
+    };
+  }
+
+  const id = typeof (event && event.id) === 'string' ? event.id.trim() : '';
+  if (!id || !['agree', 'edit', 'fulfill', 'note', 'reopen', 'delete'].includes(op)) {
+    return errRes('INVALID_ARGS', '参数无效');
+  }
+
+  let existing = null;
+  try {
+    const existingRes = await records.doc(id).get();
+    existing = existingRes && existingRes.data;
+  } catch (e) {
+    existing = null;
+  }
+  if (!existing || existing.coupleId !== coupleId) {
+    return errRes('FORBIDDEN', '约定不存在或无权操作');
+  }
+
+  if (op === 'agree') {
+    const agreeKey = 'agreed' + role;
+    const currentAgree = existing[agreeKey];
+    if (currentAgree && currentAgree.author === openid) {
+      return {
+        ok: true,
+        item: translatePromiseItem(existing, role, found.doc),
+      };
+    }
+    const patch = {
+      [agreeKey]: { author: openid, at: now },
+      _updatedAt: now,
+    };
+    await records.doc(id).update({ data: patch });
+    return {
+      ok: true,
+      item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
+    };
+  }
+
+  if (op === 'edit') {
+    const title = typeof data.title === 'string' ? data.title.trim() : '';
+    if (!title || title.length > 24) {
+      return errRes('INVALID_ARGS', '请输入 1 到 24 字的约定名称');
+    }
+    if (data.note !== undefined && typeof data.note !== 'string') {
+      return errRes('INVALID_ARGS', '备注无效');
+    }
+    const note = data.note === undefined ? String(existing.note || '') : data.note.trim().slice(0, 120);
+    const pinnedAt = parsePromisePinnedAt(data.pinnedAt, Number(existing.pinnedAt) || 0);
+    if (pinnedAt === null) {
+      return errRes('INVALID_ARGS', '置顶参数无效');
+    }
+    const patch = {
+      title: title,
+      note: note,
+      pinnedAt: pinnedAt,
+      _updatedAt: now,
+    };
+    let retiredPhoto = '';
+    if (existing.done === true) {
+      if (data.doneDate !== undefined) {
+        const cleanDate = validDateStr(data.doneDate);
+        if (data.doneDate && !cleanDate) {
+          return errRes('INVALID_ARGS', '兑现日期无效');
+        }
+        patch.doneDate = cleanDate || existing.doneDate || todayStr();
+      }
+      if (data.donePhoto !== undefined) {
+        const nextPhoto = validatePromisePhoto(data.donePhoto, coupleId);
+        if (nextPhoto === null) {
+          return errRes('INVALID_ARGS', '照片路径无效');
+        }
+        if (existing.donePhoto && existing.donePhoto !== nextPhoto) {
+          retiredPhoto = existing.donePhoto;
+        }
+        patch.donePhoto = nextPhoto;
+      }
+      if (data.myNote !== undefined) {
+        const myText = typeof data.myNote === 'string' ? data.myNote.trim().slice(0, 80) : '';
+        patch['doneNote' + role] = { author: openid, text: myText };
+      }
+    }
+    await records.doc(id).update({ data: patch });
+    return {
+      ok: true,
+      item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
+      retiredPhoto: retiredPhoto,
+    };
+  }
+
+  if (op === 'fulfill') {
+    if (data.doneDate !== undefined && data.doneDate !== '' && !validDateStr(data.doneDate)) {
+      return errRes('INVALID_ARGS', '兑现日期无效');
+    }
+    const doneDate = validDateStr(data.doneDate) || todayStr();
+    let nextPhoto = existing.donePhoto || '';
+    if (data.donePhoto !== undefined) {
+      nextPhoto = validatePromisePhoto(data.donePhoto, coupleId);
+      if (nextPhoto === null) {
+        return errRes('INVALID_ARGS', '照片路径无效');
+      }
+    }
+    const retiredPhoto = existing.donePhoto && existing.donePhoto !== nextPhoto ? existing.donePhoto : '';
+    const patch = {
+      done: true,
+      doneDate: doneDate,
+      donePhoto: nextPhoto,
+      _updatedAt: now,
+    };
+    if (data.myNote !== undefined) {
+      const myText = typeof data.myNote === 'string' ? data.myNote.trim().slice(0, 80) : '';
+      patch['doneNote' + role] = { author: openid, text: myText };
+    }
+    await records.doc(id).update({ data: patch });
+    return {
+      ok: true,
+      item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
+      retiredPhoto: retiredPhoto,
+    };
+  }
+
+  if (op === 'note') {
+    if (existing.done !== true) {
+      return errRes('INVALID_ARGS', '约定尚未兑现');
+    }
+    const myText = typeof data.myNote === 'string' ? data.myNote.trim().slice(0, 80) : '';
+    const patch = {
+      ['doneNote' + role]: { author: openid, text: myText },
+      _updatedAt: now,
+    };
+    await records.doc(id).update({ data: patch });
+    return {
+      ok: true,
+      item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
+    };
+  }
+
+  if (op === 'reopen') {
+    const retiredPhoto = existing.donePhoto || '';
+    const patch = {
+      done: false,
+      doneDate: '',
+      donePhoto: '',
+      doneNoteA: null,
+      doneNoteB: null,
+      _updatedAt: now,
+    };
+    await records.doc(id).update({ data: patch });
+    return {
+      ok: true,
+      item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
+      retiredPhoto: retiredPhoto,
+    };
+  }
+
+  const retiredPhoto = existing.donePhoto || '';
+  await records.doc(id).remove();
+  return {
+    ok: true,
+    retiredPhoto: retiredPhoto,
+  };
+}
+
 async function handleDeleteFiles(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
@@ -875,7 +1198,7 @@ async function handleDeleteFiles(openid, event) {
     if (!rel || rel.indexOf(prefix) !== 0) return false;
     const sub = rel.slice(prefix.length);
     return (
-      /^(?:avatars|milestone|timeline|album|schedule-import)\/[a-z0-9._-]+$/i.test(sub) ||
+      /^(?:avatars|milestone|timeline|album|schedule-import|promise)\/[a-z0-9._-]+$/i.test(sub) ||
       /^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(sub)
     );
   });
@@ -888,6 +1211,7 @@ async function handleDeleteFiles(openid, event) {
 async function handleGetAlbumPhotoUrls(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   const prefix = 'couples/' + found.doc._id + '/couple-photos/';
   const requested = Array.isArray(event && event.fileList) ? event.fileList.slice(0, 50) : [];
@@ -905,6 +1229,7 @@ async function handleGetAlbumPhotoUrls(openid, event) {
 async function handleGetMediaUrls(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   const prefix = 'couples/' + found.doc._id + '/';
   const requested = Array.isArray(event && event.fileList) ? event.fileList.slice(0, 50) : [];
@@ -925,7 +1250,7 @@ async function handleGetMediaUrls(openid, event) {
     if (rel.indexOf('couples/') === 0) {
       if (rel.indexOf(prefix) !== 0) continue;
       const sub = rel.slice(prefix.length);
-      if (/^(?:avatars|milestone)\/[a-z0-9._-]+$/i.test(sub)) {
+      if (/^(?:avatars|milestone|promise)\/[a-z0-9._-]+$/i.test(sub)) {
         directAllowed.push(id);
       } else if (/^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(sub)) {
         directAllowed.push(id);
@@ -1709,6 +2034,8 @@ exports.main = async function (event) {
         return await handleLoadTimelineRecord(openid, event);
       case 'mutateFootprint':
         return await handleMutateFootprint(openid, event);
+      case 'mutatePromise':
+        return await handleMutatePromise(openid, event);
       case 'addItem':
         return await handleAddItem(openid, event);
       case 'updateItem':
@@ -1727,6 +2054,29 @@ exports.main = async function (event) {
         return await handleGetMediaUrls(openid, event);
       case 'getFontUrls':
         return await handleGetFontUrls(event);
+      case 'getEncryptionDevices':
+      case 'registerEncryptionDevice':
+      case 'planEncryptionMigration':
+      case 'readEncryptionMigration':
+      case 'stageEncryptionMigration':
+      case 'reviewEncryptionMigration':
+      case 'listEncryptedRecords':
+      case 'readEncryptedRecord':
+      case 'putEncryptedRecord':
+      case 'removeEncryptedRecord':
+        return await encryptionMigration(await findSpaceByOpenid(openid), event);
+      case 'getEncryptedMediaUrls': {
+        const found = await findSpaceByOpenid(openid);
+        const generation = found && encryptedGeneration(found.doc);
+        if (!generation) return errRes('ENCRYPTION_STATE', '加密空间尚未就绪');
+        const prefix = 'couples/' + found.doc._id + '/encrypted/' + generation + '/';
+        const fileList = (Array.isArray(event.fileList) ? event.fileList : []).slice(0, 50).filter(function (fileID) {
+          const path = parseCloudFile(fileID);
+          return path.startsWith(prefix) && /^[0-9a-f]{32}\.bin$/.test(path.slice(prefix.length));
+        });
+        const result = fileList.length ? await cloud.getTempFileURL({ fileList }) : { fileList: [] };
+        return { ok: true, fileList: result.fileList || [] };
+      }
       default:
         return errRes('UNKNOWN_ACTION', '未知操作: ' + action);
     }
