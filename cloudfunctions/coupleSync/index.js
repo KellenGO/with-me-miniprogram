@@ -215,7 +215,15 @@ function translateItem(item, role, space) {
       const member = space['slot' + slot + 'Openid'];
       return value && member && value.author === member ? value.text : '';
     };
+    const font = function (slot) {
+      const value = item['footprintNote' + slot];
+      const member = space['slot' + slot + 'Openid'];
+      return value && member && value.author === member && typeof value.fontId === 'string'
+        ? value.fontId
+        : '';
+    };
     out.footprintNotes = { momo: note(role), ta: note(role === 'A' ? 'B' : 'A') };
+    out.footprintFonts = { momo: font(role), ta: font(role === 'A' ? 'B' : 'A') };
     out.canDeleteFootprint = item._creatorOpenid === space['slot' + role + 'Openid'];
     delete out.footprintNoteA;
     delete out.footprintNoteB;
@@ -636,15 +644,33 @@ function footprintDetails(data, coupleId) {
   const place = typeof data.place === 'string' ? data.place.trim() : '';
   const date = validDateStr(data.date);
   if (!place || place.length > 28 || !date) return null;
-  const cover = data.cover;
-  if (!cover) return { place, title: place, date, photoUrl: '', photos: [] };
   const prefix = 'couples/' + coupleId + '/timeline/';
-  const path = parseCloudFile(cover.url);
-  if (!path.startsWith(prefix) || !/^footprint-[a-z0-9.-]+$/.test(path.slice(prefix.length))) return null;
   const focus = value => Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
-  return { place, title: place, date, photoUrl: cover.url, photos: [
-    { url: cover.url, x: focus(cover.x), y: focus(cover.y) },
-  ] };
+  const rawPhotos = Array.isArray(data.photos)
+    ? data.photos
+    : (data.cover ? [data.cover] : []);
+  if (rawPhotos.length > 9) return null;
+  const photos = [];
+  for (let i = 0; i < rawPhotos.length; i += 1) {
+    const p = rawPhotos[i];
+    const url = p && typeof p.url === 'string' ? p.url : '';
+    const path = parseCloudFile(url);
+    if (!path.startsWith(prefix) || !/^footprint-[a-z0-9.-]+$/.test(path.slice(prefix.length))) return null;
+    photos.push({ url, x: focus(p.x), y: focus(p.y) });
+  }
+  const mood = typeof data.mood === 'string' ? data.mood.trim().slice(0, 12) : '';
+  const pinnedAt = typeof data.pinnedAt === 'number' && Number.isFinite(data.pinnedAt) && data.pinnedAt > 0
+    ? Math.floor(data.pinnedAt)
+    : 0;
+  return {
+    place,
+    title: place,
+    date,
+    photoUrl: photos[0] ? photos[0].url : '',
+    photos,
+    mood,
+    pinnedAt,
+  };
 }
 
 async function handleMutateFootprint(openid, event) {
@@ -656,7 +682,14 @@ async function handleMutateFootprint(openid, event) {
   const records = db.collection('timeline');
   const now = Date.now();
   const noteKey = 'footprintNote' + found.role;
-  const note = { author: openid, text: typeof data.text === 'string' ? data.text.trim().slice(0, 1600) : '' };
+  const fontId = typeof data.fontId === 'string' && /^[a-z0-9-]{0,24}$/.test(data.fontId)
+    ? data.fontId
+    : '';
+  const note = {
+    author: openid,
+    text: typeof data.text === 'string' ? data.text.trim().slice(0, 1600) : '',
+    fontId,
+  };
   const details = op === 'create' || op === 'details' ? footprintDetails(data, coupleId) : null;
   if ((op === 'create' || op === 'details') && !details) return errRes('INVALID_ARGS', '地点、日期或封面无效');
   if (op === 'create') {
@@ -706,8 +739,14 @@ async function handleMutateFootprint(openid, event) {
   });
   const changed = op === 'delete' ? result.stats.removed : result.stats.updated;
   if (changed !== 1) return errRes('FOOTPRINT_CONFLICT', '足迹已更新，请重新打开');
-  const previousCover = current.photoUrl || '';
-  return { ok: true, retiredCover: previousCover !== (details && details.photoUrl) ? previousCover : '' };
+  const prevUrls = [];
+  if (Array.isArray(current.photos)) {
+    current.photos.forEach(p => { if (p && typeof p.url === 'string' && p.url) prevUrls.push(p.url); });
+  }
+  if (typeof current.photoUrl === 'string' && current.photoUrl) prevUrls.push(current.photoUrl);
+  const nextSet = new Set(details && Array.isArray(details.photos) ? details.photos.map(p => p.url) : []);
+  const retiredPhotos = Array.from(new Set(prevUrls)).filter(url => op === 'delete' || !nextSet.has(url));
+  return { ok: true, retiredPhotos, retiredCover: retiredPhotos[0] || '' };
 }
 
 function parseCloudFile(fileID) {

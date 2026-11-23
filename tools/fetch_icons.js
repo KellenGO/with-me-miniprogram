@@ -97,6 +97,7 @@ const ICON_JOBS = [
   { name: 'eye-off', source: 'lucide', out: 'ic/eye-off', sizes: [[64, 'ink', INK], [64, 'pink', PINK_DEEP]] },
   { name: 'pin', source: 'lucide', style: 'filled', out: 'ic/pin', sizes: [[64, 'ink', INK]].concat(THEME_SIZES_64) },
   { name: 'pin', source: 'lucide', out: 'ic/pin-line', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
+  { name: 'map-pin', source: 'lucide', out: 'ic/map-pin', sizes: THEME_SIZES_64 },
   { name: 'hourglass', source: 'lucide', out: 'ic/hourglass', sizes: [[64, 'pink', PINK_DEEP]].concat(THEME_SIZES_64) },
   { name: 'heart', source: 'lucide', out: 'ic/heart', sizes: [[64, 'pink', PINK_MAIN]] },
   { name: 'repeat', source: 'lucide', out: 'ic/repeat', sizes: THEME_SIZES_64 },

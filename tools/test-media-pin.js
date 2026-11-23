@@ -136,26 +136,50 @@ function dragPhoto(page, from, to, cancel) {
 }
 
 async function main() {
-  await check('足迹页面本地保存照片、留言，路线与全部使用同一条记录', async function () {
+  await check('足迹页面本地保存多图、封面调整、心情、置顶、字体与留言，路线与全部使用同一条记录', async function () {
     const r = runtime();
     const page = r.page('footprint');
     page.onLoad({});
     await tick();
     page.setData({ place: '湖边', words: '出发', date: '2026-03-05' });
     await page.chooseCover();
+    await page.choosePhotos();
+    assert.equal(page.data.formPhotos.length, 2);
+    const stagedPhotos = page.data.formPhotos.slice();
+    stagedPhotos[1] = Object.assign({}, stagedPhotos[1], { x: 22, y: 78 });
+    page.setData({ formPhotos: stagedPhotos });
+    page.setAsCover({ currentTarget: { dataset: { index: 1 } } });
+    assert.equal(page.data.cover.x, 22);
+    page.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
+    page.togglePin();
+    page.pickFont({ currentTarget: { dataset: { id: 'cute' } } });
     await page.save();
     assert.equal(page.data.mode, 'read');
     assert.equal(page.data.cover.url, 'saved/tmp/photo.jpg');
+    assert.equal(page.data.item.photos.length, 2);
+    assert.equal(page.data.item.photos[0].x, 22);
+    assert.equal(page.data.item.mood, '开心');
+    assert.ok(page.data.item.pinnedAt > 0);
+    assert.equal(page.data.item.footprintFonts.momo, 'cute');
     page.edit({ currentTarget: { dataset: { mode: 'note' } } });
     page.setData({ words: '看夕阳' });
+    page.pickFont({ currentTarget: { dataset: { id: 'handwrite' } } });
     await page.save();
     assert.deepEqual(page.data.item.footprintNotes, { momo: '看夕阳', ta: '' });
+    assert.equal(page.data.item.footprintFonts.momo, 'handwrite');
+    page.edit({ currentTarget: { dataset: { mode: 'details' } } });
+    page.removePhoto({ currentTarget: { dataset: { index: 1 } } });
+    await page.save();
+    assert.equal(page.data.item.photos.length, 1);
     await r.store.addItem('timeline', { date: '2026-03-10', text: '日常' });
     const tab = r.page('timeline');
     await tab.refresh();
     assert.equal(tab.data.footprints.length, 1);
-    assert.equal(tab.data.groups[0].items.length, 2);
+    assert.equal(tab.data.footprints[0].photoCount, 1);
     assert.equal(tab.data.footprints[0]._id, page.id);
+    assert.equal(tab.data.displayGroups[0].key, 'pinned');
+    assert.equal(tab.data.displayGroups[0].items[0]._id, page.id);
+    assert.equal(tab.data.groups[0].items.length, 1);
   });
   await check('本地图片保存为持久路径，删除时不调用云端', async function () {
     const r = runtime();

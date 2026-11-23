@@ -271,6 +271,8 @@ const fonts = require('../utils/fonts.js');
 
 const timelineFull = {
   loading: false,
+  footprintView: false,
+  footprints: [],
   startDate: '2025-11-09',
   fontVersion: 0,
   groups: [
@@ -1106,6 +1108,9 @@ const footprintRouteItems = [
     date: '2026-11-15',
     dateDot: '2026.11.15',
     coverPhoto: { url: SAMPLE_PHOTO_A, x: 50, y: 50 },
+    photoCount: 4,
+    moodEmoji: '😊',
+    pinnedAt: 1700000000000,
     hasMomoNote: true,
     hasTaNote: true,
   },
@@ -1115,6 +1120,9 @@ const footprintRouteItems = [
     date: '2026-10-04',
     dateDot: '2026.10.04',
     coverPhoto: null,
+    photoCount: 0,
+    moodEmoji: '😌',
+    pinnedAt: 0,
     hasMomoNote: true,
     hasTaNote: false,
   },
@@ -1124,6 +1132,9 @@ const footprintRouteItems = [
     date: '2026-08-23',
     dateDot: '2026.08.23',
     coverPhoto: { url: SAMPLE_PHOTO_B, x: 50, y: 50 },
+    photoCount: 2,
+    moodEmoji: '🥰',
+    pinnedAt: 0,
     hasMomoNote: false,
     hasTaNote: true,
   },
@@ -1140,6 +1151,15 @@ const footprintRouteBase = Object.assign({}, timelineFull, {
   footprints: footprintRouteItems,
 });
 
+const footprintSamplePhotos = [
+  { url: SAMPLE_PHOTO_A, preview: SAMPLE_PHOTO_A, x: 50, y: 50 },
+  { url: SAMPLE_PHOTO_B, preview: SAMPLE_PHOTO_B, x: 50, y: 50 },
+  { url: SAMPLE_BG, preview: SAMPLE_BG, x: 50, y: 50 },
+  { url: SAMPLE_PHOTO_A, preview: SAMPLE_PHOTO_A, x: 35, y: 65 },
+];
+
+const footprintHandFont = fonts.getFont('handwrite') || { id: 'handwrite', name: '钢笔手写' };
+
 const footprintReadBase = {
   mode: 'read',
   saving: false,
@@ -1155,7 +1175,26 @@ const footprintReadBase = {
   dateDot: '2026.11.15',
   dateFull: '2026年11月15日',
   words: '傍晚走到海边，鞋子拎在手上。浪追过来的时候，你比我跑得还快。',
-  cover: { url: SAMPLE_PHOTO_A, preview: SAMPLE_PHOTO_A, x: 50, y: 50 },
+  cover: footprintSamplePhotos[0],
+  readPhotos: footprintSamplePhotos,
+  extraPhotos: footprintSamplePhotos.slice(1),
+  formPhotos: footprintSamplePhotos,
+  photoIndex: 0,
+  photoLimit: 9,
+  photoCount: 4,
+  moods: MOODS,
+  moodEmoji: '😊',
+  moodText: '开心',
+  formMood: 'happy',
+  formPinned: true,
+  pinnedAt: 1700000000000,
+  fontList: fonts.FONT_LIST,
+  myFontId: footprintHandFont.id,
+  myFontName: footprintHandFont.name,
+  myFontCss: fonts.getFontFamilyCss('handwrite'),
+  taFontCss: fonts.getFontFamilyCss('serif'),
+  footprintFontCss: fonts.getFontFamilyCss('handwrite'),
+  fontPickerOpen: false,
   item: {
     _id: 'fp1',
     kind: 'footprint',
@@ -1163,6 +1202,12 @@ const footprintReadBase = {
     date: '2026-11-15',
     canDeleteFootprint: true,
     footprintRevision: 1,
+    mood: 'happy',
+    pinnedAt: 1700000000000,
+    photos: footprintSamplePhotos.map(function (p) {
+      return { url: p.url, x: p.x, y: p.y };
+    }),
+    footprintFonts: { momo: 'handwrite', ta: 'serif' },
     footprintNotes: {
       momo: '傍晚走到海边，鞋子拎在手上。浪追过来的时候，你比我跑得还快。',
       ta: '捡到一枚小贝壳，回来才发现它一直躺在口袋里。',
@@ -1281,6 +1326,71 @@ footprintPreviews['timeline-footprint-village'] = {
     skinKey: 'village',
     displayGroups: withConceptArt(timelineWithFootprint, 'village').groups,
     footprints: footprintRouteItems,
+  }),
+};
+
+function enrichFootprintWallGroups(groups) {
+  return (groups || []).map(function (group) {
+    return Object.assign({}, group, {
+      items: (group.items || []).map(function (it) {
+        if (it.kind !== 'footprint' && !it.isFootprint) return it;
+        return Object.assign({}, it, {
+          isFootprint: true,
+          kind: 'footprint',
+          place: it.place || it.title || '海南 · 万宁',
+          dateDot: it.dateDot || '2026.11.15',
+          photoCount: 4,
+          moodEmoji: '😊',
+          pinnedAt: 1700000000000,
+          sticker: null,
+          footprintFontCss: fonts.getFontFamilyCss('handwrite'),
+          coverPhoto: it.coverPhoto || { url: SAMPLE_PHOTO_A, x: 50, y: 50 },
+          previewText: it.previewText || '傍晚走到海边，鞋子拎在手上。',
+        });
+      }),
+    });
+  });
+}
+
+['timeline-footprint-stickers', 'timeline-footprint-village'].forEach(function (key) {
+  if (!footprintPreviews[key] || !footprintPreviews[key].data) return;
+  const d = footprintPreviews[key].data;
+  footprintPreviews[key].data = Object.assign({}, d, {
+    footprintView: false,
+    displayGroups: enrichFootprintWallGroups(d.displayGroups),
+  });
+});
+
+['footprint-create-stickers', 'footprint-create-village'].forEach(function (key) {
+  if (!footprintPreviews[key] || !footprintPreviews[key].data) return;
+  footprintPreviews[key].data = Object.assign({}, footprintPreviews[key].data, {
+    formPhotos: [],
+    readPhotos: [],
+    extraPhotos: [],
+    photoCount: 0,
+    cover: null,
+    formMood: '',
+    moodEmoji: '',
+    moodText: '',
+    formPinned: false,
+    pinnedAt: 0,
+  });
+});
+
+footprintPreviews['footprint-edit-multi'] = {
+  page: 'footprint',
+  data: Object.assign({}, footprintReadBase, {
+    mode: 'details',
+    skinKey: 'village',
+  }),
+};
+
+footprintPreviews['footprint-note-font'] = {
+  page: 'footprint',
+  data: Object.assign({}, footprintReadBase, {
+    mode: 'note',
+    skinKey: 'stickers',
+    fontPickerOpen: true,
   }),
 };
 

@@ -13,7 +13,7 @@
   gap: 24rpx;
 }
 
-/* ---------- 阅读态：顶部明信片 ---------- */
+/* ---------- 阅读态：顶部明信片与多图画廊 ---------- */
 .fp-postcard {
   position: relative;
   padding: 18rpx;
@@ -27,9 +27,9 @@
   position: absolute;
   top: -22rpx;
   left: 50%;
-  width: 136rpx;
-  height: 44rpx;
-  margin-left: -68rpx;
+  width: 148rpx;
+  height: 48rpx;
+  margin-left: -74rpx;
   transform: rotate(-2deg);
   pointer-events: none;
   z-index: 3;
@@ -41,7 +41,7 @@
   overflow: hidden;
   border-radius: 18rpx;
   background: var(--surface-soft);
-  margin-bottom: 18rpx;
+  margin-bottom: 14rpx;
 }
 
 .fp-cover__img {
@@ -49,23 +49,100 @@
   width: 100%;
 }
 
+.fp-gallery {
+  display: grid;
+  gap: 8rpx;
+  margin-bottom: 16rpx;
+}
+
+.fp-gallery--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fp-gallery--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fp-gallery--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.fp-gallery__tile {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-top: 100%;
+  overflow: hidden;
+  border-radius: 14rpx;
+  background: var(--surface-soft);
+}
+
+.fp-gallery__img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .fp-postcard__body {
-  padding: 4rpx 8rpx 6rpx;
+  padding: 6rpx 8rpx 6rpx;
 }
 
 .fp-postcard__head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16rpx;
+  gap: 14rpx;
+}
+
+.fp-place-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.fp-loc-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  border: 1.5rpx solid var(--primary-line);
+  flex-shrink: 0;
+}
+
+.fp-loc-badge__ic {
+  width: 28rpx;
+  height: 28rpx;
 }
 
 .fp-place {
   flex: 1;
   min-width: 0;
-  font: 700 44rpx/1.3 var(--font-serif);
+  font: 700 42rpx/1.28 var(--font-serif);
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+
+.fp-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.fp-pin-mark {
+  width: 30rpx;
+  height: 30rpx;
+  flex-shrink: 0;
 }
 
 .fp-icon-btn {
@@ -73,42 +150,64 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 64rpx;
-  height: 64rpx;
+  width: 60rpx;
+  height: 60rpx;
   border-radius: 50%;
   background: var(--surface-soft);
   border: 2rpx solid var(--line);
 }
 
-.fp-icon-btn--danger {
-  background: var(--pink-soft);
-  border-color: var(--pink-line);
+.fp-icon-btn__ic {
+  width: 28rpx;
+  height: 28rpx;
+  display: block;
 }
 
-.fp-icon-btn__ic {
-  width: 30rpx;
-  height: 30rpx;
-  display: block;
+.fp-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 14rpx;
 }
 
 .fp-date-row {
   display: flex;
   align-items: center;
-  gap: 10rpx;
-  margin-top: 10rpx;
+  gap: 8rpx;
 }
 
 .fp-date-row__ic {
-  width: 26rpx;
-  height: 26rpx;
+  width: 24rpx;
+  height: 24rpx;
   opacity: 0.65;
   flex-shrink: 0;
 }
 
 .fp-date {
-  font: 600 25rpx/1.2 var(--font-serif);
+  font: 600 24rpx/1.2 var(--font-serif);
   color: var(--ink-mid);
   font-variant-numeric: tabular-nums;
+}
+
+.fp-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 5rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.fp-meta-pill__ic {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.72;
 }
 
 /* ---------- 阅读态：双人回忆卡 ---------- */
@@ -213,6 +312,7 @@
 
 /* ---------- 编辑 / 新建态：手账表单 ---------- */
 .fp-form {
+  position: relative;
   padding: 28rpx 26rpx;
   background: var(--surface);
   border: 2rpx solid var(--line-strong);
@@ -242,7 +342,7 @@
 
 .fp-context {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 14rpx;
   padding: 14rpx 18rpx;
@@ -250,6 +350,20 @@
   border-radius: 16rpx;
   background: var(--surface-soft);
   border: 1.5rpx solid var(--line);
+}
+
+.fp-context__loc {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.fp-context__ic {
+  width: 26rpx;
+  height: 26rpx;
+  flex-shrink: 0;
 }
 
 .fp-context__place {
@@ -266,13 +380,34 @@
   flex-shrink: 0;
 }
 
+.fp-place-input {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.fp-place-input__ic {
+  width: 30rpx;
+  height: 30rpx;
+  flex-shrink: 0;
+}
+
+.fp-place-input__ctrl {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: var(--t-body);
+  color: var(--ink);
+  background: transparent;
+}
+
 .fp-dropzone {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  height: 230rpx;
+  height: 220rpx;
   border-radius: 20rpx;
   border: 2.5rpx dashed var(--line-strong);
   background: var(--surface-soft);
@@ -291,6 +426,7 @@
 }
 
 .fp-cover-editor {
+  position: relative;
   width: 100%;
   overflow: hidden;
   border-radius: 18rpx;
@@ -303,23 +439,182 @@
   width: 100%;
 }
 
-.fp-cover-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14rpx;
+.fp-cover-tag {
+  position: absolute;
+  top: 12rpx;
+  left: 12rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(61, 49, 43, 0.78);
+  color: #fff;
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.fp-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12rpx;
   margin-top: 14rpx;
 }
 
-.fp-cover-change {
-  gap: 8rpx;
+.fp-photo-thumb {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-top: 100%;
+  overflow: hidden;
+  border-radius: 14rpx;
+  border: 2rpx solid var(--line-strong);
+  background: var(--surface-soft);
+}
+
+.fp-photo-thumb.is-on {
+  border-color: var(--primary-deep);
+  box-shadow: 0 0 0 3rpx var(--primary-line);
+}
+
+.fp-photo-thumb.is-dragging {
+  z-index: 6;
+  opacity: 0.92;
+  box-shadow: 0 8rpx 20rpx var(--shadow-deep);
+}
+
+.fp-photo-thumb.is-drop {
+  border-color: var(--primary);
+  border-style: dashed;
+}
+
+.fp-photo-thumb__img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fp-photo-thumb__badge {
+  position: absolute;
+  left: 6rpx;
+  bottom: 6rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  background: rgba(61, 49, 43, 0.8);
+  color: #fff;
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.fp-photo-thumb__del {
+  position: absolute;
+  top: 6rpx;
+  right: 6rpx;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: rgba(255, 253, 247, 0.92);
+  border: 1.5rpx solid var(--line-strong);
+}
+
+.fp-photo-thumb__del-ic {
+  width: 18rpx;
+  height: 18rpx;
+}
+
+.fp-photo-thumb--add {
+  border-style: dashed;
+}
+
+.fp-photo-thumb__add-inner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fp-photo-thumb__add-ic {
+  width: 40rpx;
+  height: 40rpx;
+}
+
+.fp-cover-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 12rpx;
+}
+
+/* ---------- 心情与置顶 ---------- */
+.fp-moods {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10rpx;
+}
+
+.fp-mood {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  padding: 12rpx 4rpx;
+  border-radius: 18rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid transparent;
+}
+
+.fp-mood.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.fp-mood__emoji {
+  font-size: 32rpx;
+  line-height: 1.1;
+}
+
+.fp-mood__text {
+  font-size: 20rpx;
+  color: var(--ink-mid);
+}
+
+.fp-mood.is-on .fp-mood__text {
+  color: var(--primary-deep);
+  font-weight: 700;
+}
+
+.fp-opt-group {
+  margin-bottom: 24rpx;
+  box-shadow: none;
+}
+
+/* ---------- 回忆与字体选择器 ---------- */
+.fp-words-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
 }
 
 .fp-words-label {
   display: flex;
   align-items: center;
   gap: 10rpx;
-  margin-bottom: 10rpx;
 }
 
 .fp-words-label .field__label {
@@ -333,12 +628,86 @@
   font-size: 16rpx;
 }
 
+.fp-font-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  height: 52rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.fp-font-btn.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-deep);
+}
+
+.fp-font-btn__ic {
+  width: 24rpx;
+  height: 24rpx;
+  flex-shrink: 0;
+}
+
+.fp-font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10rpx;
+  margin-bottom: 14rpx;
+  padding: 12rpx;
+  border-radius: 18rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
+}
+
+.fp-font-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+  padding: 12rpx 14rpx;
+  border-radius: 14rpx;
+  background: var(--surface);
+  border: 2rpx solid transparent;
+  min-width: 0;
+}
+
+.fp-font-chip.is-on {
+  border-color: var(--primary-deep);
+  background: var(--primary-soft);
+}
+
+.fp-font-chip__sample {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fp-font-chip__name {
+  font-size: 20rpx;
+  color: var(--ink-mid);
+  flex-shrink: 0;
+}
+
+.fp-font-chip.is-on .fp-font-chip__name {
+  color: var(--primary-deep);
+  font-weight: 700;
+}
+
 .fp-field--words {
   margin-bottom: 0;
 }
 
 .fp-textarea {
-  min-height: 240rpx;
+  min-height: 220rpx;
 }
 
 .fp-error {

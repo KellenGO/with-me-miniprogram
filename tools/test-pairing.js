@@ -394,28 +394,61 @@ async function main() {
     );
   });
 
-  await check('足迹并发创建、双方留言、修改冲突与创建者删除', async function () {
+  await check('足迹并发创建、多图心情置顶字体、双方留言、修改冲突与创建者删除', async function () {
     function write(member, operation, id, data) {
       cloudEnv.setOpenid('openid_' + member);
       return coupleSync.main({ action: 'mutateFootprint', operation, id, data });
     }
-    const details = { place: '南京', date: '2026-11-10', requestId: 'sample001', text: '出发' };
+    const photo1 = await clientA.images.save('tmp/fp1.jpg', 'timeline/footprint-1.jpg');
+    const photo2 = await clientA.images.save('tmp/fp2.jpg', 'timeline/footprint-2.jpg');
+    const details = {
+      place: '南京',
+      date: '2026-11-10',
+      requestId: 'sample001',
+      text: '出发',
+      fontId: 'cute',
+      mood: 'happy',
+      pinnedAt: 1000,
+      photos: [{ url: photo1, x: 30, y: 70 }, { url: photo2, x: 50, y: 50 }],
+    };
     const creates = await Promise.all([write('A', 'create', '', details), write('A', 'create', '', details)]);
     const id = creates[0].item._id;
     assert.equal(creates[1].item._id, id);
-    const results = await Promise.all([write('A', 'note', id, { text: '桥边' }), write('B', 'note', id, { text: '河岸' })]);
+    assert.equal(creates[0].item.photos.length, 2);
+    assert.equal(creates[0].item.mood, 'happy');
+    assert.equal(creates[0].item.pinnedAt, 1000);
+    assert.deepEqual(creates[0].item.footprintFonts, { momo: 'cute', ta: '' });
+    const results = await Promise.all([
+      write('A', 'note', id, { text: '桥边', fontId: 'handwrite' }),
+      write('B', 'note', id, { text: '河岸', fontId: 'serif' }),
+    ]);
     assert.ok(results.every(result => result.ok));
-    const changed = { ...details, revision: 0, place: '秦淮河' };
-    assert.ok((await write('B', 'details', id, changed)).ok);
+    const changed = {
+      ...details,
+      revision: 0,
+      place: '秦淮河',
+      mood: 'calm',
+      pinnedAt: 2000,
+      photos: [{ url: photo2, x: 40, y: 60 }],
+    };
+    const editRes = await write('B', 'details', id, changed);
+    assert.ok(editRes.ok);
+    assert.deepEqual(editRes.retiredPhotos, [photo1]);
     assert.equal((await write('A', 'details', id, changed)).code, 'FOOTPRINT_CONFLICT');
     assert.equal((await write('C', 'note', id, { text: '其他空间' })).ok, false);
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
     const b = await clientB.store.loadTimelineRecord(id);
     assert.deepEqual(b.footprintNotes, { momo: '河岸', ta: '桥边' });
+    assert.deepEqual(b.footprintFonts, { momo: 'serif', ta: 'handwrite' });
     assert.equal(b.title, '秦淮河');
+    assert.equal(b.mood, 'calm');
+    assert.equal(b.pinnedAt, 2000);
+    assert.deepEqual(b.photos, [{ url: photo2, x: 40, y: 60 }]);
     assert.equal(b.canDeleteFootprint, false);
     assert.equal((await write('B', 'delete', id, { revision: 1 })).ok, false);
-    assert.ok((await write('A', 'delete', id, { revision: 1 })).ok);
+    const delRes = await write('A', 'delete', id, { revision: 1 });
+    assert.ok(delRes.ok);
+    assert.deepEqual(delRes.retiredPhotos, [photo2]);
     assert.equal(await clientB.store.loadTimelineRecord(id), null);
   });
 
@@ -900,6 +933,38 @@ async function main() {
     assert.strictEqual(await clientB.store.loadTimelineRecord(scheduled._id), null);
     assert.strictEqual(actions.filter((action) => action === 'loadTimelineRecord').length, 1);
     assert.strictEqual(actions.filter((action) => action === 'fetchAll').length, 2);
+  });
+
+  await check('客户端足迹多图变更与删除自动清理废弃云文件', async function () {
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+    const fp1 = await clientA.images.save('tmp/clean1.jpg', 'timeline/footprint-clean-1.jpg');
+    const fp2 = await clientA.images.save('tmp/clean2.jpg', 'timeline/footprint-clean-2.jpg');
+    const beforeDeleted = cloudEnv.deletedFiles.length;
+    const created = await clientA.store.mutateFootprint('create', '', {
+      place: '苏州',
+      date: '2026-11-18',
+      requestId: 'clean001',
+      photos: [{ url: fp1, x: 50, y: 50 }, { url: fp2, x: 50, y: 50 }],
+    });
+    const updated = await clientA.store.mutateFootprint('details', created.item._id, {
+      place: '苏州',
+      date: '2026-11-18',
+      revision: created.item.footprintRevision,
+      photos: [{ url: fp2, x: 50, y: 50 }],
+    });
+    assert.deepStrictEqual(updated.retiredPhotos, [fp1]);
+    await Promise.all(updated.retiredPhotos.map(url => clientA.images.remove(url)));
+    assert.strictEqual(cloudEnv.deletedFiles.length, beforeDeleted + 1);
+    assert.strictEqual(cloudEnv.deletedFiles[beforeDeleted], fp1);
+    const reloaded = await clientA.store.loadTimelineRecord(created.item._id);
+    const deleted = await clientA.store.mutateFootprint('delete', created.item._id, {
+      revision: reloaded.footprintRevision,
+    });
+    assert.deepStrictEqual(deleted.retiredPhotos, [fp2]);
+    await Promise.all(deleted.retiredPhotos.map(url => clientA.images.remove(url)));
+    assert.strictEqual(cloudEnv.deletedFiles.length, beforeDeleted + 2);
+    assert.strictEqual(cloudEnv.deletedFiles[beforeDeleted + 1], fp2);
   });
 
   console.log('\n通过 ' + passed + ' 项配对与防串台测试');

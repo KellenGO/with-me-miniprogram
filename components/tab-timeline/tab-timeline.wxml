@@ -67,12 +67,19 @@
                           <image class="wall-trip__pet" src="/images/journal/umbrella-pets.png" mode="aspectFit" aria-hidden="true" />
                         </view>
                         <view class="wall-trip__pin" aria-hidden="true">
-                          <image class="wall-trip__pin-ic" src="/images/ic/pin-{{myTint}}.png" mode="aspectFit" />
+                          <image class="wall-trip__pin-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" />
+                        </view>
+                        <view wx:if="{{item.photoCount > 1}}" class="wall-trip__count" aria-label="{{item.photoCount}} 张照片">
+                          <image class="wall-trip__count-ic" src="/images/ic/photo-ink.png" mode="aspectFit" aria-hidden="true" />
+                          <text>{{item.photoCount}}</text>
                         </view>
                       </view>
                       <view class="wall-trip__body">
-                        <text class="wall-trip__place">{{item.place || item.title}}</text>
-                        <text wx:if="{{item.previewText}}" class="wall-trip__preview">{{item.previewText}}</text>
+                        <view class="wall-trip__place-row">
+                          <image class="wall-trip__place-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
+                          <text class="wall-trip__place">{{item.place || item.title}}</text>
+                        </view>
+                        <text wx:if="{{item.previewText}}" class="wall-trip__preview" style="{{item.footprintFontCss ? 'font-family:' + item.footprintFontCss + ';' : ''}}">{{item.previewText}}</text>
                       </view>
                     </view>
                     <block wx:else>

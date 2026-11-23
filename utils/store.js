@@ -856,6 +856,36 @@ async function removeItem(name, id) {
   }
 }
 
+function sanitizeFootprintFontId(fontId) {
+  return typeof fontId === 'string' && /^[a-z0-9-]{0,24}$/.test(fontId) ? fontId : '';
+}
+
+function normalizeLocalFootprintDetails(data) {
+  const focus = value => typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(100, value))
+    : 50;
+  const rawPhotos = Array.isArray(data.photos)
+    ? data.photos
+    : (data.cover ? [data.cover] : []);
+  const list = rawPhotos
+    .filter(p => p && typeof p.url === 'string' && p.url)
+    .slice(0, 9)
+    .map(p => ({ url: p.url, x: focus(p.x), y: focus(p.y) }));
+  const mood = typeof data.mood === 'string' ? data.mood.trim().slice(0, 12) : '';
+  const pinnedAt = typeof data.pinnedAt === 'number' && Number.isFinite(data.pinnedAt) && data.pinnedAt > 0
+    ? Math.floor(data.pinnedAt)
+    : 0;
+  return {
+    place: data.place,
+    title: data.place,
+    date: data.date,
+    photos: list,
+    photoUrl: list[0] ? list[0].url : '',
+    mood: mood,
+    pinnedAt: pinnedAt,
+  };
+}
+
 async function mutateFootprint(operation, id, data) {
   const cloud = await ensureMode();
   if (cloud) {
@@ -867,16 +897,18 @@ async function mutateFootprint(operation, id, data) {
 
   const local = localRead();
   const entries = local.timeline || [];
-  const cover = data.cover;
-  const details = { place: data.place, title: data.place, date: data.date,
-    photos: cover ? [cover] : [], photoUrl: cover ? cover.url : '' };
+  const payload = data || {};
+  const details = operation === 'create' || operation === 'details'
+    ? normalizeLocalFootprintDetails(payload)
+    : null;
   if (operation === 'create') {
-    const existing = entries.find(entry => entry.kind === 'footprint' && entry.requestId === data.requestId);
+    const existing = entries.find(entry => entry.kind === 'footprint' && entry.requestId === payload.requestId);
     if (existing) return { item: existing };
     const item = Object.assign(details, {
       _id: newId(), _createdAt: Date.now(), kind: 'footprint', who: 'momo',
-      requestId: data.requestId, footprintRevision: 0, canDeleteFootprint: true,
-      footprintNotes: { momo: data.text || '', ta: '' },
+      requestId: payload.requestId, footprintRevision: 0, canDeleteFootprint: true,
+      footprintNotes: { momo: payload.text || '', ta: '' },
+      footprintFonts: { momo: sanitizeFootprintFontId(payload.fontId), ta: '' },
     });
     local.timeline = entries.concat(item);
     localWrite(local);
@@ -884,26 +916,37 @@ async function mutateFootprint(operation, id, data) {
   }
   const item = entries.find(entry => entry._id === id && entry.kind === 'footprint');
   if (!item) throw new Error('足迹不存在或已删除');
-  let retiredCover = '';
+  let retiredPhotos = [];
   if (operation === 'note') {
-    item.footprintNotes = Object.assign({}, item.footprintNotes, { momo: data.text });
+    item.footprintNotes = Object.assign({}, item.footprintNotes, { momo: payload.text });
+    if (payload.fontId !== undefined) {
+      item.footprintFonts = Object.assign({ momo: '', ta: '' }, item.footprintFonts, {
+        momo: sanitizeFootprintFontId(payload.fontId),
+      });
+    }
   } else {
-    if (item.footprintRevision !== data.revision) {
+    if (item.footprintRevision !== payload.revision) {
       throw Object.assign(new Error('足迹已更新，请重新打开'), { code: 'FOOTPRINT_CONFLICT' });
     }
+    const prevUrls = [];
+    if (Array.isArray(item.photos)) {
+      item.photos.forEach(p => { if (p && typeof p.url === 'string' && p.url) prevUrls.push(p.url); });
+    }
+    if (typeof item.photoUrl === 'string' && item.photoUrl) prevUrls.push(item.photoUrl);
+    const nextSet = new Set(details && Array.isArray(details.photos) ? details.photos.map(p => p.url) : []);
     if (operation === 'delete') {
       if (!item.canDeleteFootprint) throw new Error('只有创建者可以删除足迹');
-      retiredCover = item.photoUrl;
+      retiredPhotos = Array.from(new Set(prevUrls));
       local.timeline = entries.filter(entry => entry !== item);
     } else if (operation === 'details') {
-      if (details.photoUrl !== item.photoUrl) retiredCover = item.photoUrl;
-      Object.assign(item, details, { footprintRevision: data.revision + 1 });
+      retiredPhotos = Array.from(new Set(prevUrls)).filter(url => !nextSet.has(url));
+      Object.assign(item, details, { footprintRevision: payload.revision + 1 });
     } else {
       throw new Error('无效操作');
     }
   }
   localWrite(local);
-  return { retiredCover };
+  return { retiredPhotos, retiredCover: retiredPhotos[0] || '' };
 }
 
 module.exports = {

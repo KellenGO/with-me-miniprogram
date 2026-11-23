@@ -190,8 +190,8 @@ Component({
           loading: false,
           list: list,
           footprints: list.filter(item => item.kind === 'footprint').sort(timeline.newestFirst)
-            .map(({ _id, place, date, dateDot, coverPhoto, hasMomoNote, hasTaNote }) => ({
-              _id, place, date, dateDot, coverPhoto, hasMomoNote, hasTaNote,
+            .map(({ _id, place, date, dateDot, coverPhoto, photoCount, moodEmoji, pinnedAt, hasMomoNote, hasTaNote }) => ({
+              _id, place, date, dateDot, coverPhoto, photoCount, moodEmoji, pinnedAt, hasMomoNote, hasTaNote,
             })),
           groups: groups,
           displayGroups: displayGroups,
@@ -225,7 +225,14 @@ Component({
         }
 
         const self = this;
-        const usedFonts = list.map(function (item) { return item.fontId; });
+        const usedFonts = [];
+        list.forEach(function (item) {
+          if (item.fontId) usedFonts.push(item.fontId);
+          if (item.footprintFonts) {
+            if (item.footprintFonts.momo) usedFonts.push(item.footprintFonts.momo);
+            if (item.footprintFonts.ta) usedFonts.push(item.footprintFonts.ta);
+          }
+        });
         fonts.preloadFonts(usedFonts).then(function (statuses) {
           const loaded = (statuses || []).some(function (s) { return s && s.status === 'loaded'; });
           if (!loaded) return;
@@ -235,6 +242,13 @@ Component({
               const fontCss = fonts.getFontFamilyCss(item.fontId);
               if (fontCss !== item.fontCss) {
                 patch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].fontCss'] = fontCss;
+              }
+              if (item.isFootprint) {
+                const fpFontId = (item.footprintFonts && (item.footprintFonts.momo || item.footprintFonts.ta)) || '';
+                const nextFpFontCss = fpFontId ? fonts.getFontFamilyCss(fpFontId) : '';
+                if (nextFpFontCss !== item.footprintFontCss) {
+                  patch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].footprintFontCss'] = nextFpFontCss;
+                }
               }
             });
           });
@@ -273,10 +287,15 @@ Component({
         ? (item.footprintNotes.momo || item.footprintNotes.ta || '')
         : '';
       const rawText = isFootprint ? footprintPreview : (item.text || '');
+      const fpFontId = isFootprint && item.footprintFonts
+        ? (item.footprintFonts.momo || item.footprintFonts.ta || '')
+        : '';
 
       return Object.assign({}, item, vm, {
         isFootprint: isFootprint,
         dateDot: String(item.date || '').replace(/-/g, '.'),
+        photoCount: recordPhotos.length,
+        footprintFontCss: fpFontId ? fonts.getFontFamilyCss(fpFontId) : '',
         hasMomoNote: Boolean(item.footprintNotes && item.footprintNotes.momo),
         hasTaNote: Boolean(item.footprintNotes && item.footprintNotes.ta),
         title: item.title || '',

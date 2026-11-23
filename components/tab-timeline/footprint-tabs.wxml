@@ -4,6 +4,7 @@
     <text>全部</text>
   </view>
   <view class="trip-tab {{footprintView ? 'trip-tab--active' : ''}}" data-view="footprints" bindtap="switchView" aria-role="tab" aria-selected="{{footprintView}}" aria-label="{{footprintView ? '足迹，已选中' : '足迹'}}">
+    <image class="trip-tab__ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
     <text>足迹</text>
     <text wx:if="{{footprints.length}}" class="trip-tab__count">{{footprints.length}}</text>
   </view>

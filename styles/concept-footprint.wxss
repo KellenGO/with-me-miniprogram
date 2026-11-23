@@ -132,6 +132,74 @@
   border-radius: 42rpx;
 }
 
+.concept-phone.village .trip-pin-badge {
+  background: #fffdf0;
+  border: 2rpx solid #a0a784;
+  border-radius: 24rpx;
+  color: var(--deep);
+}
+
+.concept-phone.village .trip-photo-count {
+  border-radius: 20rpx;
+  border: 1.5rpx solid rgba(255, 253, 240, 0.72);
+}
+
+.concept-phone.village .entry__loc-ic {
+  margin-right: 4rpx;
+}
+
+.concept-phone.village .fp-gallery__tile,
+.concept-phone.village .fp-photo-thumb {
+  border: 2rpx solid #b9c29c;
+  border-radius: 14rpx 22rpx 16rpx 12rpx;
+}
+
+.concept-phone.village .fp-loc-badge {
+  background: #edf2d8;
+  border: 2rpx solid #a9af8d;
+  border-radius: 28rpx;
+  color: var(--deep);
+}
+
+.concept-phone.village .fp-meta-pill {
+  background: #fffdf0;
+  border: 2rpx solid #a9af8d;
+  border-radius: 24rpx;
+}
+
+.concept-phone.village .fp-place-input {
+  background: #f7f9eb;
+  border: 2.3rpx solid #a0a784;
+  border-radius: 20rpx 30rpx 24rpx 18rpx;
+}
+
+.concept-phone.village .fp-cover-tag {
+  background: var(--deep);
+  border-radius: 16rpx;
+}
+
+.concept-phone.village .fp-mood,
+.concept-phone.village .fp-font-btn,
+.concept-phone.village .fp-font-chip {
+  background: #fffdf0;
+  border: 2rpx solid #b9c29c;
+  border-radius: 24rpx;
+}
+
+.concept-phone.village .fp-mood.is-on,
+.concept-phone.village .fp-font-chip.is-on {
+  background: var(--light);
+  border-color: var(--accent);
+  color: var(--deep);
+}
+
+.concept-phone.village .fp-font-grid,
+.concept-phone.village .fp-opt-group {
+  background: #f7f9eb;
+  border: 2rpx solid #a9af8d;
+  border-radius: 22rpx;
+}
+
 /* ---------------------------------------------------------------
    2. 双人画报 (press-paper)
    --------------------------------------------------------------- */
@@ -320,6 +388,83 @@
   box-shadow: none;
 }
 
+.concept-phone.press-paper .trip-pin-badge {
+  border-radius: 0;
+  background: var(--paper);
+  border: 2rpx solid #2e2a23;
+}
+
+.concept-phone.press-paper .trip-photo-count {
+  border-radius: 0;
+  background: rgba(255, 253, 245, 0.94);
+  border: 2rpx solid #2e2a23;
+  color: #241d17;
+}
+
+.concept-phone.press-paper .entry__loc-ic {
+  margin-right: 4rpx;
+}
+
+.concept-phone.press-paper .fp-gallery__tile,
+.concept-phone.press-paper .fp-photo-thumb {
+  border-radius: 0;
+  border: 2rpx solid #2e2a23;
+}
+
+.concept-phone.press-paper .fp-loc-badge {
+  border-radius: 0;
+  background: transparent;
+  border: 2rpx solid #2e2a23;
+  color: #241d17;
+}
+
+.concept-phone.press-paper .fp-meta-pill {
+  border-radius: 0;
+  background: transparent;
+  border: 1.5rpx solid #554d41;
+  color: #241d17;
+}
+
+.concept-phone.press-paper .fp-place-input {
+  border-radius: 0;
+  background: var(--paper);
+  border: 2.3rpx solid #2e2a23;
+}
+
+.concept-phone.press-paper .fp-cover-tag {
+  border-radius: 0;
+  background: #241d17;
+  color: var(--paper);
+}
+
+.concept-phone.press-paper .fp-mood,
+.concept-phone.press-paper .fp-font-btn,
+.concept-phone.press-paper .fp-font-chip {
+  border-radius: 0;
+  background: var(--paper);
+  border: 1.5rpx solid #554d41;
+}
+
+.concept-phone.press-paper .fp-mood.is-on,
+.concept-phone.press-paper .fp-font-chip.is-on {
+  background: #241d17;
+  border-color: #241d17;
+  color: var(--paper);
+}
+
+.concept-phone.press-paper .fp-mood.is-on .fp-mood__text,
+.concept-phone.press-paper .fp-font-chip.is-on .fp-font-chip__sample,
+.concept-phone.press-paper .fp-font-chip.is-on .fp-font-chip__name {
+  color: var(--paper);
+}
+
+.concept-phone.press-paper .fp-font-grid,
+.concept-phone.press-paper .fp-opt-group {
+  border-radius: 0;
+  background: var(--paper);
+  border: 2rpx solid #2e2a23;
+}
+
 /* ---------------------------------------------------------------
    3. 猫狗漫画 (comic)
    --------------------------------------------------------------- */
@@ -495,6 +640,97 @@
   color: #28231e;
 }
 
+.concept-phone.comic .trip-pin-badge {
+  background: var(--comic-label);
+  border: 3rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 2rpx 2rpx 0 #28231e;
+}
+
+.concept-phone.comic .trip-photo-count {
+  background: var(--comic-label);
+  color: #28231e;
+  border: 2.5rpx solid #28231e;
+  border-radius: 4.7rpx;
+}
+
+.concept-phone.comic .entry__loc-ic {
+  margin-right: 4rpx;
+}
+
+.concept-phone.comic .fp-gallery__tile {
+  border: 3.5rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 3rpx 3rpx 0 #28231e;
+}
+
+.concept-phone.comic .fp-photo-thumb {
+  border: 3.5rpx solid #28231e;
+  border-radius: 4.7rpx;
+}
+
+.concept-phone.comic .fp-loc-badge {
+  background: var(--light);
+  border: 3.5rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 3rpx 3rpx 0 #28231e;
+  color: #28231e;
+  font-weight: 900;
+}
+
+.concept-phone.comic .fp-meta-pill {
+  background: #fffdf5;
+  border: 3rpx solid #28231e;
+  border-radius: 4.7rpx;
+  color: #28231e;
+}
+
+.concept-phone.comic .fp-place-input {
+  background: #fffdf5;
+  border: 3.5rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 3rpx 3rpx 0 #28231e;
+}
+
+.concept-phone.comic .fp-cover-tag {
+  background: var(--comic-label);
+  color: #28231e;
+  border-radius: 0;
+  font-weight: 900;
+}
+
+.concept-phone.comic .fp-mood,
+.concept-phone.comic .fp-font-chip {
+  background: #fffdf5;
+  border: 3rpx solid #28231e;
+  border-radius: 4.7rpx;
+  color: #28231e;
+}
+
+.concept-phone.comic .fp-font-btn {
+  background: var(--light);
+  border: 3rpx solid #28231e;
+  border-radius: 4.7rpx;
+  color: #28231e;
+  font-weight: 700;
+}
+
+.concept-phone.comic .fp-mood.is-on,
+.concept-phone.comic .fp-font-chip.is-on {
+  background: var(--comic-label);
+  border-color: #28231e;
+  color: #28231e;
+  font-weight: 900;
+}
+
+.concept-phone.comic .fp-font-grid,
+.concept-phone.comic .fp-opt-group {
+  background: #fffdf5;
+  border: 3.5rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 3rpx 3rpx 0 #28231e;
+}
+
 /* ---------------------------------------------------------------
    4. 冰箱贴 (fridge)
    --------------------------------------------------------------- */
@@ -653,4 +889,86 @@
   border: 2.3rpx solid #b0b4a2;
   border-radius: 12rpx;
   box-shadow: 2.3rpx 7rpx 8rpx #243a2e35;
+}
+
+.concept-phone.fridge .fp-note::before {
+  left: 48rpx;
+  right: auto;
+}
+
+.concept-phone.fridge .fp-note--ta::before {
+  left: 52rpx;
+  right: auto;
+}
+
+.concept-phone.fridge .trip-pin-badge {
+  background: #fffbed;
+  border: 2rpx solid #b4b19b;
+  border-radius: 10rpx;
+  box-shadow: 2rpx 3rpx 0 #243a2e26;
+}
+
+.concept-phone.fridge .trip-photo-count {
+  background: rgba(255, 251, 237, 0.94);
+  color: #243a2e;
+  border: 2rpx solid #9aa99e;
+  border-radius: 8rpx;
+}
+
+.concept-phone.fridge .entry__loc-ic {
+  margin-right: 4rpx;
+}
+
+.concept-phone.fridge .fp-gallery__tile,
+.concept-phone.fridge .fp-photo-thumb {
+  border: 2.3rpx solid #b0b4a2;
+  border-radius: 8rpx;
+  box-shadow: 2rpx 4rpx 4rpx #243a2e24;
+}
+
+.concept-phone.fridge .fp-loc-badge {
+  background: #e9efe9;
+  border: 2rpx solid #9aa99e;
+  border-radius: 12rpx;
+  color: var(--deep);
+}
+
+.concept-phone.fridge .fp-meta-pill {
+  background: #fffbed;
+  border: 2rpx solid #b4b19b;
+  border-radius: 10rpx;
+}
+
+.concept-phone.fridge .fp-place-input {
+  background: #fffbed;
+  border: 2.3rpx solid #a1aa95;
+  border-radius: 12rpx;
+}
+
+.concept-phone.fridge .fp-cover-tag {
+  background: var(--deep);
+  color: #fffbed;
+  border-radius: 8rpx;
+}
+
+.concept-phone.fridge .fp-mood,
+.concept-phone.fridge .fp-font-btn,
+.concept-phone.fridge .fp-font-chip {
+  background: #fffbed;
+  border: 2rpx solid #b4b19b;
+  border-radius: 12rpx;
+}
+
+.concept-phone.fridge .fp-mood.is-on,
+.concept-phone.fridge .fp-font-chip.is-on {
+  background: var(--light);
+  border-color: var(--accent);
+  color: var(--deep);
+}
+
+.concept-phone.fridge .fp-font-grid,
+.concept-phone.fridge .fp-opt-group {
+  background: rgba(255, 253, 245, 0.92);
+  border: 2rpx dashed #9aa99e;
+  border-radius: 12rpx;
 }
