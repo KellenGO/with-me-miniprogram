@@ -1,7 +1,7 @@
 const nacl = require('./vendor/nacl-fast.js');
 
-// With ME 正式项目的默认云环境。测试项目必须显式选择另一个环境。
-const PRODUCTION_ENV = 'cloud1-d8gqi5is99e70295c';
+// 此环境中的原型通过专用测试函数同步。
+const SHARED_TEST_ENV = 'cloud1-d8gqi5is99e70295c';
 const VERSION = 1;
 const MAX_TEXT_LENGTH = 500;
 const MAX_CIPHERTEXT_LENGTH = 8192;
@@ -83,35 +83,77 @@ function createCodec(api) {
     return message;
   }
 
+  function devicePublicKey(privateKey) {
+    return toBase64(nacl.box.keyPair.fromSecretKey(keyBytes(privateKey)).publicKey);
+  }
+
+  function pairingCode(scope, role, localPublicKey, peerPublicKey) {
+    keyBytes(peerPublicKey);
+    if (localPublicKey === peerPublicKey) throw new Error('双方设备公钥重复');
+    const publicKeys = role === 'A' ? [localPublicKey, peerPublicKey] : [peerPublicKey, localPublicKey];
+    const transcript = JSON.stringify(['withme-device-pairing-v1', scope, publicKeys]);
+    return Array.from(nacl.hash(encodeText(transcript)).subarray(0, 32), function (byte) {
+      return byte.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  function pairKey(privateKey, peerPublicKey) {
+    const secret = keyBytes(privateKey);
+    const peer = keyBytes(peerPublicKey);
+    // TweetNaCl 的 box 不拒绝低阶点，先执行 RFC 7748 §6.1 的全零检查。
+    const shared = nacl.scalarMult(secret, peer);
+    if (shared.reduce(function (combined, byte) { return combined | byte; }, 0) === 0) {
+      throw new Error('对方设备公钥无效');
+    }
+    return toBase64(nacl.box.before(peer, secret));
+  }
+
   return {
     newKey: async function () { return toBase64(await randomBytes(nacl.secretbox.keyLength)); },
     keyBytes: keyBytes,
     sealMessage: sealMessage,
     openMessage: openMessage,
+    devicePublicKey: devicePublicKey,
+    pairingCode: pairingCode,
+    pairKey: pairKey,
   };
 }
 
 async function checkDevice(api) {
   const codec = createCodec(api);
-  const key = await codec.newKey();
+  const privateA = await codec.newKey();
+  const privateB = await codec.newKey();
+  const publicA = codec.devicePublicKey(privateA);
+  const publicB = codec.devicePublicKey(privateB);
+  const codeA = codec.pairingCode('local-check', 'A', publicA, publicB);
+  const codeB = codec.pairingCode('local-check', 'B', publicB, publicA);
+  if (codeA !== codeB) throw new Error('本机设备核对码校验失败');
+  const keyA = codec.pairKey(privateA, publicB);
+  const keyB = codec.pairKey(privateB, publicA);
   const sample = { scope: 'local-check', role: 'A', text: '加密留言 🌙\n本机自检', sentAt: 1 };
-  const encrypted = await codec.sealMessage(sample, key);
-  const opened = codec.openMessage(encrypted, sample.scope, codec.keyBytes(key));
+  const encrypted = await codec.sealMessage(sample, keyA);
+  const opened = codec.openMessage(encrypted, sample.scope, codec.keyBytes(keyB));
   if (opened.text !== sample.text) throw new Error('本机解密校验失败');
 }
 
-function createClient(api, env) {
-  if (typeof env !== 'string' || !/^[a-z0-9][a-z0-9-]{2,79}$/.test(env) || env === PRODUCTION_ENV) {
-    throw new Error('请输入独立的测试云环境 ID');
+function createClient(api, env, accessCode) {
+  if (typeof env !== 'string' || !/^[a-z0-9][a-z0-9-]{2,79}$/.test(env)) {
+    throw new Error('请输入测试云环境 ID');
+  }
+  const sharedTestEnv = env === SHARED_TEST_ENV;
+  if (sharedTestEnv && !/^[0-9a-f]{64}$/.test(accessCode)) {
+    throw new Error('请输入测试通行码');
   }
   api.cloud.init({ env: env });
   const codec = createCodec(api);
 
   async function call(action, data) {
+    const request = Object.assign({ action: action }, data);
+    if (sharedTestEnv) request.accessCode = accessCode;
     const res = await api.cloud.callFunction({
-      name: 'coupleSync',
+      name: sharedTestEnv ? 'withmeE2eeTest' : 'coupleSync',
       config: { env: env },
-      data: Object.assign({ action: action }, data),
+      data: request,
     });
     if (!res || !res.result || res.result.ok !== true) {
       throw new Error((res && res.result && res.result.message) || '云函数响应异常');
@@ -133,23 +175,65 @@ function createClient(api, env) {
     return key;
   }
 
-  function importKey(session, input) {
-    const key = input.trim();
-    try {
-      codec.keyBytes(key);
-    } catch (error) {
-      throw new Error('测试密钥格式无效');
-    }
+  function saveKey(session, key) {
     api.setStorageSync(scopeFor(session), key);
     return key;
   }
 
-  async function generateKey(session) {
-    if (!session || session.role !== 'A') throw new Error('请在创建空间的设备生成密钥');
+  async function readPairing(session) {
+    if (!session || !session.partnerJoined) throw new Error('请先完成测试配对');
+    const scope = scopeFor(session);
+    const deviceStorage = scope + ':device:' + session.role;
+    const privateKey = api.getStorageSync(deviceStorage);
+    const publicKey = privateKey ? codec.devicePublicKey(privateKey) : '';
+    const result = await call('fetchAll', { collection: 'message' });
+    const offers = (result.list || []).filter(function (item) {
+      return item.keyOffer && item.keyOffer.version === VERSION;
+    });
+    const localOffer = offers.find(function (item) { return item.from === 'momo'; });
+    const peerOffer = offers.find(function (item) { return item.from === 'ta'; });
+    return { scope, deviceStorage, privateKey, publicKey, localOffer, peerOffer };
+  }
+
+  function currentPairing(session, pairing) {
+    if (!pairing.localOffer) return { status: 'start' };
+    if (pairing.localOffer.keyOffer.publicKey !== pairing.publicKey) return { status: 'recover' };
+    if (!pairing.peerOffer) return { status: 'waiting' };
+    const peerPublicKey = pairing.peerOffer.keyOffer.publicKey;
+    const code = codec.pairingCode(pairing.scope, session.role, pairing.publicKey, peerPublicKey);
+    return { status: 'confirm', code: code };
+  }
+
+  async function getPairing(session) {
+    return currentPairing(session, await readPairing(session));
+  }
+
+  async function publishDevice(session) {
+    const pairing = await readPairing(session);
+    const state = currentPairing(session, pairing);
+    if (state.status === 'recover') throw new Error('此空间已经配对，请导入恢复码');
+    if (state.status !== 'start') return;
+    let publicKey = pairing.publicKey;
+    if (!publicKey) {
+      const generated = await codec.newKey();
+      const privateKey = api.getStorageSync(pairing.deviceStorage) || generated;
+      api.setStorageSync(pairing.deviceStorage, privateKey);
+      publicKey = codec.devicePublicKey(privateKey);
+    }
+    await call('addItem', { collection: 'message', data: { keyOffer: { version: VERSION, publicKey: publicKey } } });
+  }
+
+  async function confirmDevice(session, peerCode) {
+    const pairing = await readPairing(session);
+    const state = currentPairing(session, pairing);
+    const normalized = peerCode.replace(/[\s-]/g, '').toLowerCase();
+    if (state.status !== 'confirm' || state.code !== normalized) {
+      throw new Error('核对码不一致，请在两台设备上重新核对');
+    }
+    const key = codec.pairKey(pairing.privateKey, pairing.peerOffer.keyOffer.publicKey);
     const existing = loadKey(session);
-    if (existing) return existing;
-    const key = await codec.newKey();
-    return loadKey(session) || importKey(session, key);
+    if (existing && existing !== key) throw new Error('本机已保存此空间的密钥');
+    return saveKey(session, key);
   }
 
   async function sendMessage(session, key, text) {
@@ -185,16 +269,32 @@ function createClient(api, env) {
     });
   }
 
+  async function recoverKey(session, input) {
+    const key = input.trim();
+    try {
+      codec.keyBytes(key);
+    } catch (error) {
+      throw new Error('恢复码格式无效');
+    }
+    const history = await readMessages(session, key);
+    if (history.length && history.every(function (item) { return item.unreadable; })) {
+      throw new Error('恢复码无法解密历史留言');
+    }
+    return saveKey(session, key);
+  }
+
   return {
     getSession: function () { return call('getSession'); },
     createSpace: function () { return call('createSpace'); },
     joinSpace: function (code) { return call('joinSpace', { inviteCode: code }); },
     loadKey: loadKey,
-    importKey: importKey,
-    generateKey: generateKey,
+    recoverKey: recoverKey,
+    getPairing: getPairing,
+    publishDevice: publishDevice,
+    confirmDevice: confirmDevice,
     sendMessage: sendMessage,
     readMessages: readMessages,
   };
 }
 
-module.exports = { createClient: createClient, checkDevice: checkDevice };
+module.exports = { createClient: createClient, checkDevice: checkDevice, SHARED_TEST_ENV: SHARED_TEST_ENV };

@@ -162,6 +162,7 @@ function remainingText(st) {
 }
 
 const periods = require('./periods.js');
+const courseWeeks = require('./course-weeks.js');
 
 /**
  * 往历史里追加一条，只保留最近 HISTORY_MAX 条。
@@ -255,7 +256,7 @@ function normalizeAutoConfig(raw) {
  *
  * @returns {{kind:string,icon:string,text:string,note:string,source:'class'|'rule',rangeText?:string}|null}
  */
-function resolveAutoStatus(autoCfg, courses, who, schedule, now) {
+function resolveAutoStatus(autoCfg, courses, who, schedule, now, week) {
   const cfg = normalizeAutoConfig(autoCfg);
   const date = now || new Date();
   const mins = date.getHours() * 60 + date.getMinutes();
@@ -265,7 +266,7 @@ function resolveAutoStatus(autoCfg, courses, who, schedule, now) {
   });
 
   if (cfg.classEnabled) {
-    const course = periods.courseNow(courses, who, schedule, date);
+    const course = periods.courseNow(courses, who, schedule, date, week);
     if (course) {
       return {
         kind: 'class',
@@ -358,7 +359,9 @@ function resolvePersonStatus(profile, courses, who, now) {
   let autoTag = '';
 
   if (st.isIdle) {
-    const auto = resolveAutoStatus(autoCfg, courses, who, schedule, date);
+    const termStart = who === 'ta' ? p.termStartTa : p.termStartMomo;
+    const activeWeek = courseWeeks.weekInfo(termStart, date).activeWeek;
+    const auto = resolveAutoStatus(autoCfg, courses, who, schedule, date, activeWeek);
     if (auto) {
       hasStatus = true;
       icon = auto.icon;

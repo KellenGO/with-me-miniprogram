@@ -46,6 +46,15 @@ function validDateStr(s) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === str ? str : '';
 }
 
+function toMondayDateStr(s) {
+  const valid = validDateStr(s);
+  if (!valid) return '';
+  const date = new Date(valid + 'T00:00:00.000Z');
+  const offset = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - offset);
+  return date.toISOString().slice(0, 10);
+}
+
 function randomCode(len) {
   let out = '';
   for (let i = 0; i < len; i += 1) {
@@ -170,6 +179,8 @@ function translateProfile(doc, role) {
     statusAutoTa: doc['statusAuto' + taCap] || null,
     scheduleMomo: doc['schedule' + myCap] || null,
     scheduleTa: doc['schedule' + taCap] || null,
+    termStartMomo: toMondayDateStr(doc['termStart' + myCap]),
+    termStartTa: toMondayDateStr(doc['termStart' + taCap]),
     statusHistory: statusHistory,
     _createdAt: doc._createdAt || 0,
     _updatedAt: doc._updatedAt || 0,
@@ -426,6 +437,7 @@ async function handleLeaveSpace(openid) {
       ['status' + myCap]: { kind: 'idle', text: '', at: 0 },
       ['statusAuto' + myCap]: null,
       ['schedule' + myCap]: null,
+      ['termStart' + myCap]: '',
       _updatedAt: Date.now(),
     },
   });
@@ -481,6 +493,15 @@ async function handleSaveProfile(openid, event) {
   }
   if (incoming.scheduleMomo !== undefined) {
     patch['schedule' + myCap] = incoming.scheduleMomo;
+  }
+  if (incoming.termStartMomo !== undefined) {
+    const rawTerm = String(incoming.termStartMomo || '').trim();
+    if (!rawTerm) {
+      patch['termStart' + myCap] = '';
+    } else {
+      const monday = toMondayDateStr(rawTerm);
+      if (monday) patch['termStart' + myCap] = monday;
+    }
   }
   if (incoming.startDate !== undefined) {
     const d = validDateStr(incoming.startDate);
@@ -569,6 +590,9 @@ async function handleAddItem(openid, event) {
     if (colName === 'message') {
       payload.from = payload.who;
     }
+    if (colName === 'course' && payload.weeks !== undefined) {
+      payload.weeks = normalizeScheduleWeeks(payload.weeks);
+    }
   }
   const res = await db.collection(colName).add({ data: payload });
   return {
@@ -609,6 +633,9 @@ async function handleUpdateItem(openid, event) {
   if (colName === 'message' || colName === 'timeline' || colName === 'course') {
     delete payload.from;
     delete payload.who;
+    if (colName === 'course' && payload.weeks !== undefined) {
+      payload.weeks = normalizeScheduleWeeks(payload.weeks);
+    }
   }
   await db.collection(colName).doc(id).update({ data: payload });
   return { ok: true };
@@ -979,6 +1006,8 @@ async function handleGetFontUrls(event) {
 const MAX_IMPORT_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMPORT_BASE64_LEN = 1200000;
 const VISION_TIMEOUT_MS = 45000;
+const MAX_SCHEDULE_WEEKS = 24;
+const DEFAULT_SCHEDULE_WEEKS = 20;
 
 const SCHEDULE_DAY_MAP = {
   '周一': 0, '星期一': 0, '礼拜一': 0, '一': 0, mon: 0, monday: 0,
@@ -993,12 +1022,114 @@ const SCHEDULE_DAY_MAP = {
 const SCHEDULE_SYSTEM_PROMPT = [
   '你是大学课表截图识别助手。请仔细查看课表网格（表头星期列与左侧节次行），识别图片中所有课程并返回严格 JSON。',
   '要求：',
-  '1. 仅输出 JSON 对象，格式为 {"courses":[{"name":"课程名","room":"教室","day":0,"start":1,"end":2,"note":""}]}，不要输出任何额外解释或 markdown。',
+  '1. 仅输出 JSON 对象，格式为 {"courses":[{"name":"课程名","room":"教室","day":0,"start":1,"end":2,"weeks":"","note":""}]}，不要输出任何额外解释或 markdown。',
   '2. day 固定为整数：0=周一, 1=周二, 2=周三, 3=周四, 4=周五, 5=周六, 6=周日（无论截图第一列是周日还是周一，都按此映射）。',
   '3. start 和 end 为从 1 开始的闭区间节次整数（1..18）；若某节课跨多行格子，请准确写出起止节次（如第3-4节则 start:3, end:4）。',
-  '4. 同一格子若包含多门不同周次或不同课程（如 1-8周 / 9-16周 / 单双周），请拆成多条记录，并将周次提示写在 note 中（如 "1-8周"、"单周"），其余情况 note 留空 ""。',
-  '5. room 只保留教学楼与教室编号（去掉 @ 符号和老师姓名），没有教室时留空 ""。',
+  '4. weeks 填写课程上课周次，如 "1-8周"、"1-16周(单)"、"单周"、"双周"、"3,6,9周"；若每周都有或截图未标注周次，留空 ""。',
+  '5. 同一格子若包含多门不同周次或不同课程（如 1-8周 / 9-16周 / 单双周），请拆成多条记录并分别填写各自的 weeks。',
+  '6. room 只保留教学楼与教室编号（去掉 @ 符号和老师姓名），没有教室时留空 ""；note 可留空 ""。',
 ].join('\n');
+
+function dedupSortScheduleWeeks(arr) {
+  const seen = Object.create(null);
+  const out = [];
+  for (let i = 0; i < arr.length; i += 1) {
+    const w = Number(arr[i]);
+    if (!Number.isInteger(w) || w < 1 || w > MAX_SCHEDULE_WEEKS || seen[w]) continue;
+    seen[w] = true;
+    out.push(w);
+  }
+  out.sort(function (a, b) {
+    return a - b;
+  });
+  return out;
+}
+
+function rangeScheduleWeeks(start, end, parity) {
+  const s = Math.max(1, start);
+  const e = Math.min(MAX_SCHEDULE_WEEKS, end);
+  const out = [];
+  for (let w = s; w <= e; w += 1) {
+    if (parity === 'odd' && w % 2 === 0) continue;
+    if (parity === 'even' && w % 2 === 1) continue;
+    out.push(w);
+  }
+  return out;
+}
+
+function parseScheduleWeeksText(text) {
+  const raw = String(text === undefined || text === null ? '' : text).trim();
+  if (!raw || /^(?:每周|全周|全学期|all)$/i.test(raw)) return [];
+
+  let normalized = raw
+    .replace(/[，、；]+/g, ',')
+    .replace(/[（【\[]/g, '(')
+    .replace(/[）】\]]/g, ')')
+    .replace(/[～~—–至到]+/g, '-')
+    .replace(/第/g, '')
+    .replace(/\s+/g, '');
+
+  if (/^单周?$/.test(normalized)) return rangeScheduleWeeks(1, DEFAULT_SCHEDULE_WEEKS, 'odd');
+  if (/^双周?$/.test(normalized)) return rangeScheduleWeeks(1, DEFAULT_SCHEDULE_WEEKS, 'even');
+
+  let defaultParity = '';
+  const prefixMatch = /^(单|双)周?(?=\d)/.exec(normalized);
+  if (prefixMatch) {
+    defaultParity = prefixMatch[1] === '单' ? 'odd' : 'even';
+    normalized = normalized.slice(prefixMatch[0].length);
+  }
+
+  const segments = normalized.split(',').filter(Boolean);
+  let collected = [];
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    let parity = defaultParity;
+    if (seg.indexOf('单') >= 0) parity = 'odd';
+    else if (seg.indexOf('双') >= 0) parity = 'even';
+
+    const cleanSeg = seg.replace(/(?:周次|周|单|双|\(|\))/g, '');
+    if (!cleanSeg) continue;
+
+    const rangeMatch = /^(\d+)-(\d+)$/.exec(cleanSeg);
+    if (rangeMatch) {
+      const a = Number(rangeMatch[1]);
+      const b = Number(rangeMatch[2]);
+      if (a >= 1 && b >= a && a <= MAX_SCHEDULE_WEEKS) {
+        collected = collected.concat(rangeScheduleWeeks(a, b, parity));
+      }
+      continue;
+    }
+
+    if (/^\d+$/.test(cleanSeg)) {
+      const single = Number(cleanSeg);
+      if (single >= 1 && single <= MAX_SCHEDULE_WEEKS) {
+        if (parity === 'odd' && single % 2 === 0) continue;
+        if (parity === 'even' && single % 2 === 1) continue;
+        collected.push(single);
+      }
+    }
+  }
+  return dedupSortScheduleWeeks(collected);
+}
+
+function normalizeScheduleWeeks(raw) {
+  if (raw === undefined || raw === null || raw === '') return [];
+  if (typeof raw === 'string') return parseScheduleWeeksText(raw);
+  if (!Array.isArray(raw)) return [];
+  return dedupSortScheduleWeeks(raw);
+}
+
+function scheduleWeeksOverlap(a, b) {
+  const listA = normalizeScheduleWeeks(a);
+  const listB = normalizeScheduleWeeks(b);
+  if (listA.length === 0 || listB.length === 0) return true;
+  const setA = Object.create(null);
+  for (let i = 0; i < listA.length; i += 1) setA[listA[i]] = true;
+  for (let j = 0; j < listB.length; j += 1) {
+    if (setA[listB[j]]) return true;
+  }
+  return false;
+}
 
 function detectImageMime(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 4) return 'image/jpeg';
@@ -1153,8 +1284,10 @@ function sanitizeImportedCourse(raw, options) {
     end = rawEnd >= start && rawEnd <= 18 ? rawEnd : start;
   }
 
-  const noteRaw = raw.note !== undefined ? raw.note : raw.weeks;
-  const note = cleanScheduleText(noteRaw, 16);
+  const weeksSource = raw.weeks !== undefined && raw.weeks !== '' ? raw.weeks : raw.note;
+  const weeks = normalizeScheduleWeeks(weeksSource);
+  const rawNote = cleanScheduleText(raw.note, 16);
+  const note = weeks.length === 0 && rawNote && !/^(?:每周|全周|全学期|all)$/i.test(rawNote) ? rawNote : '';
   const colorRaw = typeof raw.color === 'string' ? raw.color.trim() : '';
   const color = /^[a-z0-9_-]{1,16}$/i.test(colorRaw) ? colorRaw : '';
 
@@ -1164,6 +1297,7 @@ function sanitizeImportedCourse(raw, options) {
     day: day,
     start: start,
     end: end,
+    weeks: weeks,
     note: note,
     color: color,
   };
@@ -1174,7 +1308,12 @@ function hasSlotOverlap(a, b) {
   const aEnd = Number((a && a.end) || aStart) || aStart;
   const bStart = Number(b && b.start) || 1;
   const bEnd = Number((b && b.end) || bStart) || bStart;
-  return Number(a && a.day) === Number(b && b.day) && aStart <= bEnd && aEnd >= bStart;
+  return (
+    Number(a && a.day) === Number(b && b.day) &&
+    aStart <= bEnd &&
+    aEnd >= bStart &&
+    scheduleWeeksOverlap(a && a.weeks, b && b.weeks)
+  );
 }
 
 function createVisionError(code, message) {
@@ -1407,7 +1546,7 @@ async function handleParseSchedule(openid, event) {
     for (let i = 0; i < rawList.length; i += 1) {
       const item = sanitizeImportedCourse(rawList[i], { strict: false });
       if (!item) continue;
-      const key = [item.day, item.start, item.end, item.name, item.room].join('|');
+      const key = [item.day, item.start, item.end, item.name, item.room, item.weeks.join(',')].join('|');
       if (seen[key]) continue;
       seen[key] = true;
       courses.push({
@@ -1416,6 +1555,7 @@ async function handleParseSchedule(openid, event) {
         day: item.day,
         start: item.start,
         end: item.end,
+        weeks: item.weeks,
         note: item.note,
       });
     }
@@ -1501,6 +1641,7 @@ async function handleImportCourses(openid, event) {
         day: c.day,
         start: c.start,
         end: c.end,
+        weeks: c.weeks,
         color: c.color,
         _createdAt: now + i,
       };

@@ -17,6 +17,7 @@
 /** 课后大课间（分钟）。仅用于默认作息生成，用户在「我的」里可以改具体时间。 */
 var LONG_BREAK = 20;
 var SHORT_BREAK = 10;
+var courseWeeks = require('./course-weeks.js');
 
 /**
  * 按「上午一段 / 下午一段 / 晚上一段」拼出默认作息。
@@ -212,7 +213,7 @@ function currentIndex(schedule, now) {
  * @param {Array} schedule 该人的作息
  * @param {Date} [now]
  */
-function courseNow(courses, who, schedule, now) {
+function courseNow(courses, who, schedule, now, week) {
   var date = now || new Date();
   var index = currentIndex(schedule, date);
   if (index === 0) return undefined;
@@ -223,7 +224,8 @@ function courseNow(courses, who, schedule, now) {
       c.who === who &&
       Number(c.day) === day &&
       index >= Number(c.start) &&
-      index <= Number(c.end || c.start)
+      index <= Number(c.end || c.start) &&
+      courseWeeks.isCourseInWeek(c, week)
     );
   })[0];
 }
@@ -246,7 +248,7 @@ function courseNow(courses, who, schedule, now) {
  * @param {Date} [now]
  * @param {number} [dayIndex] 0 是周一；不给就用 now 的星期
  */
-function dayList(courses, who, schedule, now, dayIndex) {
+function dayList(courses, who, schedule, now, dayIndex, week) {
   var date = now || new Date();
   var today = (date.getDay() + 6) % 7;
   var day = typeof dayIndex === 'number' ? dayIndex : today;
@@ -258,7 +260,7 @@ function dayList(courses, who, schedule, now, dayIndex) {
 
   return (courses || [])
     .filter(function (c) {
-      return c.who === who && Number(c.day) === day;
+      return c.who === who && Number(c.day) === day && courseWeeks.isCourseInWeek(c, week);
     })
     .map(function (c) {
       var start = Number(c.start) || 1;
@@ -277,12 +279,15 @@ function dayList(courses, who, schedule, now, dayIndex) {
 
       var first = schedule[start - 1];
       var last = schedule[end - 1];
+      var weeks = courseWeeks.normalizeWeeks(c.weeks);
       return {
         _id: c._id,
         name: c.name || '',
         room: c.room || '',
         start: start,
         end: end,
+        weeks: weeks,
+        weeksText: courseWeeks.formatWeeks(weeks),
         status: status,
         timeText:
           first && last ? hhmm(first.start) + '-' + hhmm(last.end) : '',

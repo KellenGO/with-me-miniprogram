@@ -21,6 +21,7 @@ const theme = require('./theme.js');
 const time = require('./time.js');
 const timeline = require('./timeline.js');
 const journalDiy = require('./journal-diy.js');
+const courseWeeks = require('./course-weeks.js');
 
 /** @type {any} 懒加载 db 实例 */
 let _db = null;
@@ -396,6 +397,8 @@ const DEFAULT_PROFILE = {
   statusAutoTa: status.defaultAutoConfig(),
   scheduleMomo: periods.defaultSchedule('momo'),
   scheduleTa: periods.defaultSchedule('ta'),
+  termStartMomo: '',
+  termStartTa: '',
 };
 
 /**
@@ -418,6 +421,8 @@ function normalizeProfile(raw) {
   out.taTheme = theme.resolveTheme(src.taTheme, '', theme.getTheme(out.momoTheme).taTint);
   out.scheduleMomo = periods.normalize(src.scheduleMomo, isRoleB ? 'ta' : 'momo');
   out.scheduleTa = periods.normalize(src.scheduleTa, isRoleB ? 'momo' : 'ta');
+  out.termStartMomo = courseWeeks.toMondayStr(src.termStartMomo);
+  out.termStartTa = courseWeeks.toMondayStr(src.termStartTa);
   out.statusAutoMomo = status.normalizeAutoConfig(src.statusAutoMomo);
   out.statusAutoTa = status.normalizeAutoConfig(src.statusAutoTa);
   out.momoBio = src.momoBio !== undefined ? String(src.momoBio).trim().slice(0, 32) : '';
@@ -984,7 +989,12 @@ function courseSlotsOverlap(a, b) {
   const aEnd = Number((a && a.end) || aStart) || aStart;
   const bStart = Number(b && b.start) || 1;
   const bEnd = Number((b && b.end) || bStart) || bStart;
-  return Number(a && a.day) === Number(b && b.day) && aStart <= bEnd && aEnd >= bStart;
+  return (
+    Number(a && a.day) === Number(b && b.day) &&
+    aStart <= bEnd &&
+    aEnd >= bStart &&
+    courseWeeks.weeksOverlap(a && a.weeks, b && b.weeks)
+  );
 }
 
 function validateImportBatch(courses, existingMine, mode) {
@@ -1060,6 +1070,7 @@ async function importCourses(courses, mode) {
       day: Number(c && c.day),
       start: Number(c && c.start),
       end: Number((c && c.end) || (c && c.start)),
+      weeks: courseWeeks.normalizeWeeks(c && c.weeks),
       color: typeof (c && c.color) === 'string' ? c.color : '',
     };
   });

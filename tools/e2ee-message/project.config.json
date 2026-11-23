@@ -5,6 +5,7 @@
   "libVersion": "3.5.5",
   "packOptions": {
     "ignore": [
+      { "type": "folder", "value": "cloudfunctions" },
       { "type": "file", "value": "README.md" }
     ]
   }

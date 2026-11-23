@@ -63,13 +63,30 @@
           <image class="nowbar__clip" src="/images/journal/paperclip.png" mode="aspectFit" />
         </view>
 
+        <!-- ============ 教学周切换 ============ -->
+        <view wx:if="{{showWeekBar}}" class="weekbar {{viewWho === 'ta' ? 'weekbar--ta' : ''}}">
+          <view class="weekbar__nav press-icon {{viewWeek <= 1 ? 'is-disabled' : ''}}" bindtap="prevWeek" aria-label="上一周">
+            <image class="weekbar__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+          </view>
+          <picker class="weekbar__pick" mode="selector" range="{{weekNumOptions}}" value="{{viewWeek - 1}}" bindchange="onWeekPick">
+            <view class="weekbar__center">
+              <text class="weekbar__title">第 {{viewWeek}} 周</text>
+              <text wx:if="{{weekStatusLabel}}" class="weekbar__tag {{isCurrentWeek ? 'is-now' : ''}}">{{weekStatusLabel}}</text>
+            </view>
+          </picker>
+          <view wx:if="{{currentWeek && !isCurrentWeek}}" class="weekbar__back press" bindtap="backToCurrentWeek">本周</view>
+          <view class="weekbar__nav press-icon {{viewWeek >= maxWeek ? 'is-disabled' : ''}}" bindtap="nextWeek" aria-label="下一周">
+            <image class="weekbar__ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+
         <!-- ============ 课表网格 ============ -->
         <view class="sched-wrap">
           <view class="sched {{viewWho === 'ta' ? 'sched--ta' : ''}}">
             <view class="sched__row sched__row--head">
               <view class="sched__gutter"></view>
               <view wx:for="{{week}}" wx:key="*this"
-                class="sched__day {{index === todayDay ? 'sched__day--today' : ''}}">{{item}}</view>
+                class="sched__day {{index === todayDay && highlightToday ? 'sched__day--today' : ''}}">{{item}}</view>
             </view>
 
             <block wx:for="{{grid}}" wx:for-item="row" wx:for-index="pi" wx:key="pi">
@@ -81,7 +98,7 @@
                 </view>
 
                 <view wx:for="{{row}}" wx:for-item="cell" wx:for-index="di" wx:key="di"
-                  class="sched__cell {{cell ? 'has' : ''}} {{cell && cell.isStart ? 'is-start' : ''}} {{cell && cell.isEnd ? 'is-end' : ''}} {{di === todayDay ? 'is-today' : ''}}"
+                  class="sched__cell {{cell ? 'has' : ''}} {{cell && cell.isStart ? 'is-start' : ''}} {{cell && cell.isEnd ? 'is-end' : ''}} {{di === todayDay && highlightToday ? 'is-today' : ''}}"
                   data-day="{{di}}" data-period="{{pi}}" bindtap="openEdit">
                   <view wx:if="{{cell && cell.showText}}"
                     class="sched__block {{cell.span > 1 ? 'sched__block--multi' : ''}} {{cell.span >= 3 ? 'sched__block--tall' : ''}} {{cell.isNow ? 'sched__block--now' : ''}}"
@@ -104,12 +121,12 @@
 
         <view wx:if="{{todayCourses.length > 0}}" class="today">
           <view wx:for="{{todayCourses}}" wx:key="_id"
-            class="tc tc--{{item.status}}" data-day="{{todayDay}}" data-period="{{item.start - 1}}" bindtap="openEdit">
+            class="tc tc--{{item.status}}" data-id="{{item._id}}" data-day="{{todayDay}}" data-period="{{item.start - 1}}" bindtap="openEdit">
             <view class="tc__bar" style="background: {{item.colorSolid || 'var(--primary)'}};"></view>
             <view class="tc__time">{{item.timeText}}</view>
             <view class="tc__body">
               <view class="tc__name">{{item.name}}</view>
-              <view wx:if="{{item.room}}" class="tc__room">{{item.room}}</view>
+              <view wx:if="{{item.room || item.weeksText}}" class="tc__room">{{item.room}}{{item.room && item.weeksText ? ' · ' : ''}}{{item.weeksText}}</view>
             </view>
             <view class="tc__span">第{{item.start}}{{item.end > item.start ? '-' + item.end : ''}}节</view>
           </view>
@@ -198,6 +215,35 @@
             <picker mode="selector" range="{{endOptions}}" value="{{formEndIndex - formStartIndex}}" bindchange="onEndChange">
               <view class="input picker-value">第{{formEndIndex + 1}}节</view>
             </picker>
+          </view>
+        </view>
+
+        <view class="field">
+          <view class="field__head">
+            <text class="field__label">周次</text>
+            <text wx:if="{{formWeeksPreset === 'custom'}}" class="field__summary">{{formWeeksLabel}}</text>
+          </view>
+          <view class="weeks-row">
+            <view class="weeks-chip press {{formWeeksPreset === 'all' ? 'is-on' : ''}}" data-target="form" data-preset="all" bindtap="pickWeeksPreset">每周</view>
+            <view class="weeks-chip press {{formWeeksPreset === 'odd' ? 'is-on' : ''}}" data-target="form" data-preset="odd" bindtap="pickWeeksPreset">单周</view>
+            <view class="weeks-chip press {{formWeeksPreset === 'even' ? 'is-on' : ''}}" data-target="form" data-preset="even" bindtap="pickWeeksPreset">双周</view>
+            <view class="weeks-chip press {{formWeeksPreset === 'custom' || formWeeksOpen ? 'is-on' : ''}}" data-target="form" data-preset="custom" bindtap="pickWeeksPreset">自选</view>
+          </view>
+          <view wx:if="{{formWeeksOpen}}" class="weeks-panel">
+            <view class="weeks-quick">
+              <view class="weeks-quick__btn press" data-target="form" data-range="first" bindtap="pickWeekRange">1-8周</view>
+              <view class="weeks-quick__btn press" data-target="form" data-range="second" bindtap="pickWeekRange">9-16周</view>
+            </view>
+            <view class="weeks-grid">
+              <view
+                wx:for="{{formWeekChips}}"
+                wx:key="num"
+                class="weeks-cell press {{item.on ? 'is-on' : ''}}"
+                data-target="form"
+                data-num="{{item.num}}"
+                bindtap="toggleWeekChip"
+              >{{item.num}}</view>
+            </view>
           </view>
         </view>
 

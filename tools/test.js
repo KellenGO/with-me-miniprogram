@@ -1218,7 +1218,7 @@ ok('normalizeParsedResult 完成去重、排序、截断与清理 @ 前缀', fun
   const res = scheduleImport.normalizeParsedResult({
     courses: [
       { name: '数据结构', room: '@计科楼 301', day: '周三', start: 3, end: 4, note: '1-16周' },
-      { name: '数据结构', room: '＠计科楼 301', day: 2, start: 3, end: 4 },
+      { name: '数据结构', room: '＠计科楼 301', day: 2, start: 3, end: 4, weeks: '1-16周' },
       { name: longName, room: '  ＠A101  ', day: 0, start: 1, end: 0 },
       { name: '', day: 0, start: 1, end: 2 },
       { name: '越界星期', day: 9, start: 1, end: 2 },
@@ -1234,7 +1234,9 @@ ok('normalizeParsedResult 完成去重、排序、截断与清理 @ 前缀', fun
   eq(res.courses[0].checked, true);
   eq(res.courses[1].day, 2);
   eq(res.courses[1].room, '计科楼 301');
-  eq(res.courses[1].note, '1-16周');
+  eq(res.courses[1].weeksText, '1-16周');
+  eq(res.courses[1].weeks.length, 16);
+  eq(res.courses[1].note, '');
 });
 
 ok('annotateDrafts 正确标注超节、批次内冲突、追加冲突并忽略未勾选项', function () {
@@ -1271,8 +1273,132 @@ ok('annotateDrafts 正确标注超节、批次内冲突、追加冲突并忽略�
   const okState = scheduleImport.annotateDrafts(cleanDrafts, existing, 'append', 11);
   eq(okState.canImport, true, '只与 ta 同槽不冲突，且忽略未勾选项');
   deepEq(scheduleImport.toCoursePayloads(okState.items), [
-    { who: 'momo', name: '算法', room: 'C202', day: 1, start: 1, end: 2, color: '' },
+    { who: 'momo', name: '算法', room: 'C202', day: 1, start: 1, end: 2, weeks: [], color: '' },
   ]);
+});
+
+ok('schedule-import 支持同节次不同周次并存并拦截交叉周次冲突', function () {
+  const parsed = scheduleImport.normalizeParsedResult({
+    courses: [
+      { name: '上半学期课', room: 'A101', day: '周一', start: 1, end: 2, weeks: '1-8周' },
+      { name: '下半学期课', room: 'A102', day: '周一', start: 1, end: 2, note: '9-16周' },
+    ],
+  });
+  eq(parsed.courses.length, 2);
+  deepEq(parsed.courses[0].weeks, [1, 2, 3, 4, 5, 6, 7, 8]);
+  deepEq(parsed.courses[1].weeks, [9, 10, 11, 12, 13, 14, 15, 16]);
+  eq(parsed.courses[1].note, '');
+
+  const noConflict = scheduleImport.annotateDrafts(parsed.courses, [], 'replace', 11);
+  eq(noConflict.issueCount, 0);
+  eq(noConflict.canImport, true);
+
+  const overlapParsed = scheduleImport.normalizeParsedResult({
+    courses: [
+      { name: '全学期课', day: 0, start: 1, end: 2, weeks: '1-16周' },
+      { name: '交叉周次课', day: 0, start: 1, end: 2, weeks: '5-8周' },
+    ],
+  });
+  const conflict = scheduleImport.annotateDrafts(overlapParsed.courses, [], 'replace', 11);
+  eq(conflict.issueCount, 2);
+  eq(conflict.items[0].errorText, '时段冲突');
+  eq(conflict.canImport, false);
+});
+
+// ======================================================================
+console.log('\n【课程周次与开学周】');
+// ======================================================================
+
+const courseWeeks = require('../utils/course-weeks.js');
+
+ok('parseWeeksText 与 formatWeeks 正确处理常见周次写法', function () {
+  deepEq(courseWeeks.parseWeeksText('1-8周'), [1, 2, 3, 4, 5, 6, 7, 8]);
+  deepEq(courseWeeks.parseWeeksText('1-16周(单)'), [1, 3, 5, 7, 9, 11, 13, 15]);
+  deepEq(courseWeeks.parseWeeksText('单周'), [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]);
+  deepEq(courseWeeks.parseWeeksText('双周'), [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]);
+  deepEq(courseWeeks.parseWeeksText('3,6,9周'), [3, 6, 9]);
+  deepEq(courseWeeks.parseWeeksText('1-4,8-12周(双)'), [1, 2, 3, 4, 8, 10, 12]);
+  deepEq(courseWeeks.parseWeeksText('每周'), []);
+
+  eq(courseWeeks.formatWeeks([]), '');
+  eq(courseWeeks.formatWeeks([1, 2, 3, 4, 5, 6, 7, 8]), '1-8周');
+  eq(courseWeeks.formatWeeks(courseWeeks.parseWeeksText('单周')), '单周');
+  eq(courseWeeks.formatWeeks(courseWeeks.parseWeeksText('双周')), '双周');
+  eq(courseWeeks.formatWeeks([1, 3, 5, 7]), '1-7周(单)');
+  eq(courseWeeks.formatWeeks([3, 6, 9]), '3,6,9周');
+});
+
+ok('weeksOverlap 与 isCourseInWeek 正确判定周次交集', function () {
+  eq(courseWeeks.weeksOverlap([1, 2, 3, 4, 5, 6, 7, 8], [9, 10, 11, 12]), false);
+  eq(courseWeeks.weeksOverlap([1, 3, 5, 7], [2, 4, 6, 8]), false);
+  eq(courseWeeks.weeksOverlap([], [1, 2, 3]), true);
+  eq(courseWeeks.weeksOverlap([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [8, 9, 10, 11]), true);
+
+  const scoped = { weeks: [1, 3, 5] };
+  const weekly = { weeks: [] };
+  eq(courseWeeks.isCourseInWeek(scoped, 0), true, '未设开学日期时不过滤');
+  eq(courseWeeks.isCourseInWeek(scoped, -1), false, '未开学时不激活限周课程');
+  eq(courseWeeks.isCourseInWeek(weekly, -1), true, '未开学时保留每周课程');
+  eq(courseWeeks.isCourseInWeek(scoped, 3), true);
+  eq(courseWeeks.isCourseInWeek(scoped, 4), false);
+});
+
+ok('toMondayStr 与 weekInfo 正确对齐周一并判定教学周状态', function () {
+  eq(courseWeeks.toMondayStr('2026-09-02'), '2026-08-31', '周三自动对齐周一');
+  eq(courseWeeks.toMondayStr('2026-02-30'), '', '非法日期返回空');
+
+  const unset = courseWeeks.weekInfo('', new Date(2026, 8, 7));
+  eq(unset.configured, false);
+  eq(unset.activeWeek, 0);
+
+  const before = courseWeeks.weekInfo('2026-09-07', new Date(2026, 8, 1));
+  eq(before.status, 'before');
+  eq(before.activeWeek, -1);
+
+  const w1 = courseWeeks.weekInfo('2026-09-07', new Date(2026, 8, 7));
+  eq(w1.status, 'active');
+  eq(w1.week, 1);
+
+  const w3 = courseWeeks.weekInfo('2026-09-07', new Date(2026, 8, 23));
+  eq(w3.status, 'active');
+  eq(w3.week, 3);
+
+  const after = courseWeeks.weekInfo('2026-09-07', new Date(2027, 2, 1));
+  eq(after.status, 'after');
+});
+
+ok('periods 与 status.resolvePersonStatus 按双方各自开学日期过滤单双周课程', function () {
+  const sched = periods.defaultSchedule('momo');
+  const courses = [
+    { _id: 'c1', who: 'momo', name: '高数上', room: 'A1', day: 0, start: 3, end: 4, weeks: [1, 3, 5] },
+    { _id: 'c2', who: 'momo', name: '高数下', room: 'A2', day: 0, start: 3, end: 4, weeks: [2, 4, 6] },
+    { _id: 'c3', who: 'ta', name: 'Ta实验', room: 'B1', day: 0, start: 3, end: 4, weeks: [1] },
+  ];
+  // 2026-09-14 周一 10:15（第3节）：momo 09-07开学 -> 第2周；ta 09-14开学 -> 第1周
+  const mon = new Date(2026, 8, 14, 10, 15);
+  eq(periods.courseNow(courses, 'momo', sched, mon, 1).name, '高数上');
+  eq(periods.courseNow(courses, 'momo', sched, mon, 2).name, '高数下');
+  eq(periods.dayList(courses, 'momo', sched, mon, 0, 2).length, 1);
+  eq(periods.dayList(courses, 'momo', sched, mon, 0, 2)[0].weeksText, '2-6周(双)');
+
+  const profile = {
+    scheduleMomo: sched,
+    scheduleTa: sched,
+    termStartMomo: '2026-09-07',
+    termStartTa: '2026-09-14',
+    statusMomo: { kind: 'idle', text: '', at: 0 },
+    statusTa: { kind: 'idle', text: '', at: 0 },
+    statusAutoMomo: { classEnabled: true, rules: [] },
+    statusAutoTa: { classEnabled: true, rules: [] },
+  };
+  const stMomo = statusMod.resolvePersonStatus(profile, courses, 'momo', mon);
+  const stTa = statusMod.resolvePersonStatus(profile, courses, 'ta', mon);
+  eq(stMomo.text, '高数下');
+  eq(stTa.text, 'Ta实验');
+
+  // 尚未开学时（2026-09-01），限周课程不触发自动上课
+  const pre = statusMod.resolvePersonStatus(profile, courses, 'momo', new Date(2026, 8, 1, 10, 15));
+  eq(pre.hasStatus, false);
 });
 
 ok('store.importCourses 本地模式支持替换保留 Ta 课程与追加防冲突', async function () {

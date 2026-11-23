@@ -412,7 +412,7 @@ async function main() {
     );
   });
 
-  await check('两端同步加密留言，云端只收到密文，换设备可用原密钥恢复', async function () {
+  await check('核对设备公钥后双向同步加密留言，并可用恢复码打开历史', async function () {
     const messages = require('./e2ee-message/messages.js');
     const testCloud = createInMemoryCloudSdk();
     const sync = loadCoupleSync(testCloud.sdk);
@@ -451,29 +451,60 @@ async function main() {
     const offlineApi = makeApi('local_device');
     delete offlineApi.cloud;
     await messages.checkDevice(offlineApi);
-    assert.throws(function () { messages.createClient({}, clientA.store.DEFAULT_CLOUD_ENV); }, /独立的测试云环境/);
+    assert.throws(function () { messages.createClient({}, clientA.store.DEFAULT_CLOUD_ENV); }, /测试通行码/);
     const sender = makeDevice('encrypted_sender');
     const recipient = makeDevice('encrypted_recipient');
     const space = await sender.createSpace();
-    const key = await sender.generateKey(space);
-    assert.strictEqual(await sender.generateKey(space), key);
-    assert.strictEqual(sender.loadKey(space), key);
-    await assert.rejects(sender.sendMessage(space, key, textA), /完成测试配对/);
+    await assert.rejects(sender.publishDevice(space), /完成测试配对/);
+    await assert.rejects(sender.sendMessage(space, '', textA), /完成测试配对/);
 
     const joined = await recipient.joinSpace(space.inviteCode);
     assert.strictEqual(recipient.loadKey(joined), '');
-    assert.throws(function () { recipient.importKey(joined, space.inviteCode); }, /测试密钥格式无效/);
-    recipient.importKey(joined, key);
+    await assert.rejects(recipient.recoverKey(joined, space.inviteCode), /恢复码格式无效/);
     const paired = await sender.getSession();
+    assert.deepStrictEqual(await sender.getPairing(paired), { status: 'start' });
+    await sender.publishDevice(paired);
+    await sender.publishDevice(paired);
+    assert.deepStrictEqual(await sender.getPairing(paired), { status: 'waiting' });
+    await recipient.publishDevice(joined);
+    const senderCheck = await sender.getPairing(paired);
+    const recipientCheck = await recipient.getPairing(joined);
+    assert.deepStrictEqual(senderCheck, recipientCheck);
+    assert.match(senderCheck.code, /^[0-9a-f]{64}$/);
+    assert.strictEqual(sender.loadKey(paired), '');
+    assert.strictEqual(recipient.loadKey(joined), '');
+    await assert.rejects(sender.confirmDevice(paired, '123456'), /核对码不一致/);
+
+    const offers = testCloud.tables.message.filter(function (item) { return item.keyOffer; });
+    assert.strictEqual(offers.length, 2);
+    const peerOffer = offers[1].keyOffer;
+    const realPeerKey = peerOffer.publicKey;
+    const replacement = crypto.generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'der' });
+    peerOffer.publicKey = replacement.subarray(-32).toString('base64');
+    await assert.rejects(sender.confirmDevice(paired, recipientCheck.code), /核对码不一致/);
+    peerOffer.publicKey = Buffer.alloc(32).toString('base64');
+    const invalidCheck = await sender.getPairing(paired);
+    await assert.rejects(sender.confirmDevice(paired, invalidCheck.code), /设备公钥无效/);
+    assert.strictEqual(sender.loadKey(paired), '');
+    peerOffer.publicKey = realPeerKey;
+
+    const key = await sender.confirmDevice(paired, recipientCheck.code);
+    const groupedCode = senderCheck.code.match(/.{4}/g).join(' ').toUpperCase();
+    assert.strictEqual(await recipient.confirmDevice(joined, groupedCode), key);
+    assert.strictEqual(recipient.loadKey(joined), key);
     const saved = await sender.sendMessage(paired, key, textA);
     const reply = await recipient.sendMessage(joined, key, textB);
     assert.notStrictEqual(saved.encrypted.nonce, reply.encrypted.nonce);
     assert.strictEqual(saved.text, undefined);
-    const stored = testCloud.tables.message[0];
+    const stored = testCloud.tables.message.find(function (item) { return item._id === saved._id; });
     assert.deepStrictEqual(stored.encrypted, saved.encrypted);
     assert.strictEqual(stored.text, undefined);
-    calls.filter(function (call) { return call.data.action === 'addItem'; }).forEach(function (call) {
-      assert.deepStrictEqual(Object.keys(call.data.data), ['encrypted']);
+    const writes = calls.filter(function (call) { return call.data.action === 'addItem'; });
+    assert.deepStrictEqual(writes.map(function (call) { return Object.keys(call.data.data); }), [
+      ['keyOffer'], ['keyOffer'], ['encrypted'], ['encrypted'],
+    ]);
+    writes.slice(0, 2).forEach(function (call) {
+      assert.deepStrictEqual(Object.keys(call.data.data.keyOffer), ['version', 'publicKey']);
     });
     [textA, textB, key].forEach(function (value) {
       assert.ok(!JSON.stringify(calls).includes(value));
@@ -489,17 +520,21 @@ async function main() {
     const restored = makeDevice('encrypted_recipient');
     const restoredSession = await restored.getSession();
     assert.strictEqual(restored.loadKey(restoredSession), '');
+    assert.deepStrictEqual(await restored.getPairing(restoredSession), { status: 'recover' });
+    await assert.rejects(restored.publishDevice(restoredSession), /导入恢复码/);
     const wrongKey = crypto.randomBytes(32).toString('base64');
     const unreadable = await restored.readMessages(restoredSession, wrongKey);
     assert.strictEqual(unreadable.length, 2);
     assert.ok(unreadable.every(function (item) { return item.unreadable; }));
-    restored.importKey(restoredSession, key);
+    await assert.rejects(restored.recoverKey(restoredSession, wrongKey), /无法解密历史留言/);
+    assert.strictEqual(restored.loadKey(restoredSession), '');
+    await restored.recoverKey(restoredSession, key);
     const history = await restored.readMessages(restoredSession, restored.loadKey(restoredSession));
     assert.deepStrictEqual(history.map(function (item) { return item.text; }).sort(), [textA, textB].sort());
 
     const outsider = makeDevice('encrypted_outsider');
     const otherSpace = await outsider.createSpace();
-    outsider.importKey(otherSpace, key);
+    await outsider.recoverKey(otherSpace, key);
     assert.deepStrictEqual(await outsider.readMessages(otherSpace, key), []);
     testCloud.tables.message.push(Object.assign({}, stored, { _id: 'copied', coupleId: otherSpace.coupleId }));
     assert.deepStrictEqual(await outsider.readMessages(otherSpace, key), [{ id: 'copied', unreadable: true }]);
@@ -1165,7 +1200,7 @@ async function main() {
       coupleSync._setVisionRequester(async function (opts) {
         capturedDataUrl = opts.dataUrl;
         assert.strictEqual(opts.apiKey, 'test-fake-key');
-        return '```json\n{"courses":[{"name":"操作系统","room":"@主楼 302","day":"周三","start":3,"end":4,"note":"1-16周"},{"name":"高等数学","room":"教一 101","day":0,"start":1,"end":2}]}\n```';
+        return '```json\n{"courses":[{"name":"操作系统","room":"@主楼 302","day":"周三","start":3,"end":4,"weeks":"1-16周"},{"name":"高等数学","room":"教一 101","day":0,"start":1,"end":2,"weeks":"单周"}]}\n```';
       });
 
       const deletedBefore = cloudEnv.deletedFiles.length;
@@ -1176,10 +1211,12 @@ async function main() {
       assert.ok(capturedDataUrl.indexOf('data:image/png;base64,') === 0);
       assert.strictEqual(parsed.courses.length, 2);
       assert.strictEqual(parsed.courses[0].name, '高等数学');
+      assert.deepStrictEqual(parsed.courses[0].weeks, [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]);
       assert.strictEqual(parsed.courses[1].name, '操作系统');
       assert.strictEqual(parsed.courses[1].room, '主楼 302');
       assert.strictEqual(parsed.courses[1].day, 2);
-      assert.strictEqual(parsed.courses[1].note, '1-16周');
+      assert.strictEqual(parsed.courses[1].weeks.length, 16);
+      assert.strictEqual(parsed.courses[1].note, '');
       assert.strictEqual(cloudEnv.deletedFiles.length, deletedBefore + 1);
       assert.ok(cloudEnv.deletedFiles[deletedBefore].indexOf('/schedule-import/') > 0);
 
@@ -1262,6 +1299,49 @@ async function main() {
     assert.strictEqual(bList.filter(c => c.who === 'momo').length, 1);
     assert.strictEqual(bList.find(c => c.who === 'momo').name, 'B的英语');
     assert.strictEqual(bList.filter(c => c.who === 'ta').length, 2);
+  });
+
+  await check('同节次不重叠周次课程可并存导入，交叉周次仍拦截，且双方独立保存开学周一', async function () {
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+    const okNonOverlap = await clientA.store.importCourses(
+      [
+        { name: '上半学期', room: 'A1', day: 0, start: 1, end: 2, weeks: [1, 2, 3, 4, 5, 6, 7, 8] },
+        { name: '下半学期', room: 'A2', day: 0, start: 1, end: 2, weeks: [9, 10, 11, 12, 13, 14, 15, 16] },
+      ],
+      'replace'
+    );
+    assert.strictEqual(okNonOverlap.importedCount, 2);
+    assert.deepStrictEqual(okNonOverlap.items[0].weeks, [1, 2, 3, 4, 5, 6, 7, 8]);
+
+    await assert.rejects(
+      clientA.store.importCourses(
+        [{ name: '交叉课', room: '', day: 0, start: 1, end: 2, weeks: [8, 9] }],
+        'append'
+      ),
+      function (err) {
+        assert.strictEqual(err.code, 'COURSE_CONFLICT');
+        return true;
+      }
+    );
+
+    await clientA.store.saveProfile({ termStartMomo: '2026-09-02' }, true);
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    await clientB.store.saveProfile({ termStartMomo: '2026-09-09' }, true);
+    const profB = await clientB.store.loadProfile();
+    assert.strictEqual(profB.termStartMomo, '2026-09-07');
+    assert.strictEqual(profB.termStartTa, '2026-08-31');
+
+    // 独立配对空间验证退出清理 termStart
+    const c1 = makeClientFor('openid_W1', cloudEnv, coupleSync.main);
+    const sp = await c1.store.createSpace();
+    const c2 = makeClientFor('openid_W2', cloudEnv, coupleSync.main);
+    await c2.store.joinSpace(sp.inviteCode);
+    await c2.store.saveProfile({ termStartMomo: '2026-09-14' }, true);
+    await c2.store.leaveSpace();
+    const c1After = makeClientFor('openid_W1', cloudEnv, coupleSync.main);
+    const p1 = await c1After.store.loadProfile();
+    assert.strictEqual(p1.termStartTa, '');
   });
 
   console.log('\n通过 ' + passed + ' 项配对与防串台测试');

@@ -31,6 +31,22 @@
     </view>
   </view>
 
+  <view wx:if="{{showWeekBar}}" class="concept-weekbar">
+    <view class="concept-weekbar__nav {{viewWeek <= 1 ? 'is-disabled' : ''}}" bindtap="prevWeek" aria-label="上一周">
+      <image class="concept-weekbar__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+    </view>
+    <picker class="concept-weekbar__pick" mode="selector" range="{{weekNumOptions}}" value="{{viewWeek - 1}}" bindchange="onWeekPick">
+      <view class="concept-weekbar__center">
+        <text class="concept-weekbar__title">第 {{viewWeek}} 周</text>
+        <text wx:if="{{weekStatusLabel}}" class="concept-weekbar__tag {{isCurrentWeek ? 'is-now' : ''}}">{{weekStatusLabel}}</text>
+      </view>
+    </picker>
+    <view wx:if="{{currentWeek && !isCurrentWeek}}" class="concept-weekbar__back" bindtap="backToCurrentWeek">本周</view>
+    <view class="concept-weekbar__nav {{viewWeek >= maxWeek ? 'is-disabled' : ''}}" bindtap="nextWeek" aria-label="下一周">
+      <image class="concept-weekbar__ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+    </view>
+  </view>
+
   <view class="timetable" aria-label="本周课程">
     <view class="timetable__corner">节次</view>
     <view wx:for="{{week}}" wx:key="*this" class="timetable__day {{index === week.length - 1 ? 'timetable__edge-right' : ''}}">{{item}}</view>

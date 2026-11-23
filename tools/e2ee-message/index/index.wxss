@@ -41,6 +41,13 @@ input, textarea {
   background: #e0ebfa;
 }
 
+.pairing-code {
+  display: block;
+  margin-top: 8rpx;
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+
 .hint {
   margin-bottom: 16rpx;
   color: #59534a;

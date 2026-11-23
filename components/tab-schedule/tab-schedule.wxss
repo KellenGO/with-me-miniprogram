@@ -779,3 +779,190 @@
 .imp-foot {
   margin-top: 22rpx;
 }
+
+/* ---------- 教学周切换条 ---------- */
+.weekbar {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 10rpx 14rpx;
+  margin-bottom: 18rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 20rpx;
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
+}
+
+.weekbar__nav {
+  width: 54rpx;
+  height: 54rpx;
+  border-radius: 14rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.weekbar__nav.is-disabled {
+  opacity: 0.35;
+}
+
+.weekbar__ic {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+.weekbar__pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.weekbar__center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  height: 54rpx;
+}
+
+.weekbar__title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekbar__tag {
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--surface-soft);
+  border: 1rpx solid var(--line-strong);
+  font-size: 20rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+}
+
+.weekbar__tag.is-now {
+  background: var(--primary-soft);
+  border-color: var(--primary-line);
+  color: var(--primary-deep);
+}
+
+.weekbar--ta .weekbar__tag.is-now {
+  background: var(--ta-soft);
+  border-color: var(--ta-line);
+  color: var(--ta-deep);
+}
+
+.weekbar__back {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--primary-soft);
+  border: 1.5rpx solid var(--primary-line);
+  font-size: 22rpx;
+  font-weight: 650;
+  color: var(--primary-deep);
+  flex-shrink: 0;
+}
+
+.weekbar--ta .weekbar__back {
+  background: var(--ta-soft);
+  border-color: var(--ta-line);
+  color: var(--ta-deep);
+}
+
+/* ---------- 表单周次选择器 ---------- */
+.field__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 10rpx;
+}
+
+.field__head .field__label {
+  margin-bottom: 0;
+}
+
+.field__summary {
+  font-size: 22rpx;
+  font-weight: 650;
+  color: var(--primary-deep);
+}
+
+.weeks-row {
+  display: flex;
+  gap: 10rpx;
+}
+
+.weeks-chip {
+  flex: 1;
+  height: 62rpx;
+  border-radius: 16rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+}
+
+.weeks-chip.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-deep);
+}
+
+.weeks-panel {
+  margin-top: 12rpx;
+  padding: 14rpx;
+  border-radius: 18rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+}
+
+.weeks-quick {
+  display: flex;
+  gap: 10rpx;
+  margin-bottom: 12rpx;
+}
+
+.weeks-quick__btn {
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line-strong);
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-mid);
+}
+
+.weeks-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8rpx;
+}
+
+.weeks-cell {
+  height: 54rpx;
+  border-radius: 12rpx;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  font-variant-numeric: tabular-nums;
+}
+
+.weeks-cell.is-on {
+  background: var(--primary);
+  border-color: var(--primary-deep);
+  color: #fff;
+}

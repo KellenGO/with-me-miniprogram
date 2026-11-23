@@ -1,3 +1,14 @@
+<view class="sched-term">
+  <image class="sched-term__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+  <text class="sched-term__lbl">开学周一</text>
+  <picker class="sched-term__pick" mode="date" value="{{termStartDate || termStartDefault}}" bindchange="onTermStartChange">
+    <view class="sched-term__val {{termStartDate ? '' : 'is-empty'}}">{{termStartDate || '未设置'}}</view>
+  </picker>
+  <view wx:if="{{termStartDate}}" class="sched-term__clear press-icon" bindtap="clearTermStart" aria-label="清除开学日期">
+    <image class="sched-term__clear-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+  </view>
+</view>
+
 <view class="sched-presets">
   <view wx:for="{{schedPresets}}" wx:key="key" class="sched-preset press"
     data-key="{{item.key}}" bindtap="pickSchedPreset">{{item.label}}</view>

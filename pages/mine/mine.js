@@ -513,7 +513,7 @@ Page({
     const who = e.currentTarget.dataset.who;
     if (who !== 'momo') return;
     const profile = this._profile || store.DEFAULT_PROFILE;
-    const state = scheduleEditor.buildEditorState(profile.scheduleMomo);
+    const state = scheduleEditor.buildEditorState(profile.scheduleMomo, profile.termStartMomo);
 
     motion.openSheet(this, 'editingSchedule', Object.assign({ editingSchedule: who }, state));
   },
@@ -536,7 +536,9 @@ Page({
     wx.showLoading({ title: '保存中', mask: true });
     try {
       const profile = this._profile || (await store.loadProfile());
-      const patch = { [who === 'ta' ? 'scheduleTa' : 'scheduleMomo']: check.schedule };
+      const patch = who === 'ta'
+        ? { scheduleTa: check.schedule }
+        : { scheduleMomo: check.schedule, termStartMomo: this.data.termStartDate || '' };
       const saved = await store.saveProfile(patch, true);
       this._profile = saved || Object.assign({}, profile, patch);
       if (getApp() && getApp().globalData) getApp().globalData.profile = this._profile;

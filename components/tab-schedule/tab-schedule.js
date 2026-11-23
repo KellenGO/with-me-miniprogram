@@ -3,6 +3,7 @@ const time = require('../../utils/time.js');
 const periods = require('../../utils/periods.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
 const scheduleImport = require('../../utils/schedule-import.js');
+const courseWeeks = require('../../utils/course-weeks.js');
 const courseColors = require('../../utils/course-colors.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const motion = require('../../utils/motion.js');
@@ -18,14 +19,24 @@ const CONCEPT_META = {
   fridge: { title: '本周磁贴课表' },
 };
 
-/** 概念版「今天」下拉到的日期区间：本周一到周日 */
-function weekRangeText(now) {
-  const base = now || new Date();
-  const offset = (base.getDay() + 6) % 7;
-  const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() - offset);
-  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
-  return monday.getMonth() + 1 + '月' + monday.getDate() + '日 – ' +
-    (sunday.getMonth() + 1) + '月' + sunday.getDate() + '日';
+function buildWeeksFields(prefix, rawWeeks, open) {
+  const weeks = courseWeeks.normalizeWeeks(rawWeeks);
+  const chipTotal = Math.min(
+    courseWeeks.MAX_WEEKS,
+    Math.max(courseWeeks.DEFAULT_TOTAL_WEEKS, weeks.length ? weeks[weeks.length - 1] : 0)
+  );
+  const preset = courseWeeks.detectPreset(weeks, courseWeeks.DEFAULT_TOTAL_WEEKS);
+  const isOpen = open !== undefined ? Boolean(open) : false;
+  const out = {};
+  out[prefix + 'Weeks'] = weeks;
+  out[prefix + 'WeeksLabel'] = courseWeeks.formatWeeks(weeks) || '每周';
+  out[prefix + 'WeeksPreset'] = preset;
+  out[prefix + 'WeeksOpen'] = isOpen;
+  out[prefix === 'form' ? 'formWeekChips' : 'importWeekChips'] = courseWeeks.buildWeekGrid(
+    weeks,
+    chipTotal
+  );
+  return out;
 }
 
 /**
@@ -90,6 +101,18 @@ Component({
     stateText: '',
     todayCourses: [],
 
+    // 周次切换
+    showWeekBar: false,
+    viewWeek: 1,
+    currentWeek: 0,
+    maxWeek: courseWeeks.DEFAULT_TOTAL_WEEKS,
+    isCurrentWeek: true,
+    highlightToday: true,
+    weekStatusLabel: '',
+    weekNumOptions: Array.from({ length: courseWeeks.DEFAULT_TOTAL_WEEKS }, function (_, i) {
+      return '第 ' + (i + 1) + ' 周';
+    }),
+
     // 课程表单
     editing: false,
     editingMounted: false,
@@ -101,6 +124,7 @@ Component({
     formStartIndex: 0,
     formEndIndex: 0,
     formColor: '',
+    ...buildWeeksFields('form', [], false),
     colorOptions: courseColors.COURSE_COLORS,
     startOptions: [],
     endOptions: [],
@@ -129,6 +153,7 @@ Component({
     importFormDayIndex: 0,
     importFormStartIndex: 0,
     importFormEndIndex: 0,
+    ...buildWeeksFields('importForm', [], false),
     importStartOptions: [],
     importEndOptions: [],
 
@@ -183,7 +208,8 @@ Component({
           momoAvatar: resolve(profile.momoAvatar),
           taAvatar: resolve(profile.taAvatar),
         });
-        this.applyWho(this.data.viewWho);
+        const keepWeek = this._hasAppliedWeek ? this.data.viewWeek : null;
+        this.applyWho(this.data.viewWho, keepWeek);
       } catch (error) {
         console.error('[schedule] 加载失败', error);
         this.setData({ loading: false });
@@ -191,11 +217,13 @@ Component({
       }
     },
 
-    applyWho(who) {
+    applyWho(who, preferredWeek) {
       const profile = this._profile || store.DEFAULT_PROFILE;
       const courses = this._courses || [];
       const schedule =
         who === 'ta' ? profile.scheduleTa : profile.scheduleMomo;
+      const termStart =
+        who === 'ta' ? profile.termStartTa : profile.termStartMomo;
       const now = new Date();
       const todayDay = time.weekdayIndex(now);
 
@@ -217,30 +245,85 @@ Component({
       const mine = courses.filter(function (c) {
         return c.who === who;
       });
+      const info = courseWeeks.weekInfo(termStart, now);
+      const hasScoped = courseWeeks.hasAnyWeekScoped(mine);
+      const showWeekBar = info.configured || hasScoped;
+      const maxWeek = Math.min(
+        courseWeeks.MAX_WEEKS,
+        Math.max(
+          courseWeeks.maxWeekOfCourses(mine),
+          info.week > 0 ? Math.min(courseWeeks.MAX_WEEKS, info.week) : courseWeeks.DEFAULT_TOTAL_WEEKS
+        )
+      );
+      const rawWeek = Number(preferredWeek);
+      const viewWeek =
+        Number.isInteger(rawWeek) && rawWeek >= 1 && rawWeek <= maxWeek
+          ? rawWeek
+          : Math.min(maxWeek, Math.max(1, info.displayWeek));
+      const isCurrentWeek =
+        info.configured && info.status === 'active' && viewWeek === info.week;
+      const weekStatusLabel = !info.configured
+        ? ''
+        : info.status === 'before'
+          ? '未开学'
+          : info.status === 'after'
+            ? '已结课'
+            : isCurrentWeek
+              ? '本周'
+              : '';
+      const weekNumOptions = Array.from({ length: maxWeek }, function (_, idx) {
+        const w = idx + 1;
+        return info.configured && info.status === 'active' && w === info.week
+          ? '第 ' + w + ' 周（本周）'
+          : '第 ' + w + ' 周';
+      });
+      this._hasAppliedWeek = true;
+
       const colorMap = courseColors.buildColorMap(mine);
       const courseById = {};
       mine.forEach(function (c) {
         if (c && c._id) courseById[c._id] = c;
       });
 
+      const visibleCourses = showWeekBar
+        ? mine.filter(function (c) {
+            return courseWeeks.isCourseInWeek(c, viewWeek);
+          })
+        : mine;
+
       const todayCourses = periods
-        .dayList(mine, who, schedule, now, todayDay)
+        .dayList(mine, who, schedule, now, todayDay, info.activeWeek)
         .map(function (item) {
           const raw = (item._id && courseById[item._id]) || item;
           const c = courseColors.resolveCourseColor(raw, colorMap);
           return Object.assign({}, item, { colorSolid: c.solid });
         });
 
-      const grid = this.buildGrid(mine, rows, nowIndex, todayDay, colorMap);
+      const highlightNow = !showWeekBar || !info.configured || isCurrentWeek;
+      const grid = this.buildGrid(
+        visibleCourses,
+        rows,
+        highlightNow ? nowIndex : 0,
+        todayDay,
+        colorMap
+      );
       this.setData({
         viewWho: who,
         todayDay: todayDay,
         schedule: schedule,
-        conceptRange: weekRangeText(now),
+        conceptRange: courseWeeks.weekDateRange(termStart, showWeekBar ? viewWeek : 0, now),
+        showWeekBar: showWeekBar,
+        viewWeek: viewWeek,
+        currentWeek: info.status === 'active' ? info.week : 0,
+        maxWeek: maxWeek,
+        isCurrentWeek: isCurrentWeek,
+        highlightToday: highlightNow,
+        weekStatusLabel: weekStatusLabel,
+        weekNumOptions: weekNumOptions,
         rows: rows,
         grid: grid,
         conceptRows: buildConceptRows(grid),
-        nowIndex: nowIndex,
+        nowIndex: highlightNow ? nowIndex : 0,
         stateText: periods.stateText(state),
         todayCourses: todayCourses,
         startOptions: rows.map(function (row) {
@@ -255,7 +338,28 @@ Component({
     switchWho: function (e) {
       const who = e.currentTarget.dataset.who;
       if (who === this.data.viewWho) return;
-      this.applyWho(who);
+      this.applyWho(who, null);
+    },
+
+    prevWeek: function () {
+      if (this.data.viewWeek <= 1) return;
+      this.applyWho(this.data.viewWho, this.data.viewWeek - 1);
+    },
+
+    nextWeek: function () {
+      if (this.data.viewWeek >= this.data.maxWeek) return;
+      this.applyWho(this.data.viewWho, this.data.viewWeek + 1);
+    },
+
+    onWeekPick: function (e) {
+      const next = Number(e.detail.value) + 1;
+      if (!Number.isInteger(next) || next === this.data.viewWeek) return;
+      this.applyWho(this.data.viewWho, next);
+    },
+
+    backToCurrentWeek: function () {
+      if (!this.data.currentWeek || this.data.viewWeek === this.data.currentWeek) return;
+      this.applyWho(this.data.viewWho, this.data.currentWeek);
     },
 
     buildGrid(courses, rows, nowIndex, todayDay, colorMap) {
@@ -280,6 +384,7 @@ Component({
           day: day,
           start: start,
           end: end,
+          weeks: courseWeeks.normalizeWeeks(course.weeks),
           color: course.color || '',
           isNow: isNow,
           span: span,
@@ -320,7 +425,7 @@ Component({
           ? Number(e.currentTarget.dataset.day)
           : this.data.todayDay;
       this.syncTabBar(true);
-      motion.openSheet(this, 'editing', {
+      motion.openSheet(this, 'editing', Object.assign({
         formId: '',
         formName: '',
         formRoom: '',
@@ -329,18 +434,22 @@ Component({
         formEndIndex: 0,
         formColor: '',
         endOptions: this.endOptionsFor(0),
-      });
+      }, buildWeeksFields('form', [], false)));
     },
 
     openEdit: function (e) {
       if (this.data.viewWho !== 'momo') return;
       const day = Number(e.currentTarget.dataset.day);
       const period = Number(e.currentTarget.dataset.period);
-      const cell = (this.data.grid[period] || [])[day];
+      const id = e.currentTarget.dataset.id || '';
+      const matched = id
+        ? (this._courses || []).find(function (c) { return c && c._id === id; })
+        : null;
+      const cell = matched || (this.data.grid[period] || [])[day];
 
       if (!cell) {
         this.syncTabBar(true);
-        motion.openSheet(this, 'editing', {
+        motion.openSheet(this, 'editing', Object.assign({
           formId: '',
           formName: '',
           formRoom: '',
@@ -349,21 +458,22 @@ Component({
           formEndIndex: period,
           formColor: '',
           endOptions: this.endOptionsFor(period),
-        });
+        }, buildWeeksFields('form', [], false)));
         return;
       }
 
+      const cellName = matched ? (matched.name || '') : (cell.fullName || cell.name);
       this.syncTabBar(true);
-      motion.openSheet(this, 'editing', {
+      motion.openSheet(this, 'editing', Object.assign({
         formId: cell._id,
-        formName: cell.fullName || cell.name,
-        formRoom: cell.room,
-        formDayIndex: cell.day,
-        formStartIndex: cell.start - 1,
-        formEndIndex: Math.min(this.data.schedule.length - 1, cell.end - 1),
+        formName: cellName,
+        formRoom: cell.room || '',
+        formDayIndex: Number(cell.day),
+        formStartIndex: Number(cell.start) - 1,
+        formEndIndex: Math.min(this.data.schedule.length - 1, Number(cell.end || cell.start) - 1),
         formColor: cell.color || '',
-        endOptions: this.endOptionsFor(cell.start - 1),
-      });
+        endOptions: this.endOptionsFor(Number(cell.start) - 1),
+      }, buildWeeksFields('form', cell.weeks, false)));
     },
 
     endOptionsFor(startIndex) {
@@ -407,6 +517,36 @@ Component({
       this.setData({ formColor: key });
     },
 
+    pickWeeksPreset: function (e) {
+      const target = e.currentTarget.dataset.target === 'importForm' ? 'importForm' : 'form';
+      const preset = e.currentTarget.dataset.preset;
+      if (preset === 'custom') {
+        this.setData({ [target + 'WeeksOpen']: !this.data[target + 'WeeksOpen'] });
+        return;
+      }
+      const weeks = courseWeeks.presetWeeks(preset, courseWeeks.DEFAULT_TOTAL_WEEKS);
+      this.setData(buildWeeksFields(target, weeks, false));
+    },
+
+    pickWeekRange: function (e) {
+      const target = e.currentTarget.dataset.target === 'importForm' ? 'importForm' : 'form';
+      const range = e.currentTarget.dataset.range;
+      const weeks = courseWeeks.presetWeeks(range, courseWeeks.DEFAULT_TOTAL_WEEKS);
+      this.setData(buildWeeksFields(target, weeks, true));
+    },
+
+    toggleWeekChip: function (e) {
+      const target = e.currentTarget.dataset.target === 'importForm' ? 'importForm' : 'form';
+      const num = Number(e.currentTarget.dataset.num);
+      if (!Number.isInteger(num) || num < 1 || num > courseWeeks.MAX_WEEKS) return;
+      const cur = (this.data[target + 'Weeks'] || []).slice();
+      const idx = cur.indexOf(num);
+      if (idx >= 0) cur.splice(idx, 1);
+      else cur.push(num);
+      const next = cur.length >= courseWeeks.DEFAULT_TOTAL_WEEKS ? [] : cur;
+      this.setData(buildWeeksFields(target, next, true));
+    },
+
     async save() {
       if (this._savingCourse) return;
       const name = String(this.data.formName || '').trim();
@@ -421,6 +561,7 @@ Component({
         day: this.data.formDayIndex,
         start: this.data.formStartIndex + 1,
         end: this.data.formEndIndex + 1,
+        weeks: courseWeeks.normalizeWeeks(this.data.formWeeks),
         color: this.data.formColor || '',
       };
       if (!this.data.schedule[payload.start - 1] || !this.data.schedule[payload.end - 1]) {
@@ -428,14 +569,12 @@ Component({
       }
       const id = this.data.formId;
       const courses = this._courses || [];
-      const current = courses.find(function (course) { return course._id === id; });
-      const sameSlot = current && Number(current.day) === payload.day &&
-        Number(current.start) === payload.start && Number(current.end || current.start) === payload.end;
-      if (!sameSlot && courses.some(function (course) {
+      if (courses.some(function (course) {
         return course._id !== id && course.who === payload.who && Number(course.day) === payload.day &&
-          Number(course.start) <= payload.end && Number(course.end || course.start) >= payload.start;
+          Number(course.start) <= payload.end && Number(course.end || course.start) >= payload.start &&
+          courseWeeks.weeksOverlap(payload.weeks, course.weeks);
       })) {
-        return this.toast('所选节次已有课程');
+        return this.toast('所选时段与周次已有课程');
       }
 
       this._savingCourse = true;
@@ -487,7 +626,7 @@ Component({
     openScheduleEditor: function () {
       if (this.data.viewWho !== 'momo') return;
       const profile = this._profile || store.DEFAULT_PROFILE;
-      const state = scheduleEditor.buildEditorState(profile.scheduleMomo);
+      const state = scheduleEditor.buildEditorState(profile.scheduleMomo, profile.termStartMomo);
       this.syncTabBar(true);
       motion.openSheet(this, 'editingSchedule', state);
     },
@@ -508,7 +647,10 @@ Component({
       wx.showLoading({ title: '保存中', mask: true });
       try {
         const profile = this._profile || (await store.loadProfile());
-        const patch = { scheduleMomo: check.schedule };
+        const patch = {
+          scheduleMomo: check.schedule,
+          termStartMomo: this.data.termStartDate || '',
+        };
         const saved = await store.saveProfile(patch, true);
         const latest = saved || Object.assign({}, profile, patch);
         this._profile = latest;
@@ -516,6 +658,7 @@ Component({
         wx.hideLoading();
         this.syncTabBar(false);
         motion.closeSheet(this, 'editingSchedule');
+        this._hasAppliedWeek = false;
         this.refresh();
         if (typeof this.triggerEvent === 'function') {
           this.triggerEvent('profilechange', { source: 'schedule', profile: latest });
@@ -720,7 +863,7 @@ Component({
       if (!item) return;
       const startIdx = Math.max(0, Math.min(17, (Number(item.start) || 1) - 1));
       const endIdx = Math.max(startIdx, Math.min(17, (Number(item.end) || startIdx + 1) - 1));
-      this.setData({
+      this.setData(Object.assign({
         importEditIndex: idx,
         importFormName: item.name || '',
         importFormRoom: item.room || '',
@@ -728,7 +871,7 @@ Component({
         importFormStartIndex: startIdx,
         importFormEndIndex: endIdx,
         importEndOptions: this.buildImportEndOptions(startIdx),
-      });
+      }, buildWeeksFields('importForm', item.weeks, false)));
     },
 
     onImportNameInput: function (e) {
@@ -768,12 +911,16 @@ Component({
       const room = String(this.data.importFormRoom || '').replace(/\s+/g, ' ').trim().slice(0, 20);
       const start = this.data.importFormStartIndex + 1;
       const end = Math.max(start, this.data.importFormEndIndex + 1);
+      const weeks = courseWeeks.normalizeWeeks(this.data.importFormWeeks);
       list[idx] = Object.assign({}, list[idx], {
         name: name,
         room: room,
         day: this.data.importFormDayIndex,
         start: start,
         end: end,
+        weeks: weeks,
+        weeksText: courseWeeks.formatWeeks(weeks),
+        note: weeks.length > 0 ? '' : (list[idx].note || ''),
         checked: true,
       });
       this.setData(Object.assign(this.buildImportState(list, this.data.importMode), { importEditIndex: -1 }));

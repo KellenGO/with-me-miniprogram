@@ -3,6 +3,8 @@
  */
 
 const periods = require('./periods.js');
+const courseWeeks = require('./course-weeks.js');
+const time = require('./time.js');
 
 function initialData() {
   return {
@@ -10,6 +12,8 @@ function initialData() {
     schedPresets: periods.SCHEDULE_PRESETS,
     schedBuilderOpen: false,
     schedBuilder: periods.inferBuilderDefaults(),
+    termStartDate: '',
+    termStartDefault: courseWeeks.toMondayStr(time.formatDate(new Date())),
   };
 }
 
@@ -25,13 +29,15 @@ function toRows(schedule) {
   });
 }
 
-function buildEditorState(schedule) {
+function buildEditorState(schedule, termStart) {
   const clean = periods.normalize(schedule, 'momo');
   return {
     scheduleRows: toRows(clean),
     schedPresets: periods.SCHEDULE_PRESETS,
     schedBuilder: periods.inferBuilderDefaults(clean),
     schedBuilderOpen: false,
+    termStartDate: courseWeeks.toMondayStr(termStart || ''),
+    termStartDefault: courseWeeks.toMondayStr(time.formatDate(new Date())),
   };
 }
 
@@ -172,15 +178,30 @@ const methods = {
     this.setData({ scheduleRows: result.rows });
   },
 
+  onTermStartChange(e) {
+    const picked = String((e && e.detail && e.detail.value) || '').trim();
+    const monday = courseWeeks.toMondayStr(picked);
+    if (!monday) return;
+    this.setData({ termStartDate: monday });
+    if (monday !== picked) {
+      wx.showToast({ title: '已对齐到周一 ' + monday, icon: 'none' });
+    }
+  },
+
+  clearTermStart() {
+    this.setData({ termStartDate: '' });
+  },
+
   resetSchedule() {
     if (!this.data.editingSchedule) return;
     const defaultKey = this._profile && this._profile.myRole === 'B' ? 'ta' : 'momo';
+    const keepTermStart = this.data.termStartDate || '';
     wx.showModal({
       title: '恢复默认作息？',
       content: '恢复默认时间，保存后生效',
       confirmText: '恢复',
       success: (res) => {
-        if (res.confirm) this.setData(buildEditorState(periods.defaultSchedule(defaultKey)));
+        if (res.confirm) this.setData(buildEditorState(periods.defaultSchedule(defaultKey), keepTermStart));
       },
     });
   },

@@ -157,3 +157,70 @@
 .concept-phone.press-paper .current-classes__row { font-weight: 700; }
 .concept-phone.comic .current-classes__row { border-bottom: 4.7rpx solid var(--line-local); font-weight: 700; }
 .concept-phone.fridge .current-classes__row { border-bottom-style: dashed; }
+
+/* ---------------------------------------------------------------
+   6. 教学周切换条（概念皮肤适配）
+   --------------------------------------------------------------- */
+.concept-weekbar {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 14rpx;
+  padding: 8rpx 10rpx;
+  background: var(--paper);
+  border: 2.3rpx solid var(--line-local);
+  border-radius: 14rpx;
+}
+
+.concept-weekbar__nav {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.concept-weekbar__nav.is-disabled { opacity: 0.32; }
+.concept-weekbar__ic { width: 24rpx; height: 24rpx; }
+.concept-weekbar__pick { flex: 1; min-width: 0; }
+.concept-weekbar__center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  height: 52rpx;
+}
+.concept-weekbar__title { font-size: 26rpx; font-weight: 700; color: var(--ink-local); font-variant-numeric: tabular-nums; }
+.concept-weekbar__tag {
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  border: 1.5rpx solid var(--line-local);
+  font-size: 20rpx;
+  font-weight: 650;
+  color: var(--deep);
+}
+.concept-weekbar__tag.is-now {
+  background: var(--deep);
+  border-color: var(--deep);
+  color: var(--paper);
+}
+.concept-weekbar__back {
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--deep);
+  color: var(--paper);
+  font-size: 22rpx;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+.concept-phone.village .concept-weekbar { border-radius: 26rpx; }
+.concept-phone.press-paper .concept-weekbar { border-radius: 0; }
+.concept-phone.comic .concept-weekbar {
+  border: 4.7rpx solid var(--line-local);
+  border-radius: 4.7rpx;
+  box-shadow: 3.5rpx 3.5rpx 0 var(--line-local);
+}
+.concept-phone.fridge .concept-weekbar { border-radius: 12rpx; }

@@ -2,6 +2,8 @@
  * 课表截图导入解析、校验与冲突标注（纯函数，无微信环境依赖）。
  */
 
+var courseWeeks = require('./course-weeks.js');
+
 var WEEK_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 var DAY_NAME_MAP = {
@@ -156,8 +158,11 @@ function normalizeCourseItem(raw) {
   var rawEnd = parsePeriodInt(raw.end !== undefined ? raw.end : raw.endPeriod);
   var end = rawEnd >= start && rawEnd <= 18 ? rawEnd : start;
 
-  var noteRaw = raw.note !== undefined ? raw.note : raw.weeks;
-  var note = cleanText(noteRaw, 16);
+  var weeksSource = raw.weeks !== undefined && raw.weeks !== '' ? raw.weeks : raw.note;
+  var weeks = courseWeeks.normalizeWeeks(weeksSource);
+  var weeksText = courseWeeks.formatWeeks(weeks);
+  var rawNote = cleanText(raw.note, 16);
+  var note = weeks.length === 0 && rawNote && !/^(?:每周|全周|全学期|all)$/i.test(rawNote) ? rawNote : '';
 
   return {
     name: name,
@@ -165,6 +170,8 @@ function normalizeCourseItem(raw) {
     day: day,
     start: start,
     end: end,
+    weeks: weeks,
+    weeksText: weeksText,
     note: note,
   };
 }
@@ -190,7 +197,7 @@ function normalizeParsedResult(raw) {
   for (var i = 0; i < list.length; i += 1) {
     var item = normalizeCourseItem(list[i]);
     if (!item) continue;
-    var dedupKey = [item.day, item.start, item.end, item.name, item.room].join('|');
+    var dedupKey = [item.day, item.start, item.end, item.name, item.room, item.weeks.join(',')].join('|');
     if (seen[dedupKey]) continue;
     seen[dedupKey] = true;
     if (item.end > maxPeriod) maxPeriod = item.end;
@@ -244,6 +251,9 @@ function annotateDrafts(drafts, existingCourses, mode, maxPeriods) {
   var items = list.map(function (rawItem, idx) {
     var item = Object.assign({}, rawItem);
     var checked = item.checked !== false;
+    var weeks = courseWeeks.normalizeWeeks(item.weeks);
+    item.weeks = weeks;
+    item.weeksText = courseWeeks.formatWeeks(weeks);
     item.checked = checked;
     item.dayLabel = WEEK_LABELS[item.day] || '';
     item.spanLabel = item.end > item.start ? '第' + item.start + '-' + item.end + '节' : '第' + item.start + '节';
@@ -262,7 +272,10 @@ function annotateDrafts(drafts, existingCourses, mode, maxPeriods) {
         if (j === idx) continue;
         var other = list[j];
         if (!other || other.checked === false) continue;
-        if (slotsOverlap(item.day, item.start, item.end, other.day, other.start, other.end)) {
+        if (
+          slotsOverlap(item.day, item.start, item.end, other.day, other.start, other.end) &&
+          courseWeeks.weeksOverlap(weeks, other.weeks)
+        ) {
           errorText = '时段冲突';
           break;
         }
@@ -272,7 +285,10 @@ function annotateDrafts(drafts, existingCourses, mode, maxPeriods) {
           var cur = existingMine[k];
           var curStart = Number(cur.start) || 1;
           var curEnd = Number(cur.end || cur.start) || curStart;
-          if (slotsOverlap(item.day, item.start, item.end, cur.day, curStart, curEnd)) {
+          if (
+            slotsOverlap(item.day, item.start, item.end, cur.day, curStart, curEnd) &&
+            courseWeeks.weeksOverlap(weeks, cur.weeks)
+          ) {
             errorText = '与现有冲突';
             break;
           }
@@ -297,7 +313,7 @@ function annotateDrafts(drafts, existingCourses, mode, maxPeriods) {
  * 将已勾选草稿转换为 course 集合写入载荷。
  *
  * @param {Array<object>} drafts
- * @returns {Array<{who:string, name:string, room:string, day:number, start:number, end:number, color:string}>}
+ * @returns {Array<{who:string, name:string, room:string, day:number, start:number, end:number, weeks:number[], color:string}>}
  */
 function toCoursePayloads(drafts) {
   return (Array.isArray(drafts) ? drafts : [])
@@ -312,6 +328,7 @@ function toCoursePayloads(drafts) {
         day: item.day,
         start: item.start,
         end: item.end,
+        weeks: courseWeeks.normalizeWeeks(item.weeks),
         color: '',
       };
     });

@@ -2,13 +2,18 @@ const messages = require('../messages.js');
 
 Page({
   data: {
-    envInput: '',
+    envInput: messages.SHARED_TEST_ENV,
+    accessCode: '',
+    sharedTestEnv: messages.SHARED_TEST_ENV,
     inviteInput: '',
     keyInput: '',
+    peerCode: '',
     draft: '',
     connected: false,
     session: null,
+    pairing: null,
     hasKey: false,
+    canRecover: false,
     list: [],
     busy: false,
     error: '',
@@ -36,14 +41,17 @@ Page({
     const key = session.paired ? this.client.loadKey(session) : '';
     this.setData({ connected: true, session: session, hasKey: Boolean(key) });
     const list = session.partnerJoined && key ? await this.client.readMessages(session, key) : [];
-    this.setData({ list: list });
+    const pairing = session.partnerJoined && !key ? await this.client.getPairing(session) : null;
+    const canRecover = session.partnerJoined && (!key || !!list.length && list.every(item => item.unreadable));
+    this.setData({ list: list, pairing: pairing, canRecover: canRecover });
   },
 
   connect: function () {
     return this.perform(async () => {
-      const client = messages.createClient(wx, this.data.envInput.trim());
+      const client = messages.createClient(wx, this.data.envInput.trim(), this.data.accessCode.trim());
       const session = await client.getSession();
       this.client = client;
+      this.setData({ accessCode: '' });
       await this.showSession(session);
     });
   },
@@ -72,16 +80,24 @@ Page({
     });
   },
 
-  generateKey: function () {
+  publishDevice: function () {
     return this.perform(async () => {
-      await this.client.generateKey(this.data.session);
+      await this.client.publishDevice(this.data.session);
+      await this.showSession(this.data.session);
+    });
+  },
+
+  confirmDevice: function () {
+    return this.perform(async () => {
+      await this.client.confirmDevice(this.data.session, this.data.peerCode);
+      this.setData({ peerCode: '' });
       await this.showSession(this.data.session);
     });
   },
 
   importKey: function () {
     return this.perform(async () => {
-      this.client.importKey(this.data.session, this.data.keyInput);
+      await this.client.recoverKey(this.data.session, this.data.keyInput);
       this.setData({ keyInput: '' });
       await this.showSession(this.data.session);
     });

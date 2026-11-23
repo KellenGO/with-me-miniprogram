@@ -885,6 +885,70 @@ page button.btn--block:not([size='mini']) {
 }
 
 /* ---------- 共享作息编辑器 ---------- */
+.sched-term {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 14rpx 20rpx;
+  margin-bottom: 18rpx;
+  border-radius: 20rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+}
+
+.sched-term__ic {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.sched-term__lbl {
+  font-size: 25rpx;
+  font-weight: 650;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.sched-term__pick {
+  margin-left: auto;
+}
+
+.sched-term__val {
+  padding: 8rpx 18rpx;
+  border-radius: 14rpx;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line-strong);
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.sched-term__val.is-empty {
+  color: var(--ink-soft);
+  font-family: inherit;
+}
+
+.sched-term__clear {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sched-term__clear-ic {
+  width: 20rpx;
+  height: 20rpx;
+  opacity: 0.72;
+}
+
 .sched-sheet__scroll {
   max-height: 54vh;
 }
