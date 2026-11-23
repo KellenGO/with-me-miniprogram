@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#f3f0e8">
+<title>With ME · 小屋体验册</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--ink:#332e26;--line:#cfc8b9;--sheet:#fffdf5;--accent:#8c6249}
+body{margin:0;color:var(--ink);font:14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;background-color:#f2efe6;background-image:radial-gradient(#c7c0ad77 .65px,transparent .85px);background-size:7px 7px}
+main{max-width:1680px;margin:auto;padding:clamp(16px,2.4vw,40px)}
+header,.bar,.controls,.brand,.switcher,.tones,.page-nav,.card-head{display:flex;align-items:center}
+header{justify-content:space-between;gap:20px;padding-bottom:16px;border-bottom:2px solid var(--ink)}
+h1,h2,p{margin:0}.brand{gap:15px}.brand img{height:66px;width:76px;object-fit:contain}
+h1{line-height:.99;font:700 clamp(40px,4.3vw,68px)/.99 Georgia,serif;letter-spacing:-.075em}
+h1 small{font:600 clamp(15px,1.45vw,22px)/1.1 "Songti SC","SimSun",serif;letter-spacing:.04em;margin-left:16px;white-space:nowrap}
+.brand p{margin-top:7px;color:#6f685b;font-size:12px}
+button,select{font:inherit;color:inherit;cursor:pointer}button{border:0;background:transparent}select{background:var(--sheet);border:1px solid var(--line);border-radius:7px;padding:6px}
+button:focus-visible,select:focus-visible{outline:2px solid #37678e;outline-offset:3px}
+.switcher{border:1px solid #bcb5a6;border-radius:9px;padding:3px;background:#e7e2d7;gap:2px}
+.switcher button,.page-nav button{padding:6px 12px;border-radius:6px;white-space:nowrap}
+.switcher [aria-pressed=true]{background:var(--sheet);box-shadow:0 1px 3px #473a2824;font-weight:bold}
+.bar{justify-content:space-between;gap:10px 18px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:12px 0}
+.controls,.page-nav,.tones{gap:4px;flex-wrap:wrap}.page-nav [aria-pressed=true]{background:var(--ink);color:white}.page-nav button:hover:not([aria-pressed=true]){background:#e4dfd4}
+.tones{gap:9px}.tone{padding:4px;display:flex;align-items:center;gap:5px;border-radius:18px;font-size:12px}.tone i{width:15px;height:15px;background:var(--sample);border-radius:50%}
+.tone[aria-pressed=true] i{outline:1px solid var(--sample);outline-offset:2px}.tone[aria-pressed=true]{font-weight:bold}
+#cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.6vw,26px);align-items:start}
+.card-head{justify-content:space-between;margin:17px 2px 9px;gap:8px}
+h2{font:700 clamp(18px,1.5vw,24px)/1.4 "Songti SC","SimSun",serif}
+.open{width:28px;height:28px;border:1px solid var(--line);border-radius:50%;font-size:17px;line-height:1}
+iframe{width:100%;height:clamp(540px,calc(100dvh - 224px),840px);display:block;border:1.5px solid #aaa18d;border-radius:18px;background:var(--sheet);box-shadow:0 4px 0 #dcd6c9,0 12px 22px -17px #493f2e}
+body.focus #cards{grid-template-columns:minmax(0,410px);justify-content:center}body.focus .open{display:none}
+body.focus .card-head h2{display:none}
+body.focus .card-head select{font-weight:600;padding-inline:10px}
+body.focus .card-head{justify-content:flex-start}
+@media (min-width:691px) and (max-width:1060px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}iframe{height:690px}}
+@media(max-width:690px){main{padding:8px 9px}header{padding-bottom:7px;gap:4px}.brand{gap:7px}.brand img{width:34px;height:36px}h1{font-size:29px}h1 small{font-size:14px;margin-left:9px}.brand p{margin:3px 0 0;font-size:10px}.switcher{display:none}.bar{padding:6px 0;gap:6px}.page-nav{gap:0}.page-nav button{padding:4px 7px;font-size:12px}select{font-size:12px}.tones{gap:5px}.tone span{display:none}.tone{padding:4px}.tone i{width:13px;height:13px}.controls{margin-left:auto}.card-head{margin:6px 2px}h2{font-size:16px}iframe{height:calc(100dvh - 155px);min-height:360px;border-radius:12px}body.focus #cards{grid-template-columns:minmax(0,450px)}}
+iframe{height:clamp(440px,var(--phone-height,70vh),900px)}
+@media(max-width:690px){iframe{height:max(340px,var(--phone-height,76dvh))}}
+</style></head><body><main>
+<header><div class="brand"><img id="brand-art" alt=""><div><h1>With ME<small>小屋体验册</small></h1><p>本地演示 · 刷新后恢复样例</p></div></div>
+<div class="switcher" aria-label="展示方式"><button id="compare">四屏对照</button><button id="focus">单屏体验</button></div></header>
+<div class="bar"><nav class="page-nav" aria-label="演示页面" id="pages"><select id="more" aria-label="更多页面"><option value="">更多页面</option></select></nav>
+<div class="controls"><div class="tones" aria-label="主题色" id="tones"></div></div></div>
+<div id="cards"></div></main>
+<script>
+/* DEMO_BUNDLE */
+/* DEMO_SEED */
+const phoneSource = /* PHONE_SOURCE */;
+const space = { couple_local_state: sampleSpace() };
+const routes = { home:'首页', calendar:'日子', timeline:'时光', album:'相册', schedule:'课表', mine:'我的', message:'留言', 'status-history':'状态记录', footprints:'足迹路线', letter:'读信', compose:'写手账', trip:'记足迹', 'album-detail':'相册内页', pair:'配对' };
+const cards = [];
+const $ = id => document.getElementById(id);
+const narrow = matchMedia('(max-width:690px)');
+let focused = narrow.matches, selected = 0, color = 'oat', activeRoute = 'home';
+const clone = data => JSON.parse(JSON.stringify(data));
+function readSpace(key, frame) {
+  if (key === 'withme_layout_v1') return frame.skin;
+  if (key === 'withme_skin_v1') return frame.color;
+  const data = clone(space[key] ?? '');
+  if (key === 'couple_local_state') Object.assign(data.profile, {momoSkin:frame.skin,momoTheme:frame.color});
+  return data;
+}
+function writeSpace(key, val, frame) {
+  if (key === 'withme_layout_v1') { frame.skin = val; updateDesk(); return; }
+  if (key === 'withme_skin_v1') { frame.color = val; if (selected === cards.indexOf(frame)) color = val; updateDesk(); return; }
+  space[key] = clone(val);
+  if (key === 'couple_local_state') for (const card of cards) {
+    if (card !== frame && !card.host.hidden) card.api?.refresh();
+  }
+}
+function go(route) {
+  activeRoute = route;
+  for (const card of cards) if (!card.host.hidden) card.api?.go(route);
+  updateDesk();
+}
+function view(single, index = selected) {
+  focused = narrow.matches || single;
+  selected = index;
+  const route = cards[index].route || 'home';
+  if (!focused) cards.forEach((card,i) => { card.skin = bundle.skins[i].key; card.color = color; card.api?.appearance(); });
+  updateDesk();
+  if (!focused) go(route);
+}
+function updateDesk() {
+  document.body.classList.toggle('focus', focused);
+  $('compare').setAttribute('aria-pressed',!focused); $('focus').setAttribute('aria-pressed',focused);
+  for (const [i, card] of cards.entries()) {
+    card.host.hidden = focused && i !== selected;
+    const name = bundle.skins.find(s => s.key === card.skin).name;
+    card.title.textContent = name;
+    card.frame.title = name + '互动演示';
+    card.open.setAttribute('aria-label','单屏体验' + name);
+    card.select.value = card.skin; card.select.hidden = !focused;
+  }
+  for (const button of $('tones').children) button.setAttribute('aria-pressed',button.value === color);
+  for (const button of $('pages').querySelectorAll('button')) button.setAttribute('aria-pressed',button.value === activeRoute);
+  $('more').value = bundle.tabs.includes(activeRoute) ? '' : activeRoute;
+  sizeFrames();
+}
+function sizeFrames() {
+  const frame = cards.find(c=>!c.host.hidden)?.frame;
+  if (!frame) return;
+  const top = frame.getBoundingClientRect().top + window.scrollY;
+  document.documentElement.style.setProperty('--phone-height',(innerHeight-top-(narrow.matches?10:20))+'px');
+}
+function addCard(skin, index) {
+  const host = document.createElement('article');
+  host.innerHTML = '<div class="card-head"><h2></h2><select aria-label="体验皮肤"></select><button class="open" title="单屏体验">⤢</button></div><iframe></iframe>';
+  const frame = host.querySelector('iframe'), select = host.querySelector('select');
+  const card = { host,frame,select,skin:skin.key,color,route:'home',open:host.querySelector('button'),title:host.querySelector('h2') };
+  cards.push(card);
+  bundle.skins.forEach(s => select.add(new Option(s.name,s.key)));
+  select.onchange = () => { card.skin = select.value; card.api?.appearance(); updateDesk(); };
+  card.open.onclick = () => { activeRoute = card.route; color = card.color; view(true,index); };
+  $('cards').append(host);
+  frame.onload = () => {
+    const win = frame.contentWindow;
+    win.demo = { bundle, card, read:key => readSpace(key,card), write:(key,val) => writeSpace(key,val,card),
+      remove:key => delete space[key], routed:route => { card.route = route; if (focused && index===selected) {activeRoute=route;updateDesk();} } };
+    const script = win.document.createElement('script'); script.textContent = phoneSource; win.document.body.append(script);
+  };
+  frame.srcdoc = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><div id="app"></div><output id="toast" aria-live="polite"></output></body></html>';
+}
+$('brand-art').src = bundle.images['/images/journal/back-to-back.png'];
+for (const [key,name] of Object.entries(routes)) {
+  if (bundle.tabs.includes(key)) {
+    const b = document.createElement('button'); b.textContent=name;b.value=key;b.onclick=()=>go(key);$('pages').insertBefore(b,$('more'));
+  } else $('more').add(new Option(name,key));
+}
+$('more').onchange=()=>{if($('more').value)go($('more').value)};
+for (const t of bundle.colors) {
+  const b=document.createElement('button'); b.className='tone';b.value=t.key;b.setAttribute('aria-label',t.name);b.title=t.name;
+  b.innerHTML='<i></i><span></span>';b.lastChild.textContent=t.name;b.style.setProperty('--sample',t.color);
+  b.onclick=()=>{color=t.key;cards.forEach(c=>{c.color=color;c.api?.appearance()});updateDesk()};$('tones').append(b);
+}
+bundle.skins.slice(0,4).forEach(addCard);
+$('compare').onclick=()=>view(false);$('focus').onclick=()=>{activeRoute=cards[selected].route;view(true)};
+narrow.addEventListener('change',()=>view(narrow.matches));
+window.addEventListener('resize',sizeFrames);
+updateDesk();
+</script></body></html>

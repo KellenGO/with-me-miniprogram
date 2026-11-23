@@ -109,7 +109,10 @@
   border-top: 2rpx solid var(--line-strong);
   box-shadow: 0 -6rpx 18rpx var(--shadow);
   flex-shrink: 0;
-  transition: padding-bottom 240ms var(--ease-out);
+}
+
+.msg-page.is-keyboard-open .composer {
+  padding-bottom: 16rpx;
 }
 
 .composer__input {
@@ -169,7 +172,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .composer,
   .composer__send {
     transition: none !important;
   }

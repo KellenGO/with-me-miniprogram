@@ -2,13 +2,17 @@
      所以复用 styles/concept-skins.wxss 里 .main-shell.<skin> 的外框规则。 -->
 <view
   wx:if="{{conceptLayout}}"
-  class="app-skin skin-{{skinKey}} concept-phone main-shell tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}} message-concept"
-  style="{{themeStyle}}"
+  class="app-skin skin-{{skinKey}} concept-phone main-shell tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}} message-concept {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+  style="{{themeStyle}}{{keyboardHeight > 0 ? 'padding-bottom:' + keyboardHeight + 'px;' : ''}}"
 >
   <include src="./concepts.wxml" />
 </view>
 
-<view wx:else class="app-skin skin-{{skinKey}} page msg-page" style="{{themeStyle}}">
+<view
+  wx:else
+  class="app-skin skin-{{skinKey}} page msg-page {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+  style="{{themeStyle}}{{keyboardHeight > 0 ? 'padding-bottom:' + keyboardHeight + 'px;' : ''}}"
+>
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:else>
@@ -35,7 +39,7 @@
       </view>
     </scroll-view>
 
-    <view class="composer" style="{{keyboardHeight > 0 ? 'padding-bottom:calc(16rpx + ' + keyboardHeight + 'px);' : ''}}">
+    <view class="composer">
       <input class="composer__input" value="{{draft}}" placeholder="输入留言" maxlength="200"
         adjust-position="{{false}}" confirm-type="send"
         bindinput="onInput" bindconfirm="send" bindkeyboardheightchange="onKeyboardHeight" bindblur="onInputBlur" />

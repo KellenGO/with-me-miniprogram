@@ -39,6 +39,11 @@
   padding-top: 21.1rpx;
 }
 
+/* 键盘高度由外壳预留，收起皮肤内容区的底部留白。 */
+.message-concept.is-keyboard-open .message-view {
+  padding-bottom: 0;
+}
+
 /* ---------------------------------------------------------------
    2. 聊天流：占满页头与底栏之间的高度，内部滚动
    chat-log / chat-time / chat-row / chat-bubble 的间距与字号沿用
@@ -60,6 +65,7 @@
    --------------------------------------------------------------- */
 .message-view .chat-compose {
   padding: 16.4rpx 0 9.4rpx;
+  background: transparent;
 }
 
 .message-view .chat-compose__input {

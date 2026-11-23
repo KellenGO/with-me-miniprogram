@@ -8,8 +8,7 @@
      styles/concept-pages.wxss 的 .chat-bubble 里（comic 粗描边硬投影 /
      press 只留左侧竖线 / fridge 便签微旋转加圆点磁钉），这里只负责排列。
 
-     输入条用 chat-compose 的 sticky 贴底：消息少时紧跟在最后一条下面，
-     消息多时固定在底部不挡住聊天流。 -->
+     输入条位于滚动区域下方。 -->
 <view class="ext-view message-view">
   <view class="screen-head">
     <view class="screen-head__main">
@@ -55,7 +54,7 @@
 
   <!-- 输入条放在 scroll-view 外面：scroll-view 里的 sticky 在真机上不可靠，
        旧版留言页也是把它作为兄弟节点固定在底部的。 -->
-  <view class="chat-compose" style="{{keyboardHeight > 0 ? 'padding-bottom:calc(16.4rpx + ' + keyboardHeight + 'px);' : ''}}">
+  <view class="chat-compose">
     <input
       class="chat-compose__input"
       value="{{draft}}"
