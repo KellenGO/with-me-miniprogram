@@ -1,0 +1,4 @@
+{
+  "pages": ["index/index"],
+  "window": { "navigationBarTitleText": "加密留言测试" }
+}

@@ -2,6 +2,7 @@ const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
 const periods = require('../../utils/periods.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
+const scheduleImport = require('../../utils/schedule-import.js');
 const courseColors = require('../../utils/course-colors.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const motion = require('../../utils/motion.js');
@@ -112,6 +113,24 @@ Component({
     editingScheduleMounted: false,
     editingScheduleVisible: false,
     ...scheduleEditor.initialData(),
+
+    // 课表截图导入弹层
+    importing: false,
+    importingMounted: false,
+    importingVisible: false,
+    importMode: 'replace',
+    importDrafts: [],
+    importSelectedCount: 0,
+    importIssueCount: 0,
+    importCanConfirm: false,
+    importEditIndex: -1,
+    importFormName: '',
+    importFormRoom: '',
+    importFormDayIndex: 0,
+    importFormStartIndex: 0,
+    importFormEndIndex: 0,
+    importStartOptions: [],
+    importEndOptions: [],
 
     // 概念版（四套皮肤）派生字段
     conceptTitle: CONCEPT_META.village.title,
@@ -227,6 +246,7 @@ Component({
         startOptions: rows.map(function (row) {
           return '第' + row.index + '节 ' + row.startTime;
         }),
+        importStartOptions: this.buildImportStartOptions(rows),
       });
 
       if (this.data.editing) this.setData({ endOptions: this.endOptionsFor(this.data.formStartIndex) });
@@ -504,6 +524,313 @@ Component({
         wx.hideLoading();
         console.error('[schedule] 保存作息失败', error);
         this.toast('保存失败');
+      }
+    },
+
+    // ---------------- 课表截图导入 ----------------
+
+    buildImportStartOptions(rows) {
+      const list = Array.isArray(rows) ? rows : [];
+      const total = Math.max(list.length, 18);
+      const out = [];
+      for (let i = 0; i < total; i += 1) {
+        const row = list[i];
+        out.push(row ? '第' + (i + 1) + '节 ' + row.startTime : '第' + (i + 1) + '节');
+      }
+      return out;
+    },
+
+    buildImportEndOptions(startIndex) {
+      const schedule = Array.isArray(this.data.schedule) ? this.data.schedule : [];
+      const total = Math.max(schedule.length, 18);
+      const out = [];
+      for (let i = startIndex; i < total; i += 1) {
+        const period = schedule[i];
+        out.push(period ? '第' + (i + 1) + '节 ' + periods.hhmm(period.end) : '第' + (i + 1) + '节');
+      }
+      return out;
+    },
+
+    buildImportState(drafts, mode) {
+      const importMode = mode === 'append' ? 'append' : 'replace';
+      const maxPeriods = (this.data.schedule && this.data.schedule.length) || 18;
+      const annotated = scheduleImport.annotateDrafts(drafts, this._courses || [], importMode, maxPeriods);
+      return {
+        importMode: importMode,
+        importDrafts: annotated.items,
+        importSelectedCount: annotated.selectedCount,
+        importIssueCount: annotated.issueCount,
+        importCanConfirm: annotated.canImport,
+      };
+    },
+
+    chooseScheduleImage() {
+      return new Promise(function (resolve, reject) {
+        if (typeof wx.chooseMedia === 'function') {
+          wx.chooseMedia({
+            count: 1,
+            mediaType: ['image'],
+            sizeType: ['original', 'compressed'],
+            sourceType: ['album', 'camera'],
+            success: function (res) {
+              const file = res && res.tempFiles && res.tempFiles[0];
+              resolve(file && file.tempFilePath ? { tempFilePath: file.tempFilePath, size: Number(file.size) || 0 } : null);
+            },
+            fail: function (err) {
+              const msg = String((err && err.errMsg) || '');
+              if (/cancel/i.test(msg)) resolve(null);
+              else reject(err);
+            },
+          });
+          return;
+        }
+        wx.chooseImage({
+          count: 1,
+          sizeType: ['original', 'compressed'],
+          sourceType: ['album', 'camera'],
+          success: function (res) {
+            const path = res && res.tempFilePaths && res.tempFilePaths[0];
+            const file = res && res.tempFiles && res.tempFiles[0];
+            resolve(path ? { tempFilePath: path, size: Number(file && file.size) || 0 } : null);
+          },
+          fail: function (err) {
+            const msg = String((err && err.errMsg) || '');
+            if (/cancel/i.test(msg)) resolve(null);
+            else reject(err);
+          },
+        });
+      });
+    },
+
+    async prepareUploadImage(file) {
+      let size = Number(file && file.size) || 0;
+      if (!size && typeof wx.getFileInfo === 'function') {
+        size = await new Promise(function (resolve) {
+          wx.getFileInfo({
+            filePath: file.tempFilePath,
+            success: function (info) { resolve(Number(info && info.size) || 0); },
+            fail: function () { resolve(0); },
+          });
+        });
+      }
+      if (size > 1.5 * 1024 * 1024 && typeof wx.compressImage === 'function') {
+        try {
+          const compressed = await new Promise(function (resolve, reject) {
+            wx.compressImage({
+              src: file.tempFilePath,
+              quality: 80,
+              success: resolve,
+              fail: reject,
+            });
+          });
+          if (compressed && compressed.tempFilePath) {
+            return compressed.tempFilePath;
+          }
+        } catch (e) {
+          /* 压缩失败时沿用原图 */
+        }
+      }
+      return file.tempFilePath;
+    },
+
+    openImport: function () {
+      this.pickAndRecognizeSchedule(false);
+    },
+
+    repickImport: function () {
+      this.pickAndRecognizeSchedule(true);
+    },
+
+    async pickAndRecognizeSchedule(isRepick) {
+      if (this.data.viewWho !== 'momo' || this._pickingImport) return;
+      this._pickingImport = true;
+      let loadingShown = false;
+      try {
+        const file = await this.chooseScheduleImage();
+        if (!file || !file.tempFilePath) return;
+
+        wx.showLoading({ title: '识别中', mask: true });
+        loadingShown = true;
+        const uploadPath = await this.prepareUploadImage(file);
+        const res = await store.parseScheduleImage(uploadPath, this.data.schedule.length || 0);
+        wx.hideLoading();
+        loadingShown = false;
+
+        const parsed = scheduleImport.normalizeParsedResult(res);
+        if (parsed.courses.length === 0) {
+          wx.showModal({
+            title: '未识别到课程',
+            content: '未从图片中识别出课程，请换一张清晰的课表截图重试。',
+            showCancel: false,
+          });
+          return;
+        }
+
+        const mode = isRepick ? this.data.importMode : 'replace';
+        const state = this.buildImportState(parsed.courses, mode);
+        if (isRepick && this.data.importing) {
+          this.setData(Object.assign(state, { importEditIndex: -1 }));
+        } else {
+          this.syncTabBar(true);
+          motion.openSheet(this, 'importing', Object.assign(state, { importEditIndex: -1 }));
+        }
+      } catch (error) {
+        if (loadingShown) wx.hideLoading();
+        console.error('[schedule] 截图识别失败', error);
+        wx.showModal({
+          title: '识别失败',
+          content: String((error && error.message) || '截图识别失败，请重试'),
+          showCancel: false,
+        });
+      } finally {
+        this._pickingImport = false;
+      }
+    },
+
+    closeImport: function () {
+      this.syncTabBar(false);
+      motion.closeSheet(this, 'importing', { importEditIndex: -1 });
+    },
+
+    setImportMode: function (e) {
+      const mode = e.currentTarget.dataset.mode === 'append' ? 'append' : 'replace';
+      if (mode === this.data.importMode) return;
+      this.setData(this.buildImportState(this.data.importDrafts, mode));
+    },
+
+    toggleImportItem: function (e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      const list = (this.data.importDrafts || []).slice();
+      if (!list[idx]) return;
+      list[idx] = Object.assign({}, list[idx], { checked: !list[idx].checked });
+      this.setData(this.buildImportState(list, this.data.importMode));
+    },
+
+    removeImportItem: function (e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      const list = (this.data.importDrafts || []).slice();
+      if (!list[idx]) return;
+      list.splice(idx, 1);
+      this.setData(this.buildImportState(list, this.data.importMode));
+    },
+
+    editImportItem: function (e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      const item = (this.data.importDrafts || [])[idx];
+      if (!item) return;
+      const startIdx = Math.max(0, Math.min(17, (Number(item.start) || 1) - 1));
+      const endIdx = Math.max(startIdx, Math.min(17, (Number(item.end) || startIdx + 1) - 1));
+      this.setData({
+        importEditIndex: idx,
+        importFormName: item.name || '',
+        importFormRoom: item.room || '',
+        importFormDayIndex: Math.max(0, Math.min(6, Number(item.day) || 0)),
+        importFormStartIndex: startIdx,
+        importFormEndIndex: endIdx,
+        importEndOptions: this.buildImportEndOptions(startIdx),
+      });
+    },
+
+    onImportNameInput: function (e) {
+      this.setData({ importFormName: e.detail.value });
+    },
+
+    onImportRoomInput: function (e) {
+      this.setData({ importFormRoom: e.detail.value });
+    },
+
+    onImportDayChange: function (e) {
+      this.setData({ importFormDayIndex: Number(e.detail.value) });
+    },
+
+    onImportStartChange: function (e) {
+      const start = Number(e.detail.value);
+      this.setData({
+        importFormStartIndex: start,
+        importFormEndIndex: Math.max(start, this.data.importFormEndIndex),
+        importEndOptions: this.buildImportEndOptions(start),
+      });
+    },
+
+    onImportEndChange: function (e) {
+      this.setData({ importFormEndIndex: this.data.importFormStartIndex + Number(e.detail.value) });
+    },
+
+    saveImportEdit: function () {
+      const idx = this.data.importEditIndex;
+      const list = (this.data.importDrafts || []).slice();
+      if (idx < 0 || !list[idx]) {
+        this.setData({ importEditIndex: -1 });
+        return;
+      }
+      const name = String(this.data.importFormName || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+      if (!name) return this.toast('请输入课程名称');
+      const room = String(this.data.importFormRoom || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+      const start = this.data.importFormStartIndex + 1;
+      const end = Math.max(start, this.data.importFormEndIndex + 1);
+      list[idx] = Object.assign({}, list[idx], {
+        name: name,
+        room: room,
+        day: this.data.importFormDayIndex,
+        start: start,
+        end: end,
+        checked: true,
+      });
+      this.setData(Object.assign(this.buildImportState(list, this.data.importMode), { importEditIndex: -1 }));
+    },
+
+    cancelImportEdit: function () {
+      this.setData({ importEditIndex: -1 });
+    },
+
+    async confirmImport() {
+      if (this._importingCourses) return;
+      const state = this.buildImportState(this.data.importDrafts, this.data.importMode);
+      this.setData(state);
+      if (state.importSelectedCount === 0) return this.toast('请至少勾选一门课程');
+      if (state.importIssueCount > 0) return this.toast('请先处理标红冲突或超节项');
+
+      const payloads = scheduleImport.toCoursePayloads(state.importDrafts);
+      if (payloads.length === 0) return this.toast('没有可导入的课程');
+
+      const mode = state.importMode;
+      const existingMine = (this._courses || []).filter(function (c) {
+        return c && (!c.who || c.who === 'momo');
+      });
+
+      if (mode === 'replace' && existingMine.length > 0) {
+        const confirmed = await new Promise(function (resolve) {
+          wx.showModal({
+            title: '替换现有课表？',
+            content: '将清空当前 ' + existingMine.length + ' 门课程并写入 ' + payloads.length + ' 门新课程。',
+            confirmText: '替换',
+            confirmColor: '#c25e7e',
+            success: function (res) { resolve(Boolean(res && res.confirm)); },
+            fail: function () { resolve(false); },
+          });
+        });
+        if (!confirmed) return;
+      }
+
+      this._importingCourses = true;
+      wx.showLoading({ title: '导入中', mask: true });
+      try {
+        const res = await store.importCourses(payloads, mode);
+        wx.hideLoading();
+        this.syncTabBar(false);
+        motion.closeSheet(this, 'importing', { importEditIndex: -1 });
+        await this.refresh();
+        this.toast('已导入 ' + ((res && res.importedCount) || payloads.length) + ' 门课程');
+      } catch (error) {
+        wx.hideLoading();
+        console.error('[schedule] 批量导入失败', error);
+        wx.showModal({
+          title: '导入失败',
+          content: String((error && error.message) || '导入失败，请重试'),
+          showCancel: false,
+        });
+      } finally {
+        this._importingCourses = false;
       }
     },
 

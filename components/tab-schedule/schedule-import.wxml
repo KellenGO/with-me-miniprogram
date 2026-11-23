@@ -1,0 +1,111 @@
+<block wx:if="{{importEditIndex < 0}}">
+  <view class="imp-bar">
+    <view class="imp-mode" role="tablist">
+      <view
+        class="imp-mode__item press {{importMode === 'replace' ? 'is-on' : ''}}"
+        data-mode="replace"
+        bindtap="setImportMode"
+      >替换</view>
+      <view
+        class="imp-mode__item press {{importMode === 'append' ? 'is-on' : ''}}"
+        data-mode="append"
+        bindtap="setImportMode"
+      >追加</view>
+    </view>
+    <view class="imp-stats">
+      <text class="imp-stat">已选 {{importSelectedCount}} 门</text>
+      <text wx:if="{{importIssueCount > 0}}" class="imp-stat imp-stat--warn">{{importIssueCount}} 项待处理</text>
+    </view>
+  </view>
+
+  <scroll-view class="imp-list" scroll-y>
+    <view
+      wx:for="{{importDrafts}}"
+      wx:key="uid"
+      class="imp-item {{!item.checked ? 'imp-item--off' : ''}} {{item.errorText ? 'imp-item--err' : ''}}"
+    >
+      <view
+        class="imp-check press-icon {{item.checked ? 'is-on' : ''}}"
+        data-index="{{index}}"
+        bindtap="toggleImportItem"
+        aria-label="{{item.checked ? '取消勾选' : '勾选课程'}}"
+      >
+        <image wx:if="{{item.checked}}" class="imp-check__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+      </view>
+
+      <view class="imp-body" data-index="{{index}}" bindtap="editImportItem">
+        <view class="imp-head">
+          <text class="imp-name">{{item.name}}</text>
+          <text wx:if="{{item.note}}" class="imp-note">{{item.note}}</text>
+        </view>
+        <view class="imp-meta">
+          <text>{{item.dayLabel}} {{item.spanLabel}}</text>
+          <text wx:if="{{item.room}}" class="imp-room">{{item.room}}</text>
+        </view>
+        <view wx:if="{{item.errorText}}" class="imp-err">
+          <image class="imp-err__ic" src="/images/ic/alert-{{myTint}}.png" mode="aspectFit" />
+          <text>{{item.errorText}}</text>
+        </view>
+      </view>
+
+      <view class="imp-acts">
+        <view class="imp-act press-icon" data-index="{{index}}" bindtap="editImportItem" aria-label="编辑课程">
+          <image class="imp-act__ic" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+        </view>
+        <view class="imp-act imp-act--del press-icon" data-index="{{index}}" bindtap="removeImportItem" aria-label="移除课程">
+          <image class="imp-act__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{importDrafts.length === 0}}" class="imp-empty">
+      <text>暂无课程</text>
+    </view>
+  </scroll-view>
+
+  <view class="btn-row imp-foot">
+    <button class="btn grow" disabled="{{!importCanConfirm}}" bindtap="confirmImport">导入</button>
+    <button class="btn btn--ghost" bindtap="repickImport">
+      <image class="btn__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+      <text>重选</text>
+    </button>
+  </view>
+</block>
+
+<block wx:else>
+  <view class="field">
+    <view class="field__label">课程名称</view>
+    <input class="input" value="{{importFormName}}" maxlength="20" placeholder="高等数学" bindinput="onImportNameInput" />
+  </view>
+
+  <view class="field">
+    <view class="field__label">地点</view>
+    <input class="input" value="{{importFormRoom}}" maxlength="20" placeholder="教三 201" bindinput="onImportRoomInput" />
+  </view>
+
+  <view class="sheet__pair">
+    <view class="field grow">
+      <view class="field__label">星期</view>
+      <picker mode="selector" range="{{weekOptions}}" value="{{importFormDayIndex}}" bindchange="onImportDayChange">
+        <view class="input picker-value">{{weekOptions[importFormDayIndex]}}</view>
+      </picker>
+    </view>
+    <view class="field grow">
+      <view class="field__label">开始节次</view>
+      <picker mode="selector" range="{{importStartOptions}}" value="{{importFormStartIndex}}" bindchange="onImportStartChange">
+        <view class="input picker-value">第{{importFormStartIndex + 1}}节</view>
+      </picker>
+    </view>
+    <view class="field grow">
+      <view class="field__label">结束节次</view>
+      <picker mode="selector" range="{{importEndOptions}}" value="{{importFormEndIndex - importFormStartIndex}}" bindchange="onImportEndChange">
+        <view class="input picker-value">第{{importFormEndIndex + 1}}节</view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="btn-row">
+    <button class="btn grow" bindtap="saveImportEdit">完成</button>
+    <button class="btn btn--ghost" bindtap="cancelImportEdit">取消</button>
+  </view>
+</block>

@@ -1,0 +1,52 @@
+page {
+  background: #f5efe4;
+  color: #242b3a;
+}
+
+.sheet {
+  padding: 28rpx;
+}
+
+.row, .status {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin: 16rpx 0;
+}
+
+.row button {
+  flex: none;
+  margin: 0;
+}
+
+input, textarea, .message {
+  min-width: 0;
+  padding: 14rpx;
+  border-radius: 12rpx;
+  background: #fff;
+}
+
+input, textarea {
+  flex: 1;
+  width: 100%;
+}
+
+.message {
+  margin: 12rpx 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mine {
+  background: #e0ebfa;
+}
+
+.hint {
+  margin-bottom: 16rpx;
+  color: #59534a;
+}
+
+.error {
+  margin-top: 16rpx;
+  color: #a1263b;
+}

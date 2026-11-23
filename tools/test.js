@@ -1183,6 +1183,145 @@ ok('openSheet 与 closeSheet 时序正确且防止快速重开竞态', async fun
 });
 
 // ======================================================================
+console.log('\n【课表导入】');
+// ======================================================================
+
+const scheduleImport = require('../utils/schedule-import.js');
+
+ok('extractJsonPayload 支持纯 JSON、代码围栏与包裹文本', function () {
+  deepEq(scheduleImport.extractJsonPayload('{"courses":[{"name":"高数"}]}'), { courses: [{ name: '高数' }] });
+  deepEq(
+    scheduleImport.extractJsonPayload('识别结果如下：\n```json\n{"courses":[{"name":"线代","day":1,"start":3,"end":4}]}\n```\n完成'),
+    { courses: [{ name: '线代', day: 1, start: 3, end: 4 }] }
+  );
+  deepEq(scheduleImport.extractJsonPayload('前文说明 [{"name":"英语"}] 后文说明'), [{ name: '英语' }]);
+  deepEq(scheduleImport.extractJsonPayload({ courses: [] }), { courses: [] });
+  eq(scheduleImport.extractJsonPayload('没有json'), null);
+});
+
+ok('parseDayIndex 正确解析数字与中英文星期', function () {
+  eq(scheduleImport.parseDayIndex(0), 0);
+  eq(scheduleImport.parseDayIndex(6), 6);
+  eq(scheduleImport.parseDayIndex(7), -1);
+  eq(scheduleImport.parseDayIndex(-1), -1);
+  eq(scheduleImport.parseDayIndex('周一'), 0);
+  eq(scheduleImport.parseDayIndex('星期三'), 2);
+  eq(scheduleImport.parseDayIndex('天'), 6);
+  eq(scheduleImport.parseDayIndex('星期日'), 6);
+  eq(scheduleImport.parseDayIndex('Thu'), 3);
+  eq(scheduleImport.parseDayIndex('Sunday'), 6);
+  eq(scheduleImport.parseDayIndex('未知'), -1);
+});
+
+ok('normalizeParsedResult 完成去重、排序、截断与清理 @ 前缀', function () {
+  const longName = '一二三四五六七八九十甲乙丙丁戊己庚辛壬癸超长后缀';
+  const res = scheduleImport.normalizeParsedResult({
+    courses: [
+      { name: '数据结构', room: '@计科楼 301', day: '周三', start: 3, end: 4, note: '1-16周' },
+      { name: '数据结构', room: '＠计科楼 301', day: 2, start: 3, end: 4 },
+      { name: longName, room: '  ＠A101  ', day: 0, start: 1, end: 0 },
+      { name: '', day: 0, start: 1, end: 2 },
+      { name: '越界星期', day: 9, start: 1, end: 2 },
+    ],
+  });
+  eq(res.courses.length, 2, '重复和无效项被清理');
+  eq(res.maxPeriod, 4);
+  eq(res.courses[0].day, 0);
+  eq(res.courses[0].name.length, 20);
+  eq(res.courses[0].room, 'A101');
+  eq(res.courses[0].end, 1, '无效 end 回退为 start');
+  eq(res.courses[0].uid, 'imp_0');
+  eq(res.courses[0].checked, true);
+  eq(res.courses[1].day, 2);
+  eq(res.courses[1].room, '计科楼 301');
+  eq(res.courses[1].note, '1-16周');
+});
+
+ok('annotateDrafts 正确标注超节、批次内冲突、追加冲突并忽略未勾选项', function () {
+  const existing = [
+    { _id: 'e1', who: 'momo', name: '物理', day: 0, start: 1, end: 2 },
+    { _id: 'e2', who: 'ta', name: '对方课', day: 1, start: 1, end: 2 },
+  ];
+  const drafts = [
+    { uid: 'a', name: '高数', room: 'A1', day: 0, start: 1, end: 2, checked: true },
+    { uid: 'b', name: '英语', room: 'B1', day: 2, start: 3, end: 4, checked: true },
+    { uid: 'c', name: '体育', room: '操场', day: 2, start: 4, end: 5, checked: true },
+    { uid: 'd', name: '夜课', room: '', day: 3, start: 11, end: 12, checked: true },
+    { uid: 'e', name: '未勾选冲突', room: '', day: 0, start: 1, end: 2, checked: false },
+  ];
+
+  const replaceState = scheduleImport.annotateDrafts(drafts, existing, 'replace', 11);
+  eq(replaceState.selectedCount, 4);
+  eq(replaceState.issueCount, 3);
+  eq(replaceState.canImport, false);
+  eq(replaceState.items[0].errorText, '', 'replace 不与现有 momo 课程冲突');
+  eq(replaceState.items[1].errorText, '时段冲突');
+  eq(replaceState.items[2].errorText, '时段冲突');
+  eq(replaceState.items[3].errorText, '超出 11 节');
+  eq(replaceState.items[4].errorText, '', '未勾选项不报错');
+
+  const appendState = scheduleImport.annotateDrafts([drafts[0]], existing, 'append', 11);
+  eq(appendState.issueCount, 1);
+  eq(appendState.items[0].errorText, '与现有冲突');
+
+  const cleanDrafts = [
+    { uid: 'ok1', name: '算法', room: 'C202', day: 1, start: 1, end: 2, checked: true },
+    { uid: 'skip', name: '忽略', room: '', day: 1, start: 1, end: 2, checked: false },
+  ];
+  const okState = scheduleImport.annotateDrafts(cleanDrafts, existing, 'append', 11);
+  eq(okState.canImport, true, '只与 ta 同槽不冲突，且忽略未勾选项');
+  deepEq(scheduleImport.toCoursePayloads(okState.items), [
+    { who: 'momo', name: '算法', room: 'C202', day: 1, start: 1, end: 2, color: '' },
+  ]);
+});
+
+ok('store.importCourses 本地模式支持替换保留 Ta 课程与追加防冲突', async function () {
+  const savedWx = global.wx;
+  const storage = {
+    couple_local_state: {
+      course: [
+        { _id: 'old_momo', who: 'momo', name: '旧课', room: '101', day: 0, start: 1, end: 2 },
+        { _id: 'keep_ta', who: 'ta', name: 'Ta的课', room: '202', day: 0, start: 1, end: 2 },
+      ],
+    },
+  };
+  global.wx = {
+    getStorageSync: function (k) {
+      return storage[k] === undefined ? '' : storage[k];
+    },
+    setStorageSync: function (k, v) {
+      storage[k] = JSON.parse(JSON.stringify(v));
+    },
+  };
+  delete require.cache[require.resolve('../utils/store.js')];
+  const localStore = require('../utils/store.js');
+  localStore.initCloud();
+
+  const replaced = await localStore.importCourses(
+    [{ name: '新课A', room: '教一', day: 0, start: 1, end: 2 }],
+    'replace'
+  );
+  eq(replaced.importedCount, 1);
+  eq(replaced.removedCount, 1);
+  let allCourses = await localStore.fetchAll('course');
+  eq(allCourses.some(function (c) { return c._id === 'keep_ta'; }), true, '保留 Ta 课程');
+  eq(allCourses.some(function (c) { return c._id === 'old_momo'; }), false, '清理旧 momo 课程');
+  eq(allCourses.some(function (c) { return c.name === '新课A'; }), true);
+
+  await assert.rejects(
+    localStore.importCourses([{ name: '冲突课', room: '', day: 0, start: 2, end: 3 }], 'append'),
+    { code: 'COURSE_CONFLICT' }
+  );
+
+  await localStore.importCourses([{ name: '新课B', room: '教二', day: 2, start: 3, end: 4 }], 'append');
+  allCourses = await localStore.fetchAll('course');
+  eq(allCourses.filter(function (c) { return c.who === 'momo'; }).length, 2);
+
+  global.wx = savedWx;
+  delete require.cache[require.resolve('../utils/store.js')];
+});
+
+// ======================================================================
 
 runAsyncCases().then(function () {
   console.log('\n' + '='.repeat(50));

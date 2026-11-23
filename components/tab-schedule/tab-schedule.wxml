@@ -7,7 +7,7 @@
     show-scrollbar="{{false}}"
     scroll-top="{{scrollTop}}"
     scroll-with-animation
-    refresher-enabled="{{!editing && !editingMounted && !editingSchedule && !editingScheduleMounted}}"
+    refresher-enabled="{{!editing && !editingMounted && !editingSchedule && !editingScheduleMounted && !importing && !importingMounted}}"
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
   >
@@ -22,6 +22,9 @@
         </view>
         <text class="phead__title">课表</text>
         <view wx:if="{{viewWho === 'momo'}}" class="phead__tools">
+          <view class="phead__action phead__action--quiet press-icon" bindtap="openImport" aria-label="导入课表">
+            <image class="phead__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+          </view>
           <view class="phead__action phead__action--quiet press-icon" bindtap="openScheduleEditor" aria-label="作息设置">
             <image class="phead__ic" src="/images/ic/sliders-{{myTint}}.png" mode="aspectFit" />
           </view>
@@ -259,6 +262,37 @@
         </view>
 
         <include src="./schedule-editor.wxml" />
+      </view>
+    </view>
+  </root-portal>
+
+  <!-- ============ 课表截图导入弹层 ============ -->
+  <root-portal wx:if="{{importing || importingMounted}}" enable="{{true}}">
+    <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+      <view class="mask mask--motion mask--import {{importingVisible || (importing && !importingMounted) ? 'is-open' : ''}}" bindtap="closeImport" catchtouchmove="noop"></view>
+      <view class="sheet sheet--motion sheet--import {{importingVisible || (importing && !importingMounted) ? 'is-open' : ''}}">
+        <view
+          class="sheet__drag"
+          data-sheet=".sheet--import"
+          data-mask=".mask--import"
+          data-close="closeImport"
+          dragvisible="{{importingVisible}}"
+          change:dragvisible="{{sheetDrag.onVisibleChange}}"
+          bindtouchstart="{{sheetDrag.onStart}}"
+          catchtouchmove="{{sheetDrag.onMove}}"
+          bindtouchend="{{sheetDrag.onEnd}}"
+          bindtouchcancel="{{sheetDrag.onEnd}}"
+        >
+          <view class="sheet__grab"></view>
+          <view class="sheet__head">
+            <text class="sheet__title">{{importEditIndex >= 0 ? '调整课程' : '导入预览'}}</text>
+            <view class="sheet__close press-icon" bindtap="closeImport" aria-label="关闭">
+              <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+
+        <include src="./schedule-import.wxml" />
       </view>
     </view>
   </root-portal>

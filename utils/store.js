@@ -979,6 +979,213 @@ async function mutateFootprint(operation, id, data) {
   throw new Error('无效操作');
 }
 
+function courseSlotsOverlap(a, b) {
+  const aStart = Number(a && a.start) || 1;
+  const aEnd = Number((a && a.end) || aStart) || aStart;
+  const bStart = Number(b && b.start) || 1;
+  const bEnd = Number((b && b.end) || bStart) || bStart;
+  return Number(a && a.day) === Number(b && b.day) && aStart <= bEnd && aEnd >= bStart;
+}
+
+function validateImportBatch(courses, existingMine, mode) {
+  for (let i = 0; i < courses.length; i += 1) {
+    for (let j = i + 1; j < courses.length; j += 1) {
+      if (courseSlotsOverlap(courses[i], courses[j])) {
+        throw Object.assign(new Error('导入课程存在节次重叠'), { code: 'COURSE_CONFLICT' });
+      }
+    }
+  }
+  if (mode === 'append') {
+    for (let i = 0; i < courses.length; i += 1) {
+      for (let j = 0; j < existingMine.length; j += 1) {
+        if (courseSlotsOverlap(courses[i], existingMine[j])) {
+          throw Object.assign(new Error('与现有课程节次重叠'), { code: 'COURSE_CONFLICT' });
+        }
+      }
+    }
+  }
+}
+
+async function parseScheduleImage(filePath, maxPeriods) {
+  if (!filePath || typeof filePath !== 'string') {
+    throw new Error('请选择课表截图');
+  }
+  const cloud = await ensureMode();
+  if (!cloud || !useCloudFn()) {
+    throw new Error(_cloudError || '截图识别需要云开发已部署 coupleSync');
+  }
+  const coupleId = getCoupleId();
+  if (!coupleId) {
+    throw new Error('请先完成空间配对');
+  }
+
+  const extMatch = /\.(png|jpe?g|webp|gif)(?:$|\?)/i.exec(filePath);
+  const ext = extMatch ? '.' + extMatch[1].toLowerCase().replace('jpeg', 'jpg') : '.jpg';
+  const cloudPath =
+    'couples/' + coupleId + '/schedule-import/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + ext;
+
+  const uploaded = await wx.cloud.uploadFile({ filePath: filePath, cloudPath: cloudPath });
+  if (!uploaded || !uploaded.fileID) {
+    throw new Error('截图上传失败');
+  }
+
+  try {
+    return await callCloud('parseSchedule', {
+      fileID: uploaded.fileID,
+      maxPeriods: Number(maxPeriods) || 0,
+    });
+  } catch (error) {
+    // handleParseSchedule 内部会在 finally 清理合法 fileID；仅当请求未进入云函数或旧版云函数不支持时由客户端兜底清理
+    if (!error || !error.code || error.code === 'UNKNOWN_ACTION') {
+      await deleteCloudFiles([uploaded.fileID]).catch(function (cleanErr) {
+        if (cleanErr && cleanErr.code === 'UNKNOWN_ACTION' && wx.cloud && typeof wx.cloud.deleteFile === 'function') {
+          return wx.cloud.deleteFile({ fileList: [uploaded.fileID] }).catch(function () {});
+        }
+      });
+    }
+    if (error && error.code === 'UNKNOWN_ACTION') {
+      throw Object.assign(new Error('请先重新上传并部署云函数 coupleSync'), { code: 'UNKNOWN_ACTION' });
+    }
+    throw error;
+  }
+}
+
+async function importCourses(courses, mode) {
+  const importMode = mode === 'append' ? 'append' : 'replace';
+  const cleanList = (Array.isArray(courses) ? courses : []).map(function (c) {
+    return {
+      who: 'momo',
+      name: String((c && c.name) || '').trim().slice(0, 20),
+      room: String((c && c.room) || '').trim().slice(0, 20),
+      day: Number(c && c.day),
+      start: Number(c && c.start),
+      end: Number((c && c.end) || (c && c.start)),
+      color: typeof (c && c.color) === 'string' ? c.color : '',
+    };
+  });
+  if (cleanList.length === 0) {
+    throw new Error('没有可导入的课程');
+  }
+
+  const cloud = await ensureMode();
+
+  if (!cloud) {
+    const local = localRead();
+    const existing = Array.isArray(local.course) ? local.course : [];
+    const existingMine = existing.filter(function (c) {
+      return c && (!c.who || c.who === 'momo');
+    });
+    validateImportBatch(cleanList, existingMine, importMode);
+
+    const keepList = importMode === 'replace'
+      ? existing.filter(function (c) { return c && c.who === 'ta'; })
+      : existing.slice();
+    const now = Date.now();
+    const added = cleanList.map(function (c, idx) {
+      return Object.assign({}, c, {
+        _id: newId(),
+        coupleId: getCoupleId() || APP_ID,
+        _createdAt: now + idx,
+      });
+    });
+    local.course = keepList.concat(added);
+    localWrite(local);
+    return {
+      ok: true,
+      importedCount: added.length,
+      removedCount: importMode === 'replace' ? existing.length - keepList.length : 0,
+      items: added,
+    };
+  }
+
+  if (useCloudFn()) {
+    try {
+      const res = await callCloud('importCourses', { mode: importMode, courses: cleanList });
+      invalidateCloudRead('collection:course');
+      return res;
+    } catch (error) {
+      if (!error || error.code !== 'UNKNOWN_ACTION') throw error;
+
+      const existing = await fetchAll('course');
+      const existingMine = existing.filter(function (c) {
+        return c && (!c.who || c.who === 'momo');
+      });
+      validateImportBatch(cleanList, existingMine, importMode);
+
+      const added = [];
+      try {
+        for (let i = 0; i < cleanList.length; i += 1) {
+          added.push(await addItem('course', cleanList[i]));
+        }
+      } catch (insertErr) {
+        for (let i = 0; i < added.length; i += 1) {
+          if (added[i] && added[i]._id) {
+            await removeItem('course', added[i]._id).catch(function () {});
+          }
+        }
+        throw insertErr;
+      }
+
+      let removedCount = 0;
+      if (importMode === 'replace') {
+        for (let i = 0; i < existingMine.length; i += 1) {
+          if (existingMine[i] && existingMine[i]._id) {
+            await removeItem('course', existingMine[i]._id);
+            removedCount += 1;
+          }
+        }
+      }
+      return {
+        ok: true,
+        importedCount: added.length,
+        removedCount: removedCount,
+        items: added,
+      };
+    }
+  }
+
+  const existing = await fetchAll('course');
+  const existingMine = existing.filter(function (c) {
+    return c && (!c.who || c.who === 'momo');
+  });
+  validateImportBatch(cleanList, existingMine, importMode);
+
+  const now = Date.now();
+  const col = db().collection('course');
+  const added = [];
+  try {
+    for (let i = 0; i < cleanList.length; i += 1) {
+      const payload = Object.assign({}, cleanList[i], {
+        coupleId: getCoupleId() || APP_ID,
+        _createdAt: now + i,
+      });
+      const res = await col.add({ data: payload });
+      added.push(Object.assign({ _id: res._id }, payload));
+    }
+  } catch (insertErr) {
+    for (let i = 0; i < added.length; i += 1) {
+      await col.doc(added[i]._id).remove().catch(function () {});
+    }
+    throw insertErr;
+  }
+
+  let removedCount = 0;
+  if (importMode === 'replace') {
+    for (let i = 0; i < existingMine.length; i += 1) {
+      if (existingMine[i] && existingMine[i]._id) {
+        await col.doc(existingMine[i]._id).remove();
+        removedCount += 1;
+      }
+    }
+  }
+  return {
+    ok: true,
+    importedCount: added.length,
+    removedCount: removedCount,
+    items: added,
+  };
+}
+
 module.exports = {
   APP_ID: APP_ID,
   DEFAULT_CLOUD_ENV: DEFAULT_CLOUD_ENV,
@@ -1017,4 +1224,6 @@ module.exports = {
   addItem: addItem,
   updateItem: updateItem,
   removeItem: removeItem,
+  parseScheduleImage: parseScheduleImage,
+  importCourses: importCourses,
 };

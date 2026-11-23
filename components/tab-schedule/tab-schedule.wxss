@@ -570,3 +570,212 @@
   width: 24rpx;
   height: 24rpx;
 }
+
+/* ---------- 课表截图导入预览 ---------- */
+.imp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 18rpx;
+}
+
+.imp-mode {
+  display: inline-flex;
+  padding: 4rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  border-radius: 999rpx;
+}
+
+.imp-mode__item {
+  min-width: 96rpx;
+  height: 54rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+
+.imp-mode__item.is-on {
+  background: var(--primary);
+  color: #fff;
+}
+
+.imp-stats {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.imp-stat {
+  font-size: 23rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+}
+
+.imp-stat--warn {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--pink-soft);
+  border: 1rpx solid var(--pink-line);
+  color: var(--pink-deep);
+}
+
+.imp-list {
+  max-height: 52vh;
+}
+
+.imp-item {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 18rpx 18rpx;
+  margin-bottom: 14rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  border-radius: 20rpx;
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
+}
+
+.imp-item:last-child {
+  margin-bottom: 0;
+}
+
+.imp-item--off {
+  opacity: 0.56;
+  box-shadow: none;
+}
+
+.imp-item--err {
+  background: var(--pink-soft);
+  border-color: var(--pink-line);
+}
+
+.imp-check {
+  width: 42rpx;
+  height: 42rpx;
+  border-radius: 12rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.imp-check.is-on {
+  background: var(--primary);
+  border-color: var(--primary-deep);
+}
+
+.imp-check__ic {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+.imp-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.imp-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-wrap: wrap;
+}
+
+.imp-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.imp-note {
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--primary-soft);
+  border: 1rpx solid var(--primary-line);
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--primary-deep);
+}
+
+.imp-meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-wrap: wrap;
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--ink-mid);
+  font-variant-numeric: tabular-nums;
+}
+
+.imp-room {
+  color: var(--ink-soft);
+}
+
+.imp-err {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  font-weight: 650;
+  color: var(--pink-deep);
+}
+
+.imp-err__ic {
+  width: 24rpx;
+  height: 24rpx;
+  flex-shrink: 0;
+}
+
+.imp-acts {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  flex-shrink: 0;
+}
+
+.imp-act {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 16rpx;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.imp-act--del {
+  background: var(--pink-soft);
+  border-color: var(--pink-line);
+}
+
+.imp-act__ic {
+  width: 26rpx;
+  height: 26rpx;
+}
+
+.imp-empty {
+  padding: 60rpx 20rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--ink-soft);
+}
+
+.imp-foot {
+  margin-top: 22rpx;
+}

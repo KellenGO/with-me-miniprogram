@@ -4,6 +4,7 @@
  */
 
 const assert = require('assert');
+const crypto = require('crypto');
 const Module = require('module');
 const path = require('path');
 
@@ -23,6 +24,7 @@ function createInMemoryCloudSdk() {
   let currentOpenid = 'openid_default';
   const deletedFiles = [];
   const photoUrlRequests = [];
+  const files = Object.create(null);
 
   function clone(v) {
     return JSON.parse(JSON.stringify(v));
@@ -149,10 +151,18 @@ function createInMemoryCloudSdk() {
         }),
       };
     },
+    downloadFile: async function (opts) {
+      const id = opts && opts.fileID;
+      if (!id || !Object.prototype.hasOwnProperty.call(files, id)) {
+        throw new Error('file not found: ' + id);
+      }
+      return { fileContent: files[id] };
+    },
     deleteFile: async function (opts) {
       const list = (opts && opts.fileList) || [];
       list.forEach(function (f) {
         deletedFiles.push(f);
+        delete files[f];
       });
       return {
         fileList: list.map(function (f) {
@@ -165,10 +175,14 @@ function createInMemoryCloudSdk() {
   return {
     sdk: sdk,
     tables: tables,
+    files: files,
     deletedFiles: deletedFiles,
     photoUrlRequests: photoUrlRequests,
     setOpenid: function (id) {
       currentOpenid = id;
+    },
+    setFile: function (fileID, content) {
+      files[fileID] = content;
     },
   };
 }
@@ -209,7 +223,11 @@ function makeClientFor(openid, cloudEnv, fnMain) {
         return { result: result };
       },
       uploadFile: async function (opts) {
-        return { fileID: 'cloud://cloud1-d8gqi5is99e70295c/' + opts.cloudPath };
+        const fileID = 'cloud://cloud1-d8gqi5is99e70295c/' + opts.cloudPath;
+        if (!Object.prototype.hasOwnProperty.call(cloudEnv.files, fileID)) {
+          cloudEnv.setFile(fileID, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]));
+        }
+        return { fileID: fileID };
       },
       deleteFile: async function () {
         throw new Error('should delete via coupleSync');
@@ -392,6 +410,109 @@ async function main() {
       clientC.store.removeItem('timeline', aTimelineId),
       /无权删除该记录/
     );
+  });
+
+  await check('两端同步加密留言，云端只收到密文，换设备可用原密钥恢复', async function () {
+    const messages = require('./e2ee-message/messages.js');
+    const testCloud = createInMemoryCloudSdk();
+    const sync = loadCoupleSync(testCloud.sdk);
+    const env = 'withme-encryption-test';
+    const calls = [];
+    const textA = '你好，With ME 🌙\n测试留言 %&';
+    const textB = '收到 🐾';
+
+    function makeApi(openid) {
+      const storage = new Map();
+      return {
+        cloud: {
+          init: function (config) { assert.strictEqual(config.env, env); },
+          callFunction: async function (request) {
+            assert.strictEqual(request.name, 'coupleSync');
+            assert.strictEqual(request.config.env, env);
+            calls.push(request);
+            testCloud.setOpenid(openid);
+            return { result: await sync.main(request.data) };
+          },
+        },
+        arrayBufferToBase64: function (buffer) { return Buffer.from(buffer).toString('base64'); },
+        base64ToArrayBuffer: function (value) { return Uint8Array.from(Buffer.from(value, 'base64')).buffer; },
+        getRandomValues: function (request) {
+          request.success({ randomValues: Uint8Array.from(crypto.randomBytes(request.length)).buffer });
+        },
+        getStorageSync: function (name) { return storage.get(name); },
+        setStorageSync: function (name, value) { storage.set(name, value); },
+      };
+    }
+
+    function makeDevice(openid, options) {
+      return messages.createClient(Object.assign(makeApi(openid), options), env);
+    }
+
+    const offlineApi = makeApi('local_device');
+    delete offlineApi.cloud;
+    await messages.checkDevice(offlineApi);
+    assert.throws(function () { messages.createClient({}, clientA.store.DEFAULT_CLOUD_ENV); }, /独立的测试云环境/);
+    const sender = makeDevice('encrypted_sender');
+    const recipient = makeDevice('encrypted_recipient');
+    const space = await sender.createSpace();
+    const key = await sender.generateKey(space);
+    assert.strictEqual(await sender.generateKey(space), key);
+    assert.strictEqual(sender.loadKey(space), key);
+    await assert.rejects(sender.sendMessage(space, key, textA), /完成测试配对/);
+
+    const joined = await recipient.joinSpace(space.inviteCode);
+    assert.strictEqual(recipient.loadKey(joined), '');
+    assert.throws(function () { recipient.importKey(joined, space.inviteCode); }, /测试密钥格式无效/);
+    recipient.importKey(joined, key);
+    const paired = await sender.getSession();
+    const saved = await sender.sendMessage(paired, key, textA);
+    const reply = await recipient.sendMessage(joined, key, textB);
+    assert.notStrictEqual(saved.encrypted.nonce, reply.encrypted.nonce);
+    assert.strictEqual(saved.text, undefined);
+    const stored = testCloud.tables.message[0];
+    assert.deepStrictEqual(stored.encrypted, saved.encrypted);
+    assert.strictEqual(stored.text, undefined);
+    calls.filter(function (call) { return call.data.action === 'addItem'; }).forEach(function (call) {
+      assert.deepStrictEqual(Object.keys(call.data.data), ['encrypted']);
+    });
+    [textA, textB, key].forEach(function (value) {
+      assert.ok(!JSON.stringify(calls).includes(value));
+      assert.ok(!JSON.stringify(testCloud.tables.message).includes(value));
+    });
+    const fromA = (await recipient.readMessages(joined, key)).find(function (item) { return item.id === saved._id; });
+    const fromB = (await sender.readMessages(paired, key)).find(function (item) { return item.id === reply._id; });
+    assert.strictEqual(fromA.text, textA);
+    assert.strictEqual(fromB.text, textB);
+    assert.strictEqual(fromA.mine, false);
+    assert.strictEqual(fromB.mine, false);
+
+    const restored = makeDevice('encrypted_recipient');
+    const restoredSession = await restored.getSession();
+    assert.strictEqual(restored.loadKey(restoredSession), '');
+    const wrongKey = crypto.randomBytes(32).toString('base64');
+    const unreadable = await restored.readMessages(restoredSession, wrongKey);
+    assert.strictEqual(unreadable.length, 2);
+    assert.ok(unreadable.every(function (item) { return item.unreadable; }));
+    restored.importKey(restoredSession, key);
+    const history = await restored.readMessages(restoredSession, restored.loadKey(restoredSession));
+    assert.deepStrictEqual(history.map(function (item) { return item.text; }).sort(), [textA, textB].sort());
+
+    const outsider = makeDevice('encrypted_outsider');
+    const otherSpace = await outsider.createSpace();
+    outsider.importKey(otherSpace, key);
+    assert.deepStrictEqual(await outsider.readMessages(otherSpace, key), []);
+    testCloud.tables.message.push(Object.assign({}, stored, { _id: 'copied', coupleId: otherSpace.coupleId }));
+    assert.deepStrictEqual(await outsider.readMessages(otherSpace, key), [{ id: 'copied', unreadable: true }]);
+
+    const ciphertext = stored.encrypted.ciphertext;
+    stored.encrypted.ciphertext = (ciphertext[0] === 'A' ? 'B' : 'A') + ciphertext.slice(1);
+    const tampered = (await recipient.readMessages(joined, key)).find(function (item) { return item.id === saved._id; });
+    assert.deepStrictEqual(tampered, { id: saved._id, unreadable: true });
+
+    const noRandom = makeDevice('encrypted_sender', { getRandomValues: undefined });
+    const callCount = calls.length;
+    await assert.rejects(noRandom.sendMessage(paired, key, textA), /不支持安全随机数/);
+    assert.strictEqual(calls.length, callCount);
   });
 
   await check('足迹并发创建、共享手帐排版、双方独立正文与原子冲突控制', async function () {
@@ -1005,6 +1126,142 @@ async function main() {
     await Promise.all(deleted.retiredPhotos.map(url => clientA.images.remove(url)));
     assert.strictEqual(cloudEnv.deletedFiles.length, beforeDeleted + 2);
     assert.strictEqual(cloudEnv.deletedFiles[beforeDeleted + 1], fp2);
+  });
+
+  await check('parseSchedule 校验密钥、隔离截图路径、清洗课程并清理临时截图', async function () {
+    const prevKey = process.env.DEEPSEEK_API_KEY;
+    delete process.env.DEEPSEEK_API_KEY;
+    try {
+      clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+      await clientA.store.ensureSession();
+      await assert.rejects(
+        clientA.store.parseScheduleImage('tmp/kebiao.png', 11),
+        function (err) {
+          assert.strictEqual(err.code, 'AI_NOT_CONFIGURED');
+          return true;
+        }
+      );
+
+      process.env.DEEPSEEK_API_KEY = 'test-fake-key';
+
+      clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
+      const sessionC = await clientC.store.ensureSession();
+      const crossFileID = 'cloud://cloud1-d8gqi5is99e70295c/couples/' + sessionC.coupleId + '/schedule-import/other.png';
+      cloudEnv.setFile(crossFileID, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+
+      cloudEnv.setOpenid('openid_A');
+      const crossRes = await coupleSync.main({ action: 'parseSchedule', fileID: crossFileID });
+      assert.strictEqual(crossRes.ok, false);
+      assert.strictEqual(crossRes.code, 'FORBIDDEN');
+
+      const traversalRes = await coupleSync.main({
+        action: 'parseSchedule',
+        fileID: 'cloud://cloud1-d8gqi5is99e70295c/couples/' + couple1Id + '/schedule-import/../secrets.png',
+      });
+      assert.strictEqual(traversalRes.ok, false);
+      assert.strictEqual(traversalRes.code, 'FORBIDDEN');
+
+      let capturedDataUrl = '';
+      coupleSync._setVisionRequester(async function (opts) {
+        capturedDataUrl = opts.dataUrl;
+        assert.strictEqual(opts.apiKey, 'test-fake-key');
+        return '```json\n{"courses":[{"name":"操作系统","room":"@主楼 302","day":"周三","start":3,"end":4,"note":"1-16周"},{"name":"高等数学","room":"教一 101","day":0,"start":1,"end":2}]}\n```';
+      });
+
+      const deletedBefore = cloudEnv.deletedFiles.length;
+      clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+      await clientA.store.ensureSession();
+      const parsed = await clientA.store.parseScheduleImage('tmp/kebiao.png', 11);
+      assert.strictEqual(parsed.ok, true);
+      assert.ok(capturedDataUrl.indexOf('data:image/png;base64,') === 0);
+      assert.strictEqual(parsed.courses.length, 2);
+      assert.strictEqual(parsed.courses[0].name, '高等数学');
+      assert.strictEqual(parsed.courses[1].name, '操作系统');
+      assert.strictEqual(parsed.courses[1].room, '主楼 302');
+      assert.strictEqual(parsed.courses[1].day, 2);
+      assert.strictEqual(parsed.courses[1].note, '1-16周');
+      assert.strictEqual(cloudEnv.deletedFiles.length, deletedBefore + 1);
+      assert.ok(cloudEnv.deletedFiles[deletedBefore].indexOf('/schedule-import/') > 0);
+
+      // 识图失败时同样清理临时截图
+      coupleSync._setVisionRequester(async function () {
+        const err = new Error('识图超时');
+        err.code = 'AI_TIMEOUT';
+        throw err;
+      });
+      await assert.rejects(
+        clientA.store.parseScheduleImage('tmp/fail.png', 11),
+        function (err) {
+          assert.strictEqual(err.code, 'AI_TIMEOUT');
+          return true;
+        }
+      );
+      assert.strictEqual(cloudEnv.deletedFiles.length, deletedBefore + 2);
+    } finally {
+      coupleSync._setVisionRequester(null);
+      if (prevKey === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = prevKey;
+    }
+  });
+
+  await check('importCourses 批量替换与追加严格隔离伴侣课表并拦截冲突', async function () {
+    // B 先导入自己的课程
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    await clientB.store.ensureSession();
+    const bImport = await clientB.store.importCourses(
+      [{ name: 'B的英语', room: '外语楼 201', day: 0, start: 1, end: 2 }],
+      'replace'
+    );
+    assert.strictEqual(bImport.ok, true);
+    assert.strictEqual(bImport.importedCount, 1);
+
+    // A 替换导入自己的课表（包含第1-2节与B同时段），不得删掉 B 的课程
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+    const aReplace1 = await clientA.store.importCourses(
+      [
+        { name: 'A的高数', room: '教三 101', day: 0, start: 1, end: 2 },
+        { name: 'A的线代', room: '教三 102', day: 1, start: 3, end: 4 },
+      ],
+      'replace'
+    );
+    assert.strictEqual(aReplace1.importedCount, 2);
+
+    // A 再次替换导入，只替换 A 自己的旧课，B 的课仍在
+    const aReplace2 = await clientA.store.importCourses(
+      [{ name: 'A的算法', room: '实验楼 401', day: 2, start: 1, end: 2 }],
+      'replace'
+    );
+    assert.strictEqual(aReplace2.importedCount, 1);
+    assert.strictEqual(aReplace2.removedCount, 2);
+
+    const aListAfterReplace = await clientA.store.fetchAll('course');
+    assert.strictEqual(aListAfterReplace.filter(c => c.who === 'momo').length, 1);
+    assert.strictEqual(aListAfterReplace.find(c => c.who === 'momo').name, 'A的算法');
+    assert.strictEqual(aListAfterReplace.filter(c => c.who === 'ta').length, 1);
+    assert.strictEqual(aListAfterReplace.find(c => c.who === 'ta').name, 'B的英语');
+
+    // A 追加导入冲突节次被拦截
+    await assert.rejects(
+      clientA.store.importCourses([{ name: '冲突课', room: '', day: 2, start: 2, end: 3 }], 'append'),
+      function (err) {
+        assert.strictEqual(err.code, 'COURSE_CONFLICT');
+        return true;
+      }
+    );
+
+    // A 追加导入不冲突节次成功，B 端视角正确反转为 ta / momo
+    const aAppend = await clientA.store.importCourses(
+      [{ name: 'A的概率论', room: '教二 202', day: 4, start: 5, end: 6 }],
+      'append'
+    );
+    assert.strictEqual(aAppend.importedCount, 1);
+
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    const bList = await clientB.store.fetchAll('course');
+    assert.strictEqual(bList.filter(c => c.who === 'momo').length, 1);
+    assert.strictEqual(bList.find(c => c.who === 'momo').name, 'B的英语');
+    assert.strictEqual(bList.filter(c => c.who === 'ta').length, 2);
   });
 
   console.log('\n通过 ' + passed + ' 项配对与防串台测试');

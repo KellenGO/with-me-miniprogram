@@ -1,5 +1,7 @@
 const cloud = require('wx-server-sdk');
 const crypto = require('crypto');
+const http = require('http');
+const https = require('https');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
@@ -846,7 +848,7 @@ async function handleDeleteFiles(openid, event) {
     if (!rel || rel.indexOf(prefix) !== 0) return false;
     const sub = rel.slice(prefix.length);
     return (
-      /^(?:avatars|milestone|timeline|album)\/[a-z0-9._-]+$/i.test(sub) ||
+      /^(?:avatars|milestone|timeline|album|schedule-import)\/[a-z0-9._-]+$/i.test(sub) ||
       /^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(sub)
     );
   });
@@ -974,6 +976,566 @@ async function handleGetFontUrls(event) {
   return { ok: true, fileList: (res && res.fileList) || [] };
 }
 
+const MAX_IMPORT_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_BASE64_LEN = 1200000;
+const VISION_TIMEOUT_MS = 45000;
+
+const SCHEDULE_DAY_MAP = {
+  '周一': 0, '星期一': 0, '礼拜一': 0, '一': 0, mon: 0, monday: 0,
+  '周二': 1, '星期二': 1, '礼拜二': 1, '二': 1, tue: 1, tues: 1, tuesday: 1,
+  '周三': 2, '星期三': 2, '礼拜三': 2, '三': 2, wed: 2, wednesday: 2,
+  '周四': 3, '星期四': 3, '礼拜四': 3, '四': 3, thu: 3, thur: 3, thurs: 3, thursday: 3,
+  '周五': 4, '星期五': 4, '礼拜五': 4, '五': 4, fri: 4, friday: 4,
+  '周六': 5, '星期六': 5, '礼拜六': 5, '六': 5, sat: 5, saturday: 5,
+  '周日': 6, '周天': 6, '星期日': 6, '星期天': 6, '礼拜日': 6, '礼拜天': 6, '日': 6, '天': 6, sun: 6, sunday: 6,
+};
+
+const SCHEDULE_SYSTEM_PROMPT = [
+  '你是大学课表截图识别助手。请仔细查看课表网格（表头星期列与左侧节次行），识别图片中所有课程并返回严格 JSON。',
+  '要求：',
+  '1. 仅输出 JSON 对象，格式为 {"courses":[{"name":"课程名","room":"教室","day":0,"start":1,"end":2,"note":""}]}，不要输出任何额外解释或 markdown。',
+  '2. day 固定为整数：0=周一, 1=周二, 2=周三, 3=周四, 4=周五, 5=周六, 6=周日（无论截图第一列是周日还是周一，都按此映射）。',
+  '3. start 和 end 为从 1 开始的闭区间节次整数（1..18）；若某节课跨多行格子，请准确写出起止节次（如第3-4节则 start:3, end:4）。',
+  '4. 同一格子若包含多门不同周次或不同课程（如 1-8周 / 9-16周 / 单双周），请拆成多条记录，并将周次提示写在 note 中（如 "1-8周"、"单周"），其余情况 note 留空 ""。',
+  '5. room 只保留教学楼与教室编号（去掉 @ 符号和老师姓名），没有教室时留空 ""。',
+].join('\n');
+
+function detectImageMime(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4) return 'image/jpeg';
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+    buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x38) {
+    return 'image/gif';
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return 'image/jpeg';
+}
+
+function cleanScheduleText(raw, maxLen) {
+  const str = String(raw === undefined || raw === null ? '' : raw)
+    .replace(/\s+/g, ' ')
+    .trim();
+  return maxLen > 0 ? str.slice(0, maxLen) : str;
+}
+
+function parseScheduleDayIndex(raw) {
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) && raw >= 0 && raw <= 6 ? raw : -1;
+  }
+  if (typeof raw !== 'string') return -1;
+  const text = raw.replace(/\s+/g, '').trim().toLowerCase();
+  if (!text) return -1;
+  if (/^[0-6]$/.test(text)) return Number(text);
+  return Object.prototype.hasOwnProperty.call(SCHEDULE_DAY_MAP, text) ? SCHEDULE_DAY_MAP[text] : -1;
+}
+
+function parseSchedulePeriodInt(raw) {
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) ? raw : -1;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  }
+  return -1;
+}
+
+function findBalancedScheduleJson(text) {
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch !== '{' && ch !== '[') continue;
+    const stack = [ch];
+    let inStr = false;
+    let escaped = false;
+    for (let j = i + 1; j < text.length; j += 1) {
+      const c = text[j];
+      if (inStr) {
+        if (escaped) {
+          escaped = false;
+        } else if (c === '\\') {
+          escaped = true;
+        } else if (c === '"') {
+          inStr = false;
+        }
+        continue;
+      }
+      if (c === '"') {
+        inStr = true;
+        continue;
+      }
+      if (c === '{' || c === '[') {
+        stack.push(c);
+      } else if (c === '}' || c === ']') {
+        const open = stack[stack.length - 1];
+        if ((c === '}' && open === '{') || (c === ']' && open === '[')) {
+          stack.pop();
+          if (stack.length === 0) {
+            try {
+              return JSON.parse(text.slice(i, j + 1));
+            } catch (e) {
+              break;
+            }
+          }
+        } else {
+          break;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function parseScheduleJson(rawText) {
+  if (rawText !== null && typeof rawText === 'object') return rawText;
+  if (typeof rawText !== 'string') return null;
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+
+  try {
+    return JSON.parse(trimmed);
+  } catch (e) {
+    /* 继续剥离 markdown 代码围栏 */
+  }
+
+  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
+  if (fence && fence[1]) {
+    const inner = fence[1].trim();
+    try {
+      return JSON.parse(inner);
+    } catch (e) {
+      const fromFence = findBalancedScheduleJson(inner);
+      if (fromFence !== null) return fromFence;
+    }
+  }
+
+  return findBalancedScheduleJson(trimmed);
+}
+
+function sanitizeImportedCourse(raw, options) {
+  if (!raw || typeof raw !== 'object') return null;
+  const strict = Boolean(options && options.strict);
+
+  const nameRaw = raw.name !== undefined ? raw.name : raw.courseName !== undefined ? raw.courseName : raw.title;
+  const name = cleanScheduleText(nameRaw, 20);
+  if (!name) return null;
+
+  const roomRaw = raw.room !== undefined ? raw.room : raw.location !== undefined ? raw.location : raw.classroom;
+  const room = cleanScheduleText(cleanScheduleText(roomRaw, 0).replace(/^[@＠]+/, ''), 20);
+
+  const day = parseScheduleDayIndex(raw.day !== undefined ? raw.day : raw.weekday);
+  if (day < 0) return null;
+
+  const start = parseSchedulePeriodInt(raw.start !== undefined ? raw.start : raw.startPeriod);
+  if (start < 1 || start > 18) return null;
+
+  const rawEnd = parseSchedulePeriodInt(raw.end !== undefined ? raw.end : raw.endPeriod);
+  let end = start;
+  if (strict) {
+    if (raw.end !== undefined || raw.endPeriod !== undefined) {
+      if (rawEnd < start || rawEnd > 18) return null;
+      end = rawEnd;
+    }
+  } else {
+    end = rawEnd >= start && rawEnd <= 18 ? rawEnd : start;
+  }
+
+  const noteRaw = raw.note !== undefined ? raw.note : raw.weeks;
+  const note = cleanScheduleText(noteRaw, 16);
+  const colorRaw = typeof raw.color === 'string' ? raw.color.trim() : '';
+  const color = /^[a-z0-9_-]{1,16}$/i.test(colorRaw) ? colorRaw : '';
+
+  return {
+    name: name,
+    room: room,
+    day: day,
+    start: start,
+    end: end,
+    note: note,
+    color: color,
+  };
+}
+
+function hasSlotOverlap(a, b) {
+  const aStart = Number(a && a.start) || 1;
+  const aEnd = Number((a && a.end) || aStart) || aStart;
+  const bStart = Number(b && b.start) || 1;
+  const bEnd = Number((b && b.end) || bStart) || bStart;
+  return Number(a && a.day) === Number(b && b.day) && aStart <= bEnd && aEnd >= bStart;
+}
+
+function createVisionError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+function extractMessageContent(payload) {
+  const choice = payload && Array.isArray(payload.choices) && payload.choices[0];
+  const msg = choice && choice.message;
+  const content = msg && msg.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map(function (part) {
+        return part && typeof part.text === 'string' ? part.text : '';
+      })
+      .join('\n');
+  }
+  return '';
+}
+
+function defaultVisionRequest(options) {
+  const baseUrl = String((options && options.baseUrl) || 'https://api.deepseek.com').trim().replace(/\/+$/, '');
+  const endpointStr = /\/chat\/completions$/i.test(baseUrl) ? baseUrl : baseUrl + '/chat/completions';
+  const endpoint = new URL(endpointStr);
+  const transport = endpoint.protocol === 'http:' ? http : https;
+  const model = String((options && options.model) || 'deepseek-flash').trim() || 'deepseek-flash';
+  const maxPeriods = Number(options && options.maxPeriods);
+  const hint = Number.isInteger(maxPeriods) && maxPeriods > 0 && maxPeriods <= 18
+    ? '（当前课表作息共有 ' + maxPeriods + ' 节，请核对起止节次范围）'
+    : '';
+
+  const reqBody = JSON.stringify({
+    model: model,
+    temperature: 0.1,
+    max_tokens: 4096,
+    messages: [
+      { role: 'system', content: SCHEDULE_SYSTEM_PROMPT },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: '请识别这张课表截图中的所有课程' + hint + '，按要求输出 JSON。' },
+          { type: 'image_url', image_url: { url: options.dataUrl } },
+        ],
+      },
+    ],
+  });
+
+  return new Promise(function (resolve, reject) {
+    let settled = false;
+    function finish(err, val) {
+      if (settled) return;
+      settled = true;
+      if (err) reject(err);
+      else resolve(val);
+    }
+
+    const req = transport.request(
+      {
+        protocol: endpoint.protocol,
+        hostname: endpoint.hostname,
+        port: endpoint.port || (endpoint.protocol === 'http:' ? 80 : 443),
+        path: endpoint.pathname + endpoint.search,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + options.apiKey,
+          'Content-Length': Buffer.byteLength(reqBody),
+        },
+      },
+      function (res) {
+        const chunks = [];
+        res.on('data', function (chunk) {
+          chunks.push(chunk);
+        });
+        res.on('end', function () {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let parsed = null;
+          try {
+            parsed = JSON.parse(text);
+          } catch (e) {
+            parsed = null;
+          }
+          const status = res.statusCode || 0;
+          if (status === 401) {
+            return finish(createVisionError('AI_AUTH_ERROR', 'API Key 无效，请检查 DEEPSEEK_API_KEY'));
+          }
+          if (status === 402) {
+            return finish(createVisionError('AI_QUOTA_ERROR', 'DeepSeek 账户余额不足'));
+          }
+          if (status === 429) {
+            return finish(createVisionError('AI_RATE_LIMIT', '请求过于频繁，请稍后再试'));
+          }
+          const remoteMsg = String(
+            (parsed && parsed.error && (parsed.error.message || parsed.error.type)) ||
+            (parsed && parsed.message) ||
+            text ||
+            ''
+          ).slice(0, 240);
+          if (status === 400 && /image|vision|multimodal|model/i.test(remoteMsg)) {
+            return finish(createVisionError('AI_MODEL_ERROR', '当前模型不支持识图，请确认 DEEPSEEK_MODEL 为 deepseek-flash'));
+          }
+          if (status < 200 || status >= 300) {
+            return finish(createVisionError('AI_ERROR', remoteMsg ? '识图请求失败：' + remoteMsg : '识图服务返回异常（' + status + '）'));
+          }
+          const content = extractMessageContent(parsed);
+          if (!content) {
+            return finish(createVisionError('PARSE_FAILED', '识图返回内容为空，请重试'));
+          }
+          finish(null, content);
+        });
+      }
+    );
+
+    req.setTimeout(VISION_TIMEOUT_MS, function () {
+      req.destroy(createVisionError('AI_TIMEOUT', '识图超时，请重试'));
+    });
+
+    req.on('error', function (err) {
+      if (err && err.code && /^AI_/.test(err.code)) {
+        return finish(err);
+      }
+      finish(createVisionError('AI_NETWORK_ERROR', '识图服务连接失败：' + String((err && err.message) || '网络异常')));
+    });
+
+    req.write(reqBody);
+    req.end();
+  });
+}
+
+let visionRequester = defaultVisionRequest;
+exports._setVisionRequester = function (fn) {
+  visionRequester = typeof fn === 'function' ? fn : defaultVisionRequest;
+};
+
+async function handleParseSchedule(openid, event) {
+  const found = await findSpaceByOpenid(openid);
+  if (!found) return errRes('NOT_PAIRED', '尚未配对');
+
+  let tempFileID = '';
+  if (typeof (event && event.fileID) === 'string' && event.fileID) {
+    const rel = parseCloudFile(event.fileID);
+    const expectedPrefix = 'couples/' + found.doc._id + '/schedule-import/';
+    if (!rel || rel.indexOf(expectedPrefix) !== 0 || !/^[a-z0-9._-]+$/i.test(rel.slice(expectedPrefix.length))) {
+      return errRes('FORBIDDEN', '无权访问该截图文件');
+    }
+    tempFileID = event.fileID;
+  }
+
+  let dataUrl = '';
+  try {
+    const apiKey = String(process.env.DEEPSEEK_API_KEY || '').trim();
+    if (!apiKey) {
+      return errRes('AI_NOT_CONFIGURED', '未配置 DEEPSEEK_API_KEY，请在云函数环境变量中设置后再试');
+    }
+
+    const baseUrl = String(process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').trim() || 'https://api.deepseek.com';
+    const model = String(process.env.DEEPSEEK_MODEL || 'deepseek-flash').trim() || 'deepseek-flash';
+    const maxPeriods = Number(event && event.maxPeriods) || 0;
+
+    if (tempFileID) {
+      const dl = await cloud.downloadFile({ fileID: tempFileID });
+      const rawContent = dl && dl.fileContent;
+      const buf = Buffer.isBuffer(rawContent)
+        ? rawContent
+        : rawContent instanceof ArrayBuffer || ArrayBuffer.isView(rawContent)
+          ? Buffer.from(rawContent)
+          : typeof rawContent === 'string'
+            ? Buffer.from(rawContent, 'binary')
+            : null;
+      if (!buf || buf.length === 0) {
+        return errRes('INVALID_ARGS', '截图文件为空，请重新选择');
+      }
+      if (buf.length > MAX_IMPORT_IMAGE_BYTES) {
+        return errRes('IMAGE_TOO_LARGE', '截图不能超过 5MB，请裁剪或压缩后重试');
+      }
+      dataUrl = 'data:' + detectImageMime(buf) + ';base64,' + buf.toString('base64');
+    } else if (typeof (event && event.imageBase64) === 'string' && event.imageBase64.trim()) {
+      const rawB64 = event.imageBase64.trim();
+      if (rawB64.length > MAX_IMPORT_BASE64_LEN) {
+        return errRes('IMAGE_TOO_LARGE', '截图过大，请裁剪或压缩后重试');
+      }
+      const dataUriMatch = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\r\n]+)$/i.exec(rawB64);
+      const cleanB64 = dataUriMatch ? dataUriMatch[1] : /^[A-Za-z0-9+/=\r\n]+$/.test(rawB64) ? rawB64 : '';
+      if (!cleanB64) {
+        return errRes('INVALID_ARGS', '图片格式无效');
+      }
+      const buf = Buffer.from(cleanB64.replace(/\s+/g, ''), 'base64');
+      if (!buf || buf.length === 0) {
+        return errRes('INVALID_ARGS', '图片内容为空');
+      }
+      if (buf.length > MAX_IMPORT_IMAGE_BYTES) {
+        return errRes('IMAGE_TOO_LARGE', '截图不能超过 5MB');
+      }
+      dataUrl = 'data:' + detectImageMime(buf) + ';base64,' + buf.toString('base64');
+    } else {
+      return errRes('INVALID_ARGS', '请上传课表截图');
+    }
+
+    let rawContent;
+    try {
+      rawContent = await visionRequester({
+        apiKey: apiKey,
+        baseUrl: baseUrl,
+        model: model,
+        dataUrl: dataUrl,
+        maxPeriods: maxPeriods,
+      });
+    } catch (err) {
+      if (err && err.code) {
+        return errRes(err.code, String(err.message || '识图失败'));
+      }
+      throw err;
+    }
+
+    const parsed = parseScheduleJson(rawContent);
+    if (parsed === null) {
+      return errRes('PARSE_FAILED', '未能解析出课表格式，请换一张清晰截图重试');
+    }
+
+    const rawList = Array.isArray(parsed)
+      ? parsed
+      : parsed && Array.isArray(parsed.courses)
+        ? parsed.courses
+        : [];
+    const seen = Object.create(null);
+    const courses = [];
+    for (let i = 0; i < rawList.length; i += 1) {
+      const item = sanitizeImportedCourse(rawList[i], { strict: false });
+      if (!item) continue;
+      const key = [item.day, item.start, item.end, item.name, item.room].join('|');
+      if (seen[key]) continue;
+      seen[key] = true;
+      courses.push({
+        name: item.name,
+        room: item.room,
+        day: item.day,
+        start: item.start,
+        end: item.end,
+        note: item.note,
+      });
+    }
+
+    courses.sort(function (a, b) {
+      if (a.day !== b.day) return a.day - b.day;
+      if (a.start !== b.start) return a.start - b.start;
+      if (a.end !== b.end) return a.end - b.end;
+      return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+    });
+
+    return {
+      ok: true,
+      courses: courses,
+      model: model,
+    };
+  } finally {
+    if (tempFileID) {
+      await cloud.deleteFile({ fileList: [tempFileID] }).catch(function () {});
+    }
+  }
+}
+
+async function handleImportCourses(openid, event) {
+  const found = await findSpaceByOpenid(openid);
+  if (!found) return errRes('NOT_PAIRED', '尚未配对');
+
+  const mode = event && event.mode === 'append' ? 'append' : event && event.mode === 'replace' ? 'replace' : '';
+  if (!mode) return errRes('INVALID_ARGS', '导入模式无效');
+
+  const rawCourses = event && event.courses;
+  if (!Array.isArray(rawCourses) || rawCourses.length === 0 || rawCourses.length > 100) {
+    return errRes('INVALID_ARGS', '导入课程数量需在 1 到 100 之间');
+  }
+
+  const cleanList = [];
+  for (let i = 0; i < rawCourses.length; i += 1) {
+    const item = sanitizeImportedCourse(rawCourses[i], { strict: true });
+    if (!item) {
+      return errRes('INVALID_ARGS', '第 ' + (i + 1) + ' 门课程信息无效');
+    }
+    cleanList.push(item);
+  }
+
+  for (let i = 0; i < cleanList.length; i += 1) {
+    for (let j = i + 1; j < cleanList.length; j += 1) {
+      if (hasSlotOverlap(cleanList[i], cleanList[j])) {
+        return errRes('COURSE_CONFLICT', '导入课程中存在节次重叠：' + cleanList[i].name + ' 与 ' + cleanList[j].name);
+      }
+    }
+  }
+
+  const coupleId = found.doc._id;
+  const existing = await fetchCollectionByCouple('course', coupleId);
+  const myCourses = existing.filter(function (item) {
+    return ownsRecord('course', item, openid, found.role);
+  });
+
+  if (mode === 'append') {
+    for (let i = 0; i < cleanList.length; i += 1) {
+      for (let j = 0; j < myCourses.length; j += 1) {
+        if (hasSlotOverlap(cleanList[i], myCourses[j])) {
+          return errRes('COURSE_CONFLICT', '「' + cleanList[i].name + '」与已有课程「' + (myCourses[j].name || '') + '」节次重叠');
+        }
+      }
+    }
+  }
+
+  const storageWho = toStorageWho('momo', found.role);
+  const now = Date.now();
+  const insertedIds = [];
+  const insertedDocs = [];
+
+  try {
+    for (let i = 0; i < cleanList.length; i += 1) {
+      const c = cleanList[i];
+      const payload = {
+        coupleId: coupleId,
+        _creatorOpenid: openid,
+        who: storageWho,
+        name: c.name,
+        room: c.room,
+        day: c.day,
+        start: c.start,
+        end: c.end,
+        color: c.color,
+        _createdAt: now + i,
+      };
+      const added = await db.collection('course').add({ data: payload });
+      const doc = Object.assign({ _id: added._id }, payload);
+      insertedIds.push(added._id);
+      insertedDocs.push(doc);
+    }
+  } catch (error) {
+    for (let i = 0; i < insertedIds.length; i += 1) {
+      await db.collection('course').doc(insertedIds[i]).remove().catch(function () {});
+    }
+    throw error;
+  }
+
+  let removedCount = 0;
+  if (mode === 'replace') {
+    for (let i = 0; i < myCourses.length; i += 1) {
+      const oldId = myCourses[i] && myCourses[i]._id;
+      if (!oldId) continue;
+      await db.collection('course').doc(oldId).remove();
+      removedCount += 1;
+    }
+  }
+
+  return {
+    ok: true,
+    importedCount: insertedDocs.length,
+    removedCount: removedCount,
+    items: insertedDocs.map(function (doc) {
+      return translateItem(doc, found.role, found.doc);
+    }),
+  };
+}
+
 exports.main = async function (event) {
   const wxContext = cloud.getWXContext();
   const openid = wxContext.OPENID;
@@ -1012,6 +1574,10 @@ exports.main = async function (event) {
         return await handleUpdateItem(openid, event);
       case 'removeItem':
         return await handleRemoveItem(openid, event);
+      case 'parseSchedule':
+        return await handleParseSchedule(openid, event);
+      case 'importCourses':
+        return await handleImportCourses(openid, event);
       case 'deleteFiles':
         return await handleDeleteFiles(openid, event);
       case 'getAlbumPhotoUrls':

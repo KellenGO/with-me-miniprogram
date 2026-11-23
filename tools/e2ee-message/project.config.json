@@ -1,0 +1,11 @@
+{
+  "appid": "wx5be5abfcd75b08b5",
+  "projectname": "With ME 加密留言测试",
+  "compileType": "miniprogram",
+  "libVersion": "3.5.5",
+  "packOptions": {
+    "ignore": [
+      { "type": "file", "value": "README.md" }
+    ]
+  }
+}
