@@ -1,14 +1,60 @@
 <view wx:if="{{loading}}" class="loading">加载中…</view>
 <view wx:elif="{{footprints.length}}" class="trip-map">
-  <view class="trip-map__head"><text>一起走过</text><text class="trip-count">{{footprints.length}} 站</text></view>
-  <view wx:for="{{footprints}}" wx:key="_id" class="trip-row {{(footprints.length - 1 - index) % 2 ? 'trip-row--right' : ''}}">
-    <view class="trip-arc"></view><view class="trip-dot"></view>
-    <view class="trip-card" bindtap="openEntry" data-id="{{item._id}}" aria-role="button" aria-label="{{item.place}}，{{item.date}}">
-      <view class="trip-tape"></view>
-      <cover-photo wx:if="{{item.coverPhoto}}" src="{{item.coverPhoto.url}}" x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" />
-      <image wx:else class="trip-pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
-      <text class="trip-place">{{item.place}}</text><text class="trip-date">{{item.date}}</text>
+  <view class="trip-map__head">
+    <view class="trip-heading">
+      <text class="trip-heading__title">一起走过</text>
+      <view class="trip-count-pill">
+        <image class="trip-count-pill__ic" src="/images/ic/pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
+        <text>{{footprints.length}} 站</text>
+      </view>
+    </view>
+    <image class="trip-camera" src="/images/journal/camera-dog.png" mode="aspectFit" aria-hidden="true" />
+  </view>
+  <view class="trip-list">
+    <view wx:for="{{footprints}}" wx:key="_id" class="trip-row {{(footprints.length - 1 - index) % 2 ? 'trip-row--right' : ''}}">
+      <view class="trip-track" aria-hidden="true">
+        <view wx:if="{{index > 0}}" class="trip-track__in"></view>
+        <view wx:if="{{index < footprints.length - 1}}" class="trip-track__out"></view>
+        <view class="trip-track__arm"></view>
+      </view>
+      <view class="trip-node {{index === 0 ? 'trip-node--latest' : ''}}" aria-hidden="true">
+        <text>{{footprints.length - index}}</text>
+      </view>
+      <view class="trip-card" bindtap="openEntry" data-id="{{item._id}}" aria-role="button" aria-label="{{item.place}}，{{item.date}}">
+        <image class="trip-tape" src="/images/journal/washi-tape.png" mode="aspectFit" aria-hidden="true" />
+        <view class="trip-card__media">
+          <cover-photo wx:if="{{item.coverPhoto}}" class="trip-card__photo" src="{{item.coverPhoto.url}}" x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" />
+          <view wx:else class="trip-blank">
+            <image class="trip-blank__pet" src="/images/journal/umbrella-pets.png" mode="aspectFit" aria-hidden="true" />
+          </view>
+        </view>
+        <view class="trip-card__foot">
+          <view class="trip-card__copy">
+            <text class="trip-place">{{item.place}}</text>
+            <text class="trip-date">{{item.dateDot || item.date}}</text>
+          </view>
+          <view class="trip-authors" aria-hidden="true">
+            <view class="avatar avatar--momo trip-author {{item.hasMomoNote ? '' : 'trip-author--empty'}}">
+              <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+              <text wx:else>{{momoInitial}}</text>
+            </view>
+            <view class="avatar avatar--ta trip-author {{item.hasTaNote ? '' : 'trip-author--empty'}}">
+              <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
+              <text wx:else>{{taInitial}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
     </view>
   </view>
 </view>
-<view wx:else class="empty"><image class="empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" /><text>还没有足迹</text></view>
+<view wx:elif="{{conceptLayout}}" class="ext-empty">
+  <image class="ext-empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+  <text class="ext-empty__text">还没有足迹</text>
+  <view class="screen-action" bindtap="openCompose" aria-role="button" aria-label="记一站">记一站</view>
+</view>
+<view wx:else class="empty">
+  <image class="empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+  <text>还没有足迹</text>
+  <button class="btn btn--small" bindtap="openCompose">记一站</button>
+</view>

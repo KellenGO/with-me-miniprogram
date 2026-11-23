@@ -50,7 +50,7 @@
             <view class="entry__copy">
               <text class="entry__title" style="font-family: {{item.fontCss}};">{{item.title || (item.previewText || item.text)}}</text>
               <view wx:if="{{item.title}}" class="entry__text" style="font-family: {{item.fontCss}};">{{item.previewText || item.text}}</view>
-              <text class="entry__meta">{{item.dateFormatted || item.dateHuman || item.date}} · {{item.whoName}}</text>
+              <text class="entry__meta">{{item.dateFormatted || item.dateHuman || item.date}} · {{item.isFootprint ? '足迹' : item.whoName}}</text>
             </view>
             <image wx:if="{{item.stickerSrc && (skinKey !== 'press' || idx === 0 || item.stickerId)}}" class="entry__art"
               src="{{item.stickerSrc}}" mode="aspectFit" />

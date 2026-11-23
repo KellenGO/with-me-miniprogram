@@ -1,17 +1,390 @@
-.trip-page { min-height: 100vh; padding: 40rpx 28rpx; box-sizing: border-box; color: var(--ink); background: var(--bg); }
-.trip-sheet { padding: 34rpx; background: var(--surface); border: 2rpx solid var(--line); border-radius: 12rpx; box-shadow: 0 6rpx 0 var(--paper-shadow); }
-.trip-heading, .trip-actions { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.trip-title { display: block; font: bold 48rpx/1.4 var(--font-serif); overflow-wrap: anywhere; }
-.trip-date { font-size: 24rpx; color: var(--ink-mid); }
-.trip-photo, .trip-textarea { margin-top: 24rpx; }
-.trip-note { border-top: 2rpx dashed var(--line-strong); padding-top: 22rpx; margin-top: 28rpx; color: var(--primary-deep); font-weight: 600; }
-.trip-note--ta { color: var(--ta-deep); }
-.trip-words { display: block; margin-top: 12rpx; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); line-height: 1.8; font-weight: 400; }
-.trip-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 72rpx; height: 72rpx; padding: 0; margin: 0; background: var(--surface-soft); border-radius: 50%; }
-.trip-icon image { width: 32rpx; height: 32rpx; }
-.trip-label { display: block; margin: 30rpx 0 10rpx; font-weight: 600; }
-.trip-input { box-sizing: border-box; width: 100%; height: auto; min-height: 78rpx; border: 2rpx solid var(--line); border-radius: 10rpx; background: var(--surface-soft); padding: 15rpx; }
-.trip-textarea { height: 260rpx; }
-.trip-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 22rpx; }
-.trip-actions button { margin: 0; }
-.trip-error { display: block; margin: 20rpx; color: var(--pink-deep); }
+/* 足迹详情 / 新建 / 编辑页 */
+
+.fp-page {
+  min-height: 100vh;
+  padding: 24rpx 28rpx calc(72rpx + env(safe-area-inset-bottom));
+  color: var(--ink);
+  box-sizing: border-box;
+}
+
+.fp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+/* ---------- 阅读态：顶部明信片 ---------- */
+.fp-postcard {
+  position: relative;
+  padding: 18rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 26rpx;
+  box-shadow: 0 6rpx 0 var(--paper-shadow), 0 10rpx 24rpx var(--shadow);
+}
+
+.fp-tape {
+  position: absolute;
+  top: -22rpx;
+  left: 50%;
+  width: 136rpx;
+  height: 44rpx;
+  margin-left: -68rpx;
+  transform: rotate(-2deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.fp-cover {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 18rpx;
+  background: var(--surface-soft);
+  margin-bottom: 18rpx;
+}
+
+.fp-cover__img {
+  display: block;
+  width: 100%;
+}
+
+.fp-postcard__body {
+  padding: 4rpx 8rpx 6rpx;
+}
+
+.fp-postcard__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.fp-place {
+  flex: 1;
+  min-width: 0;
+  font: 700 44rpx/1.3 var(--font-serif);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.fp-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line);
+}
+
+.fp-icon-btn--danger {
+  background: var(--pink-soft);
+  border-color: var(--pink-line);
+}
+
+.fp-icon-btn__ic {
+  width: 30rpx;
+  height: 30rpx;
+  display: block;
+}
+
+.fp-date-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 10rpx;
+}
+
+.fp-date-row__ic {
+  width: 26rpx;
+  height: 26rpx;
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.fp-date {
+  font: 600 25rpx/1.2 var(--font-serif);
+  color: var(--ink-mid);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 阅读态：双人回忆卡 ---------- */
+.fp-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.fp-note {
+  position: relative;
+  padding: 22rpx 24rpx 24rpx;
+  border-radius: 24rpx;
+  border: 2rpx solid var(--primary-line);
+  background: var(--primary-soft);
+  box-shadow: 0 5rpx 0 var(--primary-line);
+}
+
+.fp-note--ta {
+  border-color: var(--ta-line);
+  background: var(--ta-soft);
+  box-shadow: 0 5rpx 0 var(--ta-line);
+}
+
+.fp-note__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  min-height: 54rpx;
+}
+
+.fp-note__who {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.fp-note__av {
+  width: 46rpx;
+  height: 46rpx;
+  font-size: 20rpx;
+  border: 2rpx solid var(--surface);
+  box-shadow: 0 2rpx 6rpx var(--shadow);
+}
+
+.fp-note__name {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--primary-deep);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fp-note--ta .fp-note__name {
+  color: var(--ta-deep);
+}
+
+.fp-note__edit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5rpx solid var(--primary-line);
+  flex-shrink: 0;
+}
+
+.fp-note__edit-ic {
+  width: 26rpx;
+  height: 26rpx;
+  display: block;
+}
+
+.fp-note__content {
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 1.5rpx dashed var(--primary-line);
+}
+
+.fp-note--ta .fp-note__content {
+  border-top-color: var(--ta-line);
+}
+
+.fp-words {
+  display: block;
+  font-size: 29rpx;
+  line-height: 1.78;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fp-words--empty {
+  color: var(--ink-soft);
+  font-size: 26rpx;
+}
+
+/* ---------- 编辑 / 新建态：手账表单 ---------- */
+.fp-form {
+  padding: 28rpx 26rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 26rpx;
+  box-shadow: 0 6rpx 0 var(--paper-shadow), 0 10rpx 24rpx var(--shadow);
+}
+
+.fp-form__head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-bottom: 18rpx;
+  margin-bottom: 22rpx;
+  border-bottom: 2rpx dashed var(--line-strong);
+}
+
+.fp-form__ic {
+  width: 34rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+}
+
+.fp-form__title {
+  font: 700 38rpx/1.25 var(--font-serif);
+  color: var(--ink);
+}
+
+.fp-context {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14rpx;
+  padding: 14rpx 18rpx;
+  margin-bottom: 20rpx;
+  border-radius: 16rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
+}
+
+.fp-context__place {
+  font: 700 30rpx/1.3 var(--font-serif);
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fp-context__date {
+  font: 600 23rpx/1.2 var(--font-serif);
+  color: var(--ink-mid);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fp-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  height: 230rpx;
+  border-radius: 20rpx;
+  border: 2.5rpx dashed var(--line-strong);
+  background: var(--surface-soft);
+}
+
+.fp-dropzone__ic {
+  width: 52rpx;
+  height: 52rpx;
+  opacity: 0.86;
+}
+
+.fp-dropzone__text {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--primary-deep);
+}
+
+.fp-cover-editor {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 18rpx;
+  border: 2rpx solid var(--line-strong);
+  background: var(--surface-soft);
+}
+
+.fp-cover-editor__img {
+  display: block;
+  width: 100%;
+}
+
+.fp-cover-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  margin-top: 14rpx;
+}
+
+.fp-cover-change {
+  gap: 8rpx;
+}
+
+.fp-words-label {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 10rpx;
+}
+
+.fp-words-label .field__label {
+  margin-bottom: 0;
+  padding-left: 0;
+}
+
+.fp-words-label__av {
+  width: 34rpx;
+  height: 34rpx;
+  font-size: 16rpx;
+}
+
+.fp-field--words {
+  margin-bottom: 0;
+}
+
+.fp-textarea {
+  min-height: 240rpx;
+}
+
+.fp-error {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 14rpx 18rpx;
+  margin-top: 20rpx;
+  border-radius: 14rpx;
+  background: var(--pink-soft);
+  border: 1.5rpx solid var(--pink-line);
+  color: var(--pink-deep);
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.fp-error__ic {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+}
+
+.fp-error__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 26rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx dashed var(--line);
+}
+
+.fp-actions__right {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-left: auto;
+}
+
+.fp-del-btn,
+page button.fp-del-btn:not([size='mini']) {
+  width: 86rpx;
+  padding: 0;
+}

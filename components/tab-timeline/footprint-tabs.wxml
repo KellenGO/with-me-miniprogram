@@ -1,4 +1,10 @@
-<view class="trip-tabs">
-  <view class="trip-tab {{!footprintView ? 'trip-tab--active' : ''}}" data-view="all" bindtap="switchView" aria-role="button" aria-label="{{footprintView ? '全部' : '全部，已选中'}}"><text>全部</text></view>
-  <view class="trip-tab {{footprintView ? 'trip-tab--active' : ''}}" data-view="footprints" bindtap="switchView" aria-role="button" aria-label="{{footprintView ? '足迹，已选中' : '足迹'}}"><text>足迹</text></view>
+<view class="trip-tabs {{footprintView ? 'trip-tabs--footprints' : ''}}" role="tablist" aria-label="时光分类">
+  <view class="trip-tabs__thumb" aria-hidden="true"></view>
+  <view class="trip-tab {{!footprintView ? 'trip-tab--active' : ''}}" data-view="all" bindtap="switchView" aria-role="tab" aria-selected="{{!footprintView}}" aria-label="{{footprintView ? '全部' : '全部，已选中'}}">
+    <text>全部</text>
+  </view>
+  <view class="trip-tab {{footprintView ? 'trip-tab--active' : ''}}" data-view="footprints" bindtap="switchView" aria-role="tab" aria-selected="{{footprintView}}" aria-label="{{footprintView ? '足迹，已选中' : '足迹'}}">
+    <text>足迹</text>
+    <text wx:if="{{footprints.length}}" class="trip-tab__count">{{footprints.length}}</text>
+  </view>
 </view>

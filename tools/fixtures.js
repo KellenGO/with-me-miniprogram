@@ -935,7 +935,8 @@ function withConceptArt(data, skinKey) {
   const out = Object.assign({}, data);
   function fill(items) {
     return (items || []).map(function (item) {
-      const sticker = stickers.forRecord(item, true);
+      const isFp = item.kind === 'footprint' || item.isFootprint;
+      const sticker = isFp ? null : stickers.forRecord(item, true);
       return Object.assign({}, item, {
         title: item.title || (item.text || '').slice(0, 10),
         previewText: item.previewText || String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
@@ -1097,11 +1098,198 @@ const conceptCalendar = Object.assign({}, calendarFull, {
   };
 });
 
+// ---------------- 足迹路线与详情/编辑矩阵 ----------------
+const footprintRouteItems = [
+  {
+    _id: 'fp1',
+    place: '海南 · 万宁',
+    date: '2026-11-15',
+    dateDot: '2026.11.15',
+    coverPhoto: { url: SAMPLE_PHOTO_A, x: 50, y: 50 },
+    hasMomoNote: true,
+    hasTaNote: true,
+  },
+  {
+    _id: 'fp2',
+    place: '张家界',
+    date: '2026-10-04',
+    dateDot: '2026.10.04',
+    coverPhoto: null,
+    hasMomoNote: true,
+    hasTaNote: false,
+  },
+  {
+    _id: 'fp3',
+    place: '南京',
+    date: '2026-08-23',
+    dateDot: '2026.08.23',
+    coverPhoto: { url: SAMPLE_PHOTO_B, x: 50, y: 50 },
+    hasMomoNote: false,
+    hasTaNote: true,
+  },
+];
+
+const footprintRouteBase = Object.assign({}, timelineFull, {
+  footprintView: true,
+  momoName: '木木',
+  taName: '小弦',
+  momoInitial: '木',
+  taInitial: '小',
+  momoAvatar: '',
+  taAvatar: '',
+  footprints: footprintRouteItems,
+});
+
+const footprintReadBase = {
+  mode: 'read',
+  saving: false,
+  error: '',
+  myName: '木木',
+  taName: '小弦',
+  myInitial: '木',
+  taInitial: '小',
+  momoAvatar: '',
+  taAvatar: '',
+  place: '海南 · 万宁',
+  date: '2026-11-15',
+  dateDot: '2026.11.15',
+  dateFull: '2026年11月15日',
+  words: '傍晚走到海边，鞋子拎在手上。浪追过来的时候，你比我跑得还快。',
+  cover: { url: SAMPLE_PHOTO_A, preview: SAMPLE_PHOTO_A, x: 50, y: 50 },
+  item: {
+    _id: 'fp1',
+    kind: 'footprint',
+    place: '海南 · 万宁',
+    date: '2026-11-15',
+    canDeleteFootprint: true,
+    footprintRevision: 1,
+    footprintNotes: {
+      momo: '傍晚走到海边，鞋子拎在手上。浪追过来的时候，你比我跑得还快。',
+      ta: '捡到一枚小贝壳，回来才发现它一直躺在口袋里。',
+    },
+  },
+};
+
+const footprintPreviews = {};
+['stickers', 'village', 'press', 'comic', 'fridge'].forEach(function (skinKey) {
+  footprintPreviews['footprint-route-' + skinKey] = {
+    page: 'timeline',
+    data: Object.assign(withConceptArt(footprintRouteBase, skinKey), {
+      skinKey: skinKey,
+      footprintView: true,
+      footprints: footprintRouteItems,
+    }),
+  };
+  footprintPreviews['footprint-read-' + skinKey] = {
+    page: 'footprint',
+    data: Object.assign({}, footprintReadBase, { skinKey: skinKey }),
+  };
+});
+footprintPreviews['footprint-route-empty-stickers'] = {
+  page: 'timeline',
+  data: Object.assign({}, footprintRouteBase, { skinKey: 'stickers', footprints: [] }),
+};
+footprintPreviews['footprint-route-empty-village'] = {
+  page: 'timeline',
+  data: Object.assign(withConceptArt(footprintRouteBase, 'village'), { skinKey: 'village', footprints: [] }),
+};
+footprintPreviews['footprint-route-village-rose'] = {
+  page: 'timeline',
+  data: Object.assign(withConceptArt(footprintRouteBase, 'village'), {
+    skinKey: 'village',
+    myTheme: 'rose',
+    footprints: footprintRouteItems,
+  }),
+};
+footprintPreviews['footprint-create-stickers'] = {
+  page: 'footprint',
+  data: Object.assign({}, footprintReadBase, {
+    skinKey: 'stickers',
+    mode: 'create',
+    item: null,
+    cover: null,
+    place: '',
+    date: '2026-11-23',
+    words: '',
+  }),
+};
+footprintPreviews['footprint-create-village'] = {
+  page: 'footprint',
+  data: Object.assign({}, footprintReadBase, {
+    skinKey: 'village',
+    myTheme: 'matcha',
+    mode: 'create',
+    item: null,
+    cover: null,
+    place: '',
+    date: '2026-11-23',
+    words: '',
+  }),
+};
+footprintPreviews['footprint-edit-stickers'] = {
+  page: 'footprint',
+  data: Object.assign({}, footprintReadBase, {
+    skinKey: 'stickers',
+    mode: 'details',
+  }),
+};
+footprintPreviews['footprint-note-fridge'] = {
+  page: 'footprint',
+  data: Object.assign({}, footprintReadBase, {
+    skinKey: 'fridge',
+    mode: 'note',
+  }),
+};
+const timelineWithFootprint = Object.assign({}, timelineFull, {
+  groups: [
+    {
+      key: '2026-11',
+      title: '2026年11月',
+      items: [
+        {
+          _id: 'fp1',
+          kind: 'footprint',
+          isFootprint: true,
+          whoClass: 'momo',
+          whoName: '木木',
+          initial: '木',
+          place: '海南 · 万宁',
+          title: '海南 · 万宁',
+          date: '2026-11-15',
+          dateHuman: '昨天',
+          dateFormatted: '11月15日',
+          dateDot: '2026.11.15',
+          previewText: '傍晚走到海边，鞋子拎在手上。',
+          photos: [{ url: SAMPLE_PHOTO_A, x: 50, y: 50 }],
+          coverPhoto: { url: SAMPLE_PHOTO_A, x: 50, y: 50 },
+        },
+      ].concat(timelineFull.groups[0].items),
+    },
+  ],
+});
+footprintPreviews['timeline-footprint-stickers'] = {
+  page: 'timeline',
+  data: Object.assign({}, timelineWithFootprint, {
+    skinKey: 'stickers',
+    displayGroups: timelineWithFootprint.groups,
+    footprints: footprintRouteItems,
+  }),
+};
+footprintPreviews['timeline-footprint-village'] = {
+  page: 'timeline',
+  data: Object.assign(withConceptArt(timelineWithFootprint, 'village'), {
+    skinKey: 'village',
+    displayGroups: withConceptArt(timelineWithFootprint, 'village').groups,
+    footprints: footprintRouteItems,
+  }),
+};
+
 module.exports = {
   LIST: {
     pair: { page: 'pair', data: { loading: false, cloudReady: true, paired: false, joinCode: '' } },
     home: { page: 'home', data: homeFull },
     ...conceptPreviews,
+    ...footprintPreviews,
     // 四套皮肤 × 全部页面的对照矩阵（用于逐页核对还原度）
     ...skinMatrix,
     'home-stickers': { page: 'home', data: Object.assign({}, homeFull, { skinKey: 'stickers' }) },

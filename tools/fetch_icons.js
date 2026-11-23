@@ -102,7 +102,7 @@ const ICON_JOBS = [
   { name: 'repeat', source: 'lucide', out: 'ic/repeat', sizes: THEME_SIZES_64 },
   { name: 'sparkles', source: 'lucide', out: 'ic/sparkles', sizes: [[64, 'pink', PINK_MAIN]] },
   { name: 'trash', source: 'lucide', out: 'ic/trash', sizes: [[64, 'pink', PINK_DEEP]] },
-  { name: 'pencil', source: 'lucide', out: 'ic/pencil', sizes: [[64, 'muted', MUTED], [64, 'white', WHITE]] },
+  { name: 'pencil', source: 'lucide', out: 'ic/pencil', sizes: [[64, 'muted', MUTED], [64, 'ink', INK], [64, 'white', WHITE]] },
   { name: 'eraser', source: 'lucide', out: 'ic/eraser', sizes: THEME_SIZES_64 },
   { name: 'rotate-ccw', source: 'lucide', out: 'ic/restore', sizes: THEME_SIZES_64 },
   { name: 'wand-sparkles', source: 'lucide', out: 'ic/wand', sizes: THEME_SIZES_64 },

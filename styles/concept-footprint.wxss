@@ -1,0 +1,656 @@
+/* =====================================================================
+   四套概念皮肤 · 足迹（时光页足迹切换条/路线图 + pages/footprint 独立页）
+   ===================================================================== */
+
+/* 隐藏默认皮肤胶带，四套概念皮肤使用各自的卡片语言 */
+.concept-phone .trip-tape {
+  display: none;
+}
+
+/* 独立页外壳：去掉 100vh 裁切，让详情/编辑内容自然滚动 */
+.main-shell.fp-concept {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+.fp-concept .fp-head-wrap {
+  padding: 0;
+}
+
+.fp-concept .fp-head-wrap .screen-head {
+  margin-top: 4rpx;
+}
+
+/* ---------------------------------------------------------------
+   1. 宠物村 (village)
+   --------------------------------------------------------------- */
+.concept-phone.village .trip-tabs {
+  background: #e9edd7;
+  border: 2.3rpx solid #a9af8d;
+  border-radius: 42rpx;
+  box-shadow: none;
+}
+
+.concept-phone.village .trip-tabs__thumb {
+  background: #fffdf0;
+  border: 2.3rpx solid #a0a784;
+  border-radius: 36rpx;
+  box-shadow: 0 3rpx 0 #c3cda3;
+}
+
+.concept-phone.village .trip-tab--active {
+  color: var(--deep);
+}
+
+.concept-phone.village .trip-map {
+  padding: 22rpx 18rpx 30rpx;
+  background: linear-gradient(180deg, #edf2d8 0%, #fffdf2 42%, #f4f3dc 100%);
+  border: 2.3rpx solid #a9af8d;
+  border-radius: 28rpx 42rpx 32rpx 22rpx;
+  box-shadow: 0 7rpx 0 #a5b28a44;
+}
+
+.concept-phone.village .trip-map__head {
+  border-bottom: 2.3rpx dashed #a9af8d;
+}
+
+.concept-phone.village .trip-heading__title {
+  color: var(--deep);
+}
+
+.concept-phone.village .trip-count-pill {
+  background: #fffdf0;
+  border: 2rpx solid #a9af8d;
+  color: var(--deep);
+}
+
+.concept-phone.village .trip-track__in,
+.concept-phone.village .trip-track__out,
+.concept-phone.village .trip-track__arm {
+  border-color: #9ca77a;
+}
+
+.concept-phone.village .trip-node {
+  background: #fffdf0;
+  border-color: #9ca77a;
+  color: var(--deep);
+}
+
+.concept-phone.village .trip-node--latest {
+  background: var(--deep);
+  border-color: var(--deep);
+  color: #fff;
+}
+
+.concept-phone.village .trip-card {
+  background: #fffdf0;
+  border: 2.3rpx solid #a0a784;
+  border-radius: 18rpx 34rpx 28rpx 16rpx;
+  box-shadow: 0 6rpx 0 #c3cda3;
+  transform: rotate(-1.4deg);
+}
+
+.concept-phone.village .trip-row--right .trip-card {
+  border-radius: 34rpx 18rpx 16rpx 28rpx;
+  transform: rotate(1.4deg);
+}
+
+.concept-phone.village .trip-card__media {
+  border-radius: 14rpx 24rpx 12rpx 16rpx;
+}
+
+.main-shell.fp-concept.village {
+  padding: 16rpx 32.8rpx 52rpx;
+  background: linear-gradient(180deg, #e8edce 0%, var(--paper) 300rpx);
+}
+
+.concept-phone.village .fp-postcard,
+.concept-phone.village .fp-form {
+  background: #fffdf0;
+  border: 2.3rpx solid #a0a784;
+  border-radius: 21rpx 39rpx 30rpx 18rpx;
+  box-shadow: 0 7rpx 0 #a5b28a44;
+}
+
+.concept-phone.village .fp-cover,
+.concept-phone.village .fp-cover-editor {
+  border-radius: 16rpx 28rpx 20rpx 14rpx;
+}
+
+.concept-phone.village .fp-note {
+  border-radius: 18rpx 32rpx 24rpx 16rpx;
+  box-shadow: 0 5rpx 0 #c3cda3;
+}
+
+.concept-phone.village .fp-note--ta {
+  box-shadow: 0 5rpx 0 var(--ta-line);
+}
+
+.concept-phone.village .fp-actions .btn {
+  border-radius: 42rpx;
+}
+
+/* ---------------------------------------------------------------
+   2. 双人画报 (press-paper)
+   --------------------------------------------------------------- */
+.concept-phone.press-paper .trip-tabs {
+  padding: 0;
+  margin-bottom: 24rpx;
+  background: transparent;
+  border: 0;
+  border-top: 2.3rpx solid #2e2a23;
+  border-bottom: 4.7rpx double #2e2a23;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.concept-phone.press-paper .trip-tabs__thumb {
+  display: none;
+}
+
+.concept-phone.press-paper .trip-tab {
+  font-family: Georgia, "Songti SC", "SimSun", serif;
+  color: #44382e;
+}
+
+.concept-phone.press-paper .trip-tab--active {
+  color: var(--deep);
+  font-weight: 700;
+}
+
+.concept-phone.press-paper .trip-tab--active::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 0;
+  height: 5rpx;
+  background: var(--accent);
+}
+
+.concept-phone.press-paper .trip-tab__count {
+  border-radius: 0;
+  border: 1.5rpx solid #2e2a23;
+  background: transparent;
+  color: #241d17;
+}
+
+.concept-phone.press-paper .trip-tab--active .trip-tab__count {
+  background: var(--deep);
+  border-color: var(--deep);
+  color: var(--paper);
+}
+
+.concept-phone.press-paper .trip-map {
+  padding: 16rpx 2rpx 28rpx;
+  background: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.concept-phone.press-paper .trip-map__head {
+  margin: 0 0 10rpx;
+  padding-bottom: 14rpx;
+  border-bottom: 5rpx double #2e2a23;
+}
+
+.concept-phone.press-paper .trip-heading__title {
+  font-family: "Songti SC", "SimSun", serif;
+  color: #241d17;
+}
+
+.concept-phone.press-paper .trip-count-pill {
+  border-radius: 0;
+  border: 2rpx solid #2e2a23;
+  background: var(--paper);
+  color: #241d17;
+}
+
+.concept-phone.press-paper .trip-track__in,
+.concept-phone.press-paper .trip-track__out,
+.concept-phone.press-paper .trip-track__arm {
+  border-color: #554d41;
+}
+
+.concept-phone.press-paper .trip-node {
+  border-radius: 0;
+  background: var(--paper);
+  border: 2.3rpx solid #2e2a23;
+  color: #241d17;
+  box-shadow: none;
+}
+
+.concept-phone.press-paper .trip-node--latest {
+  background: var(--deep);
+  border-color: var(--deep);
+  color: var(--paper);
+}
+
+.concept-phone.press-paper .trip-card {
+  padding: 12rpx;
+  background: var(--paper);
+  border: 2.3rpx solid #2e2a23;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+.concept-phone.press-paper .trip-row--right .trip-card {
+  transform: none;
+}
+
+.concept-phone.press-paper .trip-card__media {
+  border-radius: 0;
+  border-bottom: 1.5rpx solid #2e2a23;
+}
+
+.concept-phone.press-paper .trip-place {
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+.main-shell.fp-concept.press-paper {
+  padding: 28rpx 40rpx 52rpx;
+}
+
+.concept-phone.press-paper .fp-postcard {
+  padding: 0 0 22rpx;
+  background: transparent;
+  border: 0;
+  border-bottom: 5rpx double #2e2a23;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.concept-phone.press-paper .fp-cover {
+  border-radius: 0;
+  border: 2.3rpx solid #2e2a23;
+}
+
+.concept-phone.press-paper .fp-place {
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+.concept-phone.press-paper .fp-note {
+  padding: 22rpx 6rpx;
+  background: transparent;
+  border: 0;
+  border-bottom: 2.3rpx solid #2e2a23;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.concept-phone.press-paper .fp-note__content {
+  border-top-color: #c7bea9;
+}
+
+.concept-phone.press-paper .fp-note__edit {
+  border-radius: 0;
+  border-color: #2e2a23;
+}
+
+.concept-phone.press-paper .fp-form {
+  padding: 4rpx 0 12rpx;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.concept-phone.press-paper .fp-context,
+.concept-phone.press-paper .fp-dropzone,
+.concept-phone.press-paper .fp-cover-editor,
+.concept-phone.press-paper .fp-error,
+.concept-phone.press-paper .input,
+.concept-phone.press-paper .textarea,
+.concept-phone.press-paper .fp-actions .btn {
+  border-radius: 0;
+}
+
+.concept-phone.press-paper .input,
+.concept-phone.press-paper .textarea {
+  background: var(--paper);
+  border-color: #554d41;
+}
+
+.concept-phone.press-paper .fp-actions .btn {
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------
+   3. 猫狗漫画 (comic)
+   --------------------------------------------------------------- */
+.concept-phone.comic .trip-tabs {
+  padding: 6rpx;
+  background: #fffdf5;
+  border: 4.7rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
+}
+
+.concept-phone.comic .trip-tabs__thumb {
+  background: var(--light);
+  border: 3rpx solid #28231e;
+  border-radius: 2.4rpx;
+  box-shadow: none;
+}
+
+.concept-phone.comic .trip-tab {
+  color: #28231e;
+  font-weight: 700;
+}
+
+.concept-phone.comic .trip-tab--active {
+  color: #28231e;
+  font-weight: 900;
+}
+
+.concept-phone.comic .trip-tab__count {
+  border-radius: 4.7rpx;
+  border: 2.5rpx solid #28231e;
+  background: #fff;
+  color: #28231e;
+}
+
+.concept-phone.comic .trip-tab--active .trip-tab__count {
+  background: #28231e;
+  color: #fff;
+}
+
+.concept-phone.comic .trip-map {
+  padding: 22rpx 18rpx 28rpx;
+  background-color: #fffaf0;
+  background-image: radial-gradient(rgba(40, 35, 30, 0.14) 1.5rpx, transparent 1.5rpx);
+  background-size: 16rpx 16rpx;
+  border: 4.7rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
+}
+
+.concept-phone.comic .trip-map__head {
+  border-bottom: 4.7rpx solid #28231e;
+}
+
+.concept-phone.comic .trip-heading__title {
+  font-family: inherit;
+  font-weight: 900;
+  color: #28231e;
+}
+
+.concept-phone.comic .trip-count-pill {
+  background: var(--comic-label);
+  border: 3rpx solid #28231e;
+  border-radius: 4.7rpx;
+  color: #28231e;
+}
+
+.concept-phone.comic .trip-track__in,
+.concept-phone.comic .trip-track__out,
+.concept-phone.comic .trip-track__arm {
+  border-color: #28231e;
+}
+
+.concept-phone.comic .trip-node {
+  background: #fffdf5;
+  border: 4rpx solid #28231e;
+  border-radius: 4.7rpx;
+  color: #28231e;
+  font-weight: 900;
+  box-shadow: 3rpx 3rpx 0 #28231e;
+}
+
+.concept-phone.comic .trip-node--latest {
+  background: var(--light);
+  color: #28231e;
+}
+
+.concept-phone.comic .trip-card {
+  padding: 12rpx;
+  background: #fffdf5;
+  border: 4.7rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
+  transform: none;
+}
+
+.concept-phone.comic .trip-row--right .trip-card {
+  transform: none;
+}
+
+.concept-phone.comic .trip-card__media {
+  border-radius: 0;
+  border: 3rpx solid #28231e;
+}
+
+.concept-phone.comic .trip-place {
+  font-family: inherit;
+  font-weight: 900;
+}
+
+.main-shell.fp-concept.comic {
+  padding: 24rpx 34rpx 52rpx;
+}
+
+.concept-phone.comic .fp-postcard,
+.concept-phone.comic .fp-form {
+  background: #fffaf0;
+  border: 4.7rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
+}
+
+.concept-phone.comic .fp-cover,
+.concept-phone.comic .fp-cover-editor {
+  border-radius: 2.4rpx;
+  border: 3.5rpx solid #28231e;
+}
+
+.concept-phone.comic .fp-place {
+  font-family: inherit;
+  font-weight: 900;
+}
+
+.concept-phone.comic .fp-note {
+  background: #e2eddf;
+  border: 4.7rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
+}
+
+.concept-phone.comic .fp-note--ta {
+  background: var(--comic-partner);
+}
+
+.concept-phone.comic .fp-note__edit {
+  border: 3rpx solid #28231e;
+  border-radius: 4.7rpx;
+  background: var(--light);
+}
+
+.concept-phone.comic .fp-note__content {
+  border-top: 2.5rpx dashed #28231e;
+}
+
+.concept-phone.comic .input,
+.concept-phone.comic .textarea,
+.concept-phone.comic .fp-dropzone,
+.concept-phone.comic .fp-context,
+.concept-phone.comic .fp-error {
+  border: 3.5rpx solid #28231e;
+  border-radius: 4.7rpx;
+}
+
+.concept-phone.comic .fp-actions .btn,
+.concept-phone.comic .fp-actions .btn--ghost {
+  border: 4.7rpx solid #28231e;
+  border-radius: 4.7rpx;
+  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
+}
+
+.concept-phone.comic .fp-actions .btn:not(.btn--ghost):not(.btn--danger) {
+  background: var(--light);
+  color: #28231e;
+}
+
+/* ---------------------------------------------------------------
+   4. 冰箱贴 (fridge)
+   --------------------------------------------------------------- */
+.concept-phone.fridge .trip-tabs {
+  padding: 6rpx;
+  background: #e9efe9;
+  border: 2.3rpx solid #9aa99e;
+  border-radius: 16rpx;
+  box-shadow: 2rpx 4rpx 6rpx #243a2e22;
+}
+
+.concept-phone.fridge .trip-tabs__thumb {
+  background: #fffdf5;
+  border: 2rpx solid #a1aa95;
+  border-radius: 12rpx;
+  box-shadow: 2rpx 3rpx 0 #354e4033;
+}
+
+.concept-phone.fridge .trip-tab--active {
+  color: var(--deep);
+}
+
+.concept-phone.fridge .trip-map {
+  padding: 22rpx 16rpx 30rpx;
+  background: rgba(255, 253, 245, 0.56);
+  background-image: none;
+  border: 2.3rpx dashed #8e9f93;
+  border-radius: 20rpx;
+  box-shadow: none;
+}
+
+.concept-phone.fridge .trip-map__head {
+  border-bottom: 4.7rpx double #92a398;
+}
+
+.concept-phone.fridge .trip-count-pill {
+  background: #fffbed;
+  border: 2rpx solid #b4b19b;
+  border-radius: 12rpx;
+  box-shadow: 2rpx 3rpx 0 #243a2e26;
+  color: var(--deep);
+}
+
+.concept-phone.fridge .trip-track__in,
+.concept-phone.fridge .trip-track__out,
+.concept-phone.fridge .trip-track__arm {
+  border-color: #7d8f82;
+}
+
+.concept-phone.fridge .trip-node {
+  background: #fffbed;
+  border: 2.5rpx solid var(--deep);
+  color: var(--deep);
+  box-shadow: 2rpx 4rpx 0 #243a2e33;
+}
+
+.concept-phone.fridge .trip-node--latest {
+  background: var(--accent);
+  color: #fff;
+}
+
+.concept-phone.fridge .trip-card {
+  padding: 14rpx 14rpx 16rpx;
+  background: #fffdf5;
+  border: 2.3rpx solid #b0b4a2;
+  border-radius: 8rpx;
+  box-shadow: 2.3rpx 7rpx 7rpx #243a2e40;
+  transform: rotate(-2.2deg);
+}
+
+.concept-phone.fridge .trip-row--right .trip-card {
+  transform: rotate(2.2deg);
+}
+
+.concept-phone.fridge .trip-card::before {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  top: -12rpx;
+  right: 46rpx;
+  width: 26rpx;
+  height: 26rpx;
+  border: 2.3rpx solid var(--deep);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 2.3rpx 4.7rpx 0 #55493955;
+}
+
+.concept-phone.fridge .trip-row--right .trip-card::before {
+  right: auto;
+  left: 46rpx;
+  background: var(--partner);
+  border-color: var(--partner-deep);
+}
+
+.concept-phone.fridge .trip-card__media {
+  border-radius: 4rpx;
+}
+
+.main-shell.fp-concept.fridge {
+  padding: 20rpx 34rpx 52rpx;
+}
+
+.concept-phone.fridge .fp-postcard {
+  padding: 16rpx 16rpx 22rpx;
+  background: #fffdf5;
+  border: 2.3rpx solid #b0b4a2;
+  border-radius: 10rpx;
+  box-shadow: 2.3rpx 7rpx 8rpx #243a2e3a;
+  transform: rotate(-1deg);
+}
+
+.concept-phone.fridge .fp-postcard::before,
+.concept-phone.fridge .fp-note::before,
+.concept-phone.fridge .fp-form::before {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  top: -12rpx;
+  right: 52rpx;
+  width: 26rpx;
+  height: 26rpx;
+  border: 2.3rpx solid var(--deep);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 2.3rpx 4.7rpx 0 #55493955;
+}
+
+.concept-phone.fridge .fp-cover {
+  border-radius: 4rpx;
+}
+
+.concept-phone.fridge .fp-note {
+  background: repeating-linear-gradient(#fffbed 0 44.5rpx, #e0dac5 44.5rpx 46.9rpx);
+  border: 2.3rpx solid #b7b09b;
+  border-radius: 9rpx 14rpx 22rpx 9rpx;
+  box-shadow: 2.3rpx 7rpx 7rpx #243a2e38;
+  transform: rotate(1deg);
+}
+
+.concept-phone.fridge .fp-note--ta {
+  background: #f9e6e9;
+  border-color: #cfa9ae;
+  transform: rotate(-1deg);
+}
+
+.concept-phone.fridge .fp-note--ta::before {
+  background: var(--partner);
+  border-color: var(--partner-deep);
+}
+
+.concept-phone.fridge .fp-form {
+  position: relative;
+  padding-top: 34rpx;
+  background: #fffdf2;
+  border: 2.3rpx solid #b0b4a2;
+  border-radius: 12rpx;
+  box-shadow: 2.3rpx 7rpx 8rpx #243a2e35;
+}

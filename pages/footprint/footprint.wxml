@@ -1,34 +1,152 @@
-<view class="trip-page app-skin skin-{{skinKey}}" style="{{themeStyle}}">
-  <view wx:if="{{mode === 'loading'}}" class="loading">加载中…</view>
-  <view wx:elif="{{mode === 'failed'}}" class="empty"><text>{{error}}</text><button class="btn" bindtap="load">重试</button></view>
-  <block wx:elif="{{mode === 'read'}}">
-    <view class="trip-sheet">
-      <view class="trip-heading"><text class="trip-title">{{item.place}}</text>
-        <button class="trip-icon" bindtap="edit" data-mode="details" aria-label="编辑地点"><image src="/images/ic/pencil-muted.png" /></button></view>
-      <text class="trip-date">{{item.date}}</text>
-      <view wx:if="{{cover}}" class="trip-photo" bindtap="previewCover" aria-role="button" aria-label="查看封面">
-        <cover-photo src="{{cover.preview}}" x="{{cover.x}}" y="{{cover.y}}" />
+<view class="fp-page app-skin skin-{{skinKey}} {{conceptLayout ? 'concept-phone main-shell fp-concept tone-' + myTint + ' ' + (skinKey === 'press' ? 'press-paper' : skinKey) : 'page'}}" style="{{themeStyle}}">
+  <view wx:if="{{conceptLayout}}" class="ext-view fp-head-wrap">
+    <view class="screen-head">
+      <view class="screen-head__main">
+        <view class="screen-back" bindtap="goBack" aria-role="button" aria-label="返回">
+          <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+        </view>
+        <text class="screen-head__title">{{mode === 'create' ? '记一站' : mode === 'details' ? '编辑足迹' : mode === 'note' ? myName : '足迹'}}</text>
       </view>
-      <view class="trip-note"><view class="trip-heading"><text>{{myName}} 写的</text>
-        <button class="trip-icon" data-mode="note" bindtap="edit" aria-label="编辑我的回忆"><image src="/images/ic/pencil-muted.png" /></button></view>
-        <text class="trip-words">{{item.footprintNotes.momo || '还没落笔'}}</text></view>
-      <view class="trip-note trip-note--ta"><text>{{taName}} 写的</text><text class="trip-words">{{item.footprintNotes.ta || '还没落笔'}}</text></view>
+      <view wx:if="{{mode === 'read'}}" class="screen-action" bindtap="edit" data-mode="details" aria-role="button" aria-label="编辑足迹">编辑</view>
     </view>
-  </block>
-  <view wx:else class="trip-sheet">
-    <text class="trip-title">{{mode === 'create' ? '记一站' : mode === 'note' ? myName + ' 写的' : '编辑足迹'}}</text>
-    <block wx:if="{{mode !== 'note'}}">
-      <label class="trip-label" for="place">地点</label><input id="place" class="trip-input" maxlength="28" value="{{place}}" data-field="place" bindinput="input" />
-      <text class="trip-label">日期</text><picker mode="date" start="1900-01-01" end="2100-12-31" value="{{date}}" data-field="date" bindchange="input"><view class="trip-input">{{date}}</view></picker>
-      <text class="trip-label">封面</text>
-      <cover-photo wx:if="{{cover}}" src="{{cover.preview}}" x="{{cover.x}}" y="{{cover.y}}" editable bind:focuschange="setFocus" />
-      <view class="trip-actions"><button class="btn btn--small" bindtap="chooseCover">{{cover ? '换照片' : '选照片'}}</button>
-        <button wx:if="{{cover}}" class="trip-icon" bindtap="clearCover" aria-label="移除封面"><image src="/images/ic/trash-pink.png" /></button></view>
-    </block>
-    <block wx:if="{{mode !== 'details'}}"><label wx:if="{{mode === 'create'}}" class="trip-label" for="words">{{myName}}</label>
-      <textarea id="words" class="trip-input trip-textarea" maxlength="1600" value="{{words}}" data-field="words" bindinput="input" aria-label="我的回忆" /></block>
-    <view class="trip-actions"><button wx:if="{{mode === 'details' && item.canDeleteFootprint}}" class="trip-icon" bindtap="remove" aria-label="删除足迹"><image src="/images/ic/trash-pink.png" /></button>
-      <button class="btn btn--ghost" bindtap="cancel" disabled="{{saving}}">取消</button><button class="btn" bindtap="save" disabled="{{saving}}">保存</button></view>
   </view>
-  <text wx:if="{{error && mode !== 'failed'}}" class="trip-error">{{error}}</text>
+
+  <view wx:if="{{mode === 'loading'}}" class="loading">加载中…</view>
+  <view wx:elif="{{mode === 'failed'}}" class="empty">
+    <image class="empty__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+    <text>{{error}}</text>
+    <button class="btn btn--small" bindtap="load">重试</button>
+  </view>
+
+  <view wx:elif="{{mode === 'read'}}" class="fp-body">
+    <view class="fp-postcard">
+      <image wx:if="{{cover && !conceptLayout}}" class="fp-tape" src="/images/journal/washi-tape.png" mode="aspectFit" aria-hidden="true" />
+      <view wx:if="{{cover}}" class="fp-cover" bindtap="previewCover" aria-role="button" aria-label="查看封面">
+        <cover-photo class="fp-cover__img" src="{{cover.preview}}" x="{{cover.x}}" y="{{cover.y}}" />
+      </view>
+      <view class="fp-postcard__body">
+        <view class="fp-postcard__head">
+          <text class="fp-place">{{item.place}}</text>
+          <view wx:if="{{!conceptLayout}}" class="fp-icon-btn press-icon" bindtap="edit" data-mode="details" aria-role="button" aria-label="编辑地点">
+            <image class="fp-icon-btn__ic" src="/images/ic/pencil-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="fp-date-row">
+          <image class="fp-date-row__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" aria-hidden="true" />
+          <text class="fp-date">{{dateDot || item.date}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="fp-notes">
+      <view class="fp-note fp-note--momo">
+        <view class="fp-note__head">
+          <view class="fp-note__who">
+            <view class="avatar avatar--momo fp-note__av">
+              <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+              <text wx:else>{{myInitial}}</text>
+            </view>
+            <text class="fp-note__name">{{myName}}</text>
+          </view>
+          <view class="fp-note__edit press-icon" data-mode="note" bindtap="edit" aria-role="button" aria-label="编辑我的回忆">
+            <image class="fp-note__edit-ic" src="/images/ic/pencil-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="fp-note__content" data-mode="note" bindtap="edit">
+          <text class="fp-words {{item.footprintNotes.momo ? '' : 'fp-words--empty'}}">{{item.footprintNotes.momo || '未写'}}</text>
+        </view>
+      </view>
+
+      <view class="fp-note fp-note--ta">
+        <view class="fp-note__head">
+          <view class="fp-note__who">
+            <view class="avatar avatar--ta fp-note__av">
+              <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
+              <text wx:else>{{taInitial}}</text>
+            </view>
+            <text class="fp-note__name">{{taName}}</text>
+          </view>
+        </view>
+        <view class="fp-note__content">
+          <text class="fp-words {{item.footprintNotes.ta ? '' : 'fp-words--empty'}}">{{item.footprintNotes.ta || '未写'}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="fp-body">
+    <view class="fp-form">
+      <view wx:if="{{!conceptLayout}}" class="fp-form__head">
+        <image class="fp-form__ic" src="/images/ic/pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
+        <text class="fp-form__title">{{mode === 'create' ? '记一站' : mode === 'note' ? myName : '编辑足迹'}}</text>
+      </view>
+      <view wx:if="{{mode === 'note' && item}}" class="fp-context">
+        <text class="fp-context__place">{{item.place}}</text>
+        <text class="fp-context__date">{{dateDot || item.date}}</text>
+      </view>
+
+      <block wx:if="{{mode !== 'note'}}">
+        <view class="field">
+          <view class="field__label">地点</view>
+          <input class="input" maxlength="28" value="{{place}}" data-field="place" bindinput="input" aria-label="地点" />
+        </view>
+        <view class="field">
+          <view class="field__label">日期</view>
+          <picker mode="date" start="1900-01-01" end="2100-12-31" value="{{date}}" data-field="date" bindchange="input">
+            <view class="input picker-value">
+              <text>{{date}}</text>
+              <image class="picker-value__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" aria-hidden="true" />
+            </view>
+          </picker>
+        </view>
+        <view class="field">
+          <view class="field__label">封面</view>
+          <block wx:if="{{cover}}">
+            <view class="fp-cover-editor">
+              <cover-photo class="fp-cover-editor__img" src="{{cover.preview}}" x="{{cover.x}}" y="{{cover.y}}" editable bind:focuschange="setFocus" />
+            </view>
+            <view class="fp-cover-bar">
+              <view class="btn btn--quiet btn--small fp-cover-change" bindtap="chooseCover" aria-role="button" aria-label="换照片">
+                <image class="btn__ic" src="/images/ic/photo-ink.png" mode="aspectFit" />
+                <text>换照片</text>
+              </view>
+              <view class="fp-icon-btn fp-icon-btn--danger press-icon" bindtap="clearCover" aria-role="button" aria-label="移除封面">
+                <image class="fp-icon-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+              </view>
+            </view>
+          </block>
+          <view wx:else class="fp-dropzone press" bindtap="chooseCover" aria-role="button" aria-label="选照片">
+            <image class="fp-dropzone__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+            <text class="fp-dropzone__text">选照片</text>
+          </view>
+        </view>
+      </block>
+
+      <view wx:if="{{mode !== 'details'}}" class="field fp-field--words">
+        <view wx:if="{{mode === 'create'}}" class="fp-words-label">
+          <view class="avatar avatar--momo fp-words-label__av">
+            <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+            <text wx:else>{{myInitial}}</text>
+          </view>
+          <text class="field__label">{{myName}}</text>
+        </view>
+        <textarea class="textarea fp-textarea" maxlength="1600" value="{{words}}" data-field="words" bindinput="input" aria-label="我的回忆" />
+      </view>
+
+      <view wx:if="{{error}}" class="fp-error" role="alert">
+        <image class="fp-error__ic" src="/images/ic/alert-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
+        <text class="fp-error__text">{{error}}</text>
+      </view>
+
+      <view class="fp-actions">
+        <view wx:if="{{mode === 'details' && item.canDeleteFootprint}}" class="btn btn--danger fp-del-btn" bindtap="remove" aria-role="button" aria-label="删除足迹">
+          <image class="btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+        </view>
+        <view class="fp-actions__right">
+          <button class="btn btn--ghost" bindtap="cancel" disabled="{{saving}}">取消</button>
+          <button class="btn" bindtap="save" disabled="{{saving}}">保存</button>
+        </view>
+      </view>
+    </view>
+  </view>
 </view>

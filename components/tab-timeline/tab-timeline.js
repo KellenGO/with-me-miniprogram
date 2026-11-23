@@ -38,6 +38,8 @@ Component({
 
     momoName: '我',
     taName: 'Ta',
+    momoInitial: '我',
+    taInitial: 'T',
     momoAvatar: '',
     taAvatar: '',
     today: '',
@@ -139,9 +141,13 @@ Component({
           return (src && mediaUrls.get(src)) || src || '';
         };
 
+        const momoName = profile.momoName || '我';
+        const taName = profile.taName || 'Ta';
         this.setData({
-          momoName: profile.momoName || '我',
-          taName: profile.taName || 'Ta',
+          momoName: momoName,
+          taName: taName,
+          momoInitial: momoName.slice(0, 1),
+          taInitial: taName.slice(0, 1),
           momoAvatar: resolve(profile.momoAvatar),
           taAvatar: resolve(profile.taAvatar),
           startDate: profile.startDate || '',
@@ -184,7 +190,9 @@ Component({
           loading: false,
           list: list,
           footprints: list.filter(item => item.kind === 'footprint').sort(timeline.newestFirst)
-            .map(({ _id, place, date, coverPhoto }) => ({ _id, place, date, coverPhoto })),
+            .map(({ _id, place, date, dateDot, coverPhoto, hasMomoNote, hasTaNote }) => ({
+              _id, place, date, dateDot, coverPhoto, hasMomoNote, hasTaNote,
+            })),
           groups: groups,
           displayGroups: displayGroups,
           wallSpans: wallSpans,
@@ -256,14 +264,23 @@ Component({
       const pending = visibleAt > 0 && Date.now() < visibleAt;
       const visibleDate = visibleAt > 0 ? time.formatDate(new Date(visibleAt)) : '';
       const vm = stationery.buildLetterViewModel(item, p, fonts.getFontFamilyCss);
-      const sticker = stickers.forRecord(item, true);
+      const isFootprint = item.kind === 'footprint';
+      const sticker = isFootprint ? null : stickers.forRecord(item, true);
       const recordPhotos = photos.fromRecord(item).map(function (photo) {
         return Object.assign({}, photo, { url: resolve(photo.url) });
       });
+      const footprintPreview = isFootprint && item.footprintNotes
+        ? (item.footprintNotes.momo || item.footprintNotes.ta || '')
+        : '';
+      const rawText = isFootprint ? footprintPreview : (item.text || '');
 
       return Object.assign({}, item, vm, {
+        isFootprint: isFootprint,
+        dateDot: String(item.date || '').replace(/-/g, '.'),
+        hasMomoNote: Boolean(item.footprintNotes && item.footprintNotes.momo),
+        hasTaNote: Boolean(item.footprintNotes && item.footprintNotes.ta),
         title: item.title || '',
-        previewText: String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
+        previewText: String(rawText).replace(/\s*\n+\s*/g, ' ').trim(),
         photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
         photos: recordPhotos,
         coverPhoto: recordPhotos[0] || null,

@@ -439,6 +439,7 @@ const PAGE_CSS = {
   message: 'pages/message/message.wxss',
   'status-history': 'pages/status-history/status-history.wxss',
   letter: 'pages/letter/letter.wxss',
+  footprint: 'pages/footprint/footprint.wxss',
 };
 
 const TAB_INDEX = { home: 0, calendar: 1, timeline: 2, album: 3, schedule: 4 };

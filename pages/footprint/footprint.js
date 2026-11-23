@@ -4,11 +4,18 @@ const time = require('../../utils/time');
 const theme = require('../../utils/theme');
 const photos = require('../../utils/timeline-photos');
 
+const initialPalette = theme.applyFromProfile(null);
+
 Page({
   data: {
     mode: 'loading', saving: false, error: '', item: null, cover: null,
     place: '', date: '', words: '', myName: '我', taName: 'Ta',
-    themeStyle: '', skinKey: '', myTint: 'oat',
+    myInitial: '我', taInitial: 'T', momoAvatar: '', taAvatar: '',
+    dateDot: '', dateFull: '',
+    themeStyle: initialPalette.themeStyle,
+    skinKey: initialPalette.skinKey,
+    myTint: initialPalette.myTint,
+    conceptLayout: theme.hasConceptLayout(initialPalette.skinKey),
   },
 
   onLoad(query) {
@@ -25,20 +32,32 @@ Page({
       ]);
       const palette = theme.applyFromProfile(profile);
       theme.syncNavBar(palette.myTheme);
-      this.setData({
-        themeStyle: palette.themeStyle, myTint: palette.myTint, skinKey: palette.skinKey,
-        myName: profile.momoName || '我', taName: profile.taName || 'Ta',
-      });
+      const myName = profile.momoName || '我';
+      const taName = profile.taName || 'Ta';
       if (this.id && (!item || item.kind !== 'footprint')) throw new Error('足迹不存在或已删除');
       let cover = item && photos.fromRecord(item)[0];
+      const mediaIds = [
+        cover && cover.url,
+        profile.momoAvatar,
+        profile.taAvatar,
+      ].filter(Boolean);
+      const urls = mediaIds.length ? await store.getMediaUrls(mediaIds) : new Map();
+      const resolve = src => (src && urls.get(src)) || src || '';
       if (cover) {
-        const urls = await store.getMediaUrls([cover.url]);
-        cover = Object.assign({}, cover, { preview: urls.get(cover.url) || cover.url });
+        cover = Object.assign({}, cover, { preview: resolve(cover.url) });
       }
       this.savedCover = cover || null;
+      const itemDate = item ? item.date : time.formatDate(new Date());
       this.setData({
+        themeStyle: palette.themeStyle, myTint: palette.myTint, skinKey: palette.skinKey,
+        conceptLayout: theme.hasConceptLayout(palette.skinKey),
+        myName, taName,
+        myInitial: myName.slice(0, 1), taInitial: taName.slice(0, 1),
+        momoAvatar: resolve(profile.momoAvatar), taAvatar: resolve(profile.taAvatar),
         mode: item ? 'read' : 'create', item, cover: this.savedCover,
-        place: item ? item.place : '', date: item ? item.date : time.formatDate(new Date()), words: '',
+        place: item ? item.place : '', date: itemDate, words: '',
+        dateDot: item ? String(item.date || '').replace(/-/g, '.') : '',
+        dateFull: item ? (time.fullDateText(item.date) || item.date) : '',
       });
     } catch (error) {
       this.setData({ mode: 'failed', error: error.message || '加载失败' });
@@ -53,6 +72,15 @@ Page({
     }
   },
 
+  goBack() {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages && pages.length > 1) {
+      wx.navigateBack();
+      return;
+    }
+    wx.reLaunch({ url: '/pages/main/main' });
+  },
+
   edit(e) {
     const item = this.data.item;
     this.setData({
@@ -62,7 +90,7 @@ Page({
   },
   cancel() {
     if (this.data.saving) return;
-    if (!this.id) return wx.navigateBack();
+    if (!this.id) return this.goBack();
     this.setData({ mode: 'read', cover: this.savedCover, error: '' });
   },
   input(e) {
@@ -139,7 +167,7 @@ Page({
         try {
           const result = await store.mutateFootprint('delete', this.id, { revision: this.data.item.footprintRevision });
           if (result.retiredCover) images.remove(result.retiredCover).catch(console.warn);
-          wx.navigateBack();
+          this.goBack();
         } catch (error) {
           this.setData({ error: error.message || '删除失败', saving: false });
         }
