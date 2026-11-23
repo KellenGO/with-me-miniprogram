@@ -17,7 +17,9 @@ function hash(value) {
 }
 
 function generationFor(space) {
-  return hash(['withme-migration-v1', space._id, space.slotAOpenid, space.slotBOpenid]);
+  const members = ['withme-migration-v1', space._id, space.slotAOpenid, space.slotBOpenid];
+  if (space.encryptionMembershipNonce) members.push(space.encryptionMembershipNonce);
+  return hash(members);
 }
 
 function encryptedGeneration(space) {
@@ -297,6 +299,9 @@ function createMigrationHandlers(db, services) {
   return async function (found, event) {
     if (!found || !found.doc.slotAOpenid || !found.doc.slotBOpenid) return services.error('NOT_PAIRED', '请先完成配对');
     const generation = generationFor(found.doc);
+    if (found.doc.encryptionGeneration && found.doc.encryptionGeneration !== generation) {
+      return services.error('ENCRYPTION_STATE', '配对已变更，原加密会话已关闭');
+    }
     if (['listEncryptedRecords', 'readEncryptedRecord', 'putEncryptedRecord', 'removeEncryptedRecord'].includes(event.action)) {
       return live(found, event, generation);
     }

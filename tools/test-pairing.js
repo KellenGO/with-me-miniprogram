@@ -611,6 +611,28 @@ async function main() {
     global.wx.base64ToArrayBuffer = encoded => Uint8Array.from(Buffer.from(encoded, 'base64')).buffer;
     global.wx.getRandomValues = options => options.success({ randomValues: Uint8Array.from(crypto.randomBytes(options.length)).buffer });
     assert.strictEqual((await normal.store.ensureSession()).encryptionProtected, true);
+
+    // Courses and screenshot import remain available even without restored encryption keys.
+    const previousKey = process.env.DEEPSEEK_API_KEY;
+    process.env.DEEPSEEK_API_KEY = 'test-fake-key';
+    migrationSync._setVisionRequester(async function (options) {
+      assert.match(options.dataUrl, /^data:image\/png;base64,/);
+      return '{"courses":[{"name":"截图导入的课","day":2,"start":3,"end":4,"weeks":"1-16周"}]}';
+    });
+    try {
+      const parsed = await normal.store.parseScheduleImage('tmp/paired-schedule.png', 11);
+      const imported = await normal.store.importCourses(parsed.courses, 'append');
+      assert.strictEqual(imported.importedCount, 1);
+      assert.ok((await normal.store.fetchAll('course')).some(item => item.name === '截图导入的课'));
+      assert.ok(migrationCloud.deletedFiles.some(fileId => fileId.includes('/schedule-import/')));
+      assert.ok(migrationCloud.tables.course.some(item => item.name === '截图导入的课'));
+      assert.ok(!migrationCloud.tables.encryptedMigration.some(row => row.collection === 'course'));
+    } finally {
+      migrationSync._setVisionRequester(null);
+      if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = previousKey;
+    }
+
     await (await normal.store.encryptionSetup()).restore(backup);
     assert.strictEqual((await normal.store.loadProfile()).startDate, '2026-02-03');
     const updated = await normal.store.saveProfile({ momoName: '密文昵称', termStartMomo: '2026-09-14' }, true);
@@ -623,6 +645,19 @@ async function main() {
     assert.strictEqual(fromNormalPage.text, '正式入口写入密文');
     assert.ok((await normal.store.fetchAll('message')).some(item => item._id === fromNormalPage._id));
     assert.ok(!JSON.stringify(migrationCloud.tables).includes('正式入口写入密文'));
+
+    await request(openidB, 'leaveSpace');
+    const remaining = await request(openidA, 'getSession');
+    assert.strictEqual(remaining.encryptionProtected, true);
+    assert.strictEqual(remaining.encryptionGeneration, '');
+    await request(openidB, 'joinSpace', { inviteCode: remaining.inviteCode });
+    const rejoined = await request(openidB, 'getSession');
+    assert.strictEqual(rejoined.encryptionProtected, true);
+    assert.strictEqual(rejoined.encryptionGeneration, '');
+    await assert.rejects(request(openidB, 'getEncryptionDevices'), error => error.code === 'ENCRYPTION_STATE');
+    await assert.rejects(request(openidB, 'listEncryptedRecords', { collection: 'message', generation: planA.generation }),
+      error => error.code === 'ENCRYPTION_STATE');
+    await assert.rejects(request(openidB, 'fetchAll', { collection: 'message' }), error => error.code === 'ENCRYPTION_REQUIRED');
   });
 
   await check('核对设备公钥后双向同步加密留言，并可用恢复码打开历史', async function () {

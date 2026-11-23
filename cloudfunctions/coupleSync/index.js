@@ -503,10 +503,12 @@ async function handleLeaveSpace(openid) {
   const myPrefix = isA ? 'momo' : 'ta';
   const myCap = isA ? 'Momo' : 'Ta';
   const inviteCode = await generateUniqueCode();
-  await db.collection(COUPLE_COL).doc(doc._id).update({
+  const membership = { _id: doc._id, slotAOpenid: doc.slotAOpenid, slotBOpenid: doc.slotBOpenid, inviteCode: doc.inviteCode };
+  const result = await db.collection(COUPLE_COL).where(membership).update({
     data: {
       [slotField]: '',
       inviteCode: inviteCode,
+      encryptionMembershipNonce: crypto.randomBytes(16).toString('hex'),
       [myPrefix + 'Name']: '',
       [myPrefix + 'Avatar']: '',
       [myPrefix + 'Bio']: '',
@@ -520,6 +522,7 @@ async function handleLeaveSpace(openid) {
       _updatedAt: Date.now(),
     },
   });
+  if (result.stats.updated !== 1) return errRes('SPACE_CHANGED', '配对已变更，请刷新后重试');
   return { ok: true };
 }
 
