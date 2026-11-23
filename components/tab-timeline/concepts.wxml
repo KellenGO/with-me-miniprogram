@@ -42,7 +42,7 @@
             wx:for-index="idx"
             wx:key="_id"
             id="tl-card-{{item._id}}"
-            class="entry entry--hit {{readerExpanded && readerHeroId === item._id ? 'is-hero-hidden' : ''}} {{item.stickerSrc ? 'entry--with-sticker' : ''}} {{item.stickerSide === 'left' ? 'entry--sticker-left' : ''}} {{item.coverPhoto ? 'entry--with-photo' : ''}}"
+            class="entry entry--hit entry--tone-{{item.cardTone}} {{readerExpanded && readerHeroId === item._id ? 'is-hero-hidden' : ''}} {{item.stickerSrc ? 'entry--with-sticker' : ''}} {{item.stickerSide === 'left' ? 'entry--sticker-left' : ''}} {{item.coverPhoto ? 'entry--with-photo' : ''}}"
             data-id="{{item._id}}"
             bindtap="openEntry"
             bindlongpress="removeById"

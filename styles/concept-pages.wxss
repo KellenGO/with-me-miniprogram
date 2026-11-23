@@ -102,37 +102,52 @@
 .comic-records .entry:not(:first-child) .entry__photo { margin-top: 12rpx; }
 
 /* 时光：宠物村 · 小径上的记录 */
-.village-records { display: grid; gap: 30.5rpx; position: relative; padding: 16.4rpx 4.7rpx 16.4rpx 46.9rpx; }
-.village-records::before {
-  content: ""; position: absolute; top: 35.2rpx; bottom: 18.8rpx; left: 21.1rpx;
-  border-left: 4.7rpx dashed #a2ad82; width: 18%; border-radius: 40%;
-}
+.village-records { display: grid; gap: 26rpx; position: relative; padding: 14rpx 4.7rpx 16.4rpx 44rpx; }
 .village-records .entry {
   background: #fffdf0; border: 2.3rpx solid var(--line-local);
-  border-radius: 21.1rpx 39.8rpx 30.5rpx 16.4rpx; box-shadow: 0 7rpx 0 #a5b28a44;
-  padding: 23.4rpx 18.8rpx; display: flex; gap: 11.7rpx; align-items: center;
+  border-radius: 21.1rpx 36rpx 28rpx 16.4rpx; box-shadow: 0 6rpx 0 #a5b28a3d;
+  padding: 22rpx 20rpx; display: flex; gap: 14rpx; align-items: center;
 }
-.village-records .entry:nth-child(2) { margin-left: 4%; width: 96%; background: #f6f4dd; }
+.village-records .entry:nth-child(even) { background: #f8f6e4; }
 .village-records .entry__art { flex: 0 0 107.8rpx; width: 107.8rpx; height: 112.5rpx; }
 .village-records .entry::before {
-  content: ""; position: absolute; left: -37.5rpx; top: 46.9rpx;
-  width: 14.1rpx; height: 14.1rpx; border: 2.3rpx solid var(--deep);
-  border-radius: 50%; background: var(--wash);
+  content: ""; position: absolute; left: -34rpx; top: 34rpx; z-index: 2;
+  box-sizing: border-box; width: 16rpx; height: 16rpx;
+  border: 3rpx solid #9aa476; border-radius: 50%; background: var(--paper);
+}
+.village-records .entry:first-child::before {
+  background: var(--deep); border-color: var(--deep);
+  box-shadow: 0 0 0 4.5rpx #e4ead0;
+}
+.village-records .entry:not(:last-child)::after {
+  content: ""; position: absolute; left: -27.5rpx; top: 42rpx; bottom: -73rpx; z-index: 1;
+  width: 3rpx;
+  background: repeating-linear-gradient(to bottom, #b7c097 0 7rpx, transparent 7rpx 13rpx);
 }
 
 /* 时光：双人画报 · 时光专栏 */
 .press-records { display: grid; grid-template-columns: 1fr 1fr; border-top: 4.7rpx solid var(--line-local); }
-.press-records .entry { border-bottom: 2.3rpx solid var(--line-local); padding: 23.4rpx 16.4rpx 25.8rpx; }
+.press-records .entry { border-bottom: 2.3rpx solid var(--line-local); padding: 26rpx 18rpx 28rpx; }
 .press-records .entry:first-child {
   grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr);
-  gap: 11.7rpx; align-items: center; border-bottom: 7rpx double var(--line-local);
+  gap: 11.7rpx; align-items: center; padding: 24rpx 6rpx 28rpx;
+  border-bottom: 7rpx double var(--line-local);
 }
 .press-records .entry--with-sticker:first-child { grid-template-columns: minmax(0, 1fr) 168.8rpx; }
 .press-records .entry--with-sticker.entry--sticker-left:first-child { grid-template-columns: 168.8rpx minmax(0, 1fr); }
 .press-records .entry:first-child .entry__title { font: bold 49.2rpx/1.18 "Songti SC", "SimSun", serif; }
-.press-records .entry:nth-child(3) { border-left: 2.3rpx solid var(--line-local); }
+.press-records .entry:nth-child(even) {
+  padding: 26rpx 22rpx 28rpx 6rpx;
+  border-right: 2.3rpx solid var(--line-local);
+}
+.press-records .entry:nth-child(odd):not(:first-child) {
+  padding: 26rpx 6rpx 28rpx 22rpx;
+}
+.press-records .entry__title { color: #1f1914; line-height: 1.32; margin-bottom: 8rpx; }
+.press-records .entry__text { color: #4a4035; line-height: 1.55; margin: 6rpx 0 12rpx; }
+.press-records .entry__meta { font-size: 23.4rpx; color: #7a6f61; }
 .press-records .entry__art { width: 168.8rpx; height: 145.3rpx; }
-.press-records .entry:not(:first-child) .entry__art { display: block; width: 106rpx; height: 92rpx; margin: 8rpx 0 0 auto; }
+.press-records .entry:not(:first-child) .entry__art { display: block; width: 106rpx; height: 92rpx; margin: 12rpx 0 0 auto; }
 
 /* 时光：猫狗漫画 · 时光分镜 */
 .comic-records { display: grid; grid-template-columns: 1fr 1fr; gap: 18.8rpx; }
@@ -140,14 +155,18 @@
   padding: 18.8rpx 16.4rpx 23.4rpx; border: 4.7rpx solid var(--line-local);
   box-shadow: 4.7rpx 4.7rpx var(--line-local); background: #e2eddf;
 }
+.comic-records .entry--tone-green { background: #e2eddf; }
+.comic-records .entry--tone-pink { background: #f5d8dc; }
 .comic-records .entry:first-child {
   grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr);
   gap: 16.4rpx; align-items: center;
-  background: repeating-linear-gradient(-40deg, #fff9 0 9.4rpx, transparent 9.4rpx 18.8rpx), var(--wash);
+  background: repeating-linear-gradient(-40deg, #fff9 0 9.4rpx, transparent 9.4rpx 18.8rpx), #e2eddf;
+}
+.comic-records .entry--tone-pink:first-child {
+  background: repeating-linear-gradient(-40deg, #fff9 0 9.4rpx, transparent 9.4rpx 18.8rpx), #f5d8dc;
 }
 .comic-records .entry--with-sticker:first-child { grid-template-columns: minmax(0, 1fr) 185.2rpx; }
 .comic-records .entry--with-sticker.entry--sticker-left:first-child { grid-template-columns: 185.2rpx minmax(0, 1fr); }
-.comic-records .entry:nth-child(3) { background: #f5d8dc; }
 .comic-records .entry__art { display: block; width: 173.4rpx; height: 152.3rpx; margin-left: auto; }
 .comic-records .entry--sticker-left .entry__art, .press-records .entry--sticker-left:not(:first-child) .entry__art { margin-left: 0; margin-right: auto; }
 .comic-records .entry:not(:first-child) .entry__copy { display: flex; flex-direction: column; min-height: 229.7rpx; }

@@ -333,6 +333,7 @@ Component({
         coverPhoto: recordPhotos[0] || null,
         stickerSrc: sticker ? sticker.src : '',
         stickerSide: stickers.resolveSide(item.stickerSide),
+        cardTone: timeline.cardTone(item, p),
         whoClass: who,
         whoName: name,
         whoAvatar: avatar || '',
