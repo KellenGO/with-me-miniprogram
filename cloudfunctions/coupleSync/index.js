@@ -640,6 +640,58 @@ async function handleRemoveItem(openid, event) {
   return { ok: true };
 }
 
+const JOURNAL_PAPERS = ['ivory', 'blush', 'mist-blue', 'sage', 'honey-kraft', 'violet-gray'];
+const JOURNAL_SPACE_PAPERS = ['same', 'clear'].concat(JOURNAL_PAPERS);
+
+function sanitizeFootprintSpace(value, max) {
+  const sp = value && typeof value === 'object' ? value : {};
+  const sizeNum = typeof sp.size === 'number' && Number.isFinite(sp.size) ? Math.round(sp.size) : 0;
+  return {
+    size: Math.min(max, Math.max(0, sizeNum)),
+    paperId: JOURNAL_SPACE_PAPERS.includes(sp.paperId) ? sp.paperId : 'same',
+  };
+}
+
+function sanitizeFootprintJournal(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const clamp = (v, min, max, fallback) => (typeof v === 'number' && Number.isFinite(v)
+    ? Math.min(max, Math.max(min, v))
+    : fallback);
+  const paperId = JOURNAL_PAPERS.includes(raw.paperId) ? raw.paperId : 'ivory';
+  const textOffset = raw.textOffset === 75 ? 75 : 0;
+  const layers = [];
+  const keys = new Set();
+  if (Array.isArray(raw.layers)) {
+    for (let i = 0; i < raw.layers.length && layers.length < 24; i += 1) {
+      const item = raw.layers[i];
+      if (!item || typeof item.key !== 'string' || !item.key || item.key.length > 48 || keys.has(item.key)) continue;
+      if (typeof item.stickerId !== 'string' || !/^[a-z0-9-]{1,36}$/.test(item.stickerId)) continue;
+      keys.add(item.key);
+      const angle = typeof item.rotation === 'number' && Number.isFinite(item.rotation) ? Math.round(item.rotation) : 0;
+      const layer = {
+        key: item.key,
+        stickerId: item.stickerId,
+        size: clamp(item.size, 10, 46, 26),
+        rotation: ((angle % 360 + 540) % 360) - 180,
+        x: clamp(item.x, -50, 150, 50),
+        y: clamp(item.y, -50, 500, 38),
+      };
+      if (item.underText === true) layer.underText = true;
+      layers.push(layer);
+    }
+  }
+  return {
+    version: 2,
+    paperId,
+    textOffset,
+    head: sanitizeFootprintSpace(raw.head, 60),
+    tail: sanitizeFootprintSpace(raw.tail, 60),
+    left: sanitizeFootprintSpace(raw.left, 20),
+    right: sanitizeFootprintSpace(raw.right, 20),
+    layers,
+  };
+}
+
 function footprintDetails(data, coupleId) {
   const place = typeof data.place === 'string' ? data.place.trim() : '';
   const date = validDateStr(data.date);
@@ -662,6 +714,15 @@ function footprintDetails(data, coupleId) {
   const pinnedAt = typeof data.pinnedAt === 'number' && Number.isFinite(data.pinnedAt) && data.pinnedAt > 0
     ? Math.floor(data.pinnedAt)
     : 0;
+  const templateId = typeof data.templateId === 'string' && /^[a-z0-9-]{1,24}$/.test(data.templateId)
+    ? data.templateId
+    : '';
+  const align = data.align === 'center' ? 'center' : 'left';
+  const stickerId = typeof data.stickerId === 'string' && /^[a-z0-9-]{0,36}$/.test(data.stickerId)
+    ? data.stickerId
+    : '';
+  const stickerSide = data.stickerSide === 'left' ? 'left' : 'right';
+  const journal = sanitizeFootprintJournal(data.journal);
   return {
     place,
     title: place,
@@ -670,6 +731,11 @@ function footprintDetails(data, coupleId) {
     photos,
     mood,
     pinnedAt,
+    templateId,
+    align,
+    stickerId,
+    stickerSide,
+    journal,
   };
 }
 
@@ -687,7 +753,7 @@ async function handleMutateFootprint(openid, event) {
     : '';
   const note = {
     author: openid,
-    text: typeof data.text === 'string' ? data.text.trim().slice(0, 1600) : '',
+    text: typeof data.text === 'string' ? data.text.trim().slice(0, 2000) : '',
     fontId,
   };
   const details = op === 'create' || op === 'details' ? footprintDetails(data, coupleId) : null;
@@ -734,9 +800,14 @@ async function handleMutateFootprint(openid, event) {
   const revision = data.revision;
   if (current.footprintRevision !== revision) return errRes('FOOTPRINT_CONFLICT', '足迹已更新，请重新打开');
   const target = records.where(Object.assign(scope, { footprintRevision: revision }));
-  const result = op === 'delete' ? await target.remove() : await target.update({
-    data: Object.assign(details, { footprintRevision: revision + 1, _updatedAt: now }),
-  });
+  const updateData = op === 'details'
+    ? Object.assign(
+        details,
+        data.includeNote === true ? { [noteKey]: note } : null,
+        { footprintRevision: revision + 1, _updatedAt: now }
+      )
+    : null;
+  const result = op === 'delete' ? await target.remove() : await target.update({ data: updateData });
   const changed = op === 'delete' ? result.stats.removed : result.stats.updated;
   if (changed !== 1) return errRes('FOOTPRINT_CONFLICT', '足迹已更新，请重新打开');
   const prevUrls = [];
@@ -746,7 +817,9 @@ async function handleMutateFootprint(openid, event) {
   if (typeof current.photoUrl === 'string' && current.photoUrl) prevUrls.push(current.photoUrl);
   const nextSet = new Set(details && Array.isArray(details.photos) ? details.photos.map(p => p.url) : []);
   const retiredPhotos = Array.from(new Set(prevUrls)).filter(url => op === 'delete' || !nextSet.has(url));
-  return { ok: true, retiredPhotos, retiredCover: retiredPhotos[0] || '' };
+  return op === 'details'
+    ? { ok: true, footprintRevision: revision + 1, retiredPhotos, retiredCover: retiredPhotos[0] || '' }
+    : { ok: true, retiredPhotos, retiredCover: retiredPhotos[0] || '' };
 }
 
 function parseCloudFile(fileID) {

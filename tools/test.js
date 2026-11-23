@@ -1068,6 +1068,44 @@ ok('poster-canvas 折行与长图高度测算正确', function () {
   const hWithPhoto = posterCanvas.measurePosterHeight({ templateId: 'lined', title: '标题', text: longText, photoUrl: 'a.jpg', photoHeight: 200 });
   assert.ok(hLong > 800, '长文高度动态扩展');
   assert.ok(hWithPhoto > hLong, '含配图时高度更大');
+
+  const dualNotes = [
+    { name: '木木', text: '傍晚吹着海风散步，浪拍在脚踝上。', fontId: 'handwrite', whoClass: 'momo' },
+    { name: '小弦', text: '', fontId: 'serif', whoClass: 'ta' },
+  ];
+  const hPlaceOnly = posterCanvas.measurePosterHeight({ templateId: 'lined', place: '海南 · 万宁', dualNotes: [], measureFn: measure });
+  const hOneNote = posterCanvas.measurePosterHeight({ templateId: 'lined', place: '海南 · 万宁', dualNotes: dualNotes, measureFn: measure });
+  const hBothNotes = posterCanvas.measurePosterHeight({
+    templateId: 'lined',
+    place: '海南 · 万宁',
+    dualNotes: [
+      dualNotes[0],
+      { name: '小弦', text: Array(35).fill('拾到一枚小贝壳放进口袋。').join(''), fontId: 'serif', whoClass: 'ta' },
+    ],
+    measureFn: measure,
+  });
+  assert.ok(hPlaceOnly >= posterCanvas.MIN_HEIGHT, '足迹无正文时满足最小海报高度');
+  assert.ok(hOneNote >= hPlaceOnly, '足迹单人留言自动忽略空段');
+  assert.ok(hBothNotes > hOneNote && hBothNotes > 700, '足迹双人长留言按各自区块动态增高');
+
+  const customJournal = {
+    version: 2,
+    paperId: 'sage',
+    textOffset: 0,
+    head: { size: 20, paperId: 'clear' },
+    tail: { size: 12, paperId: 'same' },
+    left: { size: 0, paperId: 'same' },
+    right: { size: 0, paperId: 'same' },
+    layers: [{ key: 'k1', stickerId: 'flower-kitten', x: 50, y: 20, size: 26, rotation: 0 }],
+  };
+  const hCustomDual = posterCanvas.measurePosterHeight({
+    templateId: 'custom',
+    place: '南京 · 颐和路',
+    dualNotes: [dualNotes[0], { name: '小弦', text: Array(20).fill('梧桐树影落在墙面上。').join(''), fontId: 'serif', whoClass: 'ta' }],
+    journal: customJournal,
+    measureFn: measure,
+  });
+  assert.ok(hCustomDual > hOneNote, '自定义手帐底板 + 双人文字正确动态计算高度');
 });
 
 // ======================================================================

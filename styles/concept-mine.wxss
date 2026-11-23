@@ -3,7 +3,7 @@
 
    结构来自 styles/concept-pages.wxss 的 screen-head / screen-back /
    screen-action / screen-link / detail-block / profile-people /
-   profile-quick / preview-swatches / skin-options，
+   profile-quick，主题色与皮肤网格复用 pages/mine/mine.wxss，
    这里只补「我的」页自己的三件事：
    1. 独立页的皮肤外壳：复用 .main-shell.<skin> 的圆角描边 / 报框 /
       分镜粗框 / 冰箱金属门，但去掉 100vh 限制，让整页能正常滚动；
@@ -36,6 +36,19 @@
    --------------------------------------------------------------- */
 .mine-blocks { display: block; }
 .mine-blocks .detail-block:last-child { margin-bottom: 11.7rpx; }
+.mine-view .detail-block__title { display: block; }
+
+/* 主题色与皮肤网格：复用贴纸册海报与大色卡，在染色底板上保证选中态对比 */
+.mine-view .theme-color,
+.mine-view button.theme-color:not([size='mini']) {
+  color: var(--ink-local);
+}
+.concept-phone.comic .mine-view .theme-color.is-on,
+.concept-phone.comic .mine-view button.theme-color.is-on:not([size='mini']),
+.concept-phone.fridge .mine-view .theme-color.is-on,
+.concept-phone.fridge .mine-view button.theme-color.is-on:not([size='mini']) {
+  background: var(--surface);
+}
 
 /* 「我们俩」：名字大、状态小，两行紧贴 */
 .profile-person__body { display: flex; flex-direction: column; min-width: 0; }
@@ -82,11 +95,6 @@
 .concept-phone.press-paper .mine-view .detail-block:last-child { border-bottom: 0; }
 .concept-phone.press-paper .mine-view .detail-block__title { font-size: 32.8rpx; }
 .concept-phone.press-paper .mine-view .profile-quick .screen-link { padding: 7rpx 16.4rpx; }
-.concept-phone.press-paper .mine-view .skin-options__item { padding: 7rpx 9.4rpx; }
-
-/* 皮肤网格：参考稿是两列，第五套旧皮肤（猫狗贴纸册）自然落在第三行左格，
-   保留它是为了随时能退回旧版式。 */
-.mine-view .skin-options__item { min-height: 61rpx; display: flex; align-items: center; }
 
 /* 猫狗漫画：分镜格，标题更粗 */
 .concept-phone.comic .mine-view .detail-block__title { font-weight: 900; }

@@ -1,5 +1,6 @@
 const store = require('../../utils/store.js');
 const time = require('../../utils/time.js');
+const images = require('../../utils/images.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const stationery = require('../../utils/stationery.js');
 const stickers = require('../../utils/timeline-stickers.js');
@@ -244,7 +245,9 @@ Component({
                 patch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].fontCss'] = fontCss;
               }
               if (item.isFootprint) {
-                const fpFontId = (item.footprintFonts && (item.footprintFonts.momo || item.footprintFonts.ta)) || '';
+                const fpFontId = (item.footprintFonts && (
+                  (item.hasMomoNote ? item.footprintFonts.momo : '') || item.footprintFonts.ta || item.footprintFonts.momo
+                )) || '';
                 const nextFpFontCss = fpFontId ? fonts.getFontFamilyCss(fpFontId) : '';
                 if (nextFpFontCss !== item.footprintFontCss) {
                   patch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].footprintFontCss'] = nextFpFontCss;
@@ -267,8 +270,12 @@ Component({
       };
       const p = profile || {};
       const who = item.who === 'ta' ? 'ta' : 'momo';
-      const name = who === 'ta' ? p.taName || this.data.taName : p.momoName || this.data.momoName;
-      const avatar = resolve(who === 'ta' ? p.taAvatar || this.data.taAvatar : p.momoAvatar || this.data.momoAvatar);
+      const momoName = p.momoName || this.data.momoName;
+      const taName = p.taName || this.data.taName;
+      const momoAvatar = resolve(p.momoAvatar || this.data.momoAvatar);
+      const taAvatar = resolve(p.taAvatar || this.data.taAvatar);
+      const momoInitial = String(momoName || '我').slice(0, 1);
+      const taInitial = String(taName || 'Ta').slice(0, 1);
       const mood = MOODS.filter(function (m) {
         return m.text === item.mood || m.key === item.mood;
       })[0];
@@ -279,25 +286,46 @@ Component({
       const visibleDate = visibleAt > 0 ? time.formatDate(new Date(visibleAt)) : '';
       const vm = stationery.buildLetterViewModel(item, p, fonts.getFontFamilyCss);
       const isFootprint = item.kind === 'footprint';
-      const sticker = isFootprint ? null : stickers.forRecord(item, true);
+      const sticker = stickers.forRecord(item, !isFootprint);
       const recordPhotos = photos.fromRecord(item).map(function (photo) {
         return Object.assign({}, photo, { url: resolve(photo.url) });
       });
-      const footprintPreview = isFootprint && item.footprintNotes
-        ? (item.footprintNotes.momo || item.footprintNotes.ta || '')
-        : '';
+      const fpNotes = item.footprintNotes || { momo: item.text || '', ta: '' };
+      const fpFonts = item.footprintFonts || { momo: item.fontId || '', ta: '' };
+      const myFpText = isFootprint ? (fpNotes.momo || '') : '';
+      const taFpText = isFootprint ? (fpNotes.ta || '') : '';
+      const myFpFontId = isFootprint ? fonts.resolveFontId(fpFonts.momo, vm.templateId) : vm.fontId;
+      const taFpFontId = isFootprint ? fonts.resolveFontId(fpFonts.ta, vm.templateId) : vm.templateId;
+      const dualNotes = isFootprint
+        ? [
+            { name: momoName, text: myFpText, fontId: myFpFontId, whoClass: 'momo' },
+            { name: taName, text: taFpText, fontId: taFpFontId, whoClass: 'ta' },
+          ]
+        : null;
+      const compactJournal = vm.templateId === journalDiy.TEMPLATE_ID && item.journal
+        ? journalDiy.toView(item.journal)
+        : null;
+      const name = isFootprint ? (momoName + ' & ' + taName) : (who === 'ta' ? taName : momoName);
+      const avatar = isFootprint ? momoAvatar : (who === 'ta' ? taAvatar : momoAvatar);
+      const footprintPreview = isFootprint ? (myFpText || taFpText || '') : '';
       const rawText = isFootprint ? footprintPreview : (item.text || '');
-      const fpFontId = isFootprint && item.footprintFonts
-        ? (item.footprintFonts.momo || item.footprintFonts.ta || '')
-        : '';
+      const fpFontId = isFootprint ? (myFpText ? myFpFontId : taFpFontId) : '';
 
       return Object.assign({}, item, vm, {
         isFootprint: isFootprint,
+        place: isFootprint ? (item.place || item.title || '') : '',
         dateDot: String(item.date || '').replace(/-/g, '.'),
         photoCount: recordPhotos.length,
+        fontId: myFpFontId,
+        dualNotes: dualNotes,
+        compactJournal: compactJournal,
         footprintFontCss: fpFontId ? fonts.getFontFamilyCss(fpFontId) : '',
-        hasMomoNote: Boolean(item.footprintNotes && item.footprintNotes.momo),
-        hasTaNote: Boolean(item.footprintNotes && item.footprintNotes.ta),
+        hasMomoNote: Boolean(myFpText),
+        hasTaNote: Boolean(taFpText),
+        momoAvatar: momoAvatar || '',
+        taAvatar: taAvatar || '',
+        momoInitial: momoInitial,
+        taInitial: taInitial,
         title: item.title || '',
         previewText: String(rawText).replace(/\s*\n+\s*/g, ' ').trim(),
         photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
@@ -364,7 +392,7 @@ Component({
     },
 
     openCompose: function () {
-      wx.navigateTo({ url: this.data.footprintView ? '/pages/footprint/footprint' : '/pages/letter/letter?mode=compose' });
+      wx.navigateTo({ url: this.data.footprintView ? '/pages/letter/letter?mode=compose&kind=footprint' : '/pages/letter/letter?mode=compose' });
     },
 
     /** 概念版页头的返回：回到首页标签 */
@@ -414,7 +442,10 @@ Component({
     buildReaderState(item) {
       const tid = stationery.resolveTemplateId(item.templateId);
       const tpl = stationery.getTemplate(tid);
-      const fid = fonts.resolveFontId(item.fontId, tid);
+      const isFootprint = Boolean(item.isFootprint || item.kind === 'footprint');
+      const fid = isFootprint
+        ? fonts.resolveFontId((item.footprintFonts && item.footprintFonts.momo) || item.fontId, tid)
+        : fonts.resolveFontId(item.fontId, tid);
       const align = stationery.resolveAlign(item.align);
       const recordPhotos = photos.fromRecord(item);
       const journal = tid === journalDiy.TEMPLATE_ID
@@ -422,16 +453,26 @@ Component({
         : item.journal ? journalDiy.toView(item.journal, tpl.deskBg) : null;
       const who = item.who === 'ta' ? 'ta' : 'momo';
       const isMine = who !== 'ta';
+      const canDelete = isFootprint ? item.canDeleteFootprint !== false : isMine;
       const visibleAt = Number(item.visibleAt) || 0;
       const pending = visibleAt > 0 && Date.now() < visibleAt;
       const isDarkDesk = tpl.navText === '#ffffff';
       const deskBg = tpl.deskBg;
-      const whoName = item.whoName || (who === 'ta' ? this.data.taName : this.data.momoName);
+      const whoName = item.whoName || (isFootprint
+        ? ((this.data.momoName || '我') + ' & ' + (this.data.taName || 'Ta'))
+        : (who === 'ta' ? this.data.taName : this.data.momoName));
       const readerItem = Object.assign({}, item, {
+        isFootprint: isFootprint,
+        place: isFootprint ? (item.place || item.title || '') : '',
+        canDeleteFootprint: canDelete,
         whoClass: who,
         whoName: whoName,
         whoAvatar: item.whoAvatar !== undefined ? item.whoAvatar : (who === 'ta' ? this.data.taAvatar : this.data.momoAvatar),
         initial: item.initial || String(whoName || '我').slice(0, 1),
+        momoAvatar: item.momoAvatar !== undefined ? item.momoAvatar : this.data.momoAvatar,
+        taAvatar: item.taAvatar !== undefined ? item.taAvatar : this.data.taAvatar,
+        momoInitial: item.momoInitial || this.data.momoInitial || '我',
+        taInitial: item.taInitial || this.data.taInitial || 'T',
         dateFull: time.fullDateText(item.date) || item.date,
         photos: recordPhotos,
         isPending: pending,
@@ -450,7 +491,7 @@ Component({
       };
     },
 
-    syncReaderNav(tpl, open) {
+    syncReaderNav(tpl, open, isFootprint) {
       if (open && tpl) {
         if (this.data.conceptLayout) {
           const prof = (getApp() && getApp().globalData && getApp().globalData.profile) || null;
@@ -467,7 +508,7 @@ Component({
         }
         if (typeof wx !== 'undefined' && typeof wx.setNavigationBarTitle === 'function') {
           try {
-            wx.setNavigationBarTitle({ title: this.data.conceptLayout ? '' : '时光信笺' });
+            wx.setNavigationBarTitle({ title: this.data.conceptLayout ? '' : (isFootprint ? '足迹' : '时光信笺') });
           } catch (e) { /* 忽略标题同步异常 */ }
         }
         return;
@@ -497,10 +538,6 @@ Component({
       });
       if (!item) {
         wx.navigateTo({ url: '/pages/letter/letter?id=' + encodeURIComponent(id) });
-        return;
-      }
-      if (item.kind === 'footprint') {
-        wx.navigateTo({ url: '/pages/footprint/footprint?id=' + encodeURIComponent(id) });
         return;
       }
 
@@ -541,12 +578,25 @@ Component({
           this._readerOpenCancel = motion.nextFrame(() => {
             this._readerOpenCancel = null;
             if (seq !== this._readerSeq || !this.data.readerOpen) return;
-            this.syncReaderNav(state.readerTpl, true);
+            this.syncReaderNav(state.readerTpl, true, state.readerItem.isFootprint);
             this.setData({
               readerExpanded: true,
               readerShellStyle: baseBg + 'transform:translate3d(0,0,0) scale(1);border-radius:0px;opacity:1;',
             });
-            if (typeof fonts.ensureFontLoaded === 'function') {
+            const fontIds = state.readerItem.isFootprint
+              ? Array.from(new Set([state.readerFontId].concat((state.readerItem.dualNotes || []).map(function (n) { return n.fontId; }))))
+              : [state.readerFontId];
+            if (typeof fonts.preloadFonts === 'function') {
+              motion.scheduleTimer(this, 'readerFont', () => {
+                if (seq !== this._readerSeq || !this.data.readerOpen) return;
+                fonts.preloadFonts(fontIds).then((statuses) => {
+                  if (seq === this._readerSeq && this.data.readerOpen &&
+                      (statuses || []).some(function (res) { return res && res.status === 'loaded'; })) {
+                    this.setData({ fontVersion: this.data.fontVersion + 1 });
+                  }
+                }).catch(function () {});
+              }, 540);
+            } else if (typeof fonts.ensureFontLoaded === 'function') {
               motion.scheduleTimer(this, 'readerFont', () => {
                 if (seq !== this._readerSeq || !this.data.readerOpen) return;
                 fonts.ensureFontLoaded(state.readerFontId).then((res) => {
@@ -604,7 +654,7 @@ Component({
     editReader: function () {
       const item = this.data.readerItem;
       if (!item || !item._id) return;
-      if (!this.data.readerIsMine) return this.toast('只能编辑自己的记录');
+      if (!item.isFootprint && !this.data.readerIsMine) return this.toast('只能编辑自己的记录');
       wx.navigateTo({
         url: '/pages/letter/letter?id=' + encodeURIComponent(item._id) + '&mode=edit',
       });
@@ -624,12 +674,15 @@ Component({
     async exportReaderPoster() {
       const item = this.data.readerItem;
       if (!item || this.data.readerExporting) return;
+      const isFootprint = Boolean(item.isFootprint);
       const opts = {
         templateId: this.data.readerTemplateId,
         fontId: this.data.readerFontId,
         align: this.data.readerAlign,
-        title: item.title || '',
-        text: item.text || '',
+        place: isFootprint ? (item.place || item.title || '') : '',
+        dualNotes: isFootprint ? (item.dualNotes || null) : null,
+        title: isFootprint ? '' : (item.title || ''),
+        text: isFootprint ? '' : (item.text || ''),
         photoUrls: (item.photos || []).map(function (photo) { return photo.url; }),
         date: item.date || this.data.today,
         startDate: this.data.startDate,
@@ -643,7 +696,10 @@ Component({
       });
       wx.showLoading({ title: '生成图片', mask: true });
       try {
-        await fonts.ensureFontLoaded(opts.fontId);
+        const fontIds = isFootprint
+          ? Array.from(new Set([opts.fontId].concat((opts.dualNotes || []).map(function (n) { return n.fontId; })))).filter(Boolean)
+          : [opts.fontId].filter(Boolean);
+        await fonts.preloadFonts(fontIds);
         const path = await posterCanvas.exportPosterTempFile(this, '#tlLetterCanvas', opts);
         wx.hideLoading();
         const res = await posterCanvas.saveTempFileToAlbum(path);
@@ -664,22 +720,40 @@ Component({
     removeReaderItem: function () {
       const item = this.data.readerItem;
       if (!item || !item._id) return;
-      if (!this.data.readerIsMine) return this.toast('只能删除自己的记录');
-      const snippet = String(item.text || '');
+      const isFootprint = Boolean(item.isFootprint);
+      if (isFootprint && item.canDeleteFootprint === false) return this.toast('只有创建者可以删除足迹');
+      if (!isFootprint && !this.data.readerIsMine) return this.toast('只能删除自己的记录');
+      const snippet = String(isFootprint ? (item.place || item.title) : (item.text || ''));
       const self = this;
       wx.showModal({
-        title: '删除记录？',
+        title: isFootprint ? '删除足迹？' : '删除记录？',
         content: snippet.slice(0, 20) + (snippet.length > 20 ? '…' : ''),
         confirmText: '删除',
         confirmColor: '#c25e7e',
         success: async function (res) {
           if (!res.confirm) return;
           try {
-            await store.removeItem('timeline', item._id);
+            if (isFootprint) {
+              const result = await store.mutateFootprint('delete', item._id, {
+                revision: Number(item.footprintRevision) || 0,
+              });
+              const retired = Array.isArray(result && result.retiredPhotos) ? result.retiredPhotos : [];
+              if (retired.length) {
+                await Promise.all(retired.map(function (url) {
+                  return images.remove(url).catch(console.warn);
+                }));
+              }
+            } else {
+              await store.removeItem('timeline', item._id);
+            }
             self.closeReader();
             self.refresh();
           } catch (error) {
             console.error('[timeline] 删除失败', error);
+            if (error && error.code === 'FOOTPRINT_CONFLICT') {
+              self.toast('足迹已被对方更新，请刷新后重试');
+              return;
+            }
             self.toast('删除失败');
           }
         },

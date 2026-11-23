@@ -1,26 +1,10 @@
 /* =====================================================================
-   四套概念皮肤 · 足迹（时光页足迹切换条/路线图 + pages/footprint 独立页）
+   四套概念皮肤 · 足迹（时光页足迹切换条与 S 形路线卡片）
    ===================================================================== */
 
 /* 隐藏默认皮肤胶带，四套概念皮肤使用各自的卡片语言 */
 .concept-phone .trip-tape {
   display: none;
-}
-
-/* 独立页外壳：去掉 100vh 裁切，让详情/编辑内容自然滚动 */
-.main-shell.fp-concept {
-  box-sizing: border-box;
-  height: auto;
-  min-height: 100vh;
-  overflow: visible;
-}
-
-.fp-concept .fp-head-wrap {
-  padding: 0;
-}
-
-.fp-concept .fp-head-wrap .screen-head {
-  margin-top: 4rpx;
 }
 
 /* ---------------------------------------------------------------
@@ -101,37 +85,6 @@
   border-radius: 14rpx 24rpx 12rpx 16rpx;
 }
 
-.main-shell.fp-concept.village {
-  padding: 16rpx 32.8rpx 52rpx;
-  background: linear-gradient(180deg, #e8edce 0%, var(--paper) 300rpx);
-}
-
-.concept-phone.village .fp-postcard,
-.concept-phone.village .fp-form {
-  background: #fffdf0;
-  border: 2.3rpx solid #a0a784;
-  border-radius: 21rpx 39rpx 30rpx 18rpx;
-  box-shadow: 0 7rpx 0 #a5b28a44;
-}
-
-.concept-phone.village .fp-cover,
-.concept-phone.village .fp-cover-editor {
-  border-radius: 16rpx 28rpx 20rpx 14rpx;
-}
-
-.concept-phone.village .fp-note {
-  border-radius: 18rpx 32rpx 24rpx 16rpx;
-  box-shadow: 0 5rpx 0 #c3cda3;
-}
-
-.concept-phone.village .fp-note--ta {
-  box-shadow: 0 5rpx 0 var(--ta-line);
-}
-
-.concept-phone.village .fp-actions .btn {
-  border-radius: 42rpx;
-}
-
 .concept-phone.village .trip-pin-badge {
   background: #fffdf0;
   border: 2rpx solid #a0a784;
@@ -146,58 +99,6 @@
 
 .concept-phone.village .entry__loc-ic {
   margin-right: 4rpx;
-}
-
-.concept-phone.village .fp-gallery__tile,
-.concept-phone.village .fp-photo-thumb {
-  border: 2rpx solid #b9c29c;
-  border-radius: 14rpx 22rpx 16rpx 12rpx;
-}
-
-.concept-phone.village .fp-loc-badge {
-  background: #edf2d8;
-  border: 2rpx solid #a9af8d;
-  border-radius: 28rpx;
-  color: var(--deep);
-}
-
-.concept-phone.village .fp-meta-pill {
-  background: #fffdf0;
-  border: 2rpx solid #a9af8d;
-  border-radius: 24rpx;
-}
-
-.concept-phone.village .fp-place-input {
-  background: #f7f9eb;
-  border: 2.3rpx solid #a0a784;
-  border-radius: 20rpx 30rpx 24rpx 18rpx;
-}
-
-.concept-phone.village .fp-cover-tag {
-  background: var(--deep);
-  border-radius: 16rpx;
-}
-
-.concept-phone.village .fp-mood,
-.concept-phone.village .fp-font-btn,
-.concept-phone.village .fp-font-chip {
-  background: #fffdf0;
-  border: 2rpx solid #b9c29c;
-  border-radius: 24rpx;
-}
-
-.concept-phone.village .fp-mood.is-on,
-.concept-phone.village .fp-font-chip.is-on {
-  background: var(--light);
-  border-color: var(--accent);
-  color: var(--deep);
-}
-
-.concept-phone.village .fp-font-grid,
-.concept-phone.village .fp-opt-group {
-  background: #f7f9eb;
-  border: 2rpx solid #a9af8d;
-  border-radius: 22rpx;
 }
 
 /* ---------------------------------------------------------------
@@ -320,74 +221,6 @@
   font-family: "Songti SC", "SimSun", serif;
 }
 
-.main-shell.fp-concept.press-paper {
-  padding: 28rpx 40rpx 52rpx;
-}
-
-.concept-phone.press-paper .fp-postcard {
-  padding: 0 0 22rpx;
-  background: transparent;
-  border: 0;
-  border-bottom: 5rpx double #2e2a23;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.concept-phone.press-paper .fp-cover {
-  border-radius: 0;
-  border: 2.3rpx solid #2e2a23;
-}
-
-.concept-phone.press-paper .fp-place {
-  font-family: "Songti SC", "SimSun", serif;
-}
-
-.concept-phone.press-paper .fp-note {
-  padding: 22rpx 6rpx;
-  background: transparent;
-  border: 0;
-  border-bottom: 2.3rpx solid #2e2a23;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.concept-phone.press-paper .fp-note__content {
-  border-top-color: #c7bea9;
-}
-
-.concept-phone.press-paper .fp-note__edit {
-  border-radius: 0;
-  border-color: #2e2a23;
-}
-
-.concept-phone.press-paper .fp-form {
-  padding: 4rpx 0 12rpx;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.concept-phone.press-paper .fp-context,
-.concept-phone.press-paper .fp-dropzone,
-.concept-phone.press-paper .fp-cover-editor,
-.concept-phone.press-paper .fp-error,
-.concept-phone.press-paper .input,
-.concept-phone.press-paper .textarea,
-.concept-phone.press-paper .fp-actions .btn {
-  border-radius: 0;
-}
-
-.concept-phone.press-paper .input,
-.concept-phone.press-paper .textarea {
-  background: var(--paper);
-  border-color: #554d41;
-}
-
-.concept-phone.press-paper .fp-actions .btn {
-  box-shadow: none;
-}
-
 .concept-phone.press-paper .trip-pin-badge {
   border-radius: 0;
   background: var(--paper);
@@ -403,66 +236,6 @@
 
 .concept-phone.press-paper .entry__loc-ic {
   margin-right: 4rpx;
-}
-
-.concept-phone.press-paper .fp-gallery__tile,
-.concept-phone.press-paper .fp-photo-thumb {
-  border-radius: 0;
-  border: 2rpx solid #2e2a23;
-}
-
-.concept-phone.press-paper .fp-loc-badge {
-  border-radius: 0;
-  background: transparent;
-  border: 2rpx solid #2e2a23;
-  color: #241d17;
-}
-
-.concept-phone.press-paper .fp-meta-pill {
-  border-radius: 0;
-  background: transparent;
-  border: 1.5rpx solid #554d41;
-  color: #241d17;
-}
-
-.concept-phone.press-paper .fp-place-input {
-  border-radius: 0;
-  background: var(--paper);
-  border: 2.3rpx solid #2e2a23;
-}
-
-.concept-phone.press-paper .fp-cover-tag {
-  border-radius: 0;
-  background: #241d17;
-  color: var(--paper);
-}
-
-.concept-phone.press-paper .fp-mood,
-.concept-phone.press-paper .fp-font-btn,
-.concept-phone.press-paper .fp-font-chip {
-  border-radius: 0;
-  background: var(--paper);
-  border: 1.5rpx solid #554d41;
-}
-
-.concept-phone.press-paper .fp-mood.is-on,
-.concept-phone.press-paper .fp-font-chip.is-on {
-  background: #241d17;
-  border-color: #241d17;
-  color: var(--paper);
-}
-
-.concept-phone.press-paper .fp-mood.is-on .fp-mood__text,
-.concept-phone.press-paper .fp-font-chip.is-on .fp-font-chip__sample,
-.concept-phone.press-paper .fp-font-chip.is-on .fp-font-chip__name {
-  color: var(--paper);
-}
-
-.concept-phone.press-paper .fp-font-grid,
-.concept-phone.press-paper .fp-opt-group {
-  border-radius: 0;
-  background: var(--paper);
-  border: 2rpx solid #2e2a23;
 }
 
 /* ---------------------------------------------------------------
@@ -575,71 +348,6 @@
   font-weight: 900;
 }
 
-.main-shell.fp-concept.comic {
-  padding: 24rpx 34rpx 52rpx;
-}
-
-.concept-phone.comic .fp-postcard,
-.concept-phone.comic .fp-form {
-  background: #fffaf0;
-  border: 4.7rpx solid #28231e;
-  border-radius: 4.7rpx;
-  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
-}
-
-.concept-phone.comic .fp-cover,
-.concept-phone.comic .fp-cover-editor {
-  border-radius: 2.4rpx;
-  border: 3.5rpx solid #28231e;
-}
-
-.concept-phone.comic .fp-place {
-  font-family: inherit;
-  font-weight: 900;
-}
-
-.concept-phone.comic .fp-note {
-  background: #e2eddf;
-  border: 4.7rpx solid #28231e;
-  border-radius: 4.7rpx;
-  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
-}
-
-.concept-phone.comic .fp-note--ta {
-  background: var(--comic-partner);
-}
-
-.concept-phone.comic .fp-note__edit {
-  border: 3rpx solid #28231e;
-  border-radius: 4.7rpx;
-  background: var(--light);
-}
-
-.concept-phone.comic .fp-note__content {
-  border-top: 2.5rpx dashed #28231e;
-}
-
-.concept-phone.comic .input,
-.concept-phone.comic .textarea,
-.concept-phone.comic .fp-dropzone,
-.concept-phone.comic .fp-context,
-.concept-phone.comic .fp-error {
-  border: 3.5rpx solid #28231e;
-  border-radius: 4.7rpx;
-}
-
-.concept-phone.comic .fp-actions .btn,
-.concept-phone.comic .fp-actions .btn--ghost {
-  border: 4.7rpx solid #28231e;
-  border-radius: 4.7rpx;
-  box-shadow: 4.7rpx 4.7rpx 0 #28231e;
-}
-
-.concept-phone.comic .fp-actions .btn:not(.btn--ghost):not(.btn--danger) {
-  background: var(--light);
-  color: #28231e;
-}
-
 .concept-phone.comic .trip-pin-badge {
   background: var(--comic-label);
   border: 3rpx solid #28231e;
@@ -656,79 +364,6 @@
 
 .concept-phone.comic .entry__loc-ic {
   margin-right: 4rpx;
-}
-
-.concept-phone.comic .fp-gallery__tile {
-  border: 3.5rpx solid #28231e;
-  border-radius: 4.7rpx;
-  box-shadow: 3rpx 3rpx 0 #28231e;
-}
-
-.concept-phone.comic .fp-photo-thumb {
-  border: 3.5rpx solid #28231e;
-  border-radius: 4.7rpx;
-}
-
-.concept-phone.comic .fp-loc-badge {
-  background: var(--light);
-  border: 3.5rpx solid #28231e;
-  border-radius: 4.7rpx;
-  box-shadow: 3rpx 3rpx 0 #28231e;
-  color: #28231e;
-  font-weight: 900;
-}
-
-.concept-phone.comic .fp-meta-pill {
-  background: #fffdf5;
-  border: 3rpx solid #28231e;
-  border-radius: 4.7rpx;
-  color: #28231e;
-}
-
-.concept-phone.comic .fp-place-input {
-  background: #fffdf5;
-  border: 3.5rpx solid #28231e;
-  border-radius: 4.7rpx;
-  box-shadow: 3rpx 3rpx 0 #28231e;
-}
-
-.concept-phone.comic .fp-cover-tag {
-  background: var(--comic-label);
-  color: #28231e;
-  border-radius: 0;
-  font-weight: 900;
-}
-
-.concept-phone.comic .fp-mood,
-.concept-phone.comic .fp-font-chip {
-  background: #fffdf5;
-  border: 3rpx solid #28231e;
-  border-radius: 4.7rpx;
-  color: #28231e;
-}
-
-.concept-phone.comic .fp-font-btn {
-  background: var(--light);
-  border: 3rpx solid #28231e;
-  border-radius: 4.7rpx;
-  color: #28231e;
-  font-weight: 700;
-}
-
-.concept-phone.comic .fp-mood.is-on,
-.concept-phone.comic .fp-font-chip.is-on {
-  background: var(--comic-label);
-  border-color: #28231e;
-  color: #28231e;
-  font-weight: 900;
-}
-
-.concept-phone.comic .fp-font-grid,
-.concept-phone.comic .fp-opt-group {
-  background: #fffdf5;
-  border: 3.5rpx solid #28231e;
-  border-radius: 4.7rpx;
-  box-shadow: 3rpx 3rpx 0 #28231e;
 }
 
 /* ---------------------------------------------------------------
@@ -830,77 +465,6 @@
   border-radius: 4rpx;
 }
 
-.main-shell.fp-concept.fridge {
-  padding: 20rpx 34rpx 52rpx;
-}
-
-.concept-phone.fridge .fp-postcard {
-  padding: 16rpx 16rpx 22rpx;
-  background: #fffdf5;
-  border: 2.3rpx solid #b0b4a2;
-  border-radius: 10rpx;
-  box-shadow: 2.3rpx 7rpx 8rpx #243a2e3a;
-  transform: rotate(-1deg);
-}
-
-.concept-phone.fridge .fp-postcard::before,
-.concept-phone.fridge .fp-note::before,
-.concept-phone.fridge .fp-form::before {
-  content: "";
-  position: absolute;
-  z-index: 4;
-  top: -12rpx;
-  right: 52rpx;
-  width: 26rpx;
-  height: 26rpx;
-  border: 2.3rpx solid var(--deep);
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 2.3rpx 4.7rpx 0 #55493955;
-}
-
-.concept-phone.fridge .fp-cover {
-  border-radius: 4rpx;
-}
-
-.concept-phone.fridge .fp-note {
-  background: repeating-linear-gradient(#fffbed 0 44.5rpx, #e0dac5 44.5rpx 46.9rpx);
-  border: 2.3rpx solid #b7b09b;
-  border-radius: 9rpx 14rpx 22rpx 9rpx;
-  box-shadow: 2.3rpx 7rpx 7rpx #243a2e38;
-  transform: rotate(1deg);
-}
-
-.concept-phone.fridge .fp-note--ta {
-  background: #f9e6e9;
-  border-color: #cfa9ae;
-  transform: rotate(-1deg);
-}
-
-.concept-phone.fridge .fp-note--ta::before {
-  background: var(--partner);
-  border-color: var(--partner-deep);
-}
-
-.concept-phone.fridge .fp-form {
-  position: relative;
-  padding-top: 34rpx;
-  background: #fffdf2;
-  border: 2.3rpx solid #b0b4a2;
-  border-radius: 12rpx;
-  box-shadow: 2.3rpx 7rpx 8rpx #243a2e35;
-}
-
-.concept-phone.fridge .fp-note::before {
-  left: 48rpx;
-  right: auto;
-}
-
-.concept-phone.fridge .fp-note--ta::before {
-  left: 52rpx;
-  right: auto;
-}
-
 .concept-phone.fridge .trip-pin-badge {
   background: #fffbed;
   border: 2rpx solid #b4b19b;
@@ -917,58 +481,4 @@
 
 .concept-phone.fridge .entry__loc-ic {
   margin-right: 4rpx;
-}
-
-.concept-phone.fridge .fp-gallery__tile,
-.concept-phone.fridge .fp-photo-thumb {
-  border: 2.3rpx solid #b0b4a2;
-  border-radius: 8rpx;
-  box-shadow: 2rpx 4rpx 4rpx #243a2e24;
-}
-
-.concept-phone.fridge .fp-loc-badge {
-  background: #e9efe9;
-  border: 2rpx solid #9aa99e;
-  border-radius: 12rpx;
-  color: var(--deep);
-}
-
-.concept-phone.fridge .fp-meta-pill {
-  background: #fffbed;
-  border: 2rpx solid #b4b19b;
-  border-radius: 10rpx;
-}
-
-.concept-phone.fridge .fp-place-input {
-  background: #fffbed;
-  border: 2.3rpx solid #a1aa95;
-  border-radius: 12rpx;
-}
-
-.concept-phone.fridge .fp-cover-tag {
-  background: var(--deep);
-  color: #fffbed;
-  border-radius: 8rpx;
-}
-
-.concept-phone.fridge .fp-mood,
-.concept-phone.fridge .fp-font-btn,
-.concept-phone.fridge .fp-font-chip {
-  background: #fffbed;
-  border: 2rpx solid #b4b19b;
-  border-radius: 12rpx;
-}
-
-.concept-phone.fridge .fp-mood.is-on,
-.concept-phone.fridge .fp-font-chip.is-on {
-  background: var(--light);
-  border-color: var(--accent);
-  color: var(--deep);
-}
-
-.concept-phone.fridge .fp-font-grid,
-.concept-phone.fridge .fp-opt-group {
-  background: rgba(255, 253, 245, 0.92);
-  border: 2rpx dashed #9aa99e;
-  border-radius: 12rpx;
 }

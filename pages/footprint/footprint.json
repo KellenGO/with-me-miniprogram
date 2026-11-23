@@ -1,5 +1,4 @@
 {
   "navigationBarTitleText": "足迹",
-  "enablePullDownRefresh": true,
-  "usingComponents": { "cover-photo": "/components/cover-photo/cover-photo" }
+  "enablePullDownRefresh": false
 }

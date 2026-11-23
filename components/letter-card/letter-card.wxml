@@ -1,8 +1,31 @@
 <!-- 正文：标题 + 内容 + 拍立得配图。 -->
 <template name="lc-body">
   <view class="lc-body lc-body--{{ruled}} lc-body--{{alignVal}}" style="{{fontStyle}}">
-    <view wx:if="{{title}}" class="lc-body__title">{{title}}</view>
-    <view class="lc-body__text {{mode === 'compact' ? 'lc-body__text--clamp' : ''}}">{{text}}</view>
+    <view wx:if="{{place}}" class="lc-loc {{mode === 'compact' ? 'lc-loc--compact' : ''}}">
+      <image class="lc-loc__ic" src="/images/ic/map-pin-{{myTint || 'oat'}}.png" mode="aspectFit" aria-hidden="true" />
+      <text class="lc-loc__text">{{place}}</text>
+    </view>
+    <block wx:if="{{dualNotes && dualNotes.length}}">
+      <view wx:if="{{mode === 'compact'}}" class="lc-dual lc-dual--compact">
+        <view wx:for="{{dualNotes}}" wx:key="whoClass" class="lc-dual__item">
+          <text class="lc-dual__who lc-dual__who--{{item.whoClass}}">{{item.name}}</text>
+          <text class="lc-dual__snippet {{dualNotes.length === 1 ? 'lc-dual__snippet--one' : ''}}" style="{{item.fontStyle}}">{{item.text}}</text>
+        </view>
+      </view>
+      <view wx:else class="lc-dual">
+        <view wx:for="{{dualNotes}}" wx:key="whoClass" class="lc-dual__block {{index > 0 ? 'lc-dual__block--sep' : ''}}">
+          <view class="lc-dual__author">
+            <view class="lc-dual__dot lc-dual__dot--{{item.whoClass}}" aria-hidden="true"></view>
+            <text class="lc-dual__name">{{item.name}}</text>
+          </view>
+          <view class="lc-body__text" style="{{item.fontStyle}}">{{item.text}}</view>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view wx:if="{{title}}" class="lc-body__title">{{title}}</view>
+      <view class="lc-body__text {{mode === 'compact' ? 'lc-body__text--clamp' : ''}}">{{text}}</view>
+    </block>
 
     <block wx:if="{{photoUrl}}">
       <view wx:if="{{mode === 'compact'}}" class="lc-photo" catchtap="onPhotoTap" aria-label="查看大图">
@@ -22,7 +45,7 @@
       <view class="lin__tag"><text>With ME</text></view>
       <view class="lin__tag lin__tag--date"><text class="lin__label">Date</text><text class="lin__date">{{d.slashDate}}</text></view>
     </view>
-    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'dotted'}}" />
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'dotted'}}" />
     <view class="lin__foot">
       <image class="lin__pet" src="/images/stationery/lined-pet.png" mode="aspectFit" />
       <text class="lin__sign">With ME{{whoName ? ' · ' + whoName : ''}}</text>
@@ -68,7 +91,7 @@
       <text class="env__side env__side--r">ME</text>
       <image class="env__pet" src="/images/stationery/env-pet.png" mode="aspectFit" />
       <view class="env__rule"></view>
-      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
     </view>
     <image class="env__pocket" src="/images/stationery/env-pocket.png" mode="scaleToFill" />
   </view>
@@ -88,7 +111,7 @@
       </view>
     </view>
     <view class="cal__rule"></view>
-    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
     <view class="cal__foot">
       <text>WITH ME</text>
       <text wx:if="{{whoName}}">@{{whoName}}</text>
@@ -97,7 +120,7 @@
 
   <!-- ========== 3. 信纸 ========== -->
   <block wx:elif="{{tid === 'lined'}}">
-    <template is="lc-lined" data="{{tpl: tpl, d: d, mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName}}" />
+    <template is="lc-lined" data="{{tpl: tpl, d: d, mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName}}" />
   </block>
 
   <!-- ========== 4. 作业本 ========== -->
@@ -112,7 +135,7 @@
       <image class="nb__duck" src="/images/stationery/note-duck.png" mode="aspectFit" />
     </view>
     <image class="nb__bar" src="/images/stationery/note-bar.png" mode="scaleToFill" />
-    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'solid'}}" />
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'solid'}}" />
     <image class="nb__footer" src="/images/stationery/note-footer.png" mode="widthFix" />
     <view wx:if="{{whoName}}" class="nb__sign">@{{whoName}}</view>
   </view>
@@ -130,7 +153,7 @@
       <view class="au__tab"></view>
       <view class="au__paper" style="background:{{tpl.paperBg}};">
         <image class="au__stamp" src="/images/stationery/autumn-stamp.png" mode="aspectFit" />
-        <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+        <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
         <view class="au__date">{{d.slashDate}}</view>
         <view class="au__ticket">
           <text wx:for="{{d.ticketDays}}" wx:key="key" class="au__tday {{item.active ? 'is-on' : ''}}">{{item.text}}</text>
@@ -149,7 +172,7 @@
       <image class="pc__twine" src="/images/stationery/post-twine.png" mode="scaleToFill" />
     </view>
     <text class="pc__side">with me</text>
-    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
     <view class="pc__foot">
       <view class="pc__date">{{d.dotDate}}</view>
       <text wx:if="{{whoName}}" class="pc__who">@{{whoName}}</text>
@@ -165,7 +188,7 @@
       <text class="grd__date">{{d.slashDate}} · {{d.weekdayEnShort}}</text>
     </view>
     <view class="grd__rule"></view>
-    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'grid'}}" />
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'grid'}}" />
     <view class="grd__foot">
       <text class="grd__sign">With ME{{whoName ? ' · @' + whoName : ''}}</text>
       <image class="grd__stamp" src="/images/stationery/grid-stamp.png" mode="aspectFit" />
@@ -187,7 +210,7 @@
     </view>
     <view class="tkt__cut"></view>
     <view class="tkt__body">
-      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
     </view>
     <view class="tkt__cut"></view>
     <view class="tkt__stub">
@@ -207,7 +230,7 @@
         <text>INSTANT</text>
         <text>{{d.slashDate}}</text>
       </view>
-      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
     </view>
     <view class="plr__chin">
       <view class="plr__cap">
@@ -229,7 +252,7 @@
         <image class="bot__sprig" src="/images/stationery/botanical-sprig.png" mode="aspectFit" />
       </view>
       <view class="bot__rule"></view>
-      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'dotted'}}" />
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'dotted'}}" />
       <view class="bot__foot">
         <text class="bot__sign">{{d.cnFullDate}}{{whoName ? ' · @' + whoName : ''}}</text>
         <image class="bot__seal" src="/images/stationery/botanical-seal.png" mode="aspectFit" />
@@ -248,7 +271,7 @@
         </view>
       </view>
       <view class="ngt__rule"></view>
-      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
       <view class="ngt__foot">
         <image class="ngt__stars" src="/images/stationery/night-stars.png" mode="aspectFit" />
         <text class="ngt__sign">{{d.dotFullDate}}{{whoName ? ' · @' + whoName : ''}}</text>
@@ -264,7 +287,7 @@
       <text wx:if="{{moodText}}" class="scb__mood">{{moodText}}</text>
       <text class="scb__date">{{d.cnMonthDay}} · {{d.weekdayEnShort}}</text>
     </view>
-    <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'solid'}}" />
+    <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'solid'}}" />
     <view class="scb__foot">
       <text class="scb__sign">With ME{{whoName ? ' · @' + whoName : ''}}</text>
       <image class="scb__heart" src="/images/stationery/scrapbook-heart.png" mode="aspectFit" />
@@ -292,7 +315,7 @@
         <text>WithME{{whoName ? ' · ' + whoName : ''}}</text>
         <text>{{d.dotFullDate}}</text>
       </view>
-      <template is="lc-body" data="{{mode: mode, title: title, text: text, photoUrl: tpl.slice.photo ? '' : photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+      <template is="lc-body" data="{{mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: tpl.slice.photo ? '' : photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
     </view>
     <image wx:for="{{tpl.slice.decor}}" wx:key="k" class="sl__decor" mode="widthFix"
       src="/images/paper/s-{{item.k}}.png"
@@ -300,7 +323,7 @@
   </view>
 
   <block wx:else>
-    <template is="lc-lined" data="{{tpl: tpl, d: d, mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName}}" />
+    <template is="lc-lined" data="{{tpl: tpl, d: d, mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: dualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName}}" />
   </block>
 </template>
 
@@ -316,8 +339,8 @@
             <image class="diy-page__texture" src="{{journal ? journal.paper.src : defaultJournalPaper.src}}" mode="scaleToFill" />
             <view class="diy-board__content">
               <view class="diy-board__size" style="padding-top:{{journal ? journal.boardHeight : 75}}%;"></view>
-              <view wx:if="{{title || text || photoUrl}}" class="diy-page__write" style="padding-top:{{journal ? journal.textTop : 6}}%;">
-                <template is="lc-body" data="{{mode: 'full', title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+              <view wx:if="{{place || title || text || photoUrl || (resolvedDualNotes && resolvedDualNotes.length)}}" class="diy-page__write" style="padding-top:{{journal ? journal.textTop : 6}}%;">
+                <template is="lc-body" data="{{mode: 'full', title: title, text: text, place: place, myTint: myTint, dualNotes: resolvedDualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
               </view>
               <view wx:elif="{{journalEditable}}" class="diy-page__write diy-page__write--empty" style="padding-top:{{journal ? journal.textTop : 6}}%;">
                 <view class="diy-page__placeholder" style="{{fontStyle}}">标题 / 正文</view>
@@ -334,7 +357,7 @@
             <view class="diy-board__size" style="padding-top:{{journal.presetHeight}}%;"></view>
             <view class="lc lc--{{tid}} lc--full diy-board__preset-card" style="background-color:{{tpl.deskBg}};" catchtap="onJournalTextTap"
               aria-role="{{journalEditable ? 'button' : ''}}" aria-label="{{journalEditable ? '编辑文字' : ''}}">
-              <template is="lc-preset" data="{{tid: tid, tpl: tpl, d: d, mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName, moodText: moodText}}" />
+              <template is="lc-preset" data="{{tid: tid, tpl: tpl, d: d, mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: resolvedDualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName, moodText: moodText}}" />
             </view>
           </view>
           <template is="diy-extension" data="{{space: journal.right, editable: journalEditable, side: true, edge: 'right', label: '调整右侧留白'}}" />
@@ -350,9 +373,9 @@
 <view wx:else class="lc lc--{{tid}} lc--{{mode}}" style="background-color:{{tpl.deskBg}};">
   <view wx:if="{{tid === 'custom'}}" class="diy-board__paper" style="background-color:{{journal ? journal.paper.color : defaultJournalPaper.color}};">
     <image class="diy-page__texture" src="{{journal ? journal.paper.src : defaultJournalPaper.src}}" mode="scaleToFill" />
-    <view wx:if="{{title || text}}" class="diy-page__write">
-      <template is="lc-body" data="{{mode: 'compact', title: title, text: text, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
+    <view wx:if="{{place || title || text || (resolvedDualNotes && resolvedDualNotes.length)}}" class="diy-page__write">
+      <template is="lc-body" data="{{mode: 'compact', title: title, text: text, place: place, myTint: myTint, dualNotes: resolvedDualNotes, fontStyle: fontStyle, alignVal: alignVal, ruled: 'none'}}" />
     </view>
   </view>
-  <template wx:else is="lc-preset" data="{{tid: tid, tpl: tpl, d: d, mode: mode, title: title, text: text, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName, moodText: moodText}}" />
+  <template wx:else is="lc-preset" data="{{tid: tid, tpl: tpl, d: d, mode: mode, title: title, text: text, place: place, myTint: myTint, dualNotes: resolvedDualNotes, photoUrl: photoUrl, fontStyle: fontStyle, alignVal: alignVal, whoName: whoName, moodText: moodText}}" />
 </view>

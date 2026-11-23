@@ -219,6 +219,20 @@ function renderLetterCard(attrs) {
   const tid = stationery.resolveTemplateId(attrs['template-id'] || attrs.templateId);
   const tpl = stationery.getTemplate(tid);
   const fid = fonts.resolveFontId(attrs['font-id'] || attrs.fontId, tid);
+  const rawDual = attrs['dual-notes'] || attrs.dualNotes;
+  const resolvedDualNotes = Array.isArray(rawDual)
+    ? rawDual
+      .filter(function (n) { return n && typeof n.text === 'string' && n.text.trim(); })
+      .map(function (n) {
+        const nFid = fonts.resolveFontId(n.fontId, tid);
+        return {
+          name: String(n.name || ''),
+          text: String(n.text || ''),
+          whoClass: n.whoClass === 'ta' ? 'ta' : 'momo',
+          fontStyle: 'font-family:' + fonts.getFontFamilyCss(nFid) + ';color:' + tpl.inkColor + ';',
+        };
+      })
+    : [];
   const childCtx = {
     mode: attrs.mode || 'full',
     tid: tid,
@@ -228,6 +242,10 @@ function renderLetterCard(attrs) {
     alignVal: stationery.resolveAlign(attrs.align),
     title: attrs.title || '',
     text: attrs.text || '',
+    place: attrs.place || '',
+    myTint: attrs['my-tint'] || attrs.myTint || 'oat',
+    dualNotes: resolvedDualNotes,
+    resolvedDualNotes: resolvedDualNotes,
     photoUrl: attrs['photo-url'] || attrs.photoUrl || '',
     whoName: attrs['who-name'] || attrs.whoName || '',
     moodText: attrs['mood-text'] || attrs.moodText || '',
@@ -300,9 +318,12 @@ function renderElement(node, ctx, templates) {
   }
 
   const cls = (attrs.class || '').trim();
-  const style = String(attrs.style || '').replace(/([\d.]+)rpx/g, function (_, n) {
-    return (parseFloat(n) * 0.52).toFixed(2) + 'px';
-  });
+  const style = String(attrs.style || '')
+    .replace(/([\d.]+)rpx/g, function (_, n) {
+      return (parseFloat(n) * 0.52).toFixed(2) + 'px';
+    })
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;');
 
   if (tag === 'image' || tag === 'cover-photo') {
     let src = attrs.src || '';

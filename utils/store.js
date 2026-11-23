@@ -20,6 +20,7 @@ const status = require('./status.js');
 const theme = require('./theme.js');
 const time = require('./time.js');
 const timeline = require('./timeline.js');
+const journalDiy = require('./journal-diy.js');
 
 /** @type {any} 懒加载 db 实例 */
 let _db = null;
@@ -875,6 +876,17 @@ function normalizeLocalFootprintDetails(data) {
   const pinnedAt = typeof data.pinnedAt === 'number' && Number.isFinite(data.pinnedAt) && data.pinnedAt > 0
     ? Math.floor(data.pinnedAt)
     : 0;
+  const templateId = typeof data.templateId === 'string' && /^[a-z0-9-]{1,24}$/.test(data.templateId)
+    ? data.templateId
+    : '';
+  const align = data.align === 'center' ? 'center' : 'left';
+  const stickerId = typeof data.stickerId === 'string' && /^[a-z0-9-]{0,36}$/.test(data.stickerId)
+    ? data.stickerId
+    : '';
+  const stickerSide = data.stickerSide === 'left' ? 'left' : 'right';
+  const journal = data.journal && typeof data.journal === 'object'
+    ? journalDiy.normalize(data.journal)
+    : null;
   return {
     place: data.place,
     title: data.place,
@@ -883,6 +895,11 @@ function normalizeLocalFootprintDetails(data) {
     photoUrl: list[0] ? list[0].url : '',
     mood: mood,
     pinnedAt: pinnedAt,
+    templateId: templateId,
+    align: align,
+    stickerId: stickerId,
+    stickerSide: stickerSide,
+    journal: journal,
   };
 }
 
@@ -898,55 +915,68 @@ async function mutateFootprint(operation, id, data) {
   const local = localRead();
   const entries = local.timeline || [];
   const payload = data || {};
+  const myText = typeof payload.text === 'string' ? payload.text.trim().slice(0, 2000) : '';
   const details = operation === 'create' || operation === 'details'
     ? normalizeLocalFootprintDetails(payload)
     : null;
   if (operation === 'create') {
     const existing = entries.find(entry => entry.kind === 'footprint' && entry.requestId === payload.requestId);
-    if (existing) return { item: existing };
+    if (existing) return { ok: true, item: existing };
     const item = Object.assign(details, {
       _id: newId(), _createdAt: Date.now(), kind: 'footprint', who: 'momo',
       requestId: payload.requestId, footprintRevision: 0, canDeleteFootprint: true,
-      footprintNotes: { momo: payload.text || '', ta: '' },
+      footprintNotes: { momo: myText, ta: '' },
       footprintFonts: { momo: sanitizeFootprintFontId(payload.fontId), ta: '' },
     });
     local.timeline = entries.concat(item);
     localWrite(local);
-    return { item };
+    return { ok: true, item };
   }
   const item = entries.find(entry => entry._id === id && entry.kind === 'footprint');
   if (!item) throw new Error('足迹不存在或已删除');
   let retiredPhotos = [];
   if (operation === 'note') {
-    item.footprintNotes = Object.assign({}, item.footprintNotes, { momo: payload.text });
+    item.footprintNotes = Object.assign({}, item.footprintNotes, { momo: myText });
     if (payload.fontId !== undefined) {
       item.footprintFonts = Object.assign({ momo: '', ta: '' }, item.footprintFonts, {
         momo: sanitizeFootprintFontId(payload.fontId),
       });
     }
-  } else {
-    if (item.footprintRevision !== payload.revision) {
-      throw Object.assign(new Error('足迹已更新，请重新打开'), { code: 'FOOTPRINT_CONFLICT' });
-    }
-    const prevUrls = [];
-    if (Array.isArray(item.photos)) {
-      item.photos.forEach(p => { if (p && typeof p.url === 'string' && p.url) prevUrls.push(p.url); });
-    }
-    if (typeof item.photoUrl === 'string' && item.photoUrl) prevUrls.push(item.photoUrl);
-    const nextSet = new Set(details && Array.isArray(details.photos) ? details.photos.map(p => p.url) : []);
-    if (operation === 'delete') {
-      if (!item.canDeleteFootprint) throw new Error('只有创建者可以删除足迹');
-      retiredPhotos = Array.from(new Set(prevUrls));
-      local.timeline = entries.filter(entry => entry !== item);
-    } else if (operation === 'details') {
-      retiredPhotos = Array.from(new Set(prevUrls)).filter(url => !nextSet.has(url));
-      Object.assign(item, details, { footprintRevision: payload.revision + 1 });
-    } else {
-      throw new Error('无效操作');
-    }
+    localWrite(local);
+    return { ok: true };
   }
-  localWrite(local);
-  return { retiredPhotos, retiredCover: retiredPhotos[0] || '' };
+  if (item.footprintRevision !== payload.revision) {
+    throw Object.assign(new Error('足迹已更新，请重新打开'), { code: 'FOOTPRINT_CONFLICT' });
+  }
+  const prevUrls = [];
+  if (Array.isArray(item.photos)) {
+    item.photos.forEach(p => { if (p && typeof p.url === 'string' && p.url) prevUrls.push(p.url); });
+  }
+  if (typeof item.photoUrl === 'string' && item.photoUrl) prevUrls.push(item.photoUrl);
+  const nextSet = new Set(details && Array.isArray(details.photos) ? details.photos.map(p => p.url) : []);
+  if (operation === 'delete') {
+    if (!item.canDeleteFootprint) throw new Error('只有创建者可以删除足迹');
+    retiredPhotos = Array.from(new Set(prevUrls));
+    local.timeline = entries.filter(entry => entry !== item);
+    localWrite(local);
+    return { ok: true, retiredPhotos, retiredCover: retiredPhotos[0] || '' };
+  }
+  if (operation === 'details') {
+    const nextRevision = payload.revision + 1;
+    retiredPhotos = Array.from(new Set(prevUrls)).filter(url => !nextSet.has(url));
+    Object.assign(item, details, { footprintRevision: nextRevision });
+    if (payload.includeNote === true) {
+      item.footprintNotes = Object.assign({}, item.footprintNotes, { momo: myText });
+      if (payload.fontId !== undefined) {
+        item.footprintFonts = Object.assign({ momo: '', ta: '' }, item.footprintFonts, {
+          momo: sanitizeFootprintFontId(payload.fontId),
+        });
+      }
+    }
+    localWrite(local);
+    return { ok: true, footprintRevision: nextRevision, retiredPhotos, retiredCover: retiredPhotos[0] || '' };
+  }
+  throw new Error('无效操作');
 }
 
 module.exports = {

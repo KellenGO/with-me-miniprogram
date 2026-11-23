@@ -1,0 +1,21 @@
+<view class="skin-grid">
+  <button
+    wx:for="{{skinList}}"
+    wx:key="key"
+    class="skin-card press {{skinKey === item.key ? 'is-on' : ''}}"
+    data-key="{{item.key}}"
+    bindtap="pickSkin"
+    disabled="{{savingAppearance}}"
+    aria-label="{{item.name + (skinKey === item.key ? '，已选' : '')}}"
+  >
+    <view class="skin-card__desk skin-{{item.key}}">
+      <view class="skin-card__paper">
+        <view class="skin-card__rule"></view>
+        <view class="skin-card__rule skin-card__rule--short"></view>
+        <image class="skin-card__art" src="{{item.art}}" mode="aspectFit" />
+      </view>
+      <image wx:if="{{skinKey === item.key}}" class="skin-card__check" src="/images/ic/check-white.png" mode="aspectFit" />
+    </view>
+    <text class="skin-card__name">{{item.name}}</text>
+  </button>
+</view>

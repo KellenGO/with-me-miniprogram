@@ -21,6 +21,9 @@ Component({
     startDate: { type: String, value: '' },
     whoName: { type: String, value: '' },
     moodText: { type: String, value: '' },
+    place: { type: String, value: '' },
+    myTint: { type: String, value: 'oat' },
+    dualNotes: { type: Array, value: null },
     journal: { type: Object, value: null },
     journalSelection: { type: String, value: '' },
     journalEditable: { type: Boolean, value: false },
@@ -32,21 +35,36 @@ Component({
     d: stationery.formatLetterDate(''),
     fontStyle: '',
     alignVal: 'left',
+    resolvedDualNotes: [],
     journalDrag: null,
     defaultJournalPaper: journalDiy.PAPERS[0],
   },
 
   observers: {
-    'templateId, fontId, fontVersion, align, date, startDate': function (templateId, fontId, fontVersion, align, date, startDate) {
+    'templateId, fontId, fontVersion, align, date, startDate, dualNotes': function (templateId, fontId, fontVersion, align, date, startDate, dualNotes) {
       const tid = stationery.resolveTemplateId(templateId);
       const tpl = stationery.getTemplate(tid);
       const fid = fonts.resolveFontId(fontId, tid);
+      const resolvedDualNotes = Array.isArray(dualNotes)
+        ? dualNotes
+          .filter(function (n) { return n && typeof n.text === 'string' && n.text.trim(); })
+          .map(function (n) {
+            const nFid = fonts.resolveFontId(n.fontId, tid);
+            return {
+              name: String(n.name || ''),
+              text: String(n.text || ''),
+              whoClass: n.whoClass === 'ta' ? 'ta' : 'momo',
+              fontStyle: 'font-family:' + fonts.getFontFamilyCss(nFid) + ';color:' + tpl.inkColor + ';',
+            };
+          })
+        : [];
       this.setData({
         tid: tid,
         tpl: tpl,
         d: stationery.formatLetterDate(date, startDate),
         fontStyle: 'font-family:' + fonts.getFontFamilyCss(fid) + ';color:' + tpl.inkColor + ';',
         alignVal: stationery.resolveAlign(align),
+        resolvedDualNotes: resolvedDualNotes,
       });
     },
   },

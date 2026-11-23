@@ -1,0 +1,16 @@
+<view class="theme-colors">
+  <button
+    wx:for="{{themeList}}"
+    wx:key="key"
+    class="theme-color press {{myTheme === item.key ? 'is-on' : ''}}"
+    data-key="{{item.key}}"
+    bindtap="pickTheme"
+    disabled="{{savingAppearance}}"
+    aria-label="{{item.name + (myTheme === item.key ? '，已选' : '')}}"
+  >
+    <view class="theme-color__swatch" style="background: {{item.primary}}; border-color: {{item.deep}};">
+      <image wx:if="{{myTheme === item.key}}" class="theme-color__check" src="/images/ic/check-white.png" mode="aspectFit" />
+    </view>
+    <text class="theme-color__name">{{item.name}}</text>
+  </button>
+</view>

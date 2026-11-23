@@ -203,6 +203,27 @@ function presetJournalLayout(journal) {
   };
 }
 
+function buildDualPosterBlocks(opts, tid, measureFn, bodyWidth) {
+  const list = Array.isArray(opts && opts.dualNotes) ? opts.dualNotes : [];
+  const out = [];
+  list.forEach(function (entry) {
+    const text = entry && typeof entry.text === 'string' ? entry.text.trim() : '';
+    if (!text) return;
+    const fid = fonts.resolveFontId(entry.fontId, tid);
+    const family = fonts.getCanvasFontFamily(fid);
+    const measure = typeof measureFn === 'function'
+      ? function (s) { return measureFn(s, BODY_FONT_PX + 'px ' + family); }
+      : defaultMeasure;
+    out.push({
+      name: String(entry.name || ''),
+      whoClass: entry.whoClass === 'ta' ? 'ta' : 'momo',
+      fontFamily: family,
+      lines: wrapTextLines(measure, text, bodyWidth),
+    });
+  });
+  return out;
+}
+
 /** 计算导图逻辑高度（逻辑宽 375）。 */
 function measurePosterHeight(options) {
   const opts = options || {};
@@ -210,6 +231,13 @@ function measurePosterHeight(options) {
   const journal = tid === journalDiy.TEMPLATE_ID ? journalDiy.toView(opts.journal) : null;
   const m = journal ? journalLayout(journal) : LAYOUT[tid] || LAYOUT.lined;
   const measure = typeof opts.measureFn === 'function' ? opts.measureFn : defaultMeasure;
+  const placeText = typeof opts.place === 'string' ? opts.place.trim() : '';
+  const placeLines = Array.isArray(opts.placeLines)
+    ? opts.placeLines
+    : (placeText ? wrapTextLines(measure, placeText, Math.max(40, m.bodyWidth - 22)) : []);
+  const dualBlocks = Array.isArray(opts.dualBlocks)
+    ? opts.dualBlocks
+    : buildDualPosterBlocks(opts, tid, opts.measureFn, m.bodyWidth);
   const titleLines = Array.isArray(opts.titleLines)
     ? opts.titleLines
     : wrapTextLines(measure, opts.title || '', m.bodyWidth);
@@ -219,8 +247,19 @@ function measurePosterHeight(options) {
 
   const pitch = journal ? JOURNAL_LINE_HEIGHT : LINE_HEIGHT_PX;
   const titleGap = journal ? 7 : 6;
-  let bodyH = titleLines.length ? titleLines.length * pitch + titleGap : 0;
-  bodyH += (journal && !textLines.some(Boolean) ? 0 : Math.max(1, textLines.length)) * pitch;
+  let bodyH = placeLines.length ? placeLines.length * pitch + 8 : 0;
+  if (dualBlocks.length) {
+    dualBlocks.forEach(function (block, idx) {
+      if (idx > 0) bodyH += 12;
+      bodyH += pitch + Math.max(1, block.lines.length) * pitch;
+    });
+  } else {
+    bodyH += titleLines.length ? titleLines.length * pitch + titleGap : 0;
+    const skipEmptyTail = Boolean(placeLines.length && !titleLines.length && !textLines.some(Boolean));
+    if (!skipEmptyTail) {
+      bodyH += (journal && !textLines.some(Boolean) ? 0 : Math.max(1, textLines.length)) * pitch;
+    }
+  }
   if (opts.photoUrl && !Array.isArray(opts.photoUrls)) {
     const ph = Number(opts.photoHeight) > 0 ? Number(opts.photoHeight) : 210;
     bodyH += ph + 36;
@@ -282,6 +321,25 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, rr);
   ctx.arcTo(x, y, x + w, y, rr);
   ctx.closePath();
+}
+
+function drawMapPin(ctx, cx, cy, r, color) {
+  const topY = cy - r * 0.25;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, topY, r * 0.85, Math.PI * 0.82, Math.PI * 0.18, false);
+  ctx.quadraticCurveTo(cx + r * 0.72, cy + r * 0.48, cx, cy + r * 1.08);
+  ctx.quadraticCurveTo(cx - r * 0.72, cy + r * 0.48, cx - r * 0.85 * Math.cos(Math.PI * 0.18), topY + r * 0.85 * Math.sin(Math.PI * 0.18));
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, topY, r * 0.3, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawPaperBox(ctx, x, y, w, h, bg, shadow) {
@@ -974,15 +1032,28 @@ async function renderLetterToCanvas(canvas, options) {
       return ctx.measureText(s).width;
     };
   };
-  const titleLines = opts.title
+  const placeText = typeof opts.place === 'string' ? opts.place.trim() : '';
+  const placeLines = placeText
+    ? wrapTextLines(measureWithFont('bold ' + TITLE_FONT_PX + 'px ' + fontFamily), placeText, Math.max(40, m.bodyWidth - 22))
+    : [];
+  const dualBlocks = buildDualPosterBlocks(opts, tid, function (s, fontSpec) {
+    ctx.font = fontSpec;
+    return ctx.measureText(s).width;
+  }, m.bodyWidth);
+  const titleLines = !dualBlocks.length && opts.title
     ? wrapTextLines(measureWithFont('bold ' + TITLE_FONT_PX + 'px ' + fontFamily), opts.title, m.bodyWidth)
     : [];
-  const textLines = wrapTextLines(measureWithFont(BODY_FONT_PX + 'px ' + fontFamily), opts.text || '', m.bodyWidth);
+  const textLines = !dualBlocks.length
+    ? wrapTextLines(measureWithFont(BODY_FONT_PX + 'px ' + fontFamily), opts.text || '', m.bodyWidth)
+    : [];
 
   const W = POSTER_WIDTH;
   const H = measurePosterHeight({
     templateId: tid,
     journal: artwork,
+    place: placeText,
+    placeLines: placeLines,
+    dualBlocks: dualBlocks,
     titleLines: titleLines,
     textLines: textLines,
     photoUrl: photoImg && !(tpl.slice && tpl.slice.photo) ? inlinePhotoUrl : '',
@@ -1048,7 +1119,7 @@ async function renderLetterToCanvas(canvas, options) {
     drawRuledLines(ctx, tpl.ruled, m.padX, m.top, m.bodyWidth, paperHeight - m.top - m.bottom, ruledColor);
   }
 
-  // 绘制标题与正文
+  // 绘制地点、标题与正文
   ctx.save();
   ctx.fillStyle = tpl.inkColor;
   ctx.textBaseline = 'middle';
@@ -1057,20 +1128,80 @@ async function renderLetterToCanvas(canvas, options) {
   const pitch = journal ? JOURNAL_LINE_HEIGHT : LINE_HEIGHT_PX;
   let cursorY = m.top + (journal ? journalPixels(journal.head.size + journal.textOffset) : 0);
 
-  if (titleLines.length > 0) {
+  if (placeLines.length > 0) {
     ctx.font = 'bold ' + TITLE_FONT_PX + 'px ' + fontFamily;
-    titleLines.forEach(function (ln) {
-      ctx.fillText(ln, textX, cursorY + pitch / 2);
+    placeLines.forEach(function (ln, idx) {
+      if (idx === 0) {
+        if (align === 'center') {
+          const w = ctx.measureText(ln).width;
+          const totalW = 18 + w;
+          const startX = m.padX + (m.bodyWidth - totalW) / 2;
+          drawMapPin(ctx, startX + 7, cursorY + pitch / 2, 5.5, tpl.accentColor);
+          ctx.textAlign = 'left';
+          ctx.fillText(ln, startX + 18, cursorY + pitch / 2);
+          ctx.textAlign = 'center';
+        } else {
+          drawMapPin(ctx, m.padX + 7, cursorY + pitch / 2, 5.5, tpl.accentColor);
+          ctx.fillText(ln, m.padX + 20, cursorY + pitch / 2);
+        }
+      } else {
+        ctx.fillText(ln, align === 'center' ? textX : m.padX + 20, cursorY + pitch / 2);
+      }
       cursorY += pitch;
     });
-    cursorY += journal ? 7 : 6;
+    cursorY += 8;
   }
 
-  ctx.font = BODY_FONT_PX + 'px ' + fontFamily;
-  textLines.forEach(function (ln) {
-    if (ln) ctx.fillText(ln, textX, cursorY + pitch / 2);
-    cursorY += pitch;
-  });
+  if (dualBlocks.length > 0) {
+    const sepColor = tpl.isDarkPaper ? 'rgba(230, 196, 122, 0.34)' : 'rgba(103, 71, 59, 0.24)';
+    dualBlocks.forEach(function (block, idx) {
+      if (idx > 0) {
+        cursorY += 12;
+        ctx.save();
+        ctx.strokeStyle = sepColor;
+        ctx.lineWidth = 1;
+        drawDashedLine(ctx, m.padX, cursorY - 6, m.padX + m.bodyWidth, cursorY - 6, 4, 4);
+        ctx.restore();
+      }
+      const dotColor = block.whoClass === 'ta' ? '#C76D7E' : tpl.accentColor;
+      ctx.save();
+      ctx.font = 'bold 12px -apple-system, sans-serif';
+      const labelW = ctx.measureText(block.name).width;
+      const authorX = align === 'center' ? m.padX + (m.bodyWidth - (12 + labelW)) / 2 : m.padX;
+      ctx.fillStyle = dotColor;
+      ctx.beginPath();
+      ctx.arc(authorX + 4, cursorY + pitch / 2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = tpl.mutedColor || tpl.inkColor;
+      ctx.textAlign = 'left';
+      ctx.fillText(block.name, authorX + 12, cursorY + pitch / 2);
+      ctx.restore();
+      cursorY += pitch;
+
+      ctx.font = BODY_FONT_PX + 'px ' + block.fontFamily;
+      ctx.fillStyle = tpl.inkColor;
+      ctx.textAlign = align === 'center' ? 'center' : 'left';
+      block.lines.forEach(function (ln) {
+        if (ln) ctx.fillText(ln, textX, cursorY + pitch / 2);
+        cursorY += pitch;
+      });
+    });
+  } else {
+    if (titleLines.length > 0) {
+      ctx.font = 'bold ' + TITLE_FONT_PX + 'px ' + fontFamily;
+      titleLines.forEach(function (ln) {
+        ctx.fillText(ln, textX, cursorY + pitch / 2);
+        cursorY += pitch;
+      });
+      cursorY += journal ? 7 : 6;
+    }
+
+    ctx.font = BODY_FONT_PX + 'px ' + fontFamily;
+    textLines.forEach(function (ln) {
+      if (ln) ctx.fillText(ln, textX, cursorY + pitch / 2);
+      cursorY += pitch;
+    });
+  }
   ctx.restore();
 
   if (photoImg && !(tpl.slice && tpl.slice.photo)) {

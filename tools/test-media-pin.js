@@ -136,50 +136,90 @@ function dragPhoto(page, from, to, cancel) {
 }
 
 async function main() {
-  await check('足迹页面本地保存多图、封面调整、心情、置顶、字体与留言，路线与全部使用同一条记录', async function () {
+  await check('足迹并入统一信笺：共享模板贴纸多图心情置顶、仅改正文不升版本、全部/路线同源展示及旧入口兼容跳转', async function () {
     const r = runtime();
-    const page = r.page('footprint');
-    page.onLoad({});
-    await tick();
-    page.setData({ place: '湖边', words: '出发', date: '2026-03-05' });
-    await page.chooseCover();
-    await page.choosePhotos();
-    assert.equal(page.data.formPhotos.length, 2);
-    const stagedPhotos = page.data.formPhotos.slice();
-    stagedPhotos[1] = Object.assign({}, stagedPhotos[1], { x: 22, y: 78 });
-    page.setData({ formPhotos: stagedPhotos });
-    page.setAsCover({ currentTarget: { dataset: { index: 1 } } });
-    assert.equal(page.data.cover.x, 22);
-    page.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
-    page.togglePin();
-    page.pickFont({ currentTarget: { dataset: { id: 'cute' } } });
-    await page.save();
-    assert.equal(page.data.mode, 'read');
-    assert.equal(page.data.cover.url, 'saved/tmp/photo.jpg');
-    assert.equal(page.data.item.photos.length, 2);
-    assert.equal(page.data.item.photos[0].x, 22);
-    assert.equal(page.data.item.mood, '开心');
-    assert.ok(page.data.item.pinnedAt > 0);
-    assert.equal(page.data.item.footprintFonts.momo, 'cute');
-    page.edit({ currentTarget: { dataset: { mode: 'note' } } });
-    page.setData({ words: '看夕阳' });
-    page.pickFont({ currentTarget: { dataset: { id: 'handwrite' } } });
-    await page.save();
-    assert.deepEqual(page.data.item.footprintNotes, { momo: '看夕阳', ta: '' });
-    assert.equal(page.data.item.footprintFonts.momo, 'handwrite');
-    page.edit({ currentTarget: { dataset: { mode: 'details' } } });
-    page.removePhoto({ currentTarget: { dataset: { index: 1 } } });
-    await page.save();
-    assert.equal(page.data.item.photos.length, 1);
-    await r.store.addItem('timeline', { date: '2026-03-10', text: '日常' });
+    const redirects = [];
+    global.wx.redirectTo = function (opts) { redirects.push(opts.url); };
+    global.wx.navigateBack = function () {};
+    const shim = r.page('footprint');
+    shim.onLoad({});
+    shim.onLoad({ id: 'fp9', mode: 'edit' });
+    assert.deepStrictEqual(redirects, [
+      '/pages/letter/letter?mode=compose&kind=footprint',
+      '/pages/letter/letter?id=fp9&mode=edit',
+    ]);
+
+    const compose = await openLetter(r, { mode: 'compose', kind: 'footprint' });
+    assert.equal(compose.data.isFootprint, true);
+    compose.onPlaceInput({ detail: { value: '湖边' } });
+    compose.onTextInput({ detail: { value: '出发' } });
+    compose.onDateChange({ detail: { value: '2026-03-05' } });
+    compose.pickTemplate({ currentTarget: { dataset: { id: 'custom' } } });
+    compose.pickJournalPaper({ currentTarget: { dataset: { id: 'sage', space: false } } });
+    compose.pickSticker({ currentTarget: { dataset: { id: 'flower-kitten' } } });
+    await compose.choosePhoto();
+    await compose.choosePhoto();
+    assert.equal(compose.data.formPhotos.length, 2);
+    compose.adjustCover({ detail: { src: 'saved/tmp/photo.jpg', x: 22, y: 78 } });
+    assert.equal(compose.data.formPhotos[0].x, 22);
+    compose.pickMood({ currentTarget: { dataset: { mood: 'happy' } } });
+    compose.onPinChange({ detail: { value: ['pinned'] } });
+    compose.pickFont({ currentTarget: { dataset: { id: 'cute' } } });
+    await compose.submit();
+
     const tab = r.page('timeline');
     await tab.refresh();
     assert.equal(tab.data.footprints.length, 1);
+    const fpId = tab.data.footprints[0]._id;
+
+    const reader = await openLetter(r, { id: fpId });
+    assert.equal(reader.data.mode, 'view');
+    assert.equal(reader.data.viewItem.place, '湖边');
+    assert.equal(reader.data.viewItem.photos.length, 2);
+    assert.equal(reader.data.viewItem.photos[0].x, 22);
+    assert.equal(reader.data.viewItem.mood, '开心');
+    assert.ok(reader.data.viewItem.pinnedAt > 0);
+    assert.equal(reader.data.viewItem.templateId, 'custom');
+    assert.equal(reader.data.viewItem.journal.paperId, 'sage');
+    assert.equal(reader.data.viewItem.journal.layers.length, 1);
+    assert.equal(reader.data.viewItem.footprintFonts.momo, 'cute');
+    assert.equal(reader.data.viewItem.dualNotes[0].text, '出发');
+    assert.equal(reader.data.footprintRevision, 0);
+
+    // 仅修改个人正文和字体：走 note 分支，不增加 footprintRevision
+    reader.enterEdit();
+    reader.onTextInput({ detail: { value: '看夕阳' } });
+    reader.pickFont({ currentTarget: { dataset: { id: 'handwrite' } } });
+    await reader.submit();
+    assert.equal(reader.data.mode, 'view');
+    assert.deepEqual(reader.data.viewItem.footprintNotes, { momo: '看夕阳', ta: '' });
+    assert.equal(reader.data.viewItem.footprintFonts.momo, 'handwrite');
+    assert.equal(reader.data.footprintRevision, 0);
+
+    // 删除第二张图并顺带改文案：走 details 分支，递增 footprintRevision
+    reader.enterEdit();
+    reader.removePhotoAt(1);
+    reader.onTextInput({ detail: { value: '晚霞' } });
+    await reader.submit();
+    assert.equal(reader.data.mode, 'view');
+    assert.equal(reader.data.viewItem.photos.length, 1);
+    assert.equal(reader.data.viewItem.footprintNotes.momo, '晚霞');
+    assert.equal(reader.data.footprintRevision, 1);
+
+    await r.store.addItem('timeline', { date: '2026-03-10', text: '日常' });
+    await tab.refresh();
+    assert.equal(tab.data.footprints.length, 1);
     assert.equal(tab.data.footprints[0].photoCount, 1);
-    assert.equal(tab.data.footprints[0]._id, page.id);
+    assert.equal(tab.data.footprints[0]._id, fpId);
     assert.equal(tab.data.displayGroups[0].key, 'pinned');
-    assert.equal(tab.data.displayGroups[0].items[0]._id, page.id);
+    assert.equal(tab.data.displayGroups[0].items[0]._id, fpId);
+    assert.equal(tab.data.displayGroups[0].items[0].dualNotes[0].text, '晚霞');
     assert.equal(tab.data.groups[0].items.length, 1);
+
+    // 删除足迹一并清理本地存储和视图记录
+    reader.removeItem();
+    await tick();
+    assert.equal(await r.store.loadTimelineRecord(fpId), null);
   });
   await check('本地图片保存为持久路径，删除时不调用云端', async function () {
     const r = runtime();

@@ -4,8 +4,8 @@
       <view class="screen-back" bindtap="onConceptBack" aria-label="返回">
         <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
       </view>
-      <text class="screen-head__title">信笺</text>
+      <text class="screen-head__title">{{isFootprint ? '足迹' : '信笺'}}</text>
     </view>
-    <view wx:if="{{isMine}}" class="screen-action" bindtap="enterEdit" aria-label="编辑">编辑</view>
+    <view wx:if="{{isFootprint || isMine}}" class="screen-action" bindtap="enterEdit" aria-label="编辑">编辑</view>
   </view>
 </view>

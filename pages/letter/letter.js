@@ -49,6 +49,62 @@ function buildWritingTheme(state) {
   };
 }
 
+function buildDualNotes(state, tid) {
+  if (!state || !state.isFootprint) return null;
+  const resolvedTid = stationery.resolveTemplateId(tid || state.templateId);
+  const myFontId = fonts.resolveFontId(state.fontId, resolvedTid);
+  const taFontId = fonts.resolveFontId(state.taFontId, resolvedTid);
+  return [
+    { name: state.myName || '我', text: state.formText || '', fontId: myFontId, whoClass: 'momo' },
+    { name: state.taName || 'Ta', text: state.taText || '', fontId: taFontId, whoClass: 'ta' },
+  ];
+}
+
+function buildFootprintShared(data) {
+  const mood = stationery.MOODS.filter(function (m) {
+    return m.key === data.formMood;
+  })[0];
+  const recordPhotos = (data.formPhotos || []).map(function (photo) {
+    return { url: photo.url, x: photo.x, y: photo.y };
+  });
+  const journal = journalDiy.normalize(data.journal);
+  const sticker = journal.layers[0];
+  return {
+    place: String(data.formPlace || '').trim(),
+    date: String(data.formDate || ''),
+    photos: recordPhotos,
+    mood: mood ? mood.text : '',
+    pinnedAt: data.formPinned ? (data.formPinnedAt || Date.now()) : 0,
+    templateId: stationery.resolveTemplateId(data.templateId),
+    align: stationery.resolveAlign(data.align),
+    stickerId: sticker ? sticker.stickerId : '',
+    stickerSide: sticker && sticker.x < 50 ? 'left' : 'right',
+    journal: journal,
+  };
+}
+
+function footprintSharedKey(details, formPinned) {
+  return JSON.stringify({
+    place: details.place,
+    date: details.date,
+    photos: details.photos,
+    mood: details.mood,
+    pinned: Boolean(formPinned),
+    templateId: details.templateId,
+    align: details.align,
+    stickerId: details.stickerId,
+    stickerSide: details.stickerSide,
+    journal: details.journal,
+  });
+}
+
+function footprintNoteKey(text, fontId) {
+  return JSON.stringify({
+    text: String(text || '').trim(),
+    fontId: String(fontId || ''),
+  });
+}
+
 Page({
   data: {
     loading: true,
@@ -57,6 +113,20 @@ Page({
     previewing: false,
     editId: '',
     isMine: true,
+    isFootprint: false,
+    canDelete: true,
+    footprintRevision: 0,
+    formPlace: '',
+    myName: '我',
+    taName: 'Ta',
+    myInitial: '我',
+    taInitial: 'T',
+    momoAvatar: '',
+    taAvatar: '',
+    taText: '',
+    taFontId: '',
+    taFontCss: fonts.getFontFamilyCss(stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).defaultFont),
+    dualNotes: null,
 
     templates: [
       stationery.getTemplate(journalDiy.TEMPLATE_ID),
@@ -160,10 +230,6 @@ Page({
         isNew ? null : store.loadTimelineRecord(q.id),
       ]);
       const t = theme.applyFromProfile(profile);
-      if (item && item.kind === 'footprint') {
-        wx.redirectTo({ url: '/pages/footprint/footprint?id=' + encodeURIComponent(item._id) });
-        return;
-      }
       const today = this.data.today || time.formatDate(new Date());
       const startDate = (profile && profile.startDate) || '';
       const conceptLayout = theme.hasConceptLayout(t.skinKey);
@@ -171,9 +237,18 @@ Page({
         journalSliderColor: theme.getTheme(t.myTheme).primary });
 
       if (isNew) {
-        const avatarUrls = await store.getMediaUrls([profile && profile.momoAvatar]);
+        const isFootprint = q.kind === 'footprint';
+        const avatarUrls = await store.getMediaUrls(
+          isFootprint
+            ? [profile && profile.momoAvatar, profile && profile.taAvatar].filter(Boolean)
+            : [profile && profile.momoAvatar].filter(Boolean)
+        );
         const rawAvatar = (profile && profile.momoAvatar) || '';
+        const rawTaAvatar = (profile && profile.taAvatar) || '';
         const whoAvatar = (rawAvatar && avatarUrls.get(rawAvatar)) || rawAvatar;
+        const taAvatar = (rawTaAvatar && avatarUrls.get(rawTaAvatar)) || rawTaAvatar;
+        const myName = (profile && profile.momoName) || '我';
+        const taName = (profile && profile.taName) || 'Ta';
         const tid = stationery.resolveTemplateId(q.templateId || (conceptLayout ? 'envelope' : undefined));
         const fid = fonts.resolveFontId(q.fontId, tid);
         const initialJournal = journalDiy.toView(null, presetColor(tid));
@@ -183,15 +258,32 @@ Page({
           journal: journalDiy.normalize(initialJournal),
           templateId: tid,
           formTitle: '',
+          formPlace: '',
           formText: '',
         };
-        this.applyDeskTheme(tid, true, false);
+        this._footprintRequestId = isFootprint ? store.newId() : '';
+        this._initialFootprintSnapshot = null;
+        this.applyDeskTheme(tid, true, false, isFootprint);
         this.setData({
           loading: false,
           mode: 'edit',
           previewing: false,
           editId: '',
           isMine: true,
+          isFootprint: isFootprint,
+          canDelete: !isFootprint,
+          footprintRevision: 0,
+          formPlace: '',
+          myName: myName,
+          taName: taName,
+          myInitial: myName.slice(0, 1),
+          taInitial: taName.slice(0, 1),
+          momoAvatar: whoAvatar,
+          taAvatar: taAvatar,
+          taText: '',
+          taFontId: fid,
+          taFontCss: fonts.getFontFamilyCss(fid),
+          dualNotes: isFootprint ? [] : null,
           templateId: tid,
           fontId: fid,
           fontManual: false,
@@ -218,10 +310,10 @@ Page({
           formVisibleAt: 0,
           formVisibleAtText: '',
           hasOptionsDot: false,
-          whoName: (profile && profile.momoName) || '我',
+          whoName: isFootprint ? (myName + ' & ' + taName) : myName,
           whoAvatar: whoAvatar,
           whoClass: 'momo',
-          whoInitial: ((profile && profile.momoName) || '我').slice(0, 1),
+          whoInitial: myName.slice(0, 1),
           startDate: startDate,
         });
         this.loadSelectedFont(fid);
@@ -238,7 +330,10 @@ Page({
 
       const itemWho = item.who === 'ta' ? 'ta' : 'momo';
       const rawAvatar = profile ? (itemWho === 'ta' ? profile.taAvatar : profile.momoAvatar) || '' : '';
-      const mediaIds = [rawAvatar].concat(photos.fromRecord(item).map(function (p) { return p.url; }));
+      const mediaIds = (item.kind === 'footprint'
+        ? [profile && profile.momoAvatar, profile && profile.taAvatar]
+        : [rawAvatar]
+      ).concat(photos.fromRecord(item).map(function (p) { return p.url; })).filter(Boolean);
       const mediaUrls = await store.getMediaUrls(mediaIds);
       this.fillFromRecord(item, profile, q.mode === 'edit', mediaUrls);
     } catch (error) {
@@ -260,35 +355,59 @@ Page({
     this._journalRedo = [];
     this._journalBeforeWriting = null;
     const p = profile || {};
+    const isFootprint = item.kind === 'footprint';
     const who = item.who === 'ta' ? 'ta' : 'momo';
     const isMine = who !== 'ta';
-    const whoName = who === 'ta' ? p.taName || 'Ta' : p.momoName || '我';
+    const myName = p.momoName || '我';
+    const taName = p.taName || 'Ta';
+    const momoAvatar = resolve(p.momoAvatar || '');
+    const taAvatar = resolve(p.taAvatar || '');
+    const whoName = isFootprint ? (myName + ' & ' + taName) : (who === 'ta' ? taName : myName);
     const whoAvatar = resolve(who === 'ta' ? p.taAvatar || '' : p.momoAvatar || '');
     const tid = stationery.resolveTemplateId(item.templateId);
-    const fid = fonts.resolveFontId(item.fontId, tid);
+    const fpNotes = item.footprintNotes || { momo: item.text || '', ta: '' };
+    const fpFonts = item.footprintFonts || { momo: item.fontId || '', ta: '' };
+    const myText = isFootprint ? (fpNotes.momo || '') : (item.text || '');
+    const taText = isFootprint ? (fpNotes.ta || '') : '';
+    const fid = isFootprint ? fonts.resolveFontId(fpFonts.momo, tid) : fonts.resolveFontId(item.fontId, tid);
+    const taFid = isFootprint ? fonts.resolveFontId(fpFonts.ta, tid) : tid;
     const align = stationery.resolveAlign(item.align);
     const matchedMood = stationery.MOODS.filter(function (m) {
       return m.text === item.mood || m.key === item.mood;
     })[0];
     const moodKey = matchedMood ? matchedMood.key : '';
     const moodText = matchedMood ? matchedMood.text : item.mood || '';
-    const visibility = item.visibility === 'self' ? 'self' : 'both';
+    const visibility = isFootprint ? 'both' : (item.visibility === 'self' ? 'self' : 'both');
     const pinnedAt = Number(item.pinnedAt) || 0;
     const pinned = Boolean(pinnedAt);
-    const visibleAt = Number(item.visibleAt) || 0;
+    const visibleAt = isFootprint ? 0 : (Number(item.visibleAt) || 0);
     const visibleAtText = visibleAt > 0 ? time.monthDayText(time.formatDate(new Date(visibleAt))) : '';
     const pending = visibleAt > 0 && Date.now() < visibleAt;
-    const openEdit = Boolean(wantEdit && isMine);
+    const canDelete = isFootprint ? item.canDeleteFootprint !== false : isMine;
+    const openEdit = Boolean(wantEdit && (isFootprint || isMine));
     const recordPhotos = photos.fromRecord(item);
     const viewPhotos = recordPhotos.map(function (photo) {
       return Object.assign({}, photo, { url: resolve(photo.url) });
     });
+    const place = isFootprint ? (item.place || item.title || '') : '';
+    const dualNotes = isFootprint
+      ? buildDualNotes({ isFootprint: true, myName, taName, formText: myText, taText, fontId: fid, taFontId: taFid }, tid)
+      : null;
 
     const viewItem = Object.assign({}, item, {
+      isFootprint: isFootprint,
+      place: place,
       whoClass: who,
       whoName: whoName,
       whoAvatar: whoAvatar,
       initial: whoName.slice(0, 1),
+      momoAvatar: momoAvatar,
+      taAvatar: taAvatar,
+      momoInitial: myName.slice(0, 1),
+      taInitial: taName.slice(0, 1),
+      hasMomoNote: Boolean(myText),
+      hasTaNote: Boolean(taText),
+      dualNotes: dualNotes,
       dateFormatted: time.fullDateText(item.date) || item.date,
       moodEmoji: matchedMood ? matchedMood.emoji : '',
       moodText: moodText,
@@ -300,7 +419,25 @@ Page({
     });
 
     const filledJournal = this.getRecordJournal(item, tid, openEdit);
-    this.applyDeskTheme(tid, openEdit, true);
+    this._footprintRequestId = item.requestId || store.newId();
+    this._initialFootprintSnapshot = isFootprint
+      ? {
+          sharedKey: footprintSharedKey(buildFootprintShared({
+            formPlace: place,
+            formDate: item.date || this.data.today,
+            formPhotos: recordPhotos,
+            formMood: moodKey,
+            formPinned: pinned,
+            formPinnedAt: pinnedAt,
+            templateId: tid,
+            align: align,
+            journal: filledJournal,
+          }), pinned),
+          noteKey: footprintNoteKey(myText, fid),
+        }
+      : null;
+
+    this.applyDeskTheme(tid, openEdit, true, isFootprint);
     this.setData({
       loading: false,
       notFound: false,
@@ -312,12 +449,26 @@ Page({
       panelType: '',
       editId: item._id,
       isMine: isMine,
+      isFootprint: isFootprint,
+      canDelete: canDelete,
+      footprintRevision: Number(item.footprintRevision) || 0,
+      formPlace: place,
+      myName: myName,
+      taName: taName,
+      myInitial: myName.slice(0, 1),
+      taInitial: taName.slice(0, 1),
+      momoAvatar: momoAvatar,
+      taAvatar: taAvatar,
+      taText: taText,
+      taFontId: taFid,
+      taFontCss: fonts.getFontFamilyCss(taFid),
+      dualNotes: dualNotes,
       templateId: tid,
       fontId: fid,
-      fontManual: Boolean(item.fontId),
+      fontManual: Boolean(isFootprint ? fpFonts.momo : item.fontId),
       align: align,
-      formTitle: item.title || '',
-      formText: item.text || '',
+      formTitle: isFootprint ? '' : (item.title || ''),
+      formText: myText,
       formMood: moodKey,
       formMoodText: moodText,
       formDate: item.date || this.data.today,
@@ -346,7 +497,8 @@ Page({
       whoInitial: whoName.slice(0, 1),
       startDate: p.startDate || '',
     });
-    this.loadSelectedFont(fid);
+    if (isFootprint) this.loadFootprintFonts([fid, taFid]);
+    else this.loadSelectedFont(fid);
   },
 
   getRecordJournal(item, tid, editing) {
@@ -359,7 +511,8 @@ Page({
     return journalDiy.toView(journal, presetColor(tid));
   },
 
-  applyDeskTheme(templateId, isEdit, hasId) {
+  applyDeskTheme(templateId, isEdit, hasId, isFootprint) {
+    const fp = isFootprint !== undefined ? Boolean(isFootprint) : Boolean(this.data.isFootprint);
     const tpl = stationery.getTemplate(isEdit ? journalDiy.TEMPLATE_ID : templateId);
     this.setData({
       deskBg: tpl.deskBg,
@@ -375,9 +528,27 @@ Page({
       });
     }
     if (typeof wx.setNavigationBarTitle === 'function') {
-      const title = isEdit ? (hasId ? '编辑记录' : '写信') : '时光信笺';
+      const title = fp
+        ? (isEdit ? (hasId ? '编辑足迹' : '记一站') : '足迹')
+        : (isEdit ? (hasId ? '编辑记录' : '写信') : '时光信笺');
       wx.setNavigationBarTitle({ title: title });
     }
+  },
+
+  async loadFootprintFonts(ids) {
+    const list = (ids || []).filter(Boolean);
+    if (!list.length) return;
+    await fonts.preloadFonts(list);
+    this.syncFontStatusMap();
+    const tid = this.data.templateId;
+    const myFid = fonts.resolveFontId(this.data.fontId, tid);
+    const taFid = fonts.resolveFontId(this.data.taFontId, tid);
+    this.setData({
+      fontLoading: false,
+      fontVersion: this.data.fontVersion + 1,
+      writingFontCss: fonts.getFontFamilyCss(myFid),
+      taFontCss: fonts.getFontFamilyCss(taFid),
+    });
   },
 
   async loadSelectedFont(fontId) {
@@ -418,9 +589,9 @@ Page({
   // ---------------- 阅读 / 编辑切换 ----------------
 
   enterEdit: function () {
-    if (!this.data.isMine) return this.toast('只能编辑自己的记录');
+    if (!this.data.isFootprint && !this.data.isMine) return this.toast('只能编辑自己的记录');
     const journal = this.getRecordJournal(this.data.viewItem, this.data.templateId, true);
-    this.applyDeskTheme(this.data.templateId, true, Boolean(this.data.editId));
+    this.applyDeskTheme(this.data.templateId, true, Boolean(this.data.editId), this.data.isFootprint);
     this.setData({
       mode: 'edit',
       previewing: false,
@@ -495,15 +666,16 @@ Page({
   },
 
   journalDraft: function () {
-    const { journal, templateId, formTitle, formText } = this.data;
-    return { journal: journalDiy.normalize(journal), templateId, formTitle, formText };
+    const { journal, templateId, formTitle, formPlace, formText } = this.data;
+    return { journal: journalDiy.normalize(journal), templateId, formTitle, formPlace, formText };
   },
 
   applyJournalDraft: function (patch, before) {
     const current = before || this.journalDraft();
     const next = { ...this.journalDraft(), ...patch, journal: journalDiy.normalize(patch.journal || this.data.journal) };
     if (JSON.stringify(current.journal) !== JSON.stringify(next.journal) ||
-        current.templateId !== next.templateId || current.formTitle !== next.formTitle || current.formText !== next.formText) {
+        current.templateId !== next.templateId || current.formTitle !== next.formTitle ||
+        current.formPlace !== next.formPlace || current.formText !== next.formText) {
       const undo = this._journalUndo || (this._journalUndo = []);
       undo.push(current);
       if (undo.length > 40) undo.shift();
@@ -516,8 +688,12 @@ Page({
     const nextFontId = templateId !== current.templateId && !this.data.fontManual
       ? fonts.resolveFontId('', templateId)
       : this.data.fontId;
+    const dualPatch = this.data.isFootprint
+      ? { dualNotes: buildDualNotes({ ...this.data, ...patch, fontId: nextFontId }, templateId) }
+      : null;
     this.setData({
       ...patch,
+      ...dualPatch,
       journal: viewJournal,
       journalSpacePreview: null,
       ...buildWritingTheme({ templateId, fontId: nextFontId, journal: viewJournal }),
@@ -539,8 +715,12 @@ Page({
     const nextFontId = templateChanged && !this.data.fontManual
       ? fonts.resolveFontId('', target.templateId)
       : this.data.fontId;
+    const dualPatch = this.data.isFootprint
+      ? { dualNotes: buildDualNotes({ ...this.data, ...target, fontId: nextFontId }, target.templateId) }
+      : null;
     this.setData({
       ...target,
+      ...dualPatch,
       journal: viewJournal,
       journalSpacePreview: null,
       journalSelection: target.journal.layers.some((layer) => layer.key === journalSelection) ? journalSelection : '',
@@ -565,8 +745,20 @@ Page({
     this.setData({ formTitle: val });
   },
 
+  onPlaceInput: function (e) {
+    const val = e && e.detail ? e.detail.value : '';
+    this.setData({ formPlace: val });
+  },
+
   onTextInput: function (e) {
     const val = e && e.detail ? e.detail.value : '';
+    if (this.data.isFootprint) {
+      this.setData({
+        formText: val,
+        dualNotes: buildDualNotes({ ...this.data, formText: val }, this.data.templateId),
+      });
+      return;
+    }
     this.setData({ formText: val });
   },
 
@@ -784,15 +976,29 @@ Page({
   applyTemplateFont: function (templateId) {
     if (!this.data.fontManual) {
       const fontId = fonts.resolveFontId('', templateId);
-      this.setData({ fontId, writingFontCss: fonts.getFontFamilyCss(fontId) });
+      const patch = { fontId, writingFontCss: fonts.getFontFamilyCss(fontId) };
+      if (this.data.isFootprint) {
+        patch.dualNotes = buildDualNotes({ ...this.data, fontId }, templateId);
+        patch.taFontCss = fonts.getFontFamilyCss(fonts.resolveFontId(this.data.taFontId, templateId));
+      }
+      this.setData(patch);
       this.loadSelectedFont(fontId);
+    } else if (this.data.isFootprint) {
+      this.setData({
+        dualNotes: buildDualNotes(this.data, templateId),
+        taFontCss: fonts.getFontFamilyCss(fonts.resolveFontId(this.data.taFontId, templateId)),
+      });
     }
   },
 
   pickFont: function (e) {
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const fid = fonts.resolveFontId(id, this.data.templateId);
-    this.setData({ fontId: fid, fontManual: true, writingFontCss: fonts.getFontFamilyCss(fid) });
+    const patch = { fontId: fid, fontManual: true, writingFontCss: fonts.getFontFamilyCss(fid) };
+    if (this.data.isFootprint) {
+      patch.dualNotes = buildDualNotes({ ...this.data, fontId: fid }, this.data.templateId);
+    }
+    this.setData(patch);
     this.loadSelectedFont(fid);
   },
 
@@ -870,7 +1076,8 @@ Page({
         try {
           const m = /\.([a-zA-Z0-9]+)$/.exec(String(file.tempFilePath || ''));
           const ext = m ? '.' + m[1].toLowerCase() : '.jpg';
-          const cloudPath = 'timeline/' + Date.now() + '-' + store.newId() + ext;
+          const prefix = this.data.isFootprint ? 'footprint-' : '';
+          const cloudPath = 'timeline/' + prefix + Date.now() + '-' + store.newId() + ext;
           const url = await images.save(file.tempFilePath, cloudPath);
           added.push({ url: url, preview: url.indexOf('cloud://') === 0 ? file.tempFilePath : url, x: 50, y: 50 });
         } catch (error) {
@@ -978,6 +1185,7 @@ Page({
 
   async submit() {
     if (this.data.photoUploading) return this.toast('图片处理中');
+    if (this.data.isFootprint) return this.submitFootprint();
     const text = String(this.data.formText || '').trim();
     const title = String(this.data.formTitle || '').trim();
     const journal = journalDiy.normalize(this.data.journal);
@@ -1036,25 +1244,119 @@ Page({
     }
   },
 
+  async submitFootprint() {
+    const shared = buildFootprintShared(this.data);
+    if (!shared.place) return this.toast('请输入地点');
+    if (shared.place.length > 28) return this.toast('地点最多 28 个字');
+    if (!time.parseDate(shared.date)) return this.toast('请选择有效日期');
+
+    const myText = String(this.data.formText || '').trim().slice(0, 2000);
+    const fid = fonts.resolveFontId(this.data.fontId, this.data.templateId);
+    const requestId = this._footprintRequestId || (this._footprintRequestId = store.newId());
+
+    wx.showLoading({ title: '保存中', mask: true });
+    try {
+      let savedId = this.data.editId;
+      let createdItem = null;
+      if (!savedId) {
+        const created = await store.mutateFootprint('create', '', Object.assign({}, shared, {
+          requestId: requestId,
+          text: myText,
+          fontId: fid,
+        }));
+        createdItem = created && created.item;
+        savedId = (createdItem && createdItem._id) || '';
+      } else {
+        const prev = this._initialFootprintSnapshot || { sharedKey: '', noteKey: '' };
+        const nextSharedKey = footprintSharedKey(shared, this.data.formPinned);
+        const nextNoteKey = footprintNoteKey(myText, fid);
+        const sharedChanged = nextSharedKey !== prev.sharedKey;
+        const noteChanged = nextNoteKey !== prev.noteKey;
+        if (sharedChanged) {
+          const payload = Object.assign({}, shared, {
+            revision: this.data.footprintRevision,
+          });
+          if (noteChanged) {
+            payload.includeNote = true;
+            payload.text = myText;
+            payload.fontId = fid;
+          }
+          const result = await store.mutateFootprint('details', savedId, payload);
+          const retired = Array.isArray(result && result.retiredPhotos) ? result.retiredPhotos : [];
+          if (retired.length) {
+            await Promise.all(retired.map(function (url) {
+              return images.remove(url).catch(console.warn);
+            }));
+          }
+        } else if (noteChanged) {
+          await store.mutateFootprint('note', savedId, { text: myText, fontId: fid });
+        }
+      }
+
+      wx.hideLoading();
+      this.toast('已保存');
+      if (this._openedAsEdit) {
+        if (typeof wx.navigateBack === 'function') wx.navigateBack();
+        return;
+      }
+
+      const [profile, latest] = await Promise.all([
+        store.loadProfile(),
+        savedId ? store.loadTimelineRecord(savedId) : null,
+      ]);
+      const record = latest || createdItem;
+      if (!record) return;
+      const mediaIds = [profile && profile.momoAvatar, profile && profile.taAvatar].concat(
+        photos.fromRecord(record).map(function (p) { return p.url; })
+      ).filter(Boolean);
+      const mediaUrls = mediaIds.length ? await store.getMediaUrls(mediaIds) : new Map();
+      this.fillFromRecord(record, profile, false, mediaUrls);
+    } catch (error) {
+      wx.hideLoading();
+      console.error('[letter] 足迹保存失败', error);
+      if (error && error.code === 'FOOTPRINT_CONFLICT') {
+        this.toast('足迹已被对方更新，请返回刷新');
+        return;
+      }
+      this.toast((error && error.message) || '保存失败');
+    }
+  },
+
   removeItem: function () {
     const id = this.data.editId;
     if (!id) return;
-    if (!this.data.isMine) return this.toast('只能删除自己的记录');
+    if (this.data.isFootprint && !this.data.canDelete) return this.toast('只有创建者可以删除足迹');
+    if (!this.data.isFootprint && !this.data.isMine) return this.toast('只能删除自己的记录');
 
     const self = this;
-    const snippet = String(this.data.formText || '');
+    const isFootprint = this.data.isFootprint;
+    const snippet = String(isFootprint ? this.data.formPlace : this.data.formText || '');
     wx.showModal({
-      title: '删除记录？',
+      title: isFootprint ? '删除足迹？' : '删除记录？',
       content: snippet.slice(0, 20) + (snippet.length > 20 ? '…' : ''),
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {
         if (!res.confirm) return;
         try {
-          await store.removeItem('timeline', id);
+          if (isFootprint) {
+            const result = await store.mutateFootprint('delete', id, { revision: self.data.footprintRevision });
+            const retired = Array.isArray(result && result.retiredPhotos) ? result.retiredPhotos : [];
+            if (retired.length) {
+              await Promise.all(retired.map(function (url) {
+                return images.remove(url).catch(console.warn);
+              }));
+            }
+          } else {
+            await store.removeItem('timeline', id);
+          }
           if (typeof wx.navigateBack === 'function') wx.navigateBack();
         } catch (error) {
           console.error('[letter] 删除失败', error);
+          if (error && error.code === 'FOOTPRINT_CONFLICT') {
+            self.toast('足迹已被对方更新，请刷新后重试');
+            return;
+          }
           self.toast('删除失败');
         }
       },
@@ -1069,16 +1371,25 @@ Page({
     const isView = this.data.mode === 'view' && this.data.viewItem;
     const item = isView ? this.data.viewItem : {
       title: this.data.formTitle,
+      place: this.data.formPlace,
       text: this.data.formText,
       date: this.data.formDate,
       mood: this.data.formMoodText,
     };
+    const isFootprint = this.data.isFootprint;
+    const dualNotes = isFootprint
+      ? (isView && this.data.viewItem.dualNotes
+        ? this.data.viewItem.dualNotes
+        : buildDualNotes(this.data, this.data.templateId))
+      : null;
     const opts = {
       templateId: this.data.templateId,
       fontId: this.data.fontId,
       align: this.data.align,
-      title: item.title || '',
-      text: item.text || '',
+      place: isFootprint ? (item.place || this.data.formPlace || '') : '',
+      dualNotes: dualNotes,
+      title: isFootprint ? '' : (item.title || ''),
+      text: isFootprint ? '' : (item.text || ''),
       photoUrls: isView ? photos.fromRecord(item).map((photo) => photo.url) : this.data.formPhotos.map((photo) => photo.preview || photo.url),
       date: item.date || this.data.today,
       startDate: this.data.startDate,
@@ -1090,7 +1401,12 @@ Page({
     this.setData({ exporting: true, canvasHeight: posterCanvas.measurePosterHeight(opts) });
     wx.showLoading({ title: '生成图片', mask: true });
     try {
-      await fonts.ensureFontLoaded(opts.fontId);
+      const fontIds = isFootprint
+        ? [this.data.fontId, this.data.taFontId].filter(Boolean)
+        : [opts.fontId].filter(Boolean);
+      await Promise.all(Array.from(new Set(fontIds)).map(function (id) {
+        return fonts.ensureFontLoaded(id);
+      }));
       const path = await posterCanvas.exportPosterTempFile(this, '#letterCanvas', opts);
       wx.hideLoading();
       const res = await posterCanvas.saveTempFileToAlbum(path);

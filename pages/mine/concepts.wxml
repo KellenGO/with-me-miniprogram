@@ -2,7 +2,7 @@
      数据沿用 mine.js 的 momoName / taName / daysTogether / startDateText /
      momoMeta / taMeta / myStatus / taStatus / themeList / skinList，
      区块顺序固定：我们俩 → 在一起的第一天 → 作息 → 主题色 → 皮肤 → 配对空间。
-     主题色与皮肤只在概念版重排了样子，点击仍走旧版的 pickTheme / pickSkin。 -->
+     主题色与皮肤复用贴纸册版的大色卡与皮肤海报网格，点击仍走 pickTheme / pickSkin。 -->
 <view class="ext-view mine-view">
   <view class="screen-head">
     <view class="screen-head__main">
@@ -71,35 +71,13 @@
     <!-- ============ 主题色 ============ -->
     <view class="detail-block">
       <text class="detail-block__title">主题色</text>
-      <view class="preview-swatches">
-        <view
-          wx:for="{{themeList}}"
-          wx:key="key"
-          class="preview-swatches__item {{myTheme === item.key ? 'preview-swatches__item--on' : ''}}"
-          style="--sample: {{item.primary}}"
-          data-key="{{item.key}}"
-          bindtap="pickTheme"
-          aria-label="{{item.name + (myTheme === item.key ? '，已选' : '')}}"
-        >
-          <view class="preview-swatches__dot"></view>
-          <text>{{item.name}}</text>
-        </view>
-      </view>
+      <include src="./theme-picker.wxml" />
     </view>
 
     <!-- ============ 皮肤 ============ -->
     <view class="detail-block">
       <text class="detail-block__title">皮肤</text>
-      <view class="skin-options">
-        <view
-          wx:for="{{skinList}}"
-          wx:key="key"
-          class="skin-options__item {{skinKey === item.key ? 'skin-options__item--on' : ''}}"
-          data-key="{{item.key}}"
-          bindtap="pickSkin"
-          aria-label="{{item.name + (skinKey === item.key ? '，已选' : '')}}"
-        >{{item.name}}</view>
-      </view>
+      <include src="./skin-picker.wxml" />
     </view>
 
     <!-- ============ 配对空间 ============ -->

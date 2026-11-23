@@ -394,13 +394,23 @@ async function main() {
     );
   });
 
-  await check('足迹并发创建、多图心情置顶字体、双方留言、修改冲突与创建者删除', async function () {
+  await check('足迹并发创建、共享手帐排版、双方独立正文与原子冲突控制', async function () {
     function write(member, operation, id, data) {
       cloudEnv.setOpenid('openid_' + member);
       return coupleSync.main({ action: 'mutateFootprint', operation, id, data });
     }
     const photo1 = await clientA.images.save('tmp/fp1.jpg', 'timeline/footprint-1.jpg');
     const photo2 = await clientA.images.save('tmp/fp2.jpg', 'timeline/footprint-2.jpg');
+    const initialJournal = {
+      version: 2,
+      paperId: 'mist-blue',
+      textOffset: 75,
+      head: { size: 16, paperId: 'clear' },
+      tail: { size: 0, paperId: 'same' },
+      left: { size: 0, paperId: 'same' },
+      right: { size: 0, paperId: 'same' },
+      layers: [{ key: 's1', stickerId: 'flower-kitten', x: 75, y: 40, size: 28, rotation: 15 }],
+    };
     const details = {
       place: '南京',
       date: '2026-11-10',
@@ -409,6 +419,11 @@ async function main() {
       fontId: 'cute',
       mood: 'happy',
       pinnedAt: 1000,
+      templateId: 'envelope',
+      align: 'center',
+      stickerId: 'flower-kitten',
+      stickerSide: 'right',
+      journal: initialJournal,
       photos: [{ url: photo1, x: 30, y: 70 }, { url: photo2, x: 50, y: 50 }],
     };
     const creates = await Promise.all([write('A', 'create', '', details), write('A', 'create', '', details)]);
@@ -417,32 +432,57 @@ async function main() {
     assert.equal(creates[0].item.photos.length, 2);
     assert.equal(creates[0].item.mood, 'happy');
     assert.equal(creates[0].item.pinnedAt, 1000);
+    assert.equal(creates[0].item.templateId, 'envelope');
+    assert.equal(creates[0].item.align, 'center');
+    assert.equal(creates[0].item.journal.paperId, 'mist-blue');
+    assert.equal(creates[0].item.journal.layers.length, 1);
     assert.deepEqual(creates[0].item.footprintFonts, { momo: 'cute', ta: '' });
+
+    // 双方并发只改各自正文与字体，无需版本号且互不覆盖
     const results = await Promise.all([
       write('A', 'note', id, { text: '桥边', fontId: 'handwrite' }),
       write('B', 'note', id, { text: '河岸', fontId: 'serif' }),
     ]);
     assert.ok(results.every(result => result.ok));
+
+    // B 同步修改共享手帐样式 + 自己文字 (includeNote: true)，A 的文字与字体保持完整；旧 revision 被拦截
+    const nextJournal = Object.assign({}, initialJournal, {
+      paperId: 'sage',
+      layers: [{ key: 's1', stickerId: 'flower-kitten', x: 24, y: 40, size: 28, rotation: 0 }],
+    });
     const changed = {
       ...details,
       revision: 0,
       place: '秦淮河',
       mood: 'calm',
       pinnedAt: 2000,
+      templateId: 'custom',
+      align: 'left',
+      stickerId: 'flower-kitten',
+      stickerSide: 'left',
+      journal: nextJournal,
       photos: [{ url: photo2, x: 40, y: 60 }],
+      includeNote: true,
+      text: '夜游秦淮',
+      fontId: 'cute',
     };
     const editRes = await write('B', 'details', id, changed);
     assert.ok(editRes.ok);
+    assert.equal(editRes.footprintRevision, 1);
     assert.deepEqual(editRes.retiredPhotos, [photo1]);
     assert.equal((await write('A', 'details', id, changed)).code, 'FOOTPRINT_CONFLICT');
     assert.equal((await write('C', 'note', id, { text: '其他空间' })).ok, false);
+
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
     const b = await clientB.store.loadTimelineRecord(id);
-    assert.deepEqual(b.footprintNotes, { momo: '河岸', ta: '桥边' });
-    assert.deepEqual(b.footprintFonts, { momo: 'serif', ta: 'handwrite' });
+    assert.deepEqual(b.footprintNotes, { momo: '夜游秦淮', ta: '桥边' });
+    assert.deepEqual(b.footprintFonts, { momo: 'cute', ta: 'handwrite' });
     assert.equal(b.title, '秦淮河');
     assert.equal(b.mood, 'calm');
     assert.equal(b.pinnedAt, 2000);
+    assert.equal(b.templateId, 'custom');
+    assert.equal(b.align, 'left');
+    assert.equal(b.journal.paperId, 'sage');
     assert.deepEqual(b.photos, [{ url: photo2, x: 40, y: 60 }]);
     assert.equal(b.canDeleteFootprint, false);
     assert.equal((await write('B', 'delete', id, { revision: 1 })).ok, false);

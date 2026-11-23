@@ -1158,62 +1158,138 @@ const footprintSamplePhotos = [
   { url: SAMPLE_PHOTO_A, preview: SAMPLE_PHOTO_A, x: 35, y: 65 },
 ];
 
-const footprintHandFont = fonts.getFont('handwrite') || { id: 'handwrite', name: '钢笔手写' };
+const footprintDualNotes = [
+  {
+    name: '木木',
+    text: '傍晚走到海边，鞋子拎在手上。浪追过来的时候，你比我跑得还快。',
+    fontId: 'handwrite',
+    whoClass: 'momo',
+  },
+  {
+    name: '小弦',
+    text: '捡到一枚小贝壳，回来才发现它一直躺在口袋里。',
+    fontId: 'serif',
+    whoClass: 'ta',
+  },
+];
 
-const footprintReadBase = {
-  mode: 'read',
-  saving: false,
-  error: '',
+const footprintStickerObj = stickers.getSticker('flower-kitten');
+const footprintPresetCollage = journalDiy.toView({
+  version: 2,
+  paperId: 'ivory',
+  textOffset: 0,
+  head: { size: 0, paperId: 'same' },
+  tail: { size: 0, paperId: 'same' },
+  left: { size: 0, paperId: 'same' },
+  right: { size: 0, paperId: 'same' },
+  layers: [{ key: 'fp-s1', stickerId: 'flower-kitten', x: 78, y: 18, size: 22, rotation: -8 }],
+}, stationery.getTemplate('postcard').deskBg);
+
+const footprintCustomJournal = journalDiy.toView({
+  version: 2,
+  paperId: 'mist-blue',
+  textOffset: 0,
+  head: { size: 22, paperId: 'ivory' },
+  tail: { size: 0, paperId: 'same' },
+  left: { size: 0, paperId: 'same' },
+  right: { size: 0, paperId: 'same' },
+  layers: [{ key: 'fp-s2', stickerId: 'flower-kitten', x: 76, y: 24, size: 24, rotation: 6 }],
+});
+
+const footprintReadBase = Object.assign({}, letterViewFull, {
+  editId: 'fp1',
+  isMine: true,
+  isFootprint: true,
+  canDelete: true,
+  footprintRevision: 1,
+  templateId: 'postcard',
+  fontId: 'handwrite',
+  align: 'left',
+  deskBg: stationery.getTemplate('postcard').deskBg,
+  isDarkDesk: false,
+  templates: [stationery.getTemplate(journalDiy.TEMPLATE_ID), ...stationery.TEMPLATES],
+  whoName: '木木 & 小弦',
   myName: '木木',
   taName: '小弦',
   myInitial: '木',
   taInitial: '小',
   momoAvatar: '',
   taAvatar: '',
-  place: '海南 · 万宁',
-  date: '2026-11-15',
-  dateDot: '2026.11.15',
-  dateFull: '2026年11月15日',
-  words: '傍晚走到海边，鞋子拎在手上。浪追过来的时候，你比我跑得还快。',
-  cover: footprintSamplePhotos[0],
-  readPhotos: footprintSamplePhotos,
-  extraPhotos: footprintSamplePhotos.slice(1),
-  formPhotos: footprintSamplePhotos,
-  photoIndex: 0,
-  photoLimit: 9,
-  photoCount: 4,
-  moods: MOODS,
-  moodEmoji: '😊',
-  moodText: '开心',
-  formMood: 'happy',
-  formPinned: true,
-  pinnedAt: 1700000000000,
-  fontList: fonts.FONT_LIST,
-  myFontId: footprintHandFont.id,
-  myFontName: footprintHandFont.name,
-  myFontCss: fonts.getFontFamilyCss('handwrite'),
+  formPlace: '海南 · 万宁',
+  formText: footprintDualNotes[0].text,
+  taText: footprintDualNotes[1].text,
+  taFontId: 'serif',
   taFontCss: fonts.getFontFamilyCss('serif'),
-  footprintFontCss: fonts.getFontFamilyCss('handwrite'),
-  fontPickerOpen: false,
-  item: {
+  dualNotes: footprintDualNotes,
+  journal: footprintPresetCollage,
+  viewItem: {
     _id: 'fp1',
     kind: 'footprint',
+    isFootprint: true,
     place: '海南 · 万宁',
+    title: '',
+    text: '',
     date: '2026-11-15',
+    dateFormatted: '2026年11月15日',
+    moodEmoji: '😊',
+    moodText: '开心',
     canDeleteFootprint: true,
     footprintRevision: 1,
-    mood: 'happy',
+    hasMomoNote: true,
+    hasTaNote: true,
+    momoAvatar: '',
+    taAvatar: '',
+    momoInitial: '木',
+    taInitial: '小',
+    whoName: '木木 & 小弦',
+    dualNotes: footprintDualNotes,
+    photos: footprintSamplePhotos.map(function (p) { return { url: p.url, x: p.x, y: p.y }; }),
+    photoUrl: SAMPLE_PHOTO_A,
+    journal: footprintPresetCollage,
     pinnedAt: 1700000000000,
-    photos: footprintSamplePhotos.map(function (p) {
-      return { url: p.url, x: p.x, y: p.y };
-    }),
-    footprintFonts: { momo: 'handwrite', ta: 'serif' },
-    footprintNotes: {
-      momo: '傍晚走到海边，鞋子拎在手上。浪追过来的时候，你比我跑得还快。',
-      ta: '捡到一枚小贝壳，回来才发现它一直躺在口袋里。',
-    },
+    isSelfOnly: false,
+    isPending: false,
+    pendingText: '',
   },
-};
+});
+
+const footprintEditBase = Object.assign({}, letterEditFull, {
+  editId: 'fp1',
+  isMine: true,
+  isFootprint: true,
+  canDelete: true,
+  footprintRevision: 1,
+  templateId: 'custom',
+  fontId: 'handwrite',
+  align: 'left',
+  deskBg: stationery.getTemplate('custom').deskBg,
+  isDarkDesk: false,
+  whoName: '木木 & 小弦',
+  myName: '木木',
+  taName: '小弦',
+  myInitial: '木',
+  taInitial: '小',
+  momoAvatar: '',
+  taAvatar: '',
+  formPlace: '海南 · 万宁',
+  formTitle: '',
+  formText: footprintDualNotes[0].text,
+  taText: footprintDualNotes[1].text,
+  taFontId: 'serif',
+  taFontCss: fonts.getFontFamilyCss('serif'),
+  dualNotes: footprintDualNotes,
+  formDate: '2026-11-15',
+  formDateText: '11月15日 周日',
+  formMood: 'happy',
+  formMoodText: '开心',
+  formPinned: true,
+  formPinnedAt: 1700000000000,
+  formPhotos: footprintSamplePhotos,
+  journal: footprintCustomJournal,
+  writingPaperBg: footprintCustomJournal.paper.color,
+  writingPaperSrc: footprintCustomJournal.paper.src,
+  writingFontCss: fonts.getFontFamilyCss('handwrite'),
+});
 
 const footprintPreviews = {};
 ['stickers', 'village', 'press', 'comic', 'fridge'].forEach(function (skinKey) {
@@ -1226,10 +1302,21 @@ const footprintPreviews = {};
     }),
   };
   footprintPreviews['footprint-read-' + skinKey] = {
-    page: 'footprint',
+    page: 'letter',
     data: Object.assign({}, footprintReadBase, { skinKey: skinKey }),
   };
 });
+footprintPreviews['footprint-read-night'] = {
+  page: 'letter',
+  data: Object.assign({}, footprintReadBase, {
+    skinKey: 'stickers',
+    templateId: 'night',
+    deskBg: stationery.getTemplate('night').deskBg,
+    isDarkDesk: true,
+    journal: null,
+    viewItem: Object.assign({}, footprintReadBase.viewItem, { journal: null }),
+  }),
+};
 footprintPreviews['footprint-route-empty-stickers'] = {
   page: 'timeline',
   data: Object.assign({}, footprintRouteBase, { skinKey: 'stickers', footprints: [] }),
@@ -1246,43 +1333,30 @@ footprintPreviews['footprint-route-village-rose'] = {
     footprints: footprintRouteItems,
   }),
 };
-footprintPreviews['footprint-create-stickers'] = {
-  page: 'footprint',
-  data: Object.assign({}, footprintReadBase, {
-    skinKey: 'stickers',
-    mode: 'create',
-    item: null,
-    cover: null,
-    place: '',
-    date: '2026-11-23',
-    words: '',
-  }),
-};
-footprintPreviews['footprint-create-village'] = {
-  page: 'footprint',
-  data: Object.assign({}, footprintReadBase, {
-    skinKey: 'village',
-    myTheme: 'matcha',
-    mode: 'create',
-    item: null,
-    cover: null,
-    place: '',
-    date: '2026-11-23',
-    words: '',
-  }),
-};
 footprintPreviews['footprint-edit-stickers'] = {
-  page: 'footprint',
-  data: Object.assign({}, footprintReadBase, {
+  page: 'letter',
+  data: Object.assign({}, footprintEditBase, {
     skinKey: 'stickers',
-    mode: 'details',
+    journalStep: 'layout',
+    journalSelection: 'fp-s2',
   }),
 };
-footprintPreviews['footprint-note-fridge'] = {
-  page: 'footprint',
-  data: Object.assign({}, footprintReadBase, {
-    skinKey: 'fridge',
-    mode: 'note',
+footprintPreviews['footprint-edit-writing'] = {
+  page: 'letter',
+  data: Object.assign({}, footprintEditBase, {
+    skinKey: 'stickers',
+    journalStep: 'text',
+  }),
+};
+footprintPreviews['footprint-edit-options'] = {
+  page: 'letter',
+  data: Object.assign({}, footprintEditBase, {
+    skinKey: 'stickers',
+    journalStep: 'layout',
+    activePanel: 'options',
+    panelType: 'options',
+    activePanelMounted: true,
+    activePanelVisible: true,
   }),
 };
 const timelineWithFootprint = Object.assign({}, timelineFull, {
@@ -1296,16 +1370,36 @@ const timelineWithFootprint = Object.assign({}, timelineFull, {
           kind: 'footprint',
           isFootprint: true,
           whoClass: 'momo',
-          whoName: '木木',
+          whoName: '木木 & 小弦',
           initial: '木',
+          momoInitial: '木',
+          taInitial: '小',
+          momoAvatar: '',
+          taAvatar: '',
+          hasMomoNote: true,
+          hasTaNote: true,
           place: '海南 · 万宁',
           title: '海南 · 万宁',
+          text: '',
+          templateId: 'postcard',
+          fontId: 'handwrite',
+          align: 'left',
+          moodText: '开心',
+          moodEmoji: '😊',
           date: '2026-11-15',
           dateHuman: '昨天',
           dateFormatted: '11月15日',
           dateDot: '2026.11.15',
           previewText: '傍晚走到海边，鞋子拎在手上。',
-          photos: [{ url: SAMPLE_PHOTO_A, x: 50, y: 50 }],
+          dualNotes: footprintDualNotes,
+          compactJournal: null,
+          footprintFontCss: fonts.getFontFamilyCss('handwrite'),
+          stickerId: 'flower-kitten',
+          stickerSrc: footprintStickerObj ? footprintStickerObj.src : '',
+          stickerSide: 'right',
+          photoCount: 4,
+          pinnedAt: 1700000000000,
+          photos: footprintSamplePhotos.map(function (p) { return { url: p.url, x: p.x, y: p.y }; }),
           coverPhoto: { url: SAMPLE_PHOTO_A, x: 50, y: 50 },
         },
       ].concat(timelineFull.groups[0].items),
@@ -1315,6 +1409,7 @@ const timelineWithFootprint = Object.assign({}, timelineFull, {
 footprintPreviews['timeline-footprint-stickers'] = {
   page: 'timeline',
   data: Object.assign({}, timelineWithFootprint, {
+    footprintView: false,
     skinKey: 'stickers',
     displayGroups: timelineWithFootprint.groups,
     footprints: footprintRouteItems,
@@ -1323,74 +1418,10 @@ footprintPreviews['timeline-footprint-stickers'] = {
 footprintPreviews['timeline-footprint-village'] = {
   page: 'timeline',
   data: Object.assign(withConceptArt(timelineWithFootprint, 'village'), {
+    footprintView: false,
     skinKey: 'village',
     displayGroups: withConceptArt(timelineWithFootprint, 'village').groups,
     footprints: footprintRouteItems,
-  }),
-};
-
-function enrichFootprintWallGroups(groups) {
-  return (groups || []).map(function (group) {
-    return Object.assign({}, group, {
-      items: (group.items || []).map(function (it) {
-        if (it.kind !== 'footprint' && !it.isFootprint) return it;
-        return Object.assign({}, it, {
-          isFootprint: true,
-          kind: 'footprint',
-          place: it.place || it.title || '海南 · 万宁',
-          dateDot: it.dateDot || '2026.11.15',
-          photoCount: 4,
-          moodEmoji: '😊',
-          pinnedAt: 1700000000000,
-          sticker: null,
-          footprintFontCss: fonts.getFontFamilyCss('handwrite'),
-          coverPhoto: it.coverPhoto || { url: SAMPLE_PHOTO_A, x: 50, y: 50 },
-          previewText: it.previewText || '傍晚走到海边，鞋子拎在手上。',
-        });
-      }),
-    });
-  });
-}
-
-['timeline-footprint-stickers', 'timeline-footprint-village'].forEach(function (key) {
-  if (!footprintPreviews[key] || !footprintPreviews[key].data) return;
-  const d = footprintPreviews[key].data;
-  footprintPreviews[key].data = Object.assign({}, d, {
-    footprintView: false,
-    displayGroups: enrichFootprintWallGroups(d.displayGroups),
-  });
-});
-
-['footprint-create-stickers', 'footprint-create-village'].forEach(function (key) {
-  if (!footprintPreviews[key] || !footprintPreviews[key].data) return;
-  footprintPreviews[key].data = Object.assign({}, footprintPreviews[key].data, {
-    formPhotos: [],
-    readPhotos: [],
-    extraPhotos: [],
-    photoCount: 0,
-    cover: null,
-    formMood: '',
-    moodEmoji: '',
-    moodText: '',
-    formPinned: false,
-    pinnedAt: 0,
-  });
-});
-
-footprintPreviews['footprint-edit-multi'] = {
-  page: 'footprint',
-  data: Object.assign({}, footprintReadBase, {
-    mode: 'details',
-    skinKey: 'village',
-  }),
-};
-
-footprintPreviews['footprint-note-font'] = {
-  page: 'footprint',
-  data: Object.assign({}, footprintReadBase, {
-    mode: 'note',
-    skinKey: 'stickers',
-    fontPickerOpen: true,
   }),
 };
 

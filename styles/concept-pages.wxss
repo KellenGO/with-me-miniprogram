@@ -275,22 +275,6 @@
 .concept-phone.press-paper .profile-people { grid-template-columns: 1fr 1fr; }
 .concept-phone.press-paper .profile-person + .profile-person { border-left: 2.3rpx solid var(--line-local); padding-left: 16.4rpx; }
 
-/* 我的：主题色与皮肤选择 */
-.preview-swatches { display: flex; flex-wrap: wrap; gap: 11.7rpx; margin-bottom: 18.8rpx; }
-.preview-swatches__item {
-  display: inline-flex; align-items: center; gap: 11.7rpx;
-  font-size: 23.4rpx; min-height: 61rpx; padding: 4.7rpx 9.4rpx;
-  border: 2.3rpx solid transparent; border-radius: 16.4rpx; background: transparent; color: #514a40;
-}
-.preview-swatches__dot { width: 21.1rpx; height: 21.1rpx; border-radius: 50%; background: var(--sample); }
-.preview-swatches__item--on {
-  color: #272017; background: #fffdf8; border-color: #aaa192;
-  box-shadow: 2.3rpx 2.3rpx 0 #d4cec2; font-weight: 650;
-}
-.skin-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11.7rpx; }
-.skin-options__item { font-size: 25.8rpx; border: 2.3rpx solid var(--line-local); padding: 9.4rpx; }
-.skin-options__item--on { background: var(--wash); border-color: var(--deep); font-weight: 750; }
-
 /* 相册内页：照片网格 */
 .photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 21.1rpx; }
 .photo-tile { padding: 9.4rpx; background: var(--paper); border: 2.3rpx solid var(--line-local); }

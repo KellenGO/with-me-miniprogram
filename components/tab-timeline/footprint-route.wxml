@@ -20,7 +20,7 @@
       <view class="trip-node {{index === 0 ? 'trip-node--latest' : ''}}" aria-hidden="true">
         <text>{{footprints.length - index}}</text>
       </view>
-      <view class="trip-card" bindtap="openEntry" data-id="{{item._id}}" aria-role="button" aria-label="{{item.place}}，{{item.date}}">
+      <view id="tl-card-{{item._id}}" class="trip-card {{readerExpanded && readerHeroId === item._id ? 'is-hero-hidden' : ''}}" bindtap="openEntry" data-id="{{item._id}}" aria-role="button" aria-label="{{item.place}}，{{item.date}}">
         <image class="trip-tape" src="/images/journal/washi-tape.png" mode="aspectFit" aria-hidden="true" />
         <view class="trip-card__media">
           <cover-photo wx:if="{{item.coverPhoto}}" class="trip-card__photo" src="{{item.coverPhoto.url}}" x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" />

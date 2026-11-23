@@ -59,55 +59,48 @@
                     hover-class="none"
                   >
                     <view id="tl-card-{{item._id}}" class="wall-item__paper {{readerExpanded && readerHeroId === item._id ? 'is-hero-hidden' : ''}}">
-                    <view wx:if="{{item.isFootprint}}" class="wall-trip">
-                      <view class="wall-trip__media">
-                        <cover-photo wx:if="{{item.coverPhoto}}" class="wall-trip__photo" src="{{item.coverPhoto.url}}"
-                          x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" aria-label="足迹封面" />
-                        <view wx:else class="wall-trip__blank">
-                          <image class="wall-trip__pet" src="/images/journal/umbrella-pets.png" mode="aspectFit" aria-hidden="true" />
-                        </view>
-                        <view class="wall-trip__pin" aria-hidden="true">
-                          <image class="wall-trip__pin-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" />
-                        </view>
-                        <view wx:if="{{item.photoCount > 1}}" class="wall-trip__count" aria-label="{{item.photoCount}} 张照片">
-                          <image class="wall-trip__count-ic" src="/images/ic/photo-ink.png" mode="aspectFit" aria-hidden="true" />
-                          <text>{{item.photoCount}}</text>
-                        </view>
-                      </view>
-                      <view class="wall-trip__body">
-                        <view class="wall-trip__place-row">
-                          <image class="wall-trip__place-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
-                          <text class="wall-trip__place">{{item.place || item.title}}</text>
-                        </view>
-                        <text wx:if="{{item.previewText}}" class="wall-trip__preview" style="{{item.footprintFontCss ? 'font-family:' + item.footprintFontCss + ';' : ''}}">{{item.previewText}}</text>
-                      </view>
-                    </view>
-                    <block wx:else>
                     <letter-card
                       mode="compact"
                       template-id="{{item.templateId}}"
                       font-id="{{item.fontId}}"
                       font-version="{{fontVersion}}"
                       align="{{item.align}}"
-                      title="{{item.title}}"
-                      text="{{item.text}}"
+                      title="{{item.isFootprint ? '' : item.title}}"
+                      text="{{item.isFootprint ? '' : item.text}}"
+                      place="{{item.isFootprint ? item.place : ''}}"
+                      my-tint="{{myTint}}"
+                      dual-notes="{{item.isFootprint ? item.dualNotes : null}}"
                       date="{{item.date}}"
                       start-date="{{startDate}}"
                       who-name="{{item.whoName}}"
                       mood-text="{{item.moodText}}"
+                      journal="{{item.compactJournal}}"
                     />
                     <view wx:if="{{item.coverPhoto || (item.stickerId && item.stickerSrc)}}"
                       class="wall-item__media {{item.coverPhoto ? 'wall-item__media--photo' : ''}}">
                       <cover-photo wx:if="{{item.coverPhoto}}" class="wall-item__photo" src="{{item.coverPhoto.url}}"
                         x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" aria-label="记录照片" />
+                      <view wx:if="{{item.coverPhoto && item.photoCount > 1}}" class="wall-item__count" aria-label="{{item.photoCount}} 张照片">
+                        <image class="wall-item__count-ic" src="/images/ic/photo-ink.png" mode="aspectFit" aria-hidden="true" />
+                        <text>{{item.photoCount}}</text>
+                      </view>
                       <image wx:if="{{item.stickerId && item.stickerSrc}}" class="wall-item__sticker {{item.stickerSide === 'left' ? 'wall-item__sticker--left' : ''}}"
                         src="{{item.stickerSrc}}" mode="aspectFit" />
                     </view>
-                    </block>
                   </view>
 
                   <view class="wall-item__meta">
-                    <view class="avatar avatar--{{item.whoClass}} wall-item__av">
+                    <view wx:if="{{item.isFootprint}}" class="wall-item__avs" aria-hidden="true">
+                      <view class="avatar avatar--momo wall-item__av wall-item__av--pair {{item.hasMomoNote ? '' : 'is-dim'}}">
+                        <image wx:if="{{item.momoAvatar}}" class="avatar__img" src="{{item.momoAvatar}}" mode="aspectFill" />
+                        <text wx:else>{{item.momoInitial}}</text>
+                      </view>
+                      <view class="avatar avatar--ta wall-item__av wall-item__av--pair {{item.hasTaNote ? '' : 'is-dim'}}">
+                        <image wx:if="{{item.taAvatar}}" class="avatar__img" src="{{item.taAvatar}}" mode="aspectFill" />
+                        <text wx:else>{{item.taInitial}}</text>
+                      </view>
+                    </view>
+                    <view wx:else class="avatar avatar--{{item.whoClass}} wall-item__av">
                       <image wx:if="{{item.whoAvatar}}" class="avatar__img" src="{{item.whoAvatar}}" mode="aspectFill" />
                       <text wx:else>{{item.initial}}</text>
                     </view>
@@ -164,9 +157,9 @@
               <view class="screen-back" bindtap="closeReader" aria-label="返回">
                 <image class="screen-back__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
               </view>
-              <text class="screen-head__title">信笺</text>
+              <text class="screen-head__title">{{readerItem && readerItem.isFootprint ? '足迹' : '信笺'}}</text>
             </view>
-            <view wx:if="{{readerIsMine}}" class="screen-action" bindtap="editReader" aria-label="编辑">编辑</view>
+            <view wx:if="{{(readerItem && readerItem.isFootprint) || readerIsMine}}" class="screen-action" bindtap="editReader" aria-label="编辑">编辑</view>
           </view>
         </view>
 
@@ -174,12 +167,26 @@
           <view wx:if="{{!conceptLayout}}" class="tl-reader__back press-icon" bindtap="closeReader" aria-label="返回" aria-role="button">
             <image class="tl-reader__back-ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
           </view>
-          <view class="avatar avatar--{{readerItem.whoClass}} tl-reader__av">
+          <view wx:if="{{readerItem.isFootprint}}" class="tl-reader__avs">
+            <view class="avatar avatar--momo tl-reader__av tl-reader__av--pair {{readerItem.hasMomoNote ? '' : 'is-dim'}}">
+              <image wx:if="{{readerItem.momoAvatar}}" class="avatar__img" src="{{readerItem.momoAvatar}}" mode="aspectFill" />
+              <text wx:else>{{readerItem.momoInitial}}</text>
+            </view>
+            <view class="avatar avatar--ta tl-reader__av tl-reader__av--pair {{readerItem.hasTaNote ? '' : 'is-dim'}}">
+              <image wx:if="{{readerItem.taAvatar}}" class="avatar__img" src="{{readerItem.taAvatar}}" mode="aspectFill" />
+              <text wx:else>{{readerItem.taInitial}}</text>
+            </view>
+          </view>
+          <view wx:else class="avatar avatar--{{readerItem.whoClass}} tl-reader__av">
             <image wx:if="{{readerItem.whoAvatar}}" class="avatar__img" src="{{readerItem.whoAvatar}}" mode="aspectFill" />
             <text wx:else>{{readerItem.initial}}</text>
           </view>
           <view class="tl-reader__info">
-            <text class="tl-reader__name">{{readerItem.whoName}}</text>
+            <view wx:if="{{readerItem.isFootprint}}" class="tl-reader__place-row">
+              <image class="tl-reader__loc-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
+              <text class="tl-reader__name">{{readerItem.place || readerItem.title}}</text>
+            </view>
+            <text wx:else class="tl-reader__name">{{readerItem.whoName}}</text>
             <text class="tl-reader__date">{{readerItem.dateFull}}</text>
           </view>
           <view class="tl-reader__tags">
@@ -223,8 +230,11 @@
               font-id="{{readerFontId}}"
               font-version="{{fontVersion}}"
               align="{{readerAlign}}"
-              title="{{readerItem.title}}"
-              text="{{readerItem.text}}"
+              title="{{readerItem.isFootprint ? '' : readerItem.title}}"
+              text="{{readerItem.isFootprint ? '' : readerItem.text}}"
+              place="{{readerItem.isFootprint ? readerItem.place : ''}}"
+              my-tint="{{myTint}}"
+              dual-notes="{{readerItem.isFootprint ? readerItem.dualNotes : null}}"
               date="{{readerItem.date}}"
               start-date="{{startDate}}"
               who-name="{{readerItem.whoName}}"
@@ -239,11 +249,11 @@
             <image class="tl-dock-btn__ic" src="/images/ic/download-ink.png" mode="aspectFit" />
             <text>保存图片</text>
           </button>
-          <button wx:if="{{readerIsMine && !conceptLayout}}" class="tl-dock-btn tl-dock-btn--primary press" bindtap="editReader">
+          <button wx:if="{{(readerItem.isFootprint || readerIsMine) && !conceptLayout}}" class="tl-dock-btn tl-dock-btn--primary press" bindtap="editReader">
             <image class="tl-dock-btn__ic" src="/images/ic/pencil-white.png" mode="aspectFit" />
             <text>编辑</text>
           </button>
-          <button wx:if="{{readerIsMine}}" class="tl-dock-btn tl-dock-btn--danger press" bindtap="removeReaderItem" aria-label="删除">
+          <button wx:if="{{readerItem.isFootprint ? readerItem.canDeleteFootprint : readerIsMine}}" class="tl-dock-btn tl-dock-btn--danger press" bindtap="removeReaderItem" aria-label="删除">
             <image class="tl-dock-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
           </button>
         </view>

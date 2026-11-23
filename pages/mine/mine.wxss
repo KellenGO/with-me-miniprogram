@@ -384,11 +384,11 @@ page button.theme-color:not([size='mini']) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9rpx;
-  padding: 9rpx 0;
+  gap: 10rpx;
+  padding: 12rpx 0;
   border: 2rpx solid transparent;
   border-radius: 16rpx;
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--ink-mid);
   transition:
     background-color 220ms var(--ease-out),
@@ -401,7 +401,8 @@ page button.theme-color:not([size='mini']) {
 page button.theme-color.is-on:not([size='mini']) {
   color: var(--primary-deep);
   background: var(--primary-soft);
-  border-color: var(--primary-line);
+  border-color: var(--primary);
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
   font-weight: 700;
 }
 
@@ -409,15 +410,15 @@ page button.theme-color.is-on:not([size='mini']) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48rpx;
-  height: 48rpx;
-  border: 2rpx solid;
+  width: 56rpx;
+  height: 56rpx;
+  border: 2.5rpx solid;
   border-radius: 50%;
 }
 
 .theme-color__check {
-  width: 23rpx;
-  height: 23rpx;
+  width: 26rpx;
+  height: 26rpx;
 }
 
 .appearance-card__skins {
