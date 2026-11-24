@@ -124,8 +124,8 @@ const ICON_JOBS = [
   { name: 'eye', source: 'lucide', out: 'ic/eye', sizes: [[64, 'ink', INK], [64, 'white', WHITE]] },
   { name: 'heart-handshake', source: 'lucide', out: 'ic/promise', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
   { name: 'badge-check', source: 'lucide', out: 'ic/stamp', sizes: THEME_SIZES_64 },
-  { name: 'wallet', source: 'lucide', out: 'ic/ledger', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
-  { name: 'folder', source: 'lucide', out: 'ic/folder', sizes: [[64, 'ink', INK]].concat(THEME_SIZES_64) },
+  { name: 'wallet', source: 'lucide', out: 'ic/ledger', sizes: THEME_SIZES_64 },
+  { name: 'folder', source: 'lucide', out: 'ic/folder', sizes: THEME_SIZES_64 },
 ];
 
 const JOBS = [...tabJobs, ...ICON_JOBS, ...statusJobs];

@@ -212,6 +212,15 @@ statusIcons.forEach(function (name) {
   });
 });
 
+// ---------- 记账分包图标必须齐全 ----------
+const ledgerIcons = require('../utils/ledger-icons.js');
+ledgerIcons.LEDGER_ICONS.forEach(function (id) {
+  const f = 'pages/ledger/icons/' + id + '.png';
+  if (!fs.existsSync(f)) {
+    fail('utils/ledger-icons.js 用了图标 ' + id + '，但缺 ' + f);
+  }
+});
+
 // ---------- 未被引用的图片 ----------
 let unused = 0;
 ['images/tab', 'images/ic', 'images/st', 'images/journal'].forEach(function (dir) {

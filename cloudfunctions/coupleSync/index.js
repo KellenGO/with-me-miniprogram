@@ -619,6 +619,31 @@ function canReadTimeline(item, openid, role, now) {
   return visibleAt <= 0 || now >= visibleAt;
 }
 
+const LEDGER_COLOR_KEYS = new Set(['blue', 'pink', 'mint', 'lavender', 'peach', 'teal', 'amber', 'moss']);
+
+function validLedgerIcon(v) {
+  return typeof v === 'string' && /^[a-z0-9-]{1,36}$/.test(v) ? v : 'tag';
+}
+
+function validLedgerColor(v) {
+  return typeof v === 'string' && LEDGER_COLOR_KEYS.has(v) ? v : '';
+}
+
+function parseLedgerAmountCents(v) {
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n <= 0 || n > 999999999) return 0;
+  return n;
+}
+
+function canReadLedgerItem(item, openid, role, privateCategoryIds) {
+  if (ownsRecord('ledger', item, openid, role)) return true;
+  if (item && item.private === true) return false;
+  if (item && item.kind === 'entry' && item.categoryId && privateCategoryIds && privateCategoryIds.has(item.categoryId)) {
+    return false;
+  }
+  return true;
+}
+
 async function handleLoadTimelineRecord(openid, event) {
   const id = event.id;
   if (typeof id !== 'string' || !id) return errRes('INVALID_ARGS', '参数无效');
@@ -1224,6 +1249,311 @@ async function handleMutatePromise(openid, event) {
   return {
     ok: true,
     retiredPhoto: retiredPhoto,
+  };
+}
+
+function validateLedgerCategoryData(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const name = typeof src.name === 'string' ? src.name.trim() : '';
+  if (!name || name.length > 16) {
+    return { error: errRes('INVALID_ARGS', '请输入 1 到 16 字的分类名称') };
+  }
+  return {
+    name: name,
+    icon: validLedgerIcon(src.icon),
+    color: validLedgerColor(src.color),
+    private: Boolean(src.private),
+  };
+}
+
+async function resolveLedgerCategoryForWrite(records, spaceDoc, openid, role, data, now, requestId) {
+  const coupleId = spaceDoc._id;
+  if (data.newCategory && typeof data.newCategory === 'object') {
+    const catCheck = validateLedgerCategoryData(data.newCategory);
+    if (catCheck.error) return { error: catCheck.error };
+    const catPayload = {
+      coupleId: coupleId,
+      _creatorOpenid: openid,
+      who: toStorageWho('momo', role),
+      kind: 'category',
+      name: catCheck.name,
+      icon: catCheck.icon,
+      color: catCheck.color,
+      private: catCheck.private,
+      _createdAt: now,
+      _updatedAt: now,
+    };
+    const catReqId = typeof requestId === 'string' && /^[a-z0-9]{8,36}$/.test(requestId)
+      ? requestId + 'cat'
+      : undefined;
+    const addedCat = await insertProtected('ledger', catPayload, catReqId);
+    if (!addedCat) return { error: errRes('INVALID_ARGS', '请求编号无效') };
+    return {
+      categoryId: addedCat._id,
+      categoryName: addedCat.name,
+      categoryIcon: addedCat.icon,
+      categoryColor: addedCat.color,
+      createdCategory: translateItem(addedCat, role, spaceDoc),
+    };
+  }
+
+  const cid = typeof data.categoryId === 'string' ? data.categoryId.trim() : '';
+  if (!cid) {
+    return {
+      categoryId: '',
+      categoryName: '',
+      categoryIcon: 'tag',
+      categoryColor: '',
+      createdCategory: null,
+    };
+  }
+
+  let cat = null;
+  try {
+    const catRes = await records.doc(cid).get();
+    cat = catRes && catRes.data;
+  } catch (e) {
+    cat = null;
+  }
+  if (!cat || cat.coupleId !== coupleId || cat.kind !== 'category') {
+    return { error: errRes('FORBIDDEN', '分类不存在或无权使用') };
+  }
+  if (!ownsRecord('ledger', cat, openid, role)) {
+    return { error: errRes('FORBIDDEN', '只能选择自己的分类') };
+  }
+  cat = await openRecord('ledger', cat);
+  return {
+    categoryId: cat._id,
+    categoryName: String(cat.name || '').trim().slice(0, 16),
+    categoryIcon: validLedgerIcon(cat.icon),
+    categoryColor: validLedgerColor(cat.color),
+    createdCategory: null,
+  };
+}
+
+async function handleMutateLedger(openid, event) {
+  const found = await findSpaceByOpenid(openid);
+  if (!found) return errRes('NOT_PAIRED', '尚未配对');
+  const coupleId = found.doc._id;
+  const role = found.role;
+  const op = String((event && event.operation) || '');
+  const data = event && event.data && typeof event.data === 'object' ? event.data : {};
+  const records = db.collection('ledger');
+  const now = Date.now();
+
+  if (op === 'createCategory') {
+    const catCheck = validateLedgerCategoryData(data);
+    if (catCheck.error) return catCheck.error;
+    const payload = {
+      coupleId: coupleId,
+      _creatorOpenid: openid,
+      who: toStorageWho('momo', role),
+      kind: 'category',
+      name: catCheck.name,
+      icon: catCheck.icon,
+      color: catCheck.color,
+      private: catCheck.private,
+      _createdAt: now,
+      _updatedAt: now,
+    };
+    const added = await insertProtected('ledger', payload, event.requestId);
+    if (!added) return errRes('INVALID_ARGS', '请求编号无效');
+    return {
+      ok: true,
+      item: translateItem(added, role, found.doc),
+    };
+  }
+
+  if (op === 'createEntry') {
+    const amountCents = parseLedgerAmountCents(data.amountCents);
+    if (!amountCents) {
+      return errRes('INVALID_ARGS', '请输入有效金额');
+    }
+    if (data.title !== undefined && typeof data.title !== 'string') {
+      return errRes('INVALID_ARGS', '名称无效');
+    }
+    if (data.note !== undefined && typeof data.note !== 'string') {
+      return errRes('INVALID_ARGS', '备注无效');
+    }
+    if (data.date !== undefined && data.date !== '' && !validDateStr(data.date)) {
+      return errRes('INVALID_ARGS', '日期无效');
+    }
+    const date = validDateStr(data.date) || todayStr();
+    const type = data.type === 'income' ? 'income' : 'expense';
+    const title = typeof data.title === 'string' ? data.title.trim().slice(0, 30) : '';
+    const note = typeof data.note === 'string' ? data.note.trim().slice(0, 120) : '';
+
+    const resolvedCat = await resolveLedgerCategoryForWrite(records, found.doc, openid, role, data, now, event.requestId);
+    if (resolvedCat.error) return resolvedCat.error;
+
+    const payload = {
+      coupleId: coupleId,
+      _creatorOpenid: openid,
+      who: toStorageWho('momo', role),
+      kind: 'entry',
+      type: type,
+      amountCents: amountCents,
+      title: title,
+      note: note,
+      date: date,
+      monthKey: date.slice(0, 7),
+      categoryId: resolvedCat.categoryId,
+      categoryName: resolvedCat.categoryName,
+      categoryIcon: resolvedCat.categoryIcon,
+      categoryColor: resolvedCat.categoryColor,
+      private: Boolean(data.private),
+      _createdAt: now,
+      _updatedAt: now,
+    };
+    const added = await insertProtected('ledger', payload, event.requestId);
+    if (!added) return errRes('INVALID_ARGS', '请求编号无效');
+    return {
+      ok: true,
+      item: translateItem(added, role, found.doc),
+      createdCategory: resolvedCat.createdCategory,
+    };
+  }
+
+  const id = typeof (event && event.id) === 'string' ? event.id.trim() : '';
+  if (!id || !['updateCategory', 'deleteCategory', 'updateEntry', 'deleteEntry'].includes(op)) {
+    return errRes('INVALID_ARGS', '参数无效');
+  }
+
+  let existing = null;
+  try {
+    const existingRes = await records.doc(id).get();
+    existing = existingRes && existingRes.data;
+  } catch (e) {
+    existing = null;
+  }
+
+  if (op === 'updateCategory' || op === 'deleteCategory') {
+    if (!existing || existing.coupleId !== coupleId || existing.kind !== 'category') {
+      return errRes('FORBIDDEN', '分类不存在或无权操作');
+    }
+    if (!ownsRecord('ledger', existing, openid, role)) {
+      return errRes('FORBIDDEN', op === 'updateCategory' ? '只能修改自己的分类' : '只能删除自己的分类');
+    }
+    const scope = { _id: id, coupleId: coupleId };
+    const current = records.where(Object.assign({}, scope, { _storageRevision: existing._storageRevision || _.exists(false) }));
+    existing = await openRecord('ledger', existing);
+
+    if (op === 'updateCategory') {
+      const catCheck = validateLedgerCategoryData(data);
+      if (catCheck.error) return catCheck.error;
+      const patch = {
+        name: catCheck.name,
+        icon: catCheck.icon,
+        color: catCheck.color,
+        private: catCheck.private,
+        _updatedAt: now,
+      };
+      const result = await current.update({ data: await sealPatch('ledger', existing, patch) });
+      if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '分类已更新，请重试');
+      return {
+        ok: true,
+        item: translateItem(Object.assign({}, existing, patch), role, found.doc),
+      };
+    }
+
+    // deleteCategory: 先给关联账目保留分类快照并置空 categoryId，再删除分类
+    const allDocs = await fetchCollectionByCouple('ledger', coupleId);
+    let detachedCount = 0;
+    for (let i = 0; i < allDocs.length; i += 1) {
+      const rawEntry = allDocs[i];
+      if (!rawEntry || rawEntry.kind !== 'entry' || rawEntry.categoryId !== id) continue;
+      if (!ownsRecord('ledger', rawEntry, openid, role)) continue;
+      const opened = await openRecord('ledger', rawEntry);
+      const detachPatch = {
+        categoryId: '',
+        categoryName: existing.name || '',
+        categoryIcon: validLedgerIcon(existing.icon),
+        categoryColor: validLedgerColor(existing.color),
+        _updatedAt: now,
+      };
+      await records.where({ _id: rawEntry._id, coupleId: coupleId }).update({
+        data: await sealPatch('ledger', opened, detachPatch),
+      });
+      detachedCount += 1;
+    }
+    const delResult = await current.remove();
+    if (delResult.stats.removed !== 1) return errRes('WRITE_CONFLICT', '分类已更新，请重试');
+    return {
+      ok: true,
+      detachedCount: detachedCount,
+    };
+  }
+
+  if (!existing || existing.coupleId !== coupleId || existing.kind !== 'entry') {
+    return errRes('FORBIDDEN', '账目不存在或无权操作');
+  }
+  if (!ownsRecord('ledger', existing, openid, role)) {
+    return errRes('FORBIDDEN', op === 'updateEntry' ? '只能修改自己的账目' : '只能删除自己的账目');
+  }
+  const scope = { _id: id, coupleId: coupleId };
+  const current = records.where(Object.assign({}, scope, { _storageRevision: existing._storageRevision || _.exists(false) }));
+  existing = await openRecord('ledger', existing);
+
+  if (op === 'deleteEntry') {
+    const delResult = await current.remove();
+    if (delResult.stats.removed !== 1) return errRes('WRITE_CONFLICT', '账目已更新，请重试');
+    return { ok: true };
+  }
+
+  const amountCents = data.amountCents !== undefined
+    ? parseLedgerAmountCents(data.amountCents)
+    : parseLedgerAmountCents(existing.amountCents);
+  if (!amountCents) {
+    return errRes('INVALID_ARGS', '请输入有效金额');
+  }
+  if (data.title !== undefined && typeof data.title !== 'string') {
+    return errRes('INVALID_ARGS', '名称无效');
+  }
+  if (data.note !== undefined && typeof data.note !== 'string') {
+    return errRes('INVALID_ARGS', '备注无效');
+  }
+  if (data.date !== undefined && data.date !== '' && !validDateStr(data.date)) {
+    return errRes('INVALID_ARGS', '日期无效');
+  }
+
+  const nextDate = data.date !== undefined ? (validDateStr(data.date) || existing.date || todayStr()) : (existing.date || todayStr());
+  const nextType = data.type !== undefined ? (data.type === 'income' ? 'income' : 'expense') : (existing.type === 'income' ? 'income' : 'expense');
+  const nextTitle = data.title !== undefined ? data.title.trim().slice(0, 30) : String(existing.title || '');
+  const nextNote = data.note !== undefined ? data.note.trim().slice(0, 120) : String(existing.note || '');
+  const nextPrivate = data.private !== undefined ? Boolean(data.private) : Boolean(existing.private);
+
+  let catFields = {
+    categoryId: existing.categoryId || '',
+    categoryName: existing.categoryName || '',
+    categoryIcon: validLedgerIcon(existing.categoryIcon),
+    categoryColor: validLedgerColor(existing.categoryColor),
+    createdCategory: null,
+  };
+  if (data.newCategory !== undefined || data.categoryId !== undefined) {
+    catFields = await resolveLedgerCategoryForWrite(records, found.doc, openid, role, data, now, event.requestId);
+    if (catFields.error) return catFields.error;
+  }
+
+  const patch = {
+    type: nextType,
+    amountCents: amountCents,
+    title: nextTitle,
+    note: nextNote,
+    date: nextDate,
+    monthKey: nextDate.slice(0, 7),
+    categoryId: catFields.categoryId,
+    categoryName: catFields.categoryName,
+    categoryIcon: catFields.categoryIcon,
+    categoryColor: catFields.categoryColor,
+    private: nextPrivate,
+    _updatedAt: now,
+  };
+  const updResult = await current.update({ data: await sealPatch('ledger', existing, patch) });
+  if (updResult.stats.updated !== 1) return errRes('WRITE_CONFLICT', '账目已更新，请重试');
+  return {
+    ok: true,
+    item: translateItem(Object.assign({}, existing, patch), role, found.doc),
+    createdCategory: catFields.createdCategory,
   };
 }
 
@@ -2079,6 +2409,8 @@ exports.main = async function (event) {
         return await handleMutateFootprint(openid, event);
       case 'mutatePromise':
         return await handleMutatePromise(openid, event);
+      case 'mutateLedger':
+        return await handleMutateLedger(openid, event);
       case 'addItem':
         return await handleAddItem(openid, event);
       case 'updateItem':

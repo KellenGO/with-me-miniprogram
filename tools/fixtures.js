@@ -13,6 +13,8 @@ const theme = require('../utils/theme.js');
 const stickers = require('../utils/timeline-stickers.js');
 const timelinePhotos = require('../utils/timeline-photos.js');
 const journalDiy = require('../utils/journal-diy.js');
+const ledgerUtil = require('../utils/ledger.js');
+const ledgerIcons = require('../utils/ledger-icons.js');
 
 // ---------------- 首页 ----------------
 
@@ -81,31 +83,17 @@ const homeFull = {
     highlightState: 'need_my_agree',
     progressText: '2/5',
   },
-  hasRecent: true,
-  recent: [
-    {
-      _id: '1',
-      text: '今天一起去吃了那家很辣的粉，她辣到眼睛红红的还在笑。',
-      mood: '开心',
-      moodEmoji: '😊',
-      photo: '',
-      whoName: '木木',
-      whoAvatar: '',
-      whoClass: 'momo',
-      dateText: '今天',
-    },
-    {
-      _id: '2',
-      text: '上课偷偷想他，想得出神被老师点名了。',
-      mood: '想你',
-      moodEmoji: '🥰',
-      photo: '',
-      whoName: '小弦',
-      whoAvatar: '',
-      whoClass: 'ta',
-      dateText: '昨天',
-    },
-  ],
+  ledgerSummary: {
+    monthKey: '2026-11',
+    monthLabel: '11月',
+    entryCount: 4,
+    expenseCents: 32850,
+    incomeCents: 50000,
+    expenseText: '¥328.50',
+    incomeText: '¥500.00',
+    countText: '11月 · 4笔',
+    summaryText: '支出 ¥328.50 · 收入 ¥500.00',
+  },
 };
 
 const homeEmpty = Object.assign({}, homeFull, {
@@ -138,8 +126,17 @@ const homeEmpty = Object.assign({}, homeFull, {
     highlightState: 'empty',
     progressText: '',
   },
-  hasRecent: false,
-  recent: [],
+  ledgerSummary: {
+    monthKey: '2026-11',
+    monthLabel: '11月',
+    entryCount: 0,
+    expenseCents: 0,
+    incomeCents: 0,
+    expenseText: '',
+    incomeText: '',
+    countText: '',
+    summaryText: '',
+  },
 });
 
 // ---------------- 课表 ----------------
@@ -1073,7 +1070,6 @@ const conceptHome = Object.assign({}, homeFull, {
   lastMessage: { who: 'ta', whoName: '小弦', text: '在上课，晚上找你。' },
   unreadCount: 0,
   nextMilestone: { title: '一起去看海', heading: '下一个日子', dateText: '1月20日', shortDate: '01/20', dirText: '还有', mainText: '61', unit: '天' },
-  recent: [{ previewText: '今天一起去吃了那家很辣的粉。' }],
 });
 const conceptCalendar = Object.assign({}, calendarFull, {
   counts: { all: 3, backward: 1, forward: 2 },
@@ -1843,5 +1839,157 @@ module.exports = {
         ],
       },
     },
+    ...buildLedgerFixtures(),
   },
 };
+
+function buildLedgerFixtures() {
+  const sampleNow = new Date(2026, 10, 24);
+  const sampleDocs = [
+    { _id: 'lc1', kind: 'category', who: 'momo', name: '食堂干饭', icon: 'utensils', color: 'peach', private: false, _createdAt: 100 },
+    { _id: 'lc2', kind: 'category', who: 'momo', name: '热饮甜品', icon: 'coffee', color: 'amber', private: false, _createdAt: 200 },
+    { _id: 'lc3', kind: 'category', who: 'momo', name: '纪念惊喜', icon: 'gift', color: 'pink', private: true, _createdAt: 300 },
+    { _id: 'lc4', kind: 'category', who: 'momo', name: '兼职进账', icon: 'piggy-bank', color: 'mint', private: false, _createdAt: 400 },
+    { _id: 'le1', kind: 'entry', who: 'momo', type: 'expense', amountCents: 2450, title: '招牌牛肉面', note: '加了卤蛋', date: '2026-11-24', categoryId: 'lc1', private: false, _createdAt: 500 },
+    { _id: 'le2', kind: 'entry', who: 'momo', type: 'expense', amountCents: 1800, title: '焦糖玛奇朵', note: '', date: '2026-11-24', categoryId: 'lc2', private: false, _createdAt: 600 },
+    { _id: 'le3', kind: 'entry', who: 'momo', type: 'expense', amountCents: 28600, title: '羊毛围巾', note: '下周送她', date: '2026-11-23', categoryId: 'lc3', private: true, _createdAt: 700 },
+    { _id: 'le4', kind: 'entry', who: 'momo', type: 'income', amountCents: 50000, title: '家教结算', note: '', date: '2026-11-20', categoryId: 'lc4', private: false, _createdAt: 800 },
+  ];
+  const listView = ledgerUtil.buildMonthView(sampleDocs, 'momo', '2026-11', 'all', '', sampleNow);
+  const folderView = ledgerUtil.buildMonthView(sampleDocs, 'momo', '2026-11', 'all', '', sampleNow);
+  const emptyView = ledgerUtil.buildMonthView([], 'momo', '2026-11', 'all', '', sampleNow);
+  const iconGroups = ledgerIcons.LEDGER_ICON_GROUPS.map(function (g) {
+    return {
+      title: g.title,
+      items: g.items.map(function (it) { return { id: it.id, src: ledgerIcons.iconSrc(it.id) }; }),
+    };
+  });
+  const base = {
+    loading: false,
+    errorText: '',
+    skinKey: 'stickers',
+    myTheme: 'oat',
+    viewWho: 'momo',
+    viewMode: 'list',
+    filterType: 'all',
+    activeFolderId: '',
+    monthKey: '2026-11',
+    currentMonthKey: '2026-11',
+    monthLabel: '2026年11月',
+    isCurrentMonth: true,
+    today: '2026-11-24',
+    momoName: '木木',
+    taName: '小弦',
+    momoAvatar: '',
+    taAvatar: '',
+    momoInitial: '木',
+    taInitial: '小',
+    colorOptions: courseColors.COURSE_COLORS,
+    iconGroups: iconGroups,
+    entrySheet: false,
+    entrySheetMounted: false,
+    entrySheetVisible: false,
+    categorySheet: false,
+    categorySheetMounted: false,
+    categorySheetVisible: false,
+    inlineCatIconGroupIdx: 0,
+    catIconGroupIdx: 0,
+  };
+  return {
+    ledger: {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        summary: listView.summary,
+        categories: listView.categories,
+        folders: listView.folders,
+        activeFolder: null,
+        dayGroups: listView.dayGroups,
+        hasEntries: listView.dayGroups.length > 0,
+        hasFolders: listView.folders.length > 0,
+      }),
+    },
+    'ledger-folders': {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        viewMode: 'folders',
+        summary: folderView.summary,
+        categories: folderView.categories,
+        folders: folderView.folders,
+        activeFolder: null,
+        dayGroups: folderView.dayGroups,
+        hasEntries: folderView.dayGroups.length > 0,
+        hasFolders: folderView.folders.length > 0,
+      }),
+    },
+    'ledger-empty': {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        summary: emptyView.summary,
+        categories: [],
+        folders: [],
+        activeFolder: null,
+        dayGroups: [],
+        hasEntries: false,
+        hasFolders: false,
+      }),
+    },
+    'ledger-village': {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        skinKey: 'village',
+        myTheme: 'oat',
+        summary: listView.summary,
+        categories: listView.categories,
+        folders: listView.folders,
+        activeFolder: null,
+        dayGroups: listView.dayGroups,
+        hasEntries: true,
+        hasFolders: true,
+      }),
+    },
+    'ledger-press': {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        skinKey: 'press',
+        myTheme: 'caramel',
+        viewMode: 'folders',
+        summary: folderView.summary,
+        categories: folderView.categories,
+        folders: folderView.folders,
+        activeFolder: null,
+        dayGroups: folderView.dayGroups,
+        hasEntries: true,
+        hasFolders: true,
+      }),
+    },
+    'ledger-comic': {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        skinKey: 'comic',
+        myTheme: 'rose',
+        summary: listView.summary,
+        categories: listView.categories,
+        folders: listView.folders,
+        activeFolder: null,
+        dayGroups: listView.dayGroups,
+        hasEntries: true,
+        hasFolders: true,
+      }),
+    },
+    'ledger-fridge': {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        skinKey: 'fridge',
+        myTheme: 'mist',
+        viewMode: 'folders',
+        summary: folderView.summary,
+        categories: folderView.categories,
+        folders: folderView.folders,
+        activeFolder: null,
+        dayGroups: folderView.dayGroups,
+        hasEntries: true,
+        hasFolders: true,
+      }),
+    },
+  };
+}

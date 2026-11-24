@@ -22,6 +22,8 @@ const time = require('./time.js');
 const timeline = require('./timeline.js');
 const journalDiy = require('./journal-diy.js');
 const courseWeeks = require('./course-weeks.js');
+const courseColors = require('./course-colors.js');
+const ledgerIcons = require('./ledger-icons.js');
 
 /** @type {any} 懒加载 db 实例 */
 let _db = null;
@@ -110,7 +112,7 @@ async function callCloud(action, data) {
 async function createCloudRecord(action, data) {
   const content = Object.assign({}, data.data);
   if (data.collection === 'message') delete content.at;
-  const key = JSON.stringify([getCoupleId(), action, data.collection, content]);
+  const key = JSON.stringify([getCoupleId(), action, data.collection || data.operation || '', content]);
   const pending = pendingCreates.get(key);
   const now = Date.now();
   const requestId = pending && now - pending.at < 5 * 60 * 1000 ? pending.requestId : newId() + newId();
@@ -1116,6 +1118,264 @@ async function mutatePromise(operation, id, data) {
   throw new Error('无效操作');
 }
 
+function validateLocalLedgerCategory(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const name = typeof src.name === 'string' ? src.name.trim() : '';
+  if (!name || name.length > 16) {
+    throw Object.assign(new Error('请输入 1 到 16 字的分类名称'), { code: 'INVALID_ARGS' });
+  }
+  return {
+    name: name,
+    icon: ledgerIcons.isValidLedgerIcon(src.icon) ? src.icon : ledgerIcons.DEFAULT_LEDGER_ICON,
+    color: courseColors.isValidColor(src.color) ? src.color : '',
+    private: Boolean(src.private),
+  };
+}
+
+function parseLocalLedgerCents(v) {
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n <= 0 || n > 999999999) return 0;
+  return n;
+}
+
+function resolveLocalLedgerCategory(docs, payload, coupleId, now) {
+  if (payload.newCategory && typeof payload.newCategory === 'object') {
+    const clean = validateLocalLedgerCategory(payload.newCategory);
+    const catDoc = {
+      _id: newId(),
+      coupleId: coupleId,
+      who: 'momo',
+      kind: 'category',
+      name: clean.name,
+      icon: clean.icon,
+      color: clean.color,
+      private: clean.private,
+      _createdAt: now,
+      _updatedAt: now,
+    };
+    docs.push(catDoc);
+    return {
+      categoryId: catDoc._id,
+      categoryName: catDoc.name,
+      categoryIcon: catDoc.icon,
+      categoryColor: catDoc.color,
+      createdCategory: catDoc,
+    };
+  }
+  const cid = typeof payload.categoryId === 'string' ? payload.categoryId.trim() : '';
+  if (!cid) {
+    return {
+      categoryId: '',
+      categoryName: '',
+      categoryIcon: ledgerIcons.DEFAULT_LEDGER_ICON,
+      categoryColor: '',
+      createdCategory: null,
+    };
+  }
+  const cat = docs.find(function (d) { return d && d._id === cid && d.kind === 'category'; });
+  if (!cat) {
+    throw Object.assign(new Error('分类不存在或无权使用'), { code: 'FORBIDDEN' });
+  }
+  if (cat.who === 'ta') {
+    throw Object.assign(new Error('只能选择自己的分类'), { code: 'FORBIDDEN' });
+  }
+  return {
+    categoryId: cat._id,
+    categoryName: cat.name || '',
+    categoryIcon: ledgerIcons.isValidLedgerIcon(cat.icon) ? cat.icon : ledgerIcons.DEFAULT_LEDGER_ICON,
+    categoryColor: courseColors.isValidColor(cat.color) ? cat.color : '',
+    createdCategory: null,
+  };
+}
+
+async function mutateLedger(operation, id, data) {
+  const cloud = await ensureMode();
+  if (cloud) {
+    if (!useCloudFn()) throw new Error('记账需要 coupleSync 云函数');
+    const input = { operation: operation, id: id, data: data };
+    const isCreate = operation === 'createCategory' || operation === 'createEntry';
+    const result = isCreate
+      ? await createCloudRecord('mutateLedger', input)
+      : await callCloud('mutateLedger', input);
+    invalidateCloudRead('collection:ledger');
+    return result;
+  }
+
+  const local = localRead();
+  const docs = Array.isArray(local.ledger) ? local.ledger.slice() : [];
+  const payload = data && typeof data === 'object' ? data : {};
+  const coupleId = getCoupleId() || APP_ID;
+  const now = Date.now();
+
+  if (operation === 'createCategory') {
+    const clean = validateLocalLedgerCategory(payload);
+    const item = {
+      _id: newId(),
+      coupleId: coupleId,
+      who: 'momo',
+      kind: 'category',
+      name: clean.name,
+      icon: clean.icon,
+      color: clean.color,
+      private: clean.private,
+      _createdAt: now,
+      _updatedAt: now,
+    };
+    docs.push(item);
+    local.ledger = docs;
+    localWrite(local);
+    return { ok: true, item: item };
+  }
+
+  if (operation === 'createEntry') {
+    const amountCents = parseLocalLedgerCents(payload.amountCents);
+    if (!amountCents) throw Object.assign(new Error('请输入有效金额'), { code: 'INVALID_ARGS' });
+    if (payload.title !== undefined && typeof payload.title !== 'string') {
+      throw Object.assign(new Error('名称无效'), { code: 'INVALID_ARGS' });
+    }
+    if (payload.note !== undefined && typeof payload.note !== 'string') {
+      throw Object.assign(new Error('备注无效'), { code: 'INVALID_ARGS' });
+    }
+    if (payload.date !== undefined && payload.date !== '' && !time.parseDate(payload.date)) {
+      throw Object.assign(new Error('日期无效'), { code: 'INVALID_ARGS' });
+    }
+    const date = time.parseDate(payload.date) ? String(payload.date).trim() : time.formatDate(new Date());
+    const catResolved = resolveLocalLedgerCategory(docs, payload, coupleId, now);
+    const item = {
+      _id: newId(),
+      coupleId: coupleId,
+      who: 'momo',
+      kind: 'entry',
+      type: payload.type === 'income' ? 'income' : 'expense',
+      amountCents: amountCents,
+      title: typeof payload.title === 'string' ? payload.title.trim().slice(0, 30) : '',
+      note: typeof payload.note === 'string' ? payload.note.trim().slice(0, 120) : '',
+      date: date,
+      monthKey: date.slice(0, 7),
+      categoryId: catResolved.categoryId,
+      categoryName: catResolved.categoryName,
+      categoryIcon: catResolved.categoryIcon,
+      categoryColor: catResolved.categoryColor,
+      private: Boolean(payload.private),
+      _createdAt: now,
+      _updatedAt: now,
+    };
+    docs.push(item);
+    local.ledger = docs;
+    localWrite(local);
+    return { ok: true, item: item, createdCategory: catResolved.createdCategory };
+  }
+
+  const idx = docs.findIndex(function (d) { return d && d._id === id; });
+  if (idx < 0) throw Object.assign(new Error('记录不存在或无权操作'), { code: 'FORBIDDEN' });
+  const existing = docs[idx];
+
+  if (operation === 'updateCategory' || operation === 'deleteCategory') {
+    if (existing.kind !== 'category') {
+      throw Object.assign(new Error('分类不存在或无权操作'), { code: 'FORBIDDEN' });
+    }
+    if (existing.who === 'ta') {
+      throw Object.assign(new Error(operation === 'updateCategory' ? '只能修改自己的分类' : '只能删除自己的分类'), { code: 'FORBIDDEN' });
+    }
+    if (operation === 'updateCategory') {
+      const clean = validateLocalLedgerCategory(payload);
+      const updated = Object.assign({}, existing, {
+        name: clean.name,
+        icon: clean.icon,
+        color: clean.color,
+        private: clean.private,
+        _updatedAt: now,
+      });
+      docs[idx] = updated;
+      local.ledger = docs;
+      localWrite(local);
+      return { ok: true, item: updated };
+    }
+
+    let detachedCount = 0;
+    const remaining = [];
+    docs.forEach(function (d) {
+      if (!d || d._id === id) return;
+      if (d.kind === 'entry' && d.categoryId === id && d.who !== 'ta') {
+        detachedCount += 1;
+        remaining.push(Object.assign({}, d, {
+          categoryId: '',
+          categoryName: existing.name || '',
+          categoryIcon: ledgerIcons.isValidLedgerIcon(existing.icon) ? existing.icon : ledgerIcons.DEFAULT_LEDGER_ICON,
+          categoryColor: courseColors.isValidColor(existing.color) ? existing.color : '',
+          _updatedAt: now,
+        }));
+      } else {
+        remaining.push(d);
+      }
+    });
+    local.ledger = remaining;
+    localWrite(local);
+    return { ok: true, detachedCount: detachedCount };
+  }
+
+  if (existing.kind !== 'entry') {
+    throw Object.assign(new Error('账目不存在或无权操作'), { code: 'FORBIDDEN' });
+  }
+  if (existing.who === 'ta') {
+    throw Object.assign(new Error(operation === 'updateEntry' ? '只能修改自己的账目' : '只能删除自己的账目'), { code: 'FORBIDDEN' });
+  }
+
+  if (operation === 'deleteEntry') {
+    local.ledger = docs.filter(function (d) { return d && d._id !== id; });
+    localWrite(local);
+    return { ok: true };
+  }
+
+  if (operation === 'updateEntry') {
+    const amountCents = payload.amountCents !== undefined
+      ? parseLocalLedgerCents(payload.amountCents)
+      : parseLocalLedgerCents(existing.amountCents);
+    if (!amountCents) throw Object.assign(new Error('请输入有效金额'), { code: 'INVALID_ARGS' });
+    if (payload.title !== undefined && typeof payload.title !== 'string') {
+      throw Object.assign(new Error('名称无效'), { code: 'INVALID_ARGS' });
+    }
+    if (payload.note !== undefined && typeof payload.note !== 'string') {
+      throw Object.assign(new Error('备注无效'), { code: 'INVALID_ARGS' });
+    }
+    if (payload.date !== undefined && payload.date !== '' && !time.parseDate(payload.date)) {
+      throw Object.assign(new Error('日期无效'), { code: 'INVALID_ARGS' });
+    }
+    const nextDate = payload.date !== undefined
+      ? (time.parseDate(payload.date) ? String(payload.date).trim() : (existing.date || time.formatDate(new Date())))
+      : (existing.date || time.formatDate(new Date()));
+    const catResolved = (payload.newCategory !== undefined || payload.categoryId !== undefined)
+      ? resolveLocalLedgerCategory(docs, payload, coupleId, now)
+      : {
+          categoryId: existing.categoryId || '',
+          categoryName: existing.categoryName || '',
+          categoryIcon: ledgerIcons.isValidLedgerIcon(existing.categoryIcon) ? existing.categoryIcon : ledgerIcons.DEFAULT_LEDGER_ICON,
+          categoryColor: courseColors.isValidColor(existing.categoryColor) ? existing.categoryColor : '',
+          createdCategory: null,
+        };
+    const updated = Object.assign({}, existing, {
+      type: payload.type !== undefined ? (payload.type === 'income' ? 'income' : 'expense') : (existing.type === 'income' ? 'income' : 'expense'),
+      amountCents: amountCents,
+      title: payload.title !== undefined ? payload.title.trim().slice(0, 30) : String(existing.title || ''),
+      note: payload.note !== undefined ? payload.note.trim().slice(0, 120) : String(existing.note || ''),
+      date: nextDate,
+      monthKey: nextDate.slice(0, 7),
+      categoryId: catResolved.categoryId,
+      categoryName: catResolved.categoryName,
+      categoryIcon: catResolved.categoryIcon,
+      categoryColor: catResolved.categoryColor,
+      private: payload.private !== undefined ? Boolean(payload.private) : Boolean(existing.private),
+      _updatedAt: now,
+    });
+    docs[idx] = updated;
+    local.ledger = docs;
+    localWrite(local);
+    return { ok: true, item: updated, createdCategory: catResolved.createdCategory };
+  }
+
+  throw new Error('无效操作');
+}
+
 function courseSlotsOverlap(a, b) {
   const aStart = Number(a && a.start) || 1;
   const aEnd = Number((a && a.end) || aStart) || aStart;
@@ -1365,6 +1625,7 @@ module.exports = {
   loadTimelineRecord: loadTimelineRecord,
   mutateFootprint,
   mutatePromise: mutatePromise,
+  mutateLedger: mutateLedger,
   addItem: addItem,
   updateItem: updateItem,
   removeItem: removeItem,

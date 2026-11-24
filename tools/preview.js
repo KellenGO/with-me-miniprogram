@@ -228,7 +228,7 @@ function renderElement(node, ctx, templates) {
   if (tag === 'image' || tag === 'cover-photo') {
     let src = attrs.src || '';
     // WXML 里的 /images/... 是包内绝对路径，预览时转成相对文件路径
-    if (src.indexOf('/images/') === 0) {
+    if (src.indexOf('/images/') === 0 || src.indexOf('/pages/') === 0) {
       src = path.relative(OUT, path.join(ROOT, src)).replace(/\\/g, '/');
     }
     if (tag === 'cover-photo') {
@@ -362,6 +362,7 @@ const PAGE_CSS = {
   letter: 'pages/letter/letter.wxss',
   footprint: 'pages/footprint/footprint.wxss',
   promise: 'pages/promise/promise.wxss',
+  ledger: 'pages/ledger/ledger.wxss',
 };
 
 const TAB_INDEX = { home: 0, calendar: 1, timeline: 2, album: 3, schedule: 4 };

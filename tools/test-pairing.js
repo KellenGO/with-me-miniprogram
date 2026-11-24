@@ -1585,6 +1585,160 @@ async function main() {
     assert.strictEqual((await clientA.store.fetchAll('promise')).some(function (x) { return x._id === promiseId; }), false);
   });
 
+  await check('日常记账：分类夹与账目密文落库、只读隔离、私密过滤、删分类保历史与防串台', async function () {
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+
+    const pubCatRes = await clientA.store.mutateLedger('createCategory', '', {
+      name: '餐饮',
+      icon: 'utensils',
+      color: 'peach',
+      private: false,
+    });
+    assert.strictEqual(pubCatRes.ok, true);
+    const pubCatId = pubCatRes.item._id;
+
+    const privCatRes = await clientA.store.mutateLedger('createCategory', '', {
+      name: '惊喜礼物',
+      icon: 'gift',
+      color: 'pink',
+      private: true,
+    });
+    const privCatId = privCatRes.item._id;
+
+    // 校验服务端密文落库与元数据保留
+    const rawCatDoc = cloudEnv.tables.ledger.find(function (d) { return d._id === pubCatId; });
+    assert.ok(rawCatDoc && String(rawCatDoc.name).startsWith('~withme:gcm1:'));
+    assert.strictEqual(rawCatDoc.kind, 'category');
+    assert.strictEqual(rawCatDoc.private, false);
+
+    // 通用 CRUD 禁止绕过 mutateLedger
+    cloudEnv.setOpenid('openid_A');
+    const badAdd = await coupleSync.main({ action: 'addItem', collection: 'ledger', data: { name: '非法' } });
+    assert.strictEqual(badAdd.ok, false);
+    assert.strictEqual(badAdd.code, 'INVALID_ARGS');
+    const badUpd = await coupleSync.main({ action: 'updateItem', collection: 'ledger', id: pubCatId, data: { name: '非法' } });
+    assert.strictEqual(badUpd.ok, false);
+    assert.strictEqual(badUpd.code, 'INVALID_ARGS');
+    const badRem = await coupleSync.main({ action: 'removeItem', collection: 'ledger', id: pubCatId });
+    assert.strictEqual(badRem.ok, false);
+    assert.strictEqual(badRem.code, 'INVALID_ARGS');
+
+    // A 创建公开账目、私密账目、私密分类下的普通账目，以及内联新建分类的账目
+    const ePub = await clientA.store.mutateLedger('createEntry', '', {
+      type: 'expense',
+      amountCents: 2450,
+      title: '牛肉面',
+      note: '加卤蛋',
+      date: '2026-11-24',
+      categoryId: pubCatId,
+      private: false,
+    });
+    assert.strictEqual(ePub.item.amountCents, 2450);
+
+    const rawEntryDoc = cloudEnv.tables.ledger.find(function (d) { return d._id === ePub.item._id; });
+    assert.ok(rawEntryDoc && String(rawEntryDoc.amountCents).startsWith('~withme:gcm1:'));
+    assert.ok(String(rawEntryDoc.title).startsWith('~withme:gcm1:'));
+    assert.strictEqual(rawEntryDoc.date, '2026-11-24');
+    assert.strictEqual(rawEntryDoc.monthKey, '2026-11');
+
+    const ePrivEntry = await clientA.store.mutateLedger('createEntry', '', {
+      type: 'expense',
+      amountCents: 8800,
+      title: '偷买蛋糕',
+      date: '2026-11-24',
+      categoryId: pubCatId,
+      private: true,
+    });
+    const eUnderPrivCat = await clientA.store.mutateLedger('createEntry', '', {
+      type: 'expense',
+      amountCents: 30000,
+      title: '纪念礼物',
+      date: '2026-11-23',
+      categoryId: privCatId,
+      private: false,
+    });
+    const eInline = await clientA.store.mutateLedger('createEntry', '', {
+      type: 'expense',
+      amountCents: 1800,
+      title: '美式',
+      date: '2026-11-24',
+      newCategory: { name: '咖啡', icon: 'coffee', color: 'amber', private: false },
+      private: false,
+    });
+    assert.ok(eInline.createdCategory && eInline.createdCategory._id);
+
+    const aList = await clientA.store.fetchAll('ledger');
+    assert.strictEqual(aList.length, 7);
+
+    // B 视角：只能看到 A 的公开分类与非私密且不在私密分类中的账目，且不能增删改 A 的数据
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    await clientB.store.ensureSession();
+    const bView = await clientB.store.fetchAll('ledger');
+    assert.strictEqual(bView.some(function (x) { return x._id === pubCatId && x.who === 'ta'; }), true);
+    assert.strictEqual(bView.some(function (x) { return x._id === privCatId; }), false);
+    assert.strictEqual(bView.some(function (x) { return x._id === ePub.item._id && x.who === 'ta'; }), true);
+    assert.strictEqual(bView.some(function (x) { return x._id === ePrivEntry.item._id; }), false);
+    assert.strictEqual(bView.some(function (x) { return x._id === eUnderPrivCat.item._id; }), false);
+
+    await assert.rejects(clientB.store.mutateLedger('updateCategory', pubCatId, { name: '篡改' }), { code: 'FORBIDDEN' });
+    await assert.rejects(clientB.store.mutateLedger('deleteCategory', pubCatId), { code: 'FORBIDDEN' });
+    await assert.rejects(clientB.store.mutateLedger('updateEntry', ePub.item._id, { amountCents: 1 }), { code: 'FORBIDDEN' });
+    await assert.rejects(clientB.store.mutateLedger('deleteEntry', ePub.item._id), { code: 'FORBIDDEN' });
+    await assert.rejects(
+      clientB.store.mutateLedger('createEntry', '', { type: 'expense', amountCents: 1000, categoryId: pubCatId }),
+      { code: 'FORBIDDEN' }
+    );
+
+    // B 创建自己的分类与账目，A 只读可见且不能修改
+    const bCat = await clientB.store.mutateLedger('createCategory', '', { name: '交通', icon: 'bus', color: 'blue', private: false });
+    const bEntry = await clientB.store.mutateLedger('createEntry', '', {
+      type: 'income',
+      amountCents: 50000,
+      title: '报销',
+      date: '2026-11-24',
+      categoryId: bCat.item._id,
+    });
+
+    // 第三者情侣 C 严格隔离
+    clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
+    await clientC.store.ensureSession();
+    assert.strictEqual((await clientC.store.fetchAll('ledger')).length, 0);
+    await assert.rejects(clientC.store.mutateLedger('deleteCategory', pubCatId), { code: 'FORBIDDEN' });
+    await assert.rejects(clientC.store.mutateLedger('deleteEntry', ePub.item._id), { code: 'FORBIDDEN' });
+
+    // A 能看到 B 的公开记账（who === 'ta'）但不可改；A 删除自己「餐饮」分类后历史账目保留快照
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+    const aSeeB = await clientA.store.fetchAll('ledger');
+    assert.strictEqual(aSeeB.some(function (x) { return x._id === bEntry.item._id && x.who === 'ta'; }), true);
+    await assert.rejects(clientA.store.mutateLedger('deleteEntry', bEntry.item._id), { code: 'FORBIDDEN' });
+
+    const delCat = await clientA.store.mutateLedger('deleteCategory', pubCatId);
+    assert.strictEqual(delCat.detachedCount, 2);
+    const aAfterDel = await clientA.store.fetchAll('ledger');
+    const detachedPub = aAfterDel.find(function (x) { return x._id === ePub.item._id; });
+    assert.ok(detachedPub);
+    assert.strictEqual(detachedPub.categoryId, '');
+    assert.strictEqual(detachedPub.categoryName, '餐饮');
+    assert.strictEqual(detachedPub.categoryIcon, 'utensils');
+    assert.strictEqual(detachedPub.amountCents, 2450);
+
+    // A 更新并删除单笔账目
+    const updEntry = await clientA.store.mutateLedger('updateEntry', ePub.item._id, {
+      type: 'expense',
+      amountCents: 2600,
+      title: '大碗牛肉面',
+      date: '2026-11-24',
+      categoryId: eInline.createdCategory._id,
+    });
+    assert.strictEqual(updEntry.item.amountCents, 2600);
+    assert.strictEqual(updEntry.item.categoryId, eInline.createdCategory._id);
+    await clientA.store.mutateLedger('deleteEntry', ePub.item._id);
+    const aFinal = await clientA.store.fetchAll('ledger');
+    assert.strictEqual(aFinal.some(function (x) { return x._id === ePub.item._id; }), false);
+  });
+
   console.log('\n通过 ' + passed + ' 项配对与防串台测试');
 }
 

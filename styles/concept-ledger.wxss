@@ -1,0 +1,486 @@
+/* =====================================================================
+   四套概念皮肤 · 日常记账页（pages/ledger）
+   复用 styles/concept-pages.wxss 的 .ext-view / .screen-head / .band /
+   .person-switch / .concept-filters / .ext-empty 结构与色板变量。
+   ===================================================================== */
+
+.main-shell.concept-phone.ledger-concept {
+  position: relative;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+.concept-phone.village .ledger-view,
+.concept-phone.press-paper .ledger-view,
+.concept-phone.comic .ledger-view,
+.concept-phone.fridge .ledger-view {
+  padding-top: 21.1rpx;
+}
+
+.ledger-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 11.7rpx;
+  flex-shrink: 0;
+}
+
+.concept-monthbar {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.concept-monthbar__nav {
+  width: 52rpx;
+  height: 52rpx;
+  border: 2.3rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.concept-monthbar__ic {
+  width: 22rpx;
+  height: 22rpx;
+}
+
+.concept-monthbar__pick {
+  min-width: 0;
+}
+
+.concept-monthbar__back {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--deep);
+  color: var(--paper);
+  font-size: 21rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ledger-concept--ta .person-switch__item--on {
+  background: var(--partner-deep);
+  border-color: var(--partner-deep);
+}
+
+/* ---------- 月度汇总 ---------- */
+.c-ledger-sum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 18rpx 12rpx;
+  margin-bottom: 20rpx;
+  border: 2.3rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--paper);
+}
+
+.c-ledger-sum__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+  min-width: 0;
+  padding: 0 6rpx;
+}
+
+.c-ledger-sum__col + .c-ledger-sum__col {
+  border-left: 2rpx dashed var(--line-local);
+}
+
+.c-ledger-sum__lbl {
+  font-size: 22rpx;
+  color: var(--deep);
+}
+
+.c-ledger-sum__val {
+  font-family: Georgia, "Songti SC", serif;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-local);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.c-ledger-sum__val--income {
+  color: #3f704e;
+}
+
+/* ---------- 工具条与过滤 ---------- */
+.c-ledger-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+  margin-bottom: 20rpx;
+}
+
+.ledger-view .concept-filters {
+  margin-bottom: 0;
+  animation: none;
+}
+
+.c-ledger-ic-box {
+  width: 62rpx;
+  height: 62rpx;
+  border-radius: var(--skin-control);
+  border: 2rpx solid var(--line-local);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.c-ledger-ic-box--sm {
+  width: 46rpx;
+  height: 46rpx;
+}
+
+.c-ledger-ic-box__img {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.c-ledger-ic-box--sm .c-ledger-ic-box__img {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+.c-ledger-lock-ic {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.c-ledger-chev {
+  width: 22rpx;
+  height: 22rpx;
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+
+/* ---------- 分类夹卡片 ---------- */
+.c-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.c-folder-card {
+  position: relative;
+  padding: 18rpx 20rpx;
+  border: 2.3rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--paper);
+}
+
+.c-folder-card__row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.c-folder-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.c-folder-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.c-folder-card__name {
+  font-size: 28.1rpx;
+  font-weight: 750;
+  color: var(--ink-local);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.c-folder-card__count {
+  font-size: 21rpx;
+  color: var(--deep);
+  flex-shrink: 0;
+}
+
+.c-folder-card__sub {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.c-folder-card__edit {
+  width: 52rpx;
+  height: 52rpx;
+  border: 2rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--wash);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.c-folder-card__edit-ic {
+  width: 22rpx;
+  height: 22rpx;
+}
+
+.c-folder-card__track {
+  margin-top: 12rpx;
+  height: 8rpx;
+  border-radius: 999rpx;
+  background: var(--wash);
+  overflow: hidden;
+}
+
+.c-folder-card__fill {
+  height: 100%;
+  border-radius: 999rpx;
+}
+
+/* ---------- 分类夹面包屑 ---------- */
+.c-folder-crumb {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 14rpx 18rpx;
+  margin-bottom: 18rpx;
+  border: 2.3rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--paper);
+}
+
+.c-folder-crumb__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 6rpx 12rpx 6rpx 6rpx;
+  border: 2rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--wash);
+  font-size: 22rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.c-folder-crumb__back-ic {
+  width: 20rpx;
+  height: 20rpx;
+}
+
+.c-folder-crumb__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.c-folder-crumb__name {
+  font-size: 27rpx;
+  font-weight: 750;
+  color: var(--ink-local);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.c-folder-crumb__ops {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.c-folder-crumb__btn {
+  width: 48rpx;
+  height: 48rpx;
+  border: 2rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--wash);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.c-folder-crumb__btn--add {
+  background: var(--deep);
+  border-color: var(--deep);
+}
+
+.c-folder-crumb__ic {
+  width: 22rpx;
+  height: 22rpx;
+}
+
+/* ---------- 按日流水卡片 ---------- */
+.c-day-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.c-day-card {
+  position: relative;
+  border: 2.3rpx solid var(--line-local);
+  border-radius: var(--skin-control);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.c-day-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 14rpx 20rpx;
+  background: var(--wash);
+  border-bottom: 2rpx dashed var(--line-local);
+}
+
+.c-day-card__date {
+  font-size: 23rpx;
+  font-weight: 750;
+  color: var(--deep);
+}
+
+.c-day-card__totals {
+  display: flex;
+  gap: 12rpx;
+}
+
+.c-day-card__total {
+  font-family: Georgia, "Songti SC", serif;
+  font-size: 22rpx;
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.c-day-card__total--income {
+  color: #3f704e;
+}
+
+.c-entry-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 16rpx 20rpx;
+  border-bottom: 2rpx dashed var(--line-local);
+}
+
+.c-entry-row:last-child {
+  border-bottom: none;
+}
+
+.c-entry-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.c-entry-row__title-line {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.c-entry-row__title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--ink-local);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.c-entry-row__sub {
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  color: var(--deep);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.c-entry-row__amt {
+  font-family: Georgia, "Songti SC", serif;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink-local);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.c-entry-row__amt--income {
+  color: #3f704e;
+}
+
+/* ---------- 四套概念皮肤差异覆写 ---------- */
+.concept-phone.village .c-ledger-sum,
+.concept-phone.village .c-folder-card,
+.concept-phone.village .c-day-card,
+.concept-phone.village .c-folder-crumb {
+  border-radius: 18rpx 34rpx 24rpx 16rpx;
+  background: #fffdf0;
+  box-shadow: 0 6rpx 0 #a5b28a3d;
+}
+.concept-phone.village .concept-monthbar__nav { border-radius: 42rpx; }
+
+.concept-phone.press-paper .c-ledger-sum,
+.concept-phone.press-paper .c-folder-card,
+.concept-phone.press-paper .c-day-card,
+.concept-phone.press-paper .c-folder-crumb {
+  border-radius: 0;
+  background: transparent;
+}
+.concept-phone.press-paper .c-ledger-sum {
+  border-left: 0;
+  border-right: 0;
+  border-top: 7rpx double var(--line-local);
+  border-bottom: 7rpx double var(--line-local);
+}
+.concept-phone.press-paper .concept-monthbar__nav,
+.concept-phone.press-paper .c-folder-card__edit,
+.concept-phone.press-paper .c-folder-crumb__back,
+.concept-phone.press-paper .c-folder-crumb__btn { border-radius: 0; }
+
+.concept-phone.comic .c-ledger-sum,
+.concept-phone.comic .c-folder-card,
+.concept-phone.comic .c-day-card,
+.concept-phone.comic .c-folder-crumb {
+  border: 4.7rpx solid var(--line-local);
+  border-radius: 4.7rpx;
+  background: #fffaf0;
+  box-shadow: 4.7rpx 4.7rpx 0 var(--line-local);
+}
+.concept-phone.comic .c-folder-card:nth-child(even) { background: #e4eddf; }
+.concept-phone.comic .concept-monthbar__nav {
+  border: 3.5rpx solid var(--line-local);
+  border-radius: 4.7rpx;
+  box-shadow: 2.3rpx 2.3rpx 0 var(--line-local);
+}
+
+.concept-phone.fridge .c-ledger-sum,
+.concept-phone.fridge .c-folder-card,
+.concept-phone.fridge .c-day-card {
+  border: 2.3rpx solid #b2b6a6;
+  border-radius: 10rpx 18rpx 14rpx 10rpx;
+  background: #fffaed;
+  box-shadow: 2.3rpx 7rpx 7rpx #243a2e30;
+}
+.concept-phone.fridge .c-folder-card { transform: rotate(-0.8deg); }
+.concept-phone.fridge .c-folder-card:nth-child(even) { transform: rotate(0.8deg); background: #f7e2e5; }

@@ -16,16 +16,12 @@
   <view class="concept-paragraph">{{message ? message.text : '暂无留言'}}</view>
 </template>
 
-<template name="concept-recent">
+<template name="concept-ledger">
   <view class="concept-home-heading concept-bold concept-strong">
-    <image class="concept-home-heading__icon" src="/images/ic/tab-timeline-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
-    <text>最近的时光</text>
+    <image class="concept-home-heading__icon" src="/images/ic/ledger-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+    <text>记账{{summary && summary.countText ? ' · ' + summary.countText : ''}}</text>
   </view>
-  <view wx:if="{{record}}" class="concept-paragraph">
-    <text wx:if="{{record.title}}">{{record.title}}{{record.previewText || record.text ? ' · ' : ''}}</text>
-    <text>{{record.previewText || record.text}}</text>
-  </view>
-  <view wx:else class="concept-paragraph">新增记录</view>
+  <view class="concept-paragraph">{{summary && summary.summaryText ? summary.summaryText : '暂无记录'}}</view>
 </template>
 
 <template name="concept-next">
@@ -83,8 +79,8 @@
     <view class="village-note concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
       <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
     </view>
-    <view class="village-note concept-screen-note concept-hit" bindtap="goTimeline">
-      <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
+    <view class="village-note concept-screen-note concept-hit" bindtap="goLedger" aria-label="打开记账">
+      <template is="concept-ledger" data="{{summary: ledgerSummary, myTint: myTint}}" />
     </view>
   </view>
 </view>
@@ -125,8 +121,8 @@
   <view class="dispatch-note concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
     <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
   </view>
-  <view class="dispatch-note concept-screen-note concept-hit" bindtap="goTimeline">
-    <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
+  <view class="dispatch-note concept-screen-note concept-hit" bindtap="goLedger" aria-label="打开记账">
+    <template is="concept-ledger" data="{{summary: ledgerSummary, myTint: myTint}}" />
   </view>
 </view>
 
@@ -157,8 +153,8 @@
   <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
     <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
   </view>
-  <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goTimeline">
-    <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
+  <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goLedger" aria-label="打开记账">
+    <template is="concept-ledger" data="{{summary: ledgerSummary, myTint: myTint}}" />
   </view>
 </view>
 
@@ -189,7 +185,7 @@
   <view class="fridge-promise concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
     <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
   </view>
-  <view class="fridge-memory concept-screen-note concept-hit" bindtap="goTimeline">
-    <template is="concept-recent" data="{{record: recent[0], myTint: myTint}}" />
+  <view class="fridge-ledger concept-screen-note concept-hit" bindtap="goLedger" aria-label="打开记账">
+    <template is="concept-ledger" data="{{summary: ledgerSummary, myTint: myTint}}" />
   </view>
 </view>

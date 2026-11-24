@@ -1,0 +1,472 @@
+<wxs src="../../utils/sheet-drag.wxs" module="sheetDrag" />
+<view
+  wx:if="{{conceptLayout}}"
+  class="app-skin skin-{{skinKey}} concept-phone main-shell tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}} ledger-concept {{viewWho === 'ta' ? 'ledger-concept--ta' : ''}}"
+  style="{{themeStyle}}"
+>
+  <include src="./concepts.wxml" />
+</view>
+
+<view wx:else class="app-skin skin-{{skinKey}} page ledger-page {{viewWho === 'ta' ? 'ledger-page--ta' : ''}}" style="{{themeStyle}}">
+  <!-- ============ 页头 ============ -->
+  <view class="phead">
+    <view class="phead__badge">
+      <image class="phead__ic" src="/images/ic/ledger-{{myTint}}.png" mode="aspectFit" />
+    </view>
+    <text class="phead__title">记账</text>
+    <view wx:if="{{viewWho === 'momo'}}" class="phead__tools">
+      <view class="phead__action phead__action--quiet press-icon" bindtap="openAddCategory" aria-label="新建分类">
+        <image class="phead__ic" src="/images/ic/folder-{{myTint}}.png" mode="aspectFit" />
+      </view>
+      <view class="phead__action press-icon" bindtap="openAddEntry" aria-label="记一笔">
+        <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <view wx:elif="{{errorText}}" class="empty">
+    <view class="empty__halo">
+      <image class="empty__ic" src="/images/ic/alert-{{myTint}}.png" mode="aspectFit" />
+    </view>
+    <text>{{errorText}}</text>
+  </view>
+
+  <block wx:else>
+    <!-- ============ 切换：我 / Ta ============ -->
+    <view class="seg">
+      <view class="seg__thumb {{viewWho === 'ta' ? 'seg__thumb--ta' : ''}}"></view>
+      <view class="seg__item seg__item--momo {{viewWho === 'momo' ? 'seg__item--on' : ''}}" data-who="momo" bindtap="switchWho">
+        <view class="avatar avatar--momo seg__av">
+          <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+          <text wx:else>{{momoInitial}}</text>
+        </view>
+        <text>{{momoName}}</text>
+      </view>
+      <view class="seg__item seg__item--ta {{viewWho === 'ta' ? 'seg__item--on' : ''}}" data-who="ta" bindtap="switchWho">
+        <view class="avatar avatar--ta seg__av">
+          <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
+          <text wx:else>{{taInitial}}</text>
+        </view>
+        <text>{{taName}}</text>
+      </view>
+    </view>
+
+    <!-- ============ 月份切换 ============ -->
+    <view class="monthbar">
+      <view class="monthbar__nav press-icon" bindtap="prevMonth" aria-label="上一月">
+        <image class="monthbar__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+      </view>
+      <picker class="monthbar__pick" mode="date" fields="month" value="{{monthKey}}" bindchange="onMonthPick">
+        <view class="monthbar__center">
+          <text class="monthbar__title">{{monthLabel}}</text>
+        </view>
+      </picker>
+      <view wx:if="{{!isCurrentMonth}}" class="monthbar__back press" bindtap="backToCurrentMonth">本月</view>
+      <view class="monthbar__nav press-icon" bindtap="nextMonth" aria-label="下一月">
+        <image class="monthbar__ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+      </view>
+    </view>
+
+    <!-- ============ 本月汇总 ============ -->
+    <view class="ledger-sum">
+      <view class="ledger-sum__col">
+        <text class="ledger-sum__lbl">支出</text>
+        <text class="ledger-sum__val ledger-sum__val--expense">{{summary.expenseText}}</text>
+      </view>
+      <view class="ledger-sum__col ledger-sum__col--mid">
+        <text class="ledger-sum__lbl">收入</text>
+        <text class="ledger-sum__val ledger-sum__val--income">{{summary.incomeText}}</text>
+      </view>
+      <view class="ledger-sum__col">
+        <text class="ledger-sum__lbl">结余</text>
+        <text class="ledger-sum__val">{{summary.balanceText}}</text>
+      </view>
+    </view>
+
+    <!-- ============ 视图切换与收支筛选 ============ -->
+    <view class="ledger-bar">
+      <view class="ledger-modes">
+        <view class="ledger-mode {{viewMode === 'list' ? 'is-on' : ''}}" data-mode="list" bindtap="switchViewMode">流水</view>
+        <view class="ledger-mode {{viewMode === 'folders' ? 'is-on' : ''}}" data-mode="folders" bindtap="switchViewMode">分类夹</view>
+      </view>
+      <view wx:if="{{viewMode === 'list' || activeFolder}}" class="ledger-types">
+        <view class="ledger-type {{filterType === 'all' ? 'is-on' : ''}}" data-type="all" bindtap="switchFilterType">全部</view>
+        <view class="ledger-type {{filterType === 'expense' ? 'is-on' : ''}}" data-type="expense" bindtap="switchFilterType">支出</view>
+        <view class="ledger-type {{filterType === 'income' ? 'is-on' : ''}}" data-type="income" bindtap="switchFilterType">收入</view>
+      </view>
+    </view>
+
+    <!-- ============ 分类夹视图（未展开具体夹） ============ -->
+    <block wx:if="{{viewMode === 'folders' && !activeFolder}}">
+      <view wx:if="{{hasFolders}}" class="folder-list">
+        <view
+          wx:for="{{folders}}"
+          wx:key="_id"
+          class="folder-card press-soft"
+          data-id="{{item._id}}"
+          bindtap="openFolder"
+          hover-class="none"
+        >
+          <view class="folder-card__top">
+            <view class="ledger-ic-box" style="background:{{item.colorBg}};border-color:{{item.colorBorder}};">
+              <image class="ledger-ic-box__img" src="{{item.iconSrc}}" mode="aspectFit" />
+            </view>
+            <view class="folder-card__body">
+              <view class="folder-card__title-row">
+                <text class="folder-card__name">{{item.name}}</text>
+                <image wx:if="{{item.private}}" class="ledger-lock-ic" src="/images/ic/eye-off-ink.png" mode="aspectFit" aria-label="仅自己可见" />
+                <text class="folder-card__count">{{item.monthCount}}笔</text>
+              </view>
+              <view class="folder-card__sub">{{item.monthSummaryText}}</view>
+            </view>
+            <view
+              wx:if="{{viewWho === 'momo' && !item.virtual}}"
+              class="folder-card__edit press-icon"
+              data-id="{{item._id}}"
+              catchtap="openEditCategory"
+              aria-label="编辑分类"
+            >
+              <image class="folder-card__edit-ic" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+            </view>
+            <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+          </view>
+          <view wx:if="{{item.ratioPercent > 0}}" class="folder-card__track">
+            <view class="folder-card__fill" style="width:{{item.ratioPercent}}%;background:{{item.colorSolid}};"></view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:else class="empty">
+        <image class="empty__pet" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
+        <text>暂无分类</text>
+        <button wx:if="{{viewWho === 'momo'}}" class="btn btn--small" bindtap="openAddCategory">新建分类</button>
+      </view>
+    </block>
+
+    <!-- ============ 流水视图 / 已展开的分类夹内容 ============ -->
+    <block wx:else>
+      <view wx:if="{{activeFolder}}" class="folder-crumb">
+        <view class="folder-crumb__back press" bindtap="closeFolder" aria-label="返回分类夹">
+          <image class="folder-crumb__back-ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+          <text>分类夹</text>
+        </view>
+        <view class="folder-crumb__info">
+          <view class="ledger-ic-box ledger-ic-box--sm" style="background:{{activeFolder.colorBg}};border-color:{{activeFolder.colorBorder}};">
+            <image class="ledger-ic-box__img" src="{{activeFolder.iconSrc}}" mode="aspectFit" />
+          </view>
+          <text class="folder-crumb__name">{{activeFolder.name}}</text>
+        </view>
+        <view wx:if="{{viewWho === 'momo'}}" class="folder-crumb__ops">
+          <view
+            wx:if="{{!activeFolder.virtual}}"
+            class="folder-crumb__btn press-icon"
+            data-id="{{activeFolder._id}}"
+            bindtap="openEditCategory"
+            aria-label="编辑分类"
+          >
+            <image class="folder-crumb__ic" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+          </view>
+          <view class="folder-crumb__btn folder-crumb__btn--add press-icon" bindtap="openAddEntry" aria-label="记一笔">
+            <image class="folder-crumb__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{hasEntries}}" class="day-groups">
+        <view wx:for="{{dayGroups}}" wx:for-item="grp" wx:key="date" class="day-card">
+          <view class="day-card__head">
+            <text class="day-card__date">{{grp.dateLabel}}</text>
+            <view class="day-card__totals">
+              <text wx:if="{{grp.expenseText}}" class="day-card__total">{{grp.expenseText}}</text>
+              <text wx:if="{{grp.incomeText}}" class="day-card__total day-card__total--income">{{grp.incomeText}}</text>
+            </view>
+          </view>
+          <view class="day-card__list">
+            <view
+              wx:for="{{grp.items}}"
+              wx:key="_id"
+              class="entry-row {{viewWho === 'momo' ? 'press-soft' : ''}}"
+              data-id="{{item._id}}"
+              bindtap="openEditEntry"
+              hover-class="none"
+            >
+              <view class="ledger-ic-box" style="background:{{item.colorBg}};border-color:{{item.colorBorder}};">
+                <image class="ledger-ic-box__img" src="{{item.iconSrc}}" mode="aspectFit" />
+              </view>
+              <view class="entry-row__body">
+                <view class="entry-row__title-line">
+                  <text class="entry-row__title">{{item.displayTitle}}</text>
+                  <image wx:if="{{item.isPrivate}}" class="ledger-lock-ic" src="/images/ic/eye-off-ink.png" mode="aspectFit" aria-label="仅自己可见" />
+                </view>
+                <view wx:if="{{item.subtitle || item.note}}" class="entry-row__sub">
+                  <text wx:if="{{item.subtitle}}">{{item.subtitle}}</text>
+                  <text wx:if="{{item.subtitle && item.note}}"> · </text>
+                  <text wx:if="{{item.note}}">{{item.note}}</text>
+                </view>
+              </view>
+              <text class="entry-row__amt {{item.type === 'income' ? 'entry-row__amt--income' : ''}}">{{item.signedAmountText}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:else class="empty">
+        <image class="empty__pet" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
+        <text>暂无记录</text>
+        <button wx:if="{{viewWho === 'momo'}}" class="btn btn--small" bindtap="openAddEntry">记一笔</button>
+      </view>
+    </block>
+  </block>
+</view>
+
+<!-- ============ 弹层一：记一笔 / 编辑账目 ============ -->
+<root-portal wx:if="{{entrySheet || entrySheetMounted}}" enable="{{true}}">
+  <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+    <view class="mask mask--motion mask--ledger-entry {{entrySheetVisible || (entrySheet && !entrySheetMounted) ? 'is-open' : ''}}" bindtap="closeEntrySheet" catchtouchmove="noop"></view>
+    <view class="sheet sheet--motion sheet--ledger-entry {{entrySheetVisible || (entrySheet && !entrySheetMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--ledger-entry"
+        data-mask=".mask--ledger-entry"
+        data-close="closeEntrySheet"
+        dragvisible="{{entrySheetVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <text class="sheet__title">{{editingEntryId ? '编辑账目' : '记一笔'}}</text>
+          <view class="sheet__close press-icon" bindtap="closeEntrySheet" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <scroll-view class="ledger-sheet-scroll" scroll-y>
+        <view class="field">
+          <view class="field__label">类型</view>
+          <view class="ledger-dir-row">
+            <view class="ledger-dir {{entryType === 'expense' ? 'is-on' : ''}}" data-type="expense" bindtap="setEntryType">支出</view>
+            <view class="ledger-dir {{entryType === 'income' ? 'is-on is-income' : ''}}" data-type="income" bindtap="setEntryType">收入</view>
+          </view>
+        </view>
+
+        <view class="field">
+          <view class="field__label">金额</view>
+          <view class="ledger-amt-box">
+            <text class="ledger-amt-box__yen">¥</text>
+            <input class="ledger-amt-box__input" type="digit" value="{{entryAmount}}" maxlength="12" placeholder="0.00" bindinput="onEntryAmountInput" />
+          </view>
+        </view>
+
+        <view class="field">
+          <view class="field__head">
+            <view class="field__label">分类</view>
+            <view class="ledger-inline-toggle press" bindtap="toggleInlineCategory">{{creatingInlineCat ? '取消新建' : '+ 新建'}}</view>
+          </view>
+
+          <view wx:if="{{categories.length > 0}}" class="cat-chips">
+            <view
+              wx:for="{{categories}}"
+              wx:key="_id"
+              class="cat-chip {{!creatingInlineCat && entryCategoryId === item._id ? 'is-on' : ''}}"
+              style="{{!creatingInlineCat && entryCategoryId === item._id ? 'background:' + item.colorBg + ';border-color:' + item.colorSolid + ';color:' + item.colorText + ';' : ''}}"
+              data-id="{{item._id}}"
+              bindtap="pickEntryCategory"
+            >
+              <image class="cat-chip__ic" src="{{item.iconSrc}}" mode="aspectFit" />
+              <text class="cat-chip__name">{{item.name}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{creatingInlineCat}}" class="inline-cat-box">
+            <view class="inline-cat-head">
+              <view class="ledger-ic-box" style="{{inlineCatPreviewStyle}}">
+                <image class="ledger-ic-box__img" src="{{inlineCatIconSrc}}" mode="aspectFit" />
+              </view>
+              <input class="input inline-cat-head__input" value="{{inlineCatName}}" maxlength="16" placeholder="分类名称" bindinput="onInlineCatNameInput" />
+            </view>
+
+            <view class="color-dots">
+              <view
+                wx:for="{{colorOptions}}"
+                wx:key="key"
+                class="color-dot {{inlineCatColor === item.key ? 'is-on' : ''}}"
+                style="background:{{item.solid}};"
+                data-key="{{item.key}}"
+                bindtap="pickInlineCatColor"
+                aria-label="{{item.name}}"
+              ></view>
+            </view>
+
+            <view class="icon-group-tabs">
+              <view
+                wx:for="{{iconGroups}}"
+                wx:key="title"
+                class="icon-group-tab {{inlineCatIconGroupIdx === index ? 'is-on' : ''}}"
+                data-index="{{index}}"
+                bindtap="pickInlineCatIconGroup"
+              >{{item.title}}</view>
+            </view>
+
+            <view class="icon-grid">
+              <view
+                wx:for="{{iconGroups[inlineCatIconGroupIdx].items}}"
+                wx:key="id"
+                class="icon-cell {{inlineCatIcon === item.id ? 'is-on' : ''}}"
+                data-id="{{item.id}}"
+                bindtap="pickInlineCatIcon"
+                aria-label="{{item.id}}"
+              >
+                <image class="icon-cell__img" src="{{item.src}}" mode="aspectFit" />
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view class="field">
+          <view class="field__label">名称</view>
+          <input class="input" value="{{entryTitle}}" maxlength="30" placeholder="选填" bindinput="onEntryTitleInput" />
+        </view>
+
+        <view class="field">
+          <view class="field__label">日期</view>
+          <picker mode="date" value="{{entryDate}}" bindchange="onEntryDateChange">
+            <view class="input picker-value">
+              <text>{{entryDate || today}}</text>
+              <image class="picker-value__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+            </view>
+          </picker>
+        </view>
+
+        <view class="field">
+          <view class="field__label">备注</view>
+          <textarea class="textarea ledger-textarea" value="{{entryNote}}" maxlength="120" placeholder="选填" bindinput="onEntryNoteInput" />
+        </view>
+
+        <view class="opt-group">
+          <view class="opt-row" bindtap="toggleEntryPrivate" aria-role="switch" aria-label="仅自己可见" aria-checked="{{entryPrivate}}">
+            <image class="opt-row__ic" src="/images/ic/eye-off-ink.png" mode="aspectFit" />
+            <text class="opt-row__label">仅自己可见</text>
+            <view class="spring-switch {{entryPrivate ? 'is-on' : ''}}">
+              <view class="spring-switch__thumb"></view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="btn-row ledger-sheet-foot">
+        <button class="btn grow" disabled="{{saving}}" bindtap="saveEntry">保存</button>
+        <button wx:if="{{editingEntryId}}" class="btn btn--danger" disabled="{{saving}}" bindtap="removeEntryById" aria-label="删除">
+          <image class="btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          <text>删除</text>
+        </button>
+      </view>
+    </view>
+  </view>
+</root-portal>
+
+<!-- ============ 弹层二：新建 / 编辑分类夹 ============ -->
+<root-portal wx:if="{{categorySheet || categorySheetMounted}}" enable="{{true}}">
+  <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+    <view class="mask mask--motion mask--ledger-cat {{categorySheetVisible || (categorySheet && !categorySheetMounted) ? 'is-open' : ''}}" bindtap="closeCategorySheet" catchtouchmove="noop"></view>
+    <view class="sheet sheet--motion sheet--ledger-cat {{categorySheetVisible || (categorySheet && !categorySheetMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--ledger-cat"
+        data-mask=".mask--ledger-cat"
+        data-close="closeCategorySheet"
+        dragvisible="{{categorySheetVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <text class="sheet__title">{{editingCatId ? '编辑分类' : '新建分类'}}</text>
+          <view class="sheet__close press-icon" bindtap="closeCategorySheet" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <scroll-view class="ledger-sheet-scroll" scroll-y>
+        <view class="field">
+          <view class="field__label">名称</view>
+          <view class="inline-cat-head">
+            <view class="ledger-ic-box" style="{{catPreviewStyle}}">
+              <image class="ledger-ic-box__img" src="{{catIconSrc}}" mode="aspectFit" />
+            </view>
+            <input class="input inline-cat-head__input" value="{{catName}}" maxlength="16" placeholder="分类名称" bindinput="onCatNameInput" />
+          </view>
+        </view>
+
+        <view class="field">
+          <view class="field__label">颜色</view>
+          <view class="color-dots">
+            <view
+              wx:for="{{colorOptions}}"
+              wx:key="key"
+              class="color-dot {{catColor === item.key ? 'is-on' : ''}}"
+              style="background:{{item.solid}};"
+              data-key="{{item.key}}"
+              bindtap="pickCatColor"
+              aria-label="{{item.name}}"
+            ></view>
+          </view>
+        </view>
+
+        <view class="field">
+          <view class="field__label">图标</view>
+          <view class="icon-group-tabs">
+            <view
+              wx:for="{{iconGroups}}"
+              wx:key="title"
+              class="icon-group-tab {{catIconGroupIdx === index ? 'is-on' : ''}}"
+              data-index="{{index}}"
+              bindtap="pickCatIconGroup"
+            >{{item.title}}</view>
+          </view>
+
+          <view class="icon-grid">
+            <view
+              wx:for="{{iconGroups[catIconGroupIdx].items}}"
+              wx:key="id"
+              class="icon-cell {{catIcon === item.id ? 'is-on' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="pickCatIcon"
+              aria-label="{{item.id}}"
+            >
+              <image class="icon-cell__img" src="{{item.src}}" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+
+        <view class="opt-group">
+          <view class="opt-row" bindtap="toggleCatPrivate" aria-role="switch" aria-label="仅自己可见" aria-checked="{{catPrivate}}">
+            <image class="opt-row__ic" src="/images/ic/eye-off-ink.png" mode="aspectFit" />
+            <text class="opt-row__label">仅自己可见</text>
+            <view class="spring-switch {{catPrivate ? 'is-on' : ''}}">
+              <view class="spring-switch__thumb"></view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="btn-row ledger-sheet-foot">
+        <button class="btn grow" disabled="{{saving}}" bindtap="saveCategory">保存</button>
+        <button wx:if="{{editingCatId}}" class="btn btn--danger" disabled="{{saving}}" bindtap="removeCategoryById" aria-label="删除">
+          <image class="btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          <text>删除</text>
+        </button>
+      </view>
+    </view>
+  </view>
+</root-portal>

@@ -1,0 +1,778 @@
+/* 日常记账页：暖纸手账流水本 + 自定义分类夹 + 共享弹层控件 */
+
+.ledger-page {
+  padding-bottom: calc(80rpx + env(safe-area-inset-bottom));
+}
+
+/* ---------- 我 / Ta 分段开关（复用课表配色规则） ---------- */
+.seg {
+  position: relative;
+  display: flex;
+  padding: 6rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 34rpx;
+  margin-bottom: 18rpx;
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
+}
+
+.seg__thumb {
+  position: absolute;
+  left: 6rpx;
+  top: 6rpx;
+  bottom: 6rpx;
+  width: calc(50% - 6rpx);
+  border-radius: 28rpx;
+  background: var(--primary);
+  transform: translate3d(0, 0, 0);
+  transition: transform 300ms var(--ease-out), background-color 280ms var(--ease-out);
+  will-change: transform;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.seg__thumb--ta {
+  transform: translate3d(100%, 0, 0);
+  background: var(--ta);
+}
+
+.seg__item {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  height: 70rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  border-radius: 28rpx;
+  font-size: 28rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  transition: color 200ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.seg__item--momo.seg__item--on,
+.seg__item--ta.seg__item--on {
+  color: #fff;
+}
+
+.seg__av {
+  width: 38rpx;
+  height: 38rpx;
+  font-size: 18rpx;
+  border: 2rpx solid rgba(255, 253, 247, 0.9);
+}
+
+/* ---------- 月份切换条 ---------- */
+.monthbar {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 10rpx 14rpx;
+  margin-bottom: 18rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 20rpx;
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
+}
+
+.monthbar__nav {
+  width: 54rpx;
+  height: 54rpx;
+  border-radius: 14rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.monthbar__ic {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+.monthbar__pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.monthbar__center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 54rpx;
+}
+
+.monthbar__title {
+  font-family: var(--font-serif);
+  font-size: 29rpx;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.monthbar__back {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--primary-soft);
+  border: 1.5rpx solid var(--primary-line);
+  font-size: 22rpx;
+  font-weight: 650;
+  color: var(--primary-deep);
+  flex-shrink: 0;
+}
+
+.ledger-page--ta .monthbar__back {
+  background: var(--ta-soft);
+  border-color: var(--ta-line);
+  color: var(--ta-deep);
+}
+
+/* ---------- 本月收支汇总卡 ---------- */
+.ledger-sum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  border-top: 8rpx solid var(--primary);
+  border-radius: 22rpx;
+  padding: 20rpx 12rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
+}
+
+.ledger-page--ta .ledger-sum {
+  border-top-color: var(--ta);
+}
+
+.ledger-sum__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  min-width: 0;
+  padding: 0 6rpx;
+}
+
+.ledger-sum__col--mid {
+  border-left: 1.5rpx dashed var(--line-strong);
+  border-right: 1.5rpx dashed var(--line-strong);
+}
+
+.ledger-sum__lbl {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.ledger-sum__val {
+  font-family: var(--font-serif);
+  font-size: 29rpx;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ledger-sum__val--expense {
+  color: var(--ink);
+}
+
+.ledger-sum__val--income {
+  color: #467855;
+}
+
+/* ---------- 视图与筛选条 ---------- */
+.ledger-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 20rpx;
+}
+
+.ledger-modes,
+.ledger-types {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.ledger-mode {
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+}
+
+.ledger-mode.is-on {
+  background: var(--primary);
+  border-color: var(--primary-deep);
+  color: #fff;
+}
+
+.ledger-page--ta .ledger-mode.is-on {
+  background: var(--ta);
+  border-color: var(--ta-deep);
+}
+
+.ledger-type {
+  padding: 8rpx 16rpx;
+  border-radius: 14rpx;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line);
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-mid);
+}
+
+.ledger-type.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary-line);
+  color: var(--primary-deep);
+}
+
+.ledger-page--ta .ledger-type.is-on {
+  background: var(--ta-soft);
+  border-color: var(--ta-line);
+  color: var(--ta-deep);
+}
+
+/* ---------- 图标底托与锁定标记 ---------- */
+.ledger-ic-box {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 18rpx;
+  border: 2rpx solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ledger-ic-box--sm {
+  width: 50rpx;
+  height: 50rpx;
+  border-radius: 14rpx;
+}
+
+.ledger-ic-box__img {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.ledger-ic-box--sm .ledger-ic-box__img {
+  width: 26rpx;
+  height: 26rpx;
+}
+
+.ledger-lock-ic {
+  width: 24rpx;
+  height: 24rpx;
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+/* ---------- 分类夹列表 ---------- */
+.folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.folder-card {
+  background: var(--surface);
+  border: 2rpx solid var(--line);
+  border-radius: 22rpx;
+  padding: 20rpx 22rpx;
+  box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
+}
+
+.folder-card__top {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.folder-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.folder-card__name {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folder-card__count {
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--surface-soft);
+  border: 1rpx solid var(--line);
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--ink-mid);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.folder-card__sub {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--ink-mid);
+  font-variant-numeric: tabular-nums;
+}
+
+.folder-card__edit {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 16rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.folder-card__edit-ic {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+.folder-card__track {
+  margin-top: 14rpx;
+  height: 10rpx;
+  border-radius: 999rpx;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.folder-card__fill {
+  height: 100%;
+  border-radius: 999rpx;
+}
+
+/* ---------- 展开分类夹顶部返回条 ---------- */
+.folder-crumb {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 14rpx 18rpx;
+  margin-bottom: 18rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 20rpx;
+  box-shadow: 0 4rpx 0 var(--paper-shadow);
+}
+
+.folder-crumb__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 8rpx 14rpx 8rpx 8rpx;
+  border-radius: 14rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line);
+  font-size: 23rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  flex-shrink: 0;
+}
+
+.folder-crumb__back-ic {
+  width: 22rpx;
+  height: 22rpx;
+}
+
+.folder-crumb__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.folder-crumb__name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folder-crumb__ops {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.folder-crumb__btn {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 16rpx;
+  background: var(--surface-soft);
+  border: 1.5rpx solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.folder-crumb__btn--add {
+  background: var(--primary);
+  border-color: var(--primary-deep);
+}
+
+.folder-crumb__ic {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+/* ---------- 按日分组流水 ---------- */
+.day-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.day-card {
+  background: var(--surface);
+  border: 2rpx solid var(--line);
+  border-radius: 24rpx;
+  overflow: hidden;
+  box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
+}
+
+.day-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 16rpx 24rpx;
+  background: var(--surface-soft);
+  border-bottom: 1.5rpx dashed var(--line-strong);
+}
+
+.day-card__date {
+  font-size: 23rpx;
+  font-weight: 700;
+  color: var(--ink-mid);
+}
+
+.day-card__totals {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.day-card__total {
+  font-family: var(--font-serif);
+  font-size: 22rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-card__total--income {
+  color: #467855;
+}
+
+.day-card__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.entry-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 24rpx;
+  border-bottom: 1.5rpx dashed var(--line);
+}
+
+.entry-row:last-child {
+  border-bottom: none;
+}
+
+.entry-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-row__title-line {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.entry-row__title {
+  font-size: 28rpx;
+  font-weight: 650;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entry-row__sub {
+  margin-top: 2rpx;
+  font-size: 23rpx;
+  color: var(--ink-soft);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entry-row__amt {
+  font-family: var(--font-serif);
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.entry-row__amt--income {
+  color: #467855;
+}
+
+/* ---------- 弹层表单（常规与概念皮肤共用） ---------- */
+.ledger-sheet-scroll {
+  max-height: 58vh;
+}
+
+.ledger-sheet-foot {
+  margin-top: 8rpx;
+  padding-top: 16rpx;
+  border-top: 1.5rpx dashed var(--line);
+}
+
+.ledger-dir-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14rpx;
+}
+
+.ledger-dir {
+  height: 74rpx;
+  border-radius: 18rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 27rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+}
+
+.ledger-dir.is-on {
+  background: var(--primary);
+  border-color: var(--primary-deep);
+  color: #fff;
+}
+
+.ledger-dir.is-on.is-income {
+  background: #557f5a;
+  border-color: #3b5f40;
+  color: #fff;
+}
+
+.ledger-amt-box {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  height: 94rpx;
+  padding: 0 24rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  border-radius: 18rpx;
+}
+
+.ledger-amt-box__yen {
+  font-family: var(--font-serif);
+  font-size: 38rpx;
+  font-weight: 700;
+  color: var(--primary-deep);
+}
+
+.ledger-amt-box__input {
+  flex: 1;
+  min-width: 0;
+  height: 86rpx;
+  font-family: var(--font-serif);
+  font-size: 42rpx;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.field__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.field__head .field__label {
+  margin-bottom: 0;
+}
+
+.ledger-inline-toggle {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--primary-soft);
+  border: 1.5rpx solid var(--primary-line);
+  font-size: 22rpx;
+  font-weight: 650;
+  color: var(--primary-deep);
+}
+
+.cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 10rpx 18rpx;
+  border-radius: 18rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  font-size: 24rpx;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.cat-chip__ic {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+}
+
+.cat-chip__name {
+  max-width: 180rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.inline-cat-box {
+  margin-top: 14rpx;
+  padding: 18rpx;
+  border-radius: 20rpx;
+  background: var(--surface-soft);
+  border: 2rpx solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.inline-cat-head {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.inline-cat-head__input {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+}
+
+.color-dots {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
+  padding: 4rpx 2rpx;
+}
+
+.color-dot {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  border: 3rpx solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2rpx 6rpx var(--shadow);
+}
+
+.color-dot.is-on {
+  border-color: var(--ink);
+  transform: scale(1.12);
+}
+
+.icon-group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.icon-group-tab {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line);
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-mid);
+}
+
+.icon-group-tab.is-on {
+  background: var(--primary);
+  border-color: var(--primary-deep);
+  color: #fff;
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10rpx;
+}
+
+.icon-cell {
+  height: 78rpx;
+  border-radius: 16rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-cell.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.icon-cell__img {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.ledger-textarea {
+  min-height: 112rpx;
+}

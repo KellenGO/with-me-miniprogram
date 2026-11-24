@@ -2,19 +2,10 @@ const store = require('../../utils/store.js');
 const images = require('../../utils/images.js');
 const time = require('../../utils/time.js');
 const status = require('../../utils/status.js');
-const timeline = require('../../utils/timeline.js');
 const promiseUtil = require('../../utils/promise.js');
+const ledgerUtil = require('../../utils/ledger.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const motion = require('../../utils/motion.js');
-
-const MOOD_EMOJI = {
-  happy: '😊', 开心: '😊',
-  love: '🥰', 想你: '🥰',
-  calm: '😌', 平静: '😌',
-  tired: '😪', 累了: '😪',
-  sad: '🥲', 难过: '🥲',
-  angry: '😤', 生气: '😤',
-};
 
 Component({
   behaviors: [tabBehavior],
@@ -85,8 +76,17 @@ Component({
       highlightState: 'empty',
       progressText: '',
     },
-    recent: [],
-    hasRecent: false,
+    ledgerSummary: {
+      monthKey: '',
+      monthLabel: '',
+      entryCount: 0,
+      expenseCents: 0,
+      incomeCents: 0,
+      expenseText: '',
+      incomeText: '',
+      countText: '',
+      summaryText: '',
+    },
     statusGroups: status.STATUS_GROUPS,
   },
 
@@ -114,31 +114,33 @@ Component({
           store.loadProfile(),
           store.fetchAll('milestone'),
           store.fetchAll('course'),
-          store.fetchAll('timeline'),
           store.fetchAll('message'),
           store.fetchAll('promise').catch(function (err) {
             console.warn('[home] 约定暂不可用', err);
+            return [];
+          }),
+          store.fetchAll('ledger').catch(function (err) {
+            console.warn('[home] 记账暂不可用', err);
             return [];
           }),
         ]);
         const profile = results[0];
         const milestones = results[1];
         const courses = results[2];
-        const records = results[3];
-        const messages = results[4];
-        const promises = results[5];
+        const messages = results[3];
+        const promises = results[4];
+        const ledgerDocs = results[5];
         const now = new Date();
         const nextMilestone = this.findNext(milestones, now);
-        const recent = this.recentList(records, profile);
         const mediaIds = [
           profile.momoAvatar,
           profile.taAvatar,
           nextMilestone && nextMilestone.bgImage,
-        ].concat(recent.map(function (item) { return item.photo; }));
+        ];
         const mediaUrls = typeof store.getMediaUrls === 'function'
           ? await store.getMediaUrls(mediaIds)
           : new Map();
-        this.render(profile, milestones, courses, records, messages, mediaUrls, promises);
+        this.render(profile, milestones, courses, messages, mediaUrls, promises, ledgerDocs);
         if (getApp() && getApp().globalData) {
           getApp().globalData.profile = profile;
         }
@@ -155,7 +157,7 @@ Component({
       }
     },
 
-    render(profile, milestones, courses, timeline, messages, mediaUrls, promises) {
+    render(profile, milestones, courses, messages, mediaUrls, promises, ledgerDocs) {
       const resolve = function (src) {
         return images.display(src, mediaUrls);
       };
@@ -169,12 +171,6 @@ Component({
       const nextMilestone = rawNext && rawNext.bgImage
         ? Object.assign({}, rawNext, { bgImage: resolve(rawNext.bgImage) })
         : rawNext;
-      const recent = this.recentList(timeline, profile).map(function (item) {
-        return Object.assign({}, item, {
-          photo: resolve(item.photo),
-          whoAvatar: resolve(item.whoAvatar),
-        });
-      });
 
       this.setData({
         loading: false,
@@ -208,8 +204,7 @@ Component({
         ...this.summarizeMessages(messages, profile),
         nextMilestone: nextMilestone,
         promiseSummary: promiseUtil.summarizeForHome(promises),
-        recent: recent,
-        hasRecent: recent.length > 0,
+        ledgerSummary: ledgerUtil.summarizeForHome(ledgerDocs, now),
       });
     },
 
@@ -311,41 +306,9 @@ Component({
       };
     },
 
-    recentList(records, profile) {
-      const nowMs = Date.now();
-      return (records || [])
-        .filter((item) => timeline.isVisible(item, nowMs))
-        .sort(timeline.newestFirst)
-        .slice(0, 3)
-        .map(function (item) {
-          const isTa = item.who === 'ta';
-          const whoName = isTa ? profile.taName || 'Ta' : profile.momoName || '我';
-          const mood = item.mood || '';
-          return {
-            _id: item._id,
-            title: item.title || '',
-            text: item.text || '',
-            previewText: String(item.text || '').replace(/\s*\n+\s*/g, ' ').trim(),
-            mood: mood,
-            moodEmoji: MOOD_EMOJI[mood] || '',
-            photo: item.photoUrl || '',
-            whoName: whoName,
-            whoAvatar: isTa ? profile.taAvatar || '' : profile.momoAvatar || '',
-            whoClass: isTa ? 'ta' : 'momo',
-            dateText: time.relativeDayText(item.date, new Date()),
-          };
-        });
-    },
-
     goCalendar: function () {
       if (typeof this.triggerEvent === 'function') {
         this.triggerEvent('switchtab', { index: 1 });
-      }
-    },
-
-    goTimeline: function () {
-      if (typeof this.triggerEvent === 'function') {
-        this.triggerEvent('switchtab', { index: 2 });
       }
     },
 
@@ -355,6 +318,10 @@ Component({
 
     goPromise: function () {
       wx.navigateTo({ url: '/pages/promise/promise' });
+    },
+
+    goLedger: function () {
+      wx.navigateTo({ url: '/pages/ledger/ledger' });
     },
 
     goMine: function () {

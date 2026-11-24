@@ -31,6 +31,10 @@
     {
       "root": "pages/promise",
       "pages": ["promise"]
+    },
+    {
+      "root": "pages/ledger",
+      "pages": ["ledger"]
     }
   ],
   "window": {

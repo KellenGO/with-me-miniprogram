@@ -196,39 +196,21 @@
           <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
 
-        <!-- ============ 最近记下的 ============ -->
-        <view class="sect home-sect--push">
-          <image class="sect__ic" src="/images/ic/tab-timeline-{{myTint}}.png" mode="aspectFit" />
-          <text class="sect__title">最近的时光</text>
-          <view class="sect__more press" bindtap="goTimeline" hover-class="none">
-            <text>全部</text>
-            <image class="sect__more-ic" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+        <!-- ============ 记账入口 ============ -->
+        <view class="ledgercard press-soft" bindtap="goLedger" hover-class="none" aria-label="记账">
+          <view class="ledgercard__ic-wrap">
+            <image class="ledgercard__ic" src="/images/ic/ledger-{{myTint}}.png" mode="aspectFit" />
           </view>
-        </view>
 
-        <view wx:if="{{hasRecent}}" class="recent">
-          <view wx:for="{{recent}}" wx:key="_id" class="rec press-soft" bindtap="goTimeline" hover-class="none">
-            <view class="rec__av avatar avatar--{{item.whoClass}}">
-              <image wx:if="{{item.whoAvatar}}" class="avatar__img" src="{{item.whoAvatar}}" mode="aspectFill" />
-              <text wx:else>{{item.whoName[0]}}</text>
+          <view class="ledgercard__body">
+            <view class="ledgercard__head">
+              <text class="ledgercard__title">记账</text>
+              <text wx:if="{{ledgerSummary && ledgerSummary.countText}}" class="ledgercard__progress">{{ledgerSummary.countText}}</text>
             </view>
-            <view class="rec__body">
-              <view class="rec__text">{{item.title ? item.title + ' · ' + (item.previewText || item.text) : (item.previewText || item.text)}}</view>
-              <view class="rec__meta">
-                <text>{{item.dateText}}</text>
-                <view wx:if="{{item.mood}}" class="rec__mood">
-                  <text wx:if="{{item.moodEmoji}}" class="rec__mood-emoji">{{item.moodEmoji}}</text>
-                  <text>{{item.mood}}</text>
-                </view>
-              </view>
-            </view>
-            <image wx:if="{{item.photo}}" class="rec__photo" src="{{item.photo}}" mode="aspectFill" />
+            <view class="ledgercard__text {{ledgerSummary && ledgerSummary.summaryText ? '' : 'ledgercard__text--muted'}}">{{ledgerSummary && ledgerSummary.summaryText ? ledgerSummary.summaryText : '暂无记录'}}</view>
           </view>
-        </view>
 
-        <view wx:else class="card card--flat recent-empty press-soft" bindtap="goTimeline" hover-class="none">
-          <image class="recent-empty__pet" src="/images/journal/flower-kitten.png" mode="aspectFit" />
-          <text class="recent-empty__text">新增记录</text>
+          <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
       </block>
     </view>

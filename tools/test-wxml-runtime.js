@@ -38,9 +38,10 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
   const fixture = fixtures['home-' + skin];
   const avatars = { momoAvatar: '/images/ic/users-oat.png', taAvatar: '' };
   const home = render('tab-home', fixture, { ...avatars, unreadCount: 2 });
-  for (const content of ['372', '木木', '小弦', '上课', '想你', '小弦的留言', '在上课，晚上找你。', '未读', '一起去看海', '61', '最近的时光', '很辣的粉']) {
+  for (const content of ['372', '木木', '小弦', '上课', '想你', '小弦的留言', '在上课，晚上找你。', '未读', '一起去看海', '61', '记账', '支出 ¥328.50 · 收入 ¥500.00']) {
     assert.ok(home.includes(content), skin + ' 首页缺少 ' + content);
   }
+  assert.ok(!home.includes('最近的时光'), skin + ' 首页不应再包含最近的时光');
   if (skin === 'village') {
     assert.match(home, /"class":"field-flower"[^}]*"mode":"widthFix"/, '抱花小猫应按原图比例贴在背景上');
   }
@@ -52,8 +53,13 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
     assert.ok(home.includes('concept-avatar--ta'), skin + ' 应显示对方的头像或首字');
     assert.ok(home.includes('"小"'), skin + ' 应显示对方名字的首字');
   }
-  const emptyHome = render('tab-home', fixture, { lastMessage: null, unreadCount: 0, recent: [], nextMilestone: null });
-  for (const content of ['暂无留言', '新增日子', '最近的时光', '新增记录']) {
+  const emptyHome = render('tab-home', fixture, {
+    lastMessage: null,
+    unreadCount: 0,
+    ledgerSummary: { countText: '', summaryText: '' },
+    nextMilestone: null,
+  });
+  for (const content of ['暂无留言', '新增日子', '记账', '暂无记录']) {
     assert.ok(emptyHome.includes(content), skin + ' 首页空状态缺少 ' + content);
   }
 

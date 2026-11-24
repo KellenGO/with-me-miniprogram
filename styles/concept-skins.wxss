@@ -475,8 +475,17 @@
   box-shadow: 2.3rpx 4.7rpx 0 #0003;
 }
 .fridge-promise .concept-home-heading { color: var(--deep); font-size: 25.8rpx; margin-bottom: 4.7rpx; }
-.fridge-memory { color: #35473e; border-top: 2.3rpx dashed #8e9f93; padding: 14.1rpx 0 11.7rpx; margin: 21.1rpx 7rpx 0; }
-.fridge-memory .concept-home-heading { font-size: 25.8rpx; margin-bottom: 4.7rpx; }
+.fridge-ledger {
+  position: relative; padding: 18.8rpx 23.4rpx; margin: 0 7rpx 9.4rpx 14.1rpx;
+  background: #fbf3e4; border: 2.3rpx solid #b7ab94; border-radius: 11.7rpx 18.8rpx 14.1rpx 21.1rpx;
+  box-shadow: 2.3rpx 6rpx 7rpx #354e402a; transform: rotate(1.2deg);
+}
+.fridge-ledger::before {
+  content: ""; position: absolute; top: -11.7rpx; right: 42.2rpx; width: 25.8rpx; height: 25.8rpx;
+  border: 2.3rpx solid var(--partner-deep); border-radius: 50%; background: var(--partner);
+  box-shadow: 2.3rpx 4.7rpx 0 #0003;
+}
+.fridge-ledger .concept-home-heading { color: var(--deep); font-size: 25.8rpx; margin-bottom: 4.7rpx; }
 .fridge .concept-nav .tabbar { display: flex; justify-content: center; gap: 18.8rpx; padding: 16.4rpx 0 4.7rpx; }
 .fridge .concept-nav .tabbar .tabbar__item { min-height: 75rpx; padding: 9.4rpx 23.4rpx; color: #34453d; border: 2.3rpx solid #a1aa95; background: #f3f2e8; border-radius: 14.1rpx; box-shadow: 2.3rpx 4.7rpx 0 #354e4033; font-size: 28.1rpx; transform: rotate(2deg); }
 .fridge .concept-nav .tabbar .tabbar__item:first-child { transform: rotate(-2deg); }

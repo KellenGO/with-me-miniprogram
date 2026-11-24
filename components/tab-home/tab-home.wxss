@@ -314,9 +314,10 @@
   word-break: break-all;
 }
 
-/* ---------- 留言 / 约定入口（便签条） ---------- */
+/* ---------- 留言 / 约定 / 记账入口（便签条） ---------- */
 .msgcard,
-.promcard {
+.promcard,
+.ledgercard {
   display: flex;
   align-items: center;
   gap: 18rpx;
@@ -329,7 +330,7 @@
   box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
 }
 
-.promcard {
+.ledgercard {
   margin-bottom: 26rpx;
 }
 
@@ -339,7 +340,8 @@
 }
 
 .msgcard__ic-wrap,
-.promcard__ic-wrap {
+.promcard__ic-wrap,
+.ledgercard__ic-wrap {
   width: 64rpx;
   height: 64rpx;
   border-radius: 16rpx;
@@ -358,31 +360,36 @@
 }
 
 .msgcard__ic,
-.promcard__ic {
+.promcard__ic,
+.ledgercard__ic {
   width: 32rpx;
   height: 32rpx;
 }
 
 .msgcard__body,
-.promcard__body {
+.promcard__body,
+.ledgercard__body {
   flex: 1;
   min-width: 0;
 }
 
-.promcard__head {
+.promcard__head,
+.ledgercard__head {
   display: flex;
   align-items: baseline;
   gap: 10rpx;
 }
 
 .msgcard__title,
-.promcard__title {
+.promcard__title,
+.ledgercard__title {
   font-size: 22rpx;
   font-weight: 650;
   color: var(--ink-soft);
 }
 
-.promcard__progress {
+.promcard__progress,
+.ledgercard__progress {
   font-family: var(--font-serif);
   font-size: 21rpx;
   font-weight: 700;
@@ -391,7 +398,8 @@
 }
 
 .msgcard__text,
-.promcard__text {
+.promcard__text,
+.ledgercard__text {
   font-size: 28rpx;
   font-weight: 600;
   color: var(--ink);
@@ -402,7 +410,8 @@
 }
 
 .msgcard__text--muted,
-.promcard__text--muted {
+.promcard__text--muted,
+.ledgercard__text--muted {
   color: var(--ink-soft);
   font-weight: 500;
 }
@@ -607,108 +616,6 @@
 .ms__unit {
   font-size: 22rpx;
   color: var(--ink-soft);
-}
-
-/* ---------- 最近的时光 ---------- */
-.home-sect--push {
-  margin-top: 4rpx;
-}
-
-.recent {
-  background: var(--surface);
-  border: 2rpx solid var(--line);
-  border-radius: 26rpx;
-  overflow: hidden;
-  box-shadow: 0 6rpx 0 var(--paper-shadow), 0 10rpx 24rpx var(--shadow);
-}
-
-.rec {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  padding: 22rpx 26rpx;
-  border-bottom: 2rpx dotted var(--line-strong);
-}
-
-.rec:last-child {
-  border-bottom: none;
-}
-
-.rec__av {
-  width: 54rpx;
-  height: 54rpx;
-  font-size: 22rpx;
-}
-
-.rec__body {
-  flex: 1;
-  min-width: 0;
-}
-
-.rec__text {
-  font-size: 28rpx;
-  line-height: 1.5;
-  color: var(--ink);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.rec__meta {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-  margin-top: 6rpx;
-  font-size: 23rpx;
-  color: var(--ink-soft);
-}
-
-.rec__mood {
-  display: inline-flex;
-  align-items: center;
-  gap: 4rpx;
-  padding: 2rpx 12rpx;
-  border-radius: 999rpx;
-  background: var(--surface-soft);
-  border: 1rpx solid var(--line);
-  color: var(--ink-mid);
-  font-size: 21rpx;
-}
-
-.rec__mood-emoji {
-  font-size: 21rpx;
-  line-height: 1;
-}
-
-.rec__photo {
-  width: 82rpx;
-  height: 82rpx;
-  padding: 4rpx;
-  background: #fff;
-  border: 1.5rpx solid var(--line-strong);
-  border-radius: 12rpx;
-  flex-shrink: 0;
-}
-
-.recent-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12rpx;
-  padding: 34rpx 30rpx;
-}
-
-.recent-empty__pet {
-  width: 140rpx;
-  height: 140rpx;
-  display: block;
-}
-
-.recent-empty__text {
-  font-size: var(--t-body);
-  color: var(--primary-deep);
-  font-weight: 650;
 }
 
 /* ---------- 状态面板 ---------- */

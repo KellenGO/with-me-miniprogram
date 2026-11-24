@@ -11,6 +11,7 @@
 @import "./styles/concept-status-history.wxss";
 @import "./styles/concept-footprint.wxss";
 @import "./styles/concept-promise.wxss";
+@import "./styles/concept-ledger.wxss";
 
 /* =====================================================================
    With ME · 全局样式与暖纸复古手账设计语言
