@@ -169,7 +169,7 @@
             <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
           </view>
           <view wx:if="{{item.ratioPercent > 0}}" class="folder-card__track">
-            <view class="folder-card__fill" style="width:{{item.ratioPercent}}%;background:{{item.colorSolid}};"></view>
+            <view class="folder-card__fill" style="{{item.ratioStyle}}"></view>
           </view>
         </view>
       </view>

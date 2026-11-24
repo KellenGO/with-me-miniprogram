@@ -240,6 +240,16 @@ function buildDayGroups(entries, now) {
   return order;
 }
 
+function buildRatioMeta(partExpenseCents, totalExpenseCents, colorSolid) {
+  const ratioPercent = totalExpenseCents > 0 && partExpenseCents > 0
+    ? Math.max(4, Math.min(100, Math.round((partExpenseCents / totalExpenseCents) * 100)))
+    : 0;
+  return {
+    ratioPercent: ratioPercent,
+    ratioStyle: 'width:' + ratioPercent + '%;background:' + (colorSolid || '') + ';',
+  };
+}
+
 function buildMonthView(rawList, who, monthKey, filterType, activeFolderId, now) {
   const targetMonth = parseMonthKey(monthKey) ? monthKey : currentMonthKey(now);
   const split = splitLedgerDocs(rawList, who);
@@ -306,9 +316,7 @@ function buildMonthView(rawList, who, monthKey, filterType, activeFolderId, now)
 
   const folders = split.categories.map(function (cat) {
     const st = monthStatsByCat[cat._id] || { count: 0, expenseCents: 0, incomeCents: 0 };
-    const ratioPercent = expenseCents > 0 && st.expenseCents > 0
-      ? Math.max(4, Math.min(100, Math.round((st.expenseCents / expenseCents) * 100)))
-      : 0;
+    const ratio = buildRatioMeta(st.expenseCents, expenseCents, cat.colorSolid);
     return Object.assign({}, cat, {
       virtual: false,
       totalCount: totalCountByCat[cat._id] || 0,
@@ -322,15 +330,14 @@ function buildMonthView(rawList, who, monthKey, filterType, activeFolderId, now)
         : (st.expenseCents > 0 ? '支出 ¥' + formatCents(st.expenseCents) : '') +
           (st.expenseCents > 0 && st.incomeCents > 0 ? ' · ' : '') +
           (st.incomeCents > 0 ? '收入 ¥' + formatCents(st.incomeCents) : ''),
-      ratioPercent: ratioPercent,
+      ratioPercent: ratio.ratioPercent,
+      ratioStyle: ratio.ratioStyle,
     });
   });
 
   if (uncategorizedTotal > 0) {
     const uPalette = resolveColor('blue', '未分类');
-    const ratioPercent = expenseCents > 0 && uncategorizedMonth.expenseCents > 0
-      ? Math.max(4, Math.min(100, Math.round((uncategorizedMonth.expenseCents / expenseCents) * 100)))
-      : 0;
+    const ratio = buildRatioMeta(uncategorizedMonth.expenseCents, expenseCents, uPalette.solid);
     folders.push({
       _id: UNCATEGORIZED_ID,
       kind: 'category',
@@ -356,7 +363,8 @@ function buildMonthView(rawList, who, monthKey, filterType, activeFolderId, now)
         : (uncategorizedMonth.expenseCents > 0 ? '支出 ¥' + formatCents(uncategorizedMonth.expenseCents) : '') +
           (uncategorizedMonth.expenseCents > 0 && uncategorizedMonth.incomeCents > 0 ? ' · ' : '') +
           (uncategorizedMonth.incomeCents > 0 ? '收入 ¥' + formatCents(uncategorizedMonth.incomeCents) : ''),
-      ratioPercent: ratioPercent,
+      ratioPercent: ratio.ratioPercent,
+      ratioStyle: ratio.ratioStyle,
     });
   }
 
