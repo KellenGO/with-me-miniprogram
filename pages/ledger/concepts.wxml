@@ -7,14 +7,9 @@
       </view>
       <text class="screen-head__title">记账</text>
     </view>
-    <view wx:if="{{viewWho === 'momo'}}" class="ledger-head-actions">
-      <view class="screen-back" bindtap="openAddCategory" aria-label="新建分类">
-        <image class="screen-back__ic" src="/images/ic/folder-{{myTint}}.png" mode="aspectFit" />
-      </view>
-      <view class="screen-action" bindtap="openAddEntry" aria-label="记一笔">
-        <image class="screen-action__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
-        <text>记一笔</text>
-      </view>
+    <view wx:if="{{viewWho === 'momo'}}" class="screen-action" bindtap="openAddEntry" aria-label="记一笔">
+      <image class="screen-action__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+      <text>记一笔</text>
     </view>
   </view>
 
@@ -45,30 +40,71 @@
   </view>
 
   <block wx:else>
-    <view class="c-ledger-sum">
-      <view class="c-ledger-sum__col">
+    <view class="c-ledger-sum {{filterType !== 'all' ? 'c-ledger-sum--filtered' : ''}}">
+      <view
+        class="c-ledger-sum__col c-ledger-sum__col--expense {{filterType === 'expense' ? 'is-on' : ''}}"
+        data-type="expense"
+        bindtap="switchFilterType"
+        aria-label="按支出筛选"
+      >
         <text class="c-ledger-sum__lbl">支出</text>
         <text class="c-ledger-sum__val c-ledger-sum__val--expense">{{summary.expenseText}}</text>
       </view>
-      <view class="c-ledger-sum__col">
+      <view
+        class="c-ledger-sum__col c-ledger-sum__col--income {{filterType === 'income' ? 'is-on' : ''}}"
+        data-type="income"
+        bindtap="switchFilterType"
+        aria-label="按收入筛选"
+      >
         <text class="c-ledger-sum__lbl">收入</text>
         <text class="c-ledger-sum__val c-ledger-sum__val--income">{{summary.incomeText}}</text>
       </view>
-      <view class="c-ledger-sum__col">
+      <view
+        class="c-ledger-sum__col"
+        data-type="all"
+        bindtap="switchFilterType"
+        aria-label="查看全部"
+      >
         <text class="c-ledger-sum__lbl">结余</text>
         <text class="c-ledger-sum__val">{{summary.balanceText}}</text>
       </view>
     </view>
 
-    <view class="c-ledger-toolbar">
+    <view wx:if="{{activeFolder}}" class="c-folder-crumb">
+      <view class="c-folder-crumb__back" bindtap="closeFolder" aria-label="返回分类夹">
+        <image class="c-folder-crumb__back-ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+        <text>分类夹</text>
+      </view>
+      <view class="c-folder-crumb__info">
+        <view class="c-ledger-ic-box c-ledger-ic-box--sm" style="background:{{activeFolder.colorBg}};border-color:{{activeFolder.colorBorder}};">
+          <image class="c-ledger-ic-box__img" src="{{activeFolder.iconSrc}}" mode="aspectFit" />
+        </view>
+        <text class="c-folder-crumb__name">{{activeFolder.name}}</text>
+      </view>
+      <view
+        wx:if="{{viewWho === 'momo' && !activeFolder.virtual}}"
+        class="c-folder-crumb__btn"
+        data-id="{{activeFolder._id}}"
+        bindtap="openEditCategory"
+        aria-label="编辑分类"
+      >
+        <image class="c-folder-crumb__ic" src="/images/ic/pencil-muted.png" mode="aspectFit" />
+      </view>
+    </view>
+
+    <view wx:else class="c-ledger-toolbar">
       <view class="concept-filters" aria-label="记账视图">
         <view class="concept-filter {{viewMode === 'list' ? 'is-on' : ''}}" data-mode="list" bindtap="switchViewMode">流水</view>
         <view class="concept-filter {{viewMode === 'folders' ? 'is-on' : ''}}" data-mode="folders" bindtap="switchViewMode">分类夹</view>
       </view>
-      <view wx:if="{{viewMode === 'list' || activeFolder}}" class="concept-filters c-ledger-type-filters" aria-label="收支筛选">
-        <view class="concept-filter {{filterType === 'all' ? 'is-on' : ''}}" data-type="all" bindtap="switchFilterType">全部</view>
-        <view class="concept-filter {{filterType === 'expense' ? 'is-on' : ''}}" data-type="expense" bindtap="switchFilterType">支出</view>
-        <view class="concept-filter {{filterType === 'income' ? 'is-on' : ''}}" data-type="income" bindtap="switchFilterType">收入</view>
+      <view
+        wx:if="{{viewMode === 'folders' && viewWho === 'momo' && hasFolders}}"
+        class="c-ledger-add-cat"
+        bindtap="openAddCategory"
+        aria-label="新建分类"
+      >
+        <image class="c-ledger-add-cat__ic" src="/images/ic/folder-{{myTint}}.png" mode="aspectFit" />
+        <text>新建分类</text>
       </view>
     </view>
 
@@ -120,33 +156,6 @@
 
     <!-- ============ 流水 / 展开的分类夹 ============ -->
     <block wx:else>
-      <view wx:if="{{activeFolder}}" class="c-folder-crumb">
-        <view class="c-folder-crumb__back" bindtap="closeFolder" aria-label="返回分类夹">
-          <image class="c-folder-crumb__back-ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
-          <text>分类夹</text>
-        </view>
-        <view class="c-folder-crumb__info">
-          <view class="c-ledger-ic-box c-ledger-ic-box--sm" style="background:{{activeFolder.colorBg}};border-color:{{activeFolder.colorBorder}};">
-            <image class="c-ledger-ic-box__img" src="{{activeFolder.iconSrc}}" mode="aspectFit" />
-          </view>
-          <text class="c-folder-crumb__name">{{activeFolder.name}}</text>
-        </view>
-        <view wx:if="{{viewWho === 'momo'}}" class="c-folder-crumb__ops">
-          <view
-            wx:if="{{!activeFolder.virtual}}"
-            class="c-folder-crumb__btn"
-            data-id="{{activeFolder._id}}"
-            bindtap="openEditCategory"
-            aria-label="编辑分类"
-          >
-            <image class="c-folder-crumb__ic" src="/images/ic/pencil-muted.png" mode="aspectFit" />
-          </view>
-          <view class="c-folder-crumb__btn c-folder-crumb__btn--add" bindtap="openAddEntry" aria-label="记一笔">
-            <image class="c-folder-crumb__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
-          </view>
-        </view>
-      </view>
-
       <view wx:if="{{hasEntries}}" class="c-day-groups">
         <view wx:for="{{dayGroups}}" wx:for-item="grp" wx:key="date" class="c-day-card">
           <view class="c-day-card__head">
@@ -187,7 +196,6 @@
       <view wx:else class="ext-empty">
         <image class="ext-empty__pet" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
         <text class="ext-empty__text">暂无记录</text>
-        <view wx:if="{{viewWho === 'momo'}}" class="screen-action" bindtap="openAddEntry" aria-role="button" aria-label="记一笔">记一笔</view>
       </view>
     </block>
   </block>

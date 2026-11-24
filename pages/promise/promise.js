@@ -85,9 +85,13 @@ Page({
     fulfillId: '',
     fulfillTitle: '',
     fulfillDoneDate: '',
+    fulfillDoneDateDot: '',
     fulfillPhoto: '',
     fulfillPhotoPreview: '',
     fulfillMyNote: '',
+    fulfillStamped: false,
+    checkingId: '',
+    justFulfilledId: '',
 
     noting: false,
     notingMounted: false,
@@ -101,6 +105,8 @@ Page({
   },
 
   onLoad: function () {
+    this._unloaded = false;
+    this._fulfillBeatResolve = null;
     this._sessionUploadedPhotos = [];
     const app = getApp();
     const cachedProfile = app && app.globalData && app.globalData.profile;
@@ -123,6 +129,12 @@ Page({
   },
 
   onUnload: function () {
+    this._unloaded = true;
+    if (typeof this._fulfillBeatResolve === 'function') {
+      const done = this._fulfillBeatResolve;
+      this._fulfillBeatResolve = null;
+      done();
+    }
     motion.clearTimers(this);
     this.cleanupUnusedSessionPhotos('');
   },
@@ -258,9 +270,11 @@ Page({
     const next = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab;
     if (next !== 'pending' && next !== 'done') return;
     if (next === this.data.tab) return;
+    motion.cancelTimer(this, 'justFulfilled');
     this.setData({
       tab: next,
       list: next === 'done' ? this.data.doneList : this.data.pendingList,
+      justFulfilledId: '',
     });
   },
 
@@ -326,7 +340,10 @@ Page({
   onDoneDateChange: function (e) {
     const val = e.detail.value;
     if (this.data.fulfilling) {
-      this.setData({ fulfillDoneDate: val });
+      this.setData({
+        fulfillDoneDate: val,
+        fulfillDoneDateDot: promiseUtil.formatDotDate(val),
+      });
     } else {
       this.setData({ formDoneDate: val });
     }
@@ -467,29 +484,42 @@ Page({
   },
 
   openFulfill: function (e) {
+    if (this.data.fulfilling) return;
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const item = this.findById(id);
     if (!item) return;
+    const self = this;
+    const today = this.data.today || time.formatDate(new Date());
     this._sessionUploadedPhotos = [];
     motion.openSheet(this, 'fulfilling', {
+      checkingId: item._id,
       fulfillId: item._id,
       fulfillTitle: item.title || '',
-      fulfillDoneDate: this.data.today || time.formatDate(new Date()),
+      fulfillDoneDate: today,
+      fulfillDoneDateDot: promiseUtil.formatDotDate(today),
       fulfillPhoto: '',
       fulfillPhotoPreview: '',
       fulfillMyNote: '',
+      fulfillStamped: false,
       photoUploading: false,
       saving: false,
     });
+    motion.scheduleTimer(this, 'checkingBtn', function () {
+      if (!self._unloaded && self.data.checkingId === item._id) {
+        self.setData({ checkingId: '' });
+      }
+    }, 420);
   },
 
   closeFulfill: function () {
+    if (this.data.saving || this.data.fulfillStamped) return;
     this.cleanupUnusedSessionPhotos('');
-    motion.closeSheet(this, 'fulfilling');
+    motion.closeSheet(this, 'fulfilling', {}, 280, { fulfillStamped: false });
   },
 
   async saveFulfill() {
-    if (this.data.saving || !this.data.fulfillId) return;
+    const doneId = this.data.fulfillId;
+    if (this.data.saving || this.data.fulfillStamped || !doneId) return;
     if (this.data.photoUploading) {
       return wx.showToast({ title: '图片处理中', icon: 'none' });
     }
@@ -503,21 +533,45 @@ Page({
     this.setData({ saving: true });
     wx.showLoading({ title: '保存中', mask: true });
     try {
-      const res = await store.mutatePromise('fulfill', this.data.fulfillId, payload);
+      const res = await store.mutatePromise('fulfill', doneId, payload);
       this.cleanupUnusedSessionPhotos(kept);
       if (res && res.retiredPhoto && res.retiredPhoto !== kept) {
         images.remove(res.retiredPhoto).catch(function () {});
       }
       wx.hideLoading();
-      this.setData({
+      if (this._unloaded) return;
+
+      this.setData({ fulfillStamped: true });
+      const self = this;
+      const refreshTask = this.refresh();
+      const beatTask = new Promise(function (resolve) {
+        let settled = false;
+        const done = function () {
+          if (settled) return;
+          settled = true;
+          if (self._fulfillBeatResolve === done) self._fulfillBeatResolve = null;
+          resolve();
+        };
+        self._fulfillBeatResolve = done;
+        motion.scheduleTimer(self, 'fulfillBeat', done, 580);
+      });
+      await Promise.all([refreshTask, beatTask]);
+      if (this._unloaded) return;
+
+      motion.closeSheet(this, 'fulfilling', {
         saving: false,
         tab: 'done',
-      });
-      motion.closeSheet(this, 'fulfilling');
-      await this.refresh();
+        list: this.data.doneList,
+        justFulfilledId: doneId,
+      }, 280, { fulfillStamped: false });
+      motion.scheduleTimer(this, 'justFulfilled', function () {
+        if (!self._unloaded && self.data.justFulfilledId === doneId) {
+          self.setData({ justFulfilledId: '' });
+        }
+      }, 1200);
     } catch (error) {
       wx.hideLoading();
-      this.setData({ saving: false });
+      this.setData({ saving: false, fulfillStamped: false });
       console.error('[promise] 兑现失败', error);
       wx.showToast({ title: errorTextOf(error, '保存失败'), icon: 'none' });
     }

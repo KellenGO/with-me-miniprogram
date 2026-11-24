@@ -324,14 +324,21 @@ Page({
     const mode = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode;
     if (mode !== 'list' && mode !== 'folders') return;
     if (mode === this.data.viewMode && !this.data.activeFolderId) return;
-    this.applyView({ viewMode: mode, activeFolderId: '' });
+    const patch = { viewMode: mode, activeFolderId: '' };
+    if (mode === 'folders') patch.filterType = 'all';
+    this.applyView(patch);
   },
 
   switchFilterType: function (e) {
     const ft = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.type;
     if (ft !== 'all' && ft !== 'expense' && ft !== 'income') return;
-    if (ft === this.data.filterType) return;
-    this.applyView({ filterType: ft });
+    if (ft === 'all' && this.data.filterType === 'all') return;
+    const nextType = (ft === 'expense' || ft === 'income') && this.data.filterType === ft ? 'all' : ft;
+    const patch = { filterType: nextType };
+    if (nextType !== 'all' && this.data.viewMode === 'folders' && !this.data.activeFolderId) {
+      patch.viewMode = 'list';
+    }
+    this.applyView(patch);
   },
 
   prevMonth: function () {
@@ -359,7 +366,7 @@ Page({
   },
 
   closeFolder: function () {
-    this.applyView({ activeFolderId: '' });
+    this.applyView({ activeFolderId: '', filterType: 'all' });
   },
 
   findEntryById: function (id) {

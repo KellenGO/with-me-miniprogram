@@ -212,23 +212,27 @@ async function main() {
   page.onNoteInput(rt.ev({}, '想去崇礼'));
   page.toggleFormPin();
   await page.saveEdit();
-  check('新增约定并置顶后排在普通待兑现之前', function () {
+  check('新增约定并置顶后排在普通待兑现之前（全流程零振动）', function () {
     assert.strictEqual(page.data.editing, false);
     assert.strictEqual(page.data.counts.pending, 2);
     assert.strictEqual(page.data.pendingList[0].title, '冬天一起去滑雪');
     assert.ok(page.data.pendingList[0].pinnedAt > 0);
+    assert.strictEqual(rt.getVibrateCount(), 0);
   });
 
   // 兑现时先上传图 A，再换图 B，最后取消关闭弹层：两张未保存临时图都应清理
   const skiId = page.data.pendingList[0]._id;
   page.openFulfill(rt.ev({ id: skiId }));
+  const openedCheckingId = page.data.checkingId;
   rt.setPickedFiles([{ tempFilePath: 'tmp/unkept-a.jpg' }]);
   await page.chooseDonePhoto(rt.ev({ mode: 'fulfill' }));
   rt.setPickedFiles([{ tempFilePath: 'tmp/unkept-b.jpg' }]);
   await page.chooseDonePhoto(rt.ev({ mode: 'fulfill' }));
   page.closeFulfill();
   await new Promise(function (r) { setTimeout(r, 30); });
-  check('兑现弹层取消时清理全部未保存的临时照片', function () {
+  check('点击完成触发纯视觉打勾反馈（无屏幕抖动），取消时清理未保存照片', function () {
+    assert.strictEqual(openedCheckingId, skiId);
+    assert.strictEqual(rt.getVibrateCount(), 0);
     assert.strictEqual(rt.removedFiles.includes('saved://tmp/unkept-a.jpg'), true);
     assert.strictEqual(rt.removedFiles.includes('saved://tmp/unkept-b.jpg'), true);
   });
@@ -238,13 +242,26 @@ async function main() {
   rt.setPickedFiles([{ tempFilePath: 'tmp/ski-final.jpg' }]);
   await page.chooseDonePhoto(rt.ev({ mode: 'fulfill' }));
   page.onDoneDateChange(rt.ev({}, '2026-11-24'));
+  const dotDateAfterChange = page.data.fulfillDoneDateDot;
   page.onMyNoteInput(rt.ev({}, '超开心的一天'));
-  await page.saveFulfill();
-  check('兑现保存后切至已兑现页并保留照片和一句话', function () {
+  const saveTask = page.saveFulfill();
+  await new Promise(function (r) { setTimeout(r, 40); });
+  const stampedMidCelebrate = page.data.fulfillStamped;
+  page.closeFulfill(); // 盖章定格期间误触遮罩不应关闭弹层或误删已保存照片
+  const stillOpenMidCelebrate = page.data.fulfilling;
+  await saveTask;
+  check('兑现确认先盖章庆祝再切至已兑现页，并高亮新兑现卡片（零振动）', function () {
+    assert.strictEqual(dotDateAfterChange, '2026.11.24');
+    assert.strictEqual(stampedMidCelebrate, true);
+    assert.strictEqual(stillOpenMidCelebrate, true);
+    assert.strictEqual(page.data.fulfilling, false);
     assert.strictEqual(page.data.tab, 'done');
+    assert.strictEqual(page.data.justFulfilledId, skiId);
     assert.strictEqual(page.data.counts.done, 1);
     assert.strictEqual(page.data.list[0].donePhoto, 'saved://tmp/ski-final.jpg');
     assert.strictEqual(page.data.list[0].doneNotes.momo, '超开心的一天');
+    assert.strictEqual(rt.removedFiles.includes('saved://tmp/ski-final.jpg'), false);
+    assert.strictEqual(rt.getVibrateCount(), 0);
   });
 
   // 预览照片
@@ -298,17 +315,19 @@ async function main() {
     assert.strictEqual(page.data.counts.pending, 1);
   });
 
-  // 兑现剩下的一条并带照片，然后从已兑现卡片直接删除（清理照片）
+  // 兑现剩下的一条并带照片，然后验证切换与直接删除零振动并清理合影
   const ta1Id = page.data.pendingList[0]._id;
   page.openFulfill(rt.ev({ id: ta1Id }));
   rt.setPickedFiles([{ tempFilePath: 'tmp/done-del.jpg' }]);
   await page.chooseDonePhoto(rt.ev({ mode: 'fulfill' }));
   await page.saveFulfill();
   page.switchTab(rt.ev({ tab: 'pending' }));
+  const clearedJustIdOnSwitch = page.data.justFulfilledId === '';
   page.switchTab(rt.ev({ tab: 'done' }));
   page.removeById(rt.ev({ id: ta1Id }));
   await new Promise(function (r) { setTimeout(r, 40); });
   check('从已兑现卡片直接删除时清理合影且全流程零振动抖动', function () {
+    assert.strictEqual(clearedJustIdOnSwitch, true);
     assert.strictEqual(page.data.counts.done, 0);
     assert.strictEqual(page.data.counts.total, 0);
     assert.strictEqual(rt.removedFiles.includes('saved://tmp/done-del.jpg'), true);

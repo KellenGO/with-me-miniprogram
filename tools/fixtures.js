@@ -1839,6 +1839,62 @@ module.exports = {
         ],
       },
     },
+    'promise-fulfill-fridge': {
+      page: 'promise',
+      data: {
+        loading: false,
+        errorText: '',
+        skinKey: 'fridge',
+        myTheme: 'mist',
+        tab: 'pending',
+        tabs: [{ key: 'pending', text: '待兑现' }, { key: 'done', text: '已兑现' }],
+        momoName: '木木',
+        taName: '小弦',
+        momoInitial: '木',
+        taInitial: '小',
+        counts: { pending: 1, done: 0, total: 1, needMyAgree: 0 },
+        list: [
+          { _id: 'pf_open', title: '冬天一起去滑雪', note: '', pinnedAt: 0, createdDateDot: '2026.11.24', myAgreed: true, taAgreed: true, state: 'agreed' },
+        ],
+        fulfilling: true,
+        fulfillingMounted: true,
+        fulfillingVisible: true,
+        fulfillTitle: '冬天一起去滑雪',
+        fulfillDoneDate: '2026-11-24',
+        fulfillDoneDateDot: '2026.11.24',
+        fulfillPhotoPreview: '',
+        fulfillMyNote: '',
+        fulfillStamped: false,
+      },
+    },
+    'promise-fulfill-stamped': {
+      page: 'promise',
+      data: {
+        loading: false,
+        errorText: '',
+        skinKey: 'stickers',
+        myTheme: 'oat',
+        tab: 'pending',
+        tabs: [{ key: 'pending', text: '待兑现' }, { key: 'done', text: '已兑现' }],
+        momoName: '木木',
+        taName: '小弦',
+        momoInitial: '木',
+        taInitial: '小',
+        counts: { pending: 1, done: 1, total: 2, needMyAgree: 0 },
+        list: [
+          { _id: 'pr2', title: '去海边看一次日出', note: '带热可可和毛毯', pinnedAt: 1, createdDateDot: '2026.11.12', myAgreed: true, taAgreed: true, state: 'agreed' },
+        ],
+        fulfilling: true,
+        fulfillingMounted: true,
+        fulfillingVisible: true,
+        fulfillTitle: '去海边看一次日出',
+        fulfillDoneDate: '2026-11-24',
+        fulfillDoneDateDot: '2026.11.24',
+        fulfillPhotoPreview: SAMPLE_PHOTO_A,
+        fulfillMyNote: '风很温柔，天边泛起橘粉色。',
+        fulfillStamped: true,
+      },
+    },
     ...buildLedgerFixtures(),
   },
 };
@@ -1856,7 +1912,16 @@ function buildLedgerFixtures() {
     { _id: 'le4', kind: 'entry', who: 'momo', type: 'income', amountCents: 50000, title: '家教结算', note: '', date: '2026-11-20', categoryId: 'lc4', private: false, _createdAt: 800 },
   ];
   const listView = ledgerUtil.buildMonthView(sampleDocs, 'momo', '2026-11', 'all', '', sampleNow);
+  const filteredView = ledgerUtil.buildMonthView(sampleDocs, 'momo', '2026-11', 'expense', '', sampleNow);
   const folderView = ledgerUtil.buildMonthView(sampleDocs, 'momo', '2026-11', 'all', '', sampleNow);
+  const emptyFolderView = ledgerUtil.buildMonthView(
+    [{ _id: 'lc1', kind: 'category', who: 'momo', name: '吃饭', icon: 'utensils', color: 'peach', private: false, _createdAt: 100 }],
+    'momo',
+    '2026-11',
+    'all',
+    'lc1',
+    sampleNow
+  );
   const emptyView = ledgerUtil.buildMonthView([], 'momo', '2026-11', 'all', '', sampleNow);
   const iconGroups = ledgerIcons.LEDGER_ICON_GROUPS.map(function (g) {
     return {
@@ -2044,6 +2109,38 @@ function buildLedgerFixtures() {
         inlineCatColor: 'peach',
         inlineCatPreviewStyle: 'background:' + courseColors.getColor('peach').bg + ';border-color:' + courseColors.getColor('peach').border + ';',
         inlineCatIconGroupIdx: 0,
+      }),
+    },
+    'ledger-folder-open': {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        skinKey: 'fridge',
+        myTheme: 'mist',
+        viewMode: 'folders',
+        activeFolderId: 'lc1',
+        summary: emptyFolderView.summary,
+        categories: emptyFolderView.categories,
+        folders: emptyFolderView.folders,
+        activeFolder: emptyFolderView.activeFolder,
+        dayGroups: emptyFolderView.dayGroups,
+        hasEntries: false,
+        hasFolders: true,
+      }),
+    },
+    'ledger-filtered': {
+      page: 'ledger',
+      data: Object.assign({}, base, {
+        skinKey: 'fridge',
+        myTheme: 'mist',
+        viewMode: 'list',
+        filterType: 'expense',
+        summary: filteredView.summary,
+        categories: filteredView.categories,
+        folders: filteredView.folders,
+        activeFolder: null,
+        dayGroups: filteredView.dayGroups,
+        hasEntries: filteredView.dayGroups.length > 0,
+        hasFolders: filteredView.folders.length > 0,
       }),
     },
   };

@@ -250,7 +250,17 @@ async function main() {
     assert.strictEqual(page.data.summary.expenseCents, 3650);
     assert.strictEqual(page.data.summary.incomeCents, 20000);
   });
-  page.switchFilterType(rt.ev({ type: 'all' }));
+  page.switchFilterType(rt.ev({ type: 'income' }));
+  page.switchViewMode(rt.ev({ mode: 'folders' }));
+  page.switchFilterType(rt.ev({ type: 'expense' }));
+  check('再次点击汇总列取消筛选，在分类夹目录点支出自动切换流水筛选', function () {
+    assert.strictEqual(page.data.viewMode, 'list');
+    assert.strictEqual(page.data.filterType, 'expense');
+    assert.strictEqual(page.data.dayGroups[0].items.length, 1);
+    assert.strictEqual(page.data.dayGroups[0].items[0].type, 'expense');
+  });
+  page.switchFilterType(rt.ev({ type: 'expense' }));
+  assert.strictEqual(page.data.filterType, 'all');
 
   // 分类夹钻取与删除分类保留历史账目
   const snackCatId = page.data.categories[0]._id;

@@ -235,6 +235,37 @@ let unused = 0;
   });
 });
 
+// ---------- 禁止微信振动 API（开发者工具会整屏抖动） ----------
+if (fs.existsSync('utils/haptic.js')) {
+  fail('禁止存在 utils/haptic.js（见 AGENTS.md）');
+}
+
+function collectJsFiles(dir, out) {
+  if (!fs.existsSync(dir)) return;
+  fs.readdirSync(dir, { withFileTypes: true }).forEach(function (ent) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      collectJsFiles(full, out);
+    } else if (ent.isFile() && ent.name.endsWith('.js')) {
+      out.push(full);
+    }
+  });
+}
+
+const runtimeJsFiles = [];
+if (fs.existsSync('app.js')) runtimeJsFiles.push('app.js');
+['pages', 'components', 'utils'].forEach(function (root) {
+  collectJsFiles(root, runtimeJsFiles);
+});
+
+runtimeJsFiles.forEach(function (filePath) {
+  const rel = filePath.replace(/\\/g, '/');
+  const src = fs.readFileSync(filePath, 'utf8');
+  if (/\b(vibrateShort|vibrateLong)\b/.test(src) || /['"][^'"]*haptic(?:\.js)?['"]/.test(src)) {
+    fail(rel + ' 禁止调用微信振动 API 或引用 haptic（开发者工具会整屏抖动，见 AGENTS.md）');
+  }
+});
+
 if (problems === 0) {
   console.log('✔ 引用与方法检查通过' + (unused ? '（有 ' + unused + ' 张闲置图，可删）' : ''));
 } else {

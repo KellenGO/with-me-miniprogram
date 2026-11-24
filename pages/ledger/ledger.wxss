@@ -78,8 +78,8 @@
 }
 
 .monthbar__nav {
-  width: 54rpx;
-  height: 54rpx;
+  width: 62rpx;
+  height: 62rpx;
   border-radius: 14rpx;
   background: var(--surface-soft);
   border: 1.5rpx solid var(--line);
@@ -90,8 +90,8 @@
 }
 
 .monthbar__ic {
-  width: 24rpx;
-  height: 24rpx;
+  width: 26rpx;
+  height: 26rpx;
 }
 
 .monthbar__pick {
@@ -103,7 +103,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 54rpx;
+  height: 62rpx;
 }
 
 .monthbar__title {
@@ -115,11 +115,11 @@
 }
 
 .monthbar__back {
-  padding: 6rpx 16rpx;
+  padding: 8rpx 18rpx;
   border-radius: 999rpx;
   background: var(--primary-soft);
   border: 1.5rpx solid var(--primary-line);
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 650;
   color: var(--primary-deep);
   flex-shrink: 0;
@@ -131,7 +131,7 @@
   color: var(--ta-deep);
 }
 
-/* ---------- 本月收支汇总卡 ---------- */
+/* ---------- 本月收支汇总卡（点击支出 / 收入可筛选） ---------- */
 .ledger-sum {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -139,7 +139,7 @@
   border: 2rpx solid var(--line-strong);
   border-top: 8rpx solid var(--primary);
   border-radius: 22rpx;
-  padding: 20rpx 12rpx;
+  padding: 12rpx 10rpx;
   margin-bottom: 20rpx;
   box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
 }
@@ -154,7 +154,9 @@
   align-items: center;
   gap: 6rpx;
   min-width: 0;
-  padding: 0 6rpx;
+  padding: 12rpx 8rpx;
+  border-radius: 14rpx;
+  transition: background-color 180ms var(--ease-out), opacity 180ms var(--ease-out);
 }
 
 .ledger-sum__col--mid {
@@ -162,15 +164,45 @@
   border-right: 1.5rpx dashed var(--line-strong);
 }
 
+.ledger-sum--filtered .ledger-sum__col:not(.is-on) {
+  opacity: 0.45;
+}
+
+.ledger-sum__col--expense.is-on {
+  background: var(--primary-soft);
+}
+
+.ledger-page--ta .ledger-sum__col--expense.is-on {
+  background: var(--ta-soft);
+}
+
+.ledger-sum__col--expense.is-on .ledger-sum__lbl {
+  color: var(--primary-deep);
+  font-weight: 700;
+}
+
+.ledger-page--ta .ledger-sum__col--expense.is-on .ledger-sum__lbl {
+  color: var(--ta-deep);
+}
+
+.ledger-sum__col--income.is-on {
+  background: #e8f3ea;
+}
+
+.ledger-sum__col--income.is-on .ledger-sum__lbl {
+  color: #366644;
+  font-weight: 700;
+}
+
 .ledger-sum__lbl {
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-weight: 600;
   color: var(--ink-soft);
 }
 
 .ledger-sum__val {
   font-family: var(--font-serif);
-  font-size: 29rpx;
+  font-size: 31rpx;
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -188,7 +220,7 @@
   color: #467855;
 }
 
-/* ---------- 视图与筛选条 ---------- */
+/* ---------- 视图切换与新建分类入口 ---------- */
 .ledger-bar {
   display: flex;
   align-items: center;
@@ -197,21 +229,25 @@
   margin-bottom: 20rpx;
 }
 
-.ledger-modes,
-.ledger-types {
+.ledger-modes {
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: 12rpx;
 }
 
 .ledger-mode {
-  padding: 10rpx 22rpx;
+  min-height: 64rpx;
+  padding: 0 28rpx;
   border-radius: 999rpx;
   background: var(--surface-soft);
   border: 1.5rpx solid var(--line-strong);
-  font-size: 24rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
   font-weight: 650;
   color: var(--ink-mid);
+  box-sizing: border-box;
 }
 
 .ledger-mode.is-on {
@@ -225,26 +261,26 @@
   border-color: var(--ta-deep);
 }
 
-.ledger-type {
-  padding: 8rpx 16rpx;
-  border-radius: 14rpx;
+.ledger-add-cat {
+  min-height: 64rpx;
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
   background: var(--surface);
-  border: 1.5rpx solid var(--line);
-  font-size: 22rpx;
-  font-weight: 600;
-  color: var(--ink-mid);
-}
-
-.ledger-type.is-on {
-  background: var(--primary-soft);
-  border-color: var(--primary-line);
+  border: 1.5rpx solid var(--line-strong);
+  font-size: 26rpx;
+  font-weight: 650;
   color: var(--primary-deep);
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
-.ledger-page--ta .ledger-type.is-on {
-  background: var(--ta-soft);
-  border-color: var(--ta-line);
-  color: var(--ta-deep);
+.ledger-add-cat__ic {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
 }
 
 /* ---------- 图标底托与锁定标记 ---------- */
@@ -260,8 +296,8 @@
 }
 
 .ledger-ic-box--sm {
-  width: 50rpx;
-  height: 50rpx;
+  width: 56rpx;
+  height: 56rpx;
   border-radius: 14rpx;
 }
 
@@ -271,8 +307,8 @@
 }
 
 .ledger-ic-box--sm .ledger-ic-box__img {
-  width: 26rpx;
-  height: 26rpx;
+  width: 30rpx;
+  height: 30rpx;
 }
 
 .ledger-lock-ic {
@@ -343,8 +379,8 @@
 }
 
 .folder-card__edit {
-  width: 56rpx;
-  height: 56rpx;
+  width: 64rpx;
+  height: 64rpx;
   border-radius: 16rpx;
   background: var(--surface-soft);
   border: 1.5rpx solid var(--line);
@@ -355,8 +391,8 @@
 }
 
 .folder-card__edit-ic {
-  width: 24rpx;
-  height: 24rpx;
+  width: 28rpx;
+  height: 28rpx;
 }
 
 .folder-card__track {
@@ -376,32 +412,34 @@
 .folder-crumb {
   display: flex;
   align-items: center;
-  gap: 12rpx;
-  padding: 14rpx 18rpx;
-  margin-bottom: 18rpx;
-  background: var(--surface);
-  border: 2rpx solid var(--line-strong);
-  border-radius: 20rpx;
-  box-shadow: 0 4rpx 0 var(--paper-shadow);
+  gap: 14rpx;
+  padding: 0;
+  margin-bottom: 20rpx;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 .folder-crumb__back {
+  min-height: 64rpx;
   display: inline-flex;
   align-items: center;
-  gap: 4rpx;
-  padding: 8rpx 14rpx 8rpx 8rpx;
-  border-radius: 14rpx;
-  background: var(--surface-soft);
-  border: 1.5rpx solid var(--line);
-  font-size: 23rpx;
+  gap: 6rpx;
+  padding: 0 22rpx 0 14rpx;
+  border-radius: 999rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
+  font-size: 26rpx;
   font-weight: 650;
-  color: var(--ink-mid);
+  color: var(--ink);
+  box-sizing: border-box;
   flex-shrink: 0;
 }
 
 .folder-crumb__back-ic {
-  width: 22rpx;
-  height: 22rpx;
+  width: 26rpx;
+  height: 26rpx;
 }
 
 .folder-crumb__info {
@@ -409,11 +447,11 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 
 .folder-crumb__name {
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: var(--ink);
   overflow: hidden;
@@ -421,32 +459,23 @@
   text-overflow: ellipsis;
 }
 
-.folder-crumb__ops {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-  flex-shrink: 0;
-}
-
 .folder-crumb__btn {
-  width: 52rpx;
-  height: 52rpx;
-  border-radius: 16rpx;
-  background: var(--surface-soft);
-  border: 1.5rpx solid var(--line-strong);
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  background: var(--surface);
+  border: 2rpx solid var(--line-strong);
+  box-shadow: 0 3rpx 0 var(--paper-shadow);
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.folder-crumb__btn--add {
-  background: var(--primary);
-  border-color: var(--primary-deep);
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .folder-crumb__ic {
-  width: 24rpx;
-  height: 24rpx;
+  width: 28rpx;
+  height: 28rpx;
 }
 
 /* ---------- 按日分组流水 ---------- */

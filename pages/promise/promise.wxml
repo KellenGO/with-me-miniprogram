@@ -93,20 +93,12 @@
             </view>
             <view
               wx:else
-              class="prom-done-btn press-icon"
+              class="prom-done-btn press-icon {{checkingId === item._id ? 'is-checking' : ''}}"
               data-id="{{item._id}}"
               catchtap="openFulfill"
               aria-label="完成"
             >
               <image class="prom-done-btn__ic" src="/images/ic/check-white.png" mode="aspectFit" />
-            </view>
-            <view
-              class="prom-del-btn press-icon"
-              data-id="{{item._id}}"
-              catchtap="removeById"
-              aria-label="删除约定"
-            >
-              <image class="prom-del-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
             </view>
           </view>
         </view>
@@ -125,7 +117,7 @@
       <view
         wx:for="{{list}}"
         wx:key="_id"
-        class="done-card press-soft {{item.donePhoto ? 'done-card--photo' : ''}}"
+        class="done-card press-soft {{item.donePhoto ? 'done-card--photo' : ''}} {{justFulfilledId === item._id ? 'done-card--just-done' : ''}}"
         data-id="{{item._id}}"
         bindtap="openEdit"
         bindlongpress="removeById"
@@ -154,14 +146,6 @@
               <image wx:if="{{item.pinnedAt && !item.donePhoto}}" class="done-card__pin-inline" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
             </view>
             <text wx:if="{{!item.donePhoto && item.doneDateDot}}" class="done-card__date-inline">{{item.doneDateDot}}</text>
-          </view>
-          <view
-            class="done-del-btn press-icon"
-            data-id="{{item._id}}"
-            catchtap="removeById"
-            aria-label="删除约定"
-          >
-            <image class="done-del-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
           </view>
         </view>
 
@@ -307,68 +291,96 @@
   </view>
 </root-portal>
 
-<!-- ============ 弹层二：兑现约定 ============ -->
+<!-- ============ 弹层二：兑现约定（拍立得手账纪念卡） ============ -->
 <root-portal wx:if="{{fulfilling || fulfillingMounted}}" enable="{{true}}">
   <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
     <view class="mask mask--motion mask--prom-fulfill {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}}" bindtap="closeFulfill" catchtouchmove="noop"></view>
-    <view class="sheet sheet--motion sheet--prom-fulfill {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}}">
+    <view class="fulfill-wrap {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}}" bindtap="closeFulfill">
       <view
-        class="sheet__drag"
-        data-sheet=".sheet--prom-fulfill"
-        data-mask=".mask--prom-fulfill"
-        data-close="closeFulfill"
-        dragvisible="{{fulfillingVisible}}"
-        change:dragvisible="{{sheetDrag.onVisibleChange}}"
-        bindtouchstart="{{sheetDrag.onStart}}"
-        catchtouchmove="{{sheetDrag.onMove}}"
-        bindtouchend="{{sheetDrag.onEnd}}"
-        bindtouchcancel="{{sheetDrag.onEnd}}"
+        class="fulfill-card {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}} {{fulfillStamped ? 'is-stamped' : ''}}"
+        catchtap="noop"
       >
-        <view class="sheet__grab"></view>
-        <view class="sheet__head">
-          <text class="sheet__title">{{fulfillTitle || '兑现约定'}}</text>
-          <view class="sheet__close press-icon" bindtap="closeFulfill" aria-label="关闭">
-            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
-          </view>
-        </view>
-      </view>
+        <image class="fulfill-card__tape" src="/images/journal/washi-tape.png" mode="aspectFit" />
 
-      <scroll-view class="prom-sheet-scroll" scroll-y>
-        <view class="field">
-          <view class="field__label">日期</view>
-          <picker mode="date" value="{{fulfillDoneDate}}" bindchange="onDoneDateChange">
-            <view class="input picker-value">
-              <text>{{fulfillDoneDate || '选择日期'}}</text>
-              <image class="picker-value__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" />
-            </view>
-          </picker>
-        </view>
-
-        <view class="field">
-          <view class="field__label">照片</view>
-          <view wx:if="{{fulfillPhotoPreview}}" class="prom-photo-box" data-mode="fulfill" bindtap="chooseDonePhoto">
-            <image class="prom-photo-box__img" src="{{fulfillPhotoPreview}}" mode="aspectFill" />
-            <view class="prom-photo-box__del press-icon" data-mode="fulfill" catchtap="clearDonePhoto" aria-label="移除照片">
-              <image class="prom-photo-box__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
-            </view>
+        <view class="fulfill-card__head">
+          <view class="fulfill-card__badge">
+            <image class="fulfill-card__badge-ic" src="/images/ic/stamp-{{myTint}}.png" mode="aspectFit" />
           </view>
-          <view wx:else class="opt-group prom-photo-pick">
-            <view class="opt-row press" data-mode="fulfill" bindtap="chooseDonePhoto" aria-label="添加照片">
-              <image class="opt-row__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
-              <text class="opt-row__label">添加照片</text>
-              <image class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
-            </view>
+          <view class="fulfill-card__meta">
+            <view class="fulfill-card__title">{{fulfillTitle || '兑现约定'}}</view>
+            <picker mode="date" value="{{fulfillDoneDate}}" bindchange="onDoneDateChange" aria-label="日期">
+              <view class="fulfill-date-chip press-soft">
+                <image class="fulfill-date-chip__ic" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+                <text class="fulfill-date-chip__text">{{fulfillDoneDateDot || fulfillDoneDate || '选择日期'}}</text>
+              </view>
+            </picker>
+          </view>
+          <view class="fulfill-card__close press-icon" bindtap="closeFulfill" aria-label="关闭">
+            <image class="fulfill-card__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
           </view>
         </view>
 
-        <view class="field">
-          <view class="field__label">我的一句话</view>
-          <textarea class="textarea prom-textarea" value="{{fulfillMyNote}}" maxlength="80" placeholder="选填" bindinput="onMyNoteInput" />
-        </view>
-      </scroll-view>
+        <scroll-view class="fulfill-card__scroll" scroll-y>
+          <view class="fulfill-polaroid">
+            <view wx:if="{{fulfillPhotoPreview}}" class="fulfill-polaroid__filled" data-mode="fulfill" bindtap="chooseDonePhoto">
+              <image class="fulfill-polaroid__img" src="{{fulfillPhotoPreview}}" mode="aspectFill" />
+              <view wx:if="{{fulfillDoneDateDot || fulfillDoneDate}}" class="fulfill-polaroid__date">{{fulfillDoneDateDot || fulfillDoneDate}}</view>
+              <view class="fulfill-polaroid__del press-icon" data-mode="fulfill" catchtap="clearDonePhoto" aria-label="移除照片">
+                <image class="fulfill-polaroid__del-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+              </view>
+            </view>
+            <view wx:else class="fulfill-polaroid__empty press-soft" data-mode="fulfill" bindtap="chooseDonePhoto" aria-label="添加照片">
+              <image class="fulfill-polaroid__pet" src="/images/journal/camera-dog.png" mode="aspectFit" />
+              <view class="fulfill-polaroid__pick">
+                <image class="fulfill-polaroid__pick-ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+                <text>添加照片</text>
+              </view>
+            </view>
+          </view>
 
-      <view class="btn-row prom-sheet-foot">
-        <button class="btn grow" disabled="{{saving}}" bindtap="saveFulfill">完成</button>
+          <view class="fulfill-caption">
+            <view class="avatar avatar--momo fulfill-caption__av">
+              <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
+              <text wx:else>{{momoInitial}}</text>
+            </view>
+            <view class="fulfill-caption__box">
+              <view class="fulfill-caption__label">我的一句话</view>
+              <textarea class="fulfill-caption__input" value="{{fulfillMyNote}}" maxlength="80" placeholder="选填" cursor-spacing="28" bindinput="onMyNoteInput" />
+            </view>
+          </view>
+        </scroll-view>
+
+        <view class="fulfill-foot">
+          <button class="btn fulfill-btn {{fulfillStamped ? 'is-stamped' : ''}}" disabled="{{saving || fulfillStamped}}" bindtap="saveFulfill">
+            <view class="fulfill-btn__mark">
+              <image class="fulfill-btn__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+            </view>
+            <text>完成</text>
+          </button>
+        </view>
+
+        <view wx:if="{{fulfillStamped}}" class="fulfill-celebrate" aria-hidden="true">
+          <view class="fulfill-stamp-stage">
+            <view class="fulfill-stamp-ring"></view>
+            <view class="fulfill-stamp-ring fulfill-stamp-ring--2"></view>
+            <view class="fulfill-burst">
+              <image class="fulfill-burst__art fulfill-burst__art--star1" src="/images/journal/tiny-stars.png" mode="aspectFit" />
+              <image class="fulfill-burst__art fulfill-burst__art--star2" src="/images/journal/tiny-stars.png" mode="aspectFit" />
+              <image class="fulfill-burst__art fulfill-burst__art--heart" src="/images/journal/heart-wax.png" mode="aspectFit" />
+              <view class="fulfill-burst__dot fulfill-burst__dot--1"></view>
+              <view class="fulfill-burst__dot fulfill-burst__dot--2"></view>
+              <view class="fulfill-burst__dot fulfill-burst__dot--3"></view>
+              <view class="fulfill-burst__dot fulfill-burst__dot--4"></view>
+              <view class="fulfill-burst__dot fulfill-burst__dot--5"></view>
+            </view>
+            <view class="fulfill-stamp-seal">
+              <view class="fulfill-stamp-seal__core">
+                <image class="fulfill-stamp-seal__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+              </view>
+            </view>
+          </view>
+          <view class="fulfill-celebrate__label">已兑现</view>
+        </view>
       </view>
     </view>
   </view>
