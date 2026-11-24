@@ -208,8 +208,19 @@ function createInMemoryCloudSdk() {
           const id = typeof file === 'string' ? file : file.fileID;
           if (typeof file !== 'string') assert.strictEqual(file.maxAge, 600);
           if (id.endsWith('/missing.jpg')) return { fileID: id, status: -1 };
-          const query = id.endsWith('/public-bucket.jpg') ? '' : '?sign=synthetic';
-          return { fileID: id, status: 0, maxAge: 600, tempFileURL: 'https://example.test/' + id.slice(8) + query };
+          if (id.endsWith('/insecure-http.jpg')) {
+            return { fileID: id, status: 0, maxAge: 600, tempFileURL: 'http://example.test/' + id.slice(8) + '?sign=synthetic' };
+          }
+          if (id.endsWith('/no-maxage.jpg')) {
+            return { fileID: id, status: 0, tempFileURL: 'https://example.test/' + id.slice(8) + '?sign=synthetic' };
+          }
+          if (id.endsWith('/long-maxage.jpg')) {
+            return { fileID: id, status: 0, maxAge: 7200, tempFileURL: 'https://example.test/' + id.slice(8) + '?sign=synthetic' };
+          }
+          if (id.endsWith('/public-bucket.jpg')) {
+            return { fileID: id, status: 0, tempFileURL: 'https://example.test/' + id.slice(8) };
+          }
+          return { fileID: id, status: 0, maxAge: 600, tempFileURL: 'https://example.test/' + id.slice(8) + '?sign=synthetic' };
         }),
       };
     },
@@ -1101,15 +1112,29 @@ async function main() {
     assert.ok(!cloudEnv.deletedFiles.includes(tlPriv));
     const publicObject = await clientB.images.save('tmp/example.jpg', 'timeline/public-bucket.jpg');
     await clientB.store.addItem('timeline', { title: '模拟公开桶', photoUrl: publicObject });
-    assert.strictEqual((await clientB.store.getMediaUrls([publicObject])).size, 0);
+    const noMaxAge = await clientB.images.save('tmp/no-maxage.jpg', 'timeline/no-maxage.jpg');
+    await clientB.store.addItem('timeline', { title: '无maxAge返回', photoUrl: noMaxAge });
+    const longMaxAge = await clientB.images.save('tmp/long-maxage.jpg', 'timeline/long-maxage.jpg');
+    await clientB.store.addItem('timeline', { title: '长有效期返回', photoUrl: longMaxAge });
+    const insecureHttp = await clientB.images.save('tmp/insecure-http.jpg', 'timeline/insecure-http.jpg');
+    await clientB.store.addItem('timeline', { title: '非HTTPS链接', photoUrl: insecureHttp });
+
+    const compatUrls = await clientB.store.getMediaUrls([publicObject, noMaxAge, longMaxAge]);
+    assert.strictEqual(compatUrls.size, 3);
+    assert.ok(compatUrls.has(publicObject) && compatUrls.has(noMaxAge) && compatUrls.has(longMaxAge));
+    assert.strictEqual((await clientB.store.getMediaUrls([insecureHttp])).size, 0);
     assert.strictEqual(clientB.images.display(publicObject, new Map()), '');
+    cloudEnv.setOpenid('openid_B');
+    const normalizedRes = await coupleSync.main({ action: 'getMediaUrls', fileList: [noMaxAge, longMaxAge] });
+    assert.strictEqual(normalizedRes.ok, true);
+    assert.deepStrictEqual(normalizedRes.fileList.map(function (file) { return file.maxAge; }), [600, 600]);
 
     // 另一对情侣 C 不能植入另一空间的文件引用，也无法换链。
     clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
     await clientC.store.ensureSession();
     await assert.rejects(clientC.store.saveProfile({ momoAvatar: avatarA }, true), /头像路径无效/);
     await assert.rejects(clientC.store.addItem('timeline', { title: '异空间引用', photoUrl: tlPub }), /图片引用无效/);
-    const urlsC = await clientC.store.getMediaUrls(allFiles);
+    const urlsC = await clientC.store.getMediaUrls(allFiles.concat([publicObject, noMaxAge, longMaxAge, insecureHttp]));
     assert.strictEqual(urlsC.size, 0);
   });
 
@@ -1141,6 +1166,24 @@ async function main() {
     assert.deepStrictEqual(env.photoUrlRequests, [[shared]]);
     await sync.main({ action: 'deleteFiles', fileList: [shared, repeated] });
     assert.deepStrictEqual(env.deletedFiles, []);
+  });
+
+  await check('旧版非标准路径头像仍可换取链接，字体与跨空间路径仍被拦截', async function () {
+    const env = createInMemoryCloudSdk();
+    const sync = loadCoupleSync(env.sdk);
+    const legacyAvatar = 'cloud://cloud1-d8gqi5is99e70295c/legacy-avatar.jpg';
+    const fontSpoof = 'cloud://cloud1-d8gqi5is99e70295c/fonts/cute.woff2';
+    const otherAvatar = 'cloud://cloud1-d8gqi5is99e70295c/couples/other/avatars/x.jpg';
+    env.tables.couple.push({
+      _id: 'legacy-space',
+      slotAOpenid: 'legacy-a',
+      slotBOpenid: 'legacy-b',
+      momoAvatar: legacyAvatar,
+      taAvatar: fontSpoof,
+    });
+    env.setOpenid('legacy-b');
+    const res = await sync.main({ action: 'getMediaUrls', fileList: [legacyAvatar, fontSpoof, otherAvatar] });
+    assert.deepStrictEqual(res.fileList.map(file => file.fileID), [legacyAvatar]);
   });
 
   await check('防伪造伴侣身份写入记录与状态历史，且返回记录剥离 _openid / _creatorOpenid', async function () {

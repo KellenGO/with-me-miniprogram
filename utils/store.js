@@ -553,16 +553,18 @@ async function getMediaUrls(fileList) {
         .then(function (res) {
           (res.fileList || []).forEach(function (file) {
             if (file && file.status === 0 && typeof file.tempFileURL === 'string' &&
-                /^https:\/\//.test(file.tempFileURL) && /[?&](?:sign|q-signature)=[^&#]+/.test(file.tempFileURL) &&
-                Number(file.maxAge) > 0 && Number(file.maxAge) <= 600) {
-              const cacheFor = Math.max(0, Math.min(MEDIA_URL_TTL_MS, (Number(file.maxAge) - 30) * 1000));
+                /^https:\/\//.test(file.tempFileURL)) {
+              const rawAge = Number(file.maxAge);
+              const cacheFor = Number.isFinite(rawAge) && rawAge > 0
+                ? Math.max(0, Math.min(MEDIA_URL_TTL_MS, (rawAge - 30) * 1000))
+                : MEDIA_URL_TTL_MS;
               urls.set(file.fileID, file.tempFileURL);
               if (scope === readScope && cacheFor > 0) mediaUrlCache.set(file.fileID, { url: file.tempFileURL, expireAt: Date.now() + cacheFor });
             }
           });
         })
-        .catch(function () {
-          console.warn('[store] 获取媒体链接失败');
+        .catch(function (error) {
+          console.warn('[store] 获取媒体链接失败', (error && (error.code || error.message)) || '');
         })
     );
   }

@@ -1662,14 +1662,22 @@ function validateItemMedia(collection, coupleId, patch, existing = {}) {
 async function referencedMedia(found, ids, openid) {
   const coupleId = found.doc._id;
   const groups = new Map();
+  const visible = new Set();
+  const blocked = new Set();
   for (const id of ids) {
     const collection = mediaCollection(id, coupleId);
-    if (!collection) continue;
+    if (!collection) {
+      if (id && (id === found.doc.momoAvatar || id === found.doc.taAvatar)) {
+        const path = parseCloudFile(id);
+        if (path && !path.startsWith('fonts/') && (!path.startsWith('couples/') || path.startsWith('couples/' + coupleId + '/'))) {
+          visible.add(id);
+        }
+      }
+      continue;
+    }
     if (!groups.has(collection)) groups.set(collection, new Set());
     groups.get(collection).add(id);
   }
-  const visible = new Set();
-  const blocked = new Set();
   const now = Date.now();
   await Promise.all(Array.from(groups, async function ([collection, wanted]) {
     if (collection === 'couple') {
@@ -1692,14 +1700,13 @@ async function referencedMedia(found, ids, openid) {
   return { visible, blocked };
 }
 
-function isTemporaryMedia(file) {
-  if (!file || file.status !== 0) return false;
+function isValidMediaFile(file) {
+  if (!file || file.status !== 0 || typeof file.tempFileURL !== 'string') return false;
   try {
-    const url = new URL(file.tempFileURL);
-    const maxAge = Number(file.maxAge);
-    return url.protocol === 'https:' && Boolean(url.searchParams.get('sign') || url.searchParams.get('q-signature')) &&
-      maxAge > 0 && maxAge <= MEDIA_MAX_AGE;
-  } catch (_) { return false; }
+    return new URL(file.tempFileURL).protocol === 'https:';
+  } catch (_) {
+    return false;
+  }
 }
 
 async function handleGetMediaUrls(openid, event, onlyAlbum) {
@@ -1712,7 +1719,18 @@ async function handleGetMediaUrls(openid, event, onlyAlbum) {
   if (!allowed.length) return { ok: true, fileList: [] };
 
   const res = await cloud.getTempFileURL({ fileList: allowed.map(fileID => ({ fileID, maxAge: MEDIA_MAX_AGE })) });
-  const fileList = (res.fileList || []).filter(file => allowed.includes(file.fileID) && isTemporaryMedia(file));
+  const fileList = (res.fileList || [])
+    .filter(file => allowed.includes(file.fileID) && isValidMediaFile(file))
+    .map(function (file) {
+      const rawAge = Number(file.maxAge);
+      const maxAge = Number.isFinite(rawAge) && rawAge > 0 ? Math.min(rawAge, MEDIA_MAX_AGE) : MEDIA_MAX_AGE;
+      return {
+        fileID: file.fileID,
+        status: 0,
+        tempFileURL: file.tempFileURL,
+        maxAge: maxAge,
+      };
+    });
   return { ok: true, fileList };
 }
 
