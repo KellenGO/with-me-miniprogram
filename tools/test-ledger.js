@@ -291,6 +291,21 @@ async function main() {
   });
   page.closeEntrySheet();
 
+  // 加密密钥不可用等具体云端错误码直接透出给用户
+  page.openAddCategory();
+  page.onCatNameInput(rt.ev({}, '餐饮'));
+  store.mutateLedger = async function () {
+    throw Object.assign(new Error('服务端加密密钥暂不可用，请稍后重试'), { code: 'STORAGE_KEY_UNAVAILABLE' });
+  };
+  await page.saveCategory();
+  store.mutateLedger = origMutate;
+  check('加密密钥不可用时保存分类保留弹层并透出具体原因', function () {
+    assert.strictEqual(page.data.categorySheet, true);
+    assert.strictEqual(page.data.catName, '餐饮');
+    assert.strictEqual(rt.toasts[rt.toasts.length - 1], '服务端加密密钥暂不可用，请稍后重试');
+  });
+  page.closeCategorySheet();
+
   // 切换 Ta 只读视角
   page.switchWho(rt.ev({ who: 'ta' }));
   page.openAddEntry();

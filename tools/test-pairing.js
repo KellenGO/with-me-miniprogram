@@ -9,6 +9,7 @@ const Module = require('module');
 const path = require('path');
 const storageKey = require('../cloudfunctions/coupleSync/storage-key.js');
 const requestStorageKey = storageKey.getKey;
+const realWriteVersion = storageKey.writeVersion;
 
 const syntheticKey = crypto.randomBytes(32);
 let keyUnavailable = false;
@@ -689,6 +690,65 @@ async function main() {
     } finally {
       https.request = originalRequest;
       for (const name of Object.keys(prior)) {
+        if (prior[name] === undefined) delete process.env[name];
+        else process.env[name] = prior[name];
+      }
+    }
+  });
+
+  await check('环境变量密钥支持单密钥默认版本、多版本轮换与非法密钥拦截', async function () {
+    const keyV1 = crypto.randomBytes(32);
+    const keyV2 = crypto.randomBytes(32);
+    const trackedKeys = [
+      'WITHME_STORAGE_KEY_SECRET',
+      'WITHME_STORAGE_KEY_VERSION',
+      'WITHME_STORAGE_KEY',
+      'WITHME_STORAGE_KEYS',
+      'WITHME_STORAGE_KEY_v1',
+      'WITHME_STORAGE_KEY_v2',
+    ];
+    const prior = Object.fromEntries(trackedKeys.map(name => [name, process.env[name]]));
+    const clearEnv = () => trackedKeys.forEach(name => { delete process.env[name]; });
+
+    try {
+      clearEnv();
+      assert.strictEqual(realWriteVersion(), '');
+      await assert.rejects(requestStorageKey('v1'), { code: 'STORAGE_KEY_UNAVAILABLE' });
+
+      process.env.WITHME_STORAGE_KEY = '  ' + keyV1.toString('base64') + '\n';
+      assert.strictEqual(realWriteVersion(), 'v1');
+      assert.deepStrictEqual(await requestStorageKey('v1'), keyV1);
+      await assert.rejects(requestStorageKey('v2'), { code: 'STORAGE_KEY_UNAVAILABLE' });
+
+      clearEnv();
+      process.env.WITHME_STORAGE_KEY_VERSION = 'v2';
+      process.env.WITHME_STORAGE_KEY_v1 = keyV1.toString('base64');
+      process.env.WITHME_STORAGE_KEY_v2 = keyV2.toString('base64');
+      assert.strictEqual(realWriteVersion(), 'v2');
+      assert.deepStrictEqual(await requestStorageKey('v1'), keyV1);
+      assert.deepStrictEqual(await requestStorageKey('v2'), keyV2);
+
+      clearEnv();
+      process.env.WITHME_STORAGE_KEY_VERSION = 'v2';
+      process.env.WITHME_STORAGE_KEYS = JSON.stringify({
+        v1: keyV1.toString('base64'),
+        v2: keyV2.toString('base64'),
+      });
+      assert.strictEqual(realWriteVersion(), 'v2');
+      assert.deepStrictEqual(await requestStorageKey('v1'), keyV1);
+      assert.deepStrictEqual(await requestStorageKey('v2'), keyV2);
+
+      clearEnv();
+      const badSecret = 'not-a-valid-32-byte-base64-key!';
+      process.env.WITHME_STORAGE_KEY = badSecret;
+      await assert.rejects(requestStorageKey('v1'), error => error.code === 'STORAGE_KEY_UNAVAILABLE' && !error.message.includes(badSecret));
+
+      clearEnv();
+      const badJson = '{broken-json-secret';
+      process.env.WITHME_STORAGE_KEYS = badJson;
+      await assert.rejects(requestStorageKey('v1'), error => error.code === 'STORAGE_KEY_UNAVAILABLE' && !error.message.includes(badJson));
+    } finally {
+      for (const name of trackedKeys) {
         if (prior[name] === undefined) delete process.env[name];
         else process.env[name] = prior[name];
       }

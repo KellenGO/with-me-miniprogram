@@ -18,6 +18,63 @@ function hmac(key, value) {
   return crypto.createHmac('sha256', key).update(value).digest();
 }
 
+function decodeKey(raw) {
+  if (typeof raw !== 'string') return null;
+  const encoded = raw.trim();
+  if (!encoded) return null;
+  const key = Buffer.from(encoded, 'base64');
+  if (key.length !== 32 || key.toString('base64') !== encoded) return null;
+  return key;
+}
+
+function writeVersion() {
+  const explicit = String(process.env.WITHME_STORAGE_KEY_VERSION || '').trim();
+  if (explicit) return explicit;
+  const secretName = String(process.env.WITHME_STORAGE_KEY_SECRET || '').trim();
+  if (!secretName && String(process.env.WITHME_STORAGE_KEY || '').trim()) {
+    return 'v1';
+  }
+  return '';
+}
+
+function readEnvKey(version) {
+  const keysJson = String(process.env.WITHME_STORAGE_KEYS || '').trim();
+  if (keysJson) {
+    let parsed;
+    try {
+      parsed = JSON.parse(keysJson);
+    } catch (_) {
+      throw unavailable();
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw unavailable();
+    }
+    if (Object.prototype.hasOwnProperty.call(parsed, version)) {
+      const key = decodeKey(parsed[version]);
+      if (!key) throw unavailable();
+      return key;
+    }
+  }
+
+  if (/^[a-zA-Z0-9_]{1,64}$/.test(version)) {
+    const verRaw = String(process.env['WITHME_STORAGE_KEY_' + version] || '').trim();
+    if (verRaw) {
+      const key = decodeKey(verRaw);
+      if (!key) throw unavailable();
+      return key;
+    }
+  }
+
+  const singleRaw = String(process.env.WITHME_STORAGE_KEY || '').trim();
+  if (singleRaw && version === writeVersion()) {
+    const key = decodeKey(singleRaw);
+    if (!key) throw unavailable();
+    return key;
+  }
+
+  throw unavailable();
+}
+
 function requestSecret(name, version) {
   const { TENCENTCLOUD_SECRETID: id, TENCENTCLOUD_SECRETKEY: secret,
     TENCENTCLOUD_SESSIONTOKEN: token, TENCENTCLOUD_REGION: defaultRegion } = process.env;
@@ -58,9 +115,8 @@ function requestSecret(name, version) {
         try {
           const result = JSON.parse(data).Response;
           if (res.statusCode !== 200 || result.Error || result.SecretName !== name || result.VersionId !== version) throw unavailable();
-          const encoded = result.SecretBinary || result.SecretString;
-          const key = Buffer.from(encoded, 'base64');
-          if (key.length !== 32 || key.toString('base64') !== encoded) throw unavailable();
+          const key = decodeKey(result.SecretBinary || result.SecretString);
+          if (!key) throw unavailable();
           resolve(key);
         } catch (_) { reject(unavailable()); }
       });
@@ -72,8 +128,9 @@ function requestSecret(name, version) {
 }
 
 async function getKey(version) {
-  const name = process.env.WITHME_STORAGE_KEY_SECRET;
-  if (!name || !/^[a-zA-Z0-9_.-]{1,64}$/.test(version || '')) throw unavailable();
+  if (!/^[a-zA-Z0-9_.-]{1,64}$/.test(version || '')) throw unavailable();
+  const name = String(process.env.WITHME_STORAGE_KEY_SECRET || '').trim();
+  if (!name) return readEnvKey(version);
   const id = name + ':' + version;
   const now = Date.now();
   for (const [cachedId, entry] of cache) {
@@ -89,4 +146,4 @@ async function getKey(version) {
   return value;
 }
 
-module.exports = { getKey, writeVersion: () => process.env.WITHME_STORAGE_KEY_VERSION, unavailable };
+module.exports = { getKey, writeVersion, unavailable };

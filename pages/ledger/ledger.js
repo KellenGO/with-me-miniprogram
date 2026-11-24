@@ -40,6 +40,19 @@ function buildIconGroupsView() {
   });
 }
 
+const PASS_THROUGH_ERROR_CODES = {
+  INVALID_ARGS: true,
+  FORBIDDEN: true,
+  WRITE_CONFLICT: true,
+  NOT_PAIRED: true,
+  CLOUD_TRANSPORT: true,
+  SERVER_ERROR: true,
+  STORAGE_KEY_UNAVAILABLE: true,
+  STORAGE_DECRYPT_FAILED: true,
+  STORAGE_SCHEMA_UNSUPPORTED: true,
+  LEGACY_ENCRYPTED_SPACE: true,
+};
+
 function errorTextOf(error, fallback) {
   const code = error && error.code;
   const msg = String((error && (error.errMsg || error.message)) || '');
@@ -47,7 +60,7 @@ function errorTextOf(error, fallback) {
   if (code === 'INVALID_COLLECTION' || /collection.*not exist|-502005/i.test(msg)) {
     return '请先在云端创建 ledger 集合';
   }
-  if ((code === 'INVALID_ARGS' || code === 'FORBIDDEN' || code === 'WRITE_CONFLICT') && error && error.message) {
+  if (code && PASS_THROUGH_ERROR_CODES[code] && error && error.message) {
     return error.message;
   }
   return fallback || '操作失败';
@@ -257,10 +270,16 @@ Page({
       console.error('[ledger] 加载失败', error);
       const msg = String((error && (error.errMsg || error.message)) || '');
       const code = error && error.code;
+      const showDetail = code === 'STORAGE_KEY_UNAVAILABLE' ||
+        code === 'STORAGE_DECRYPT_FAILED' ||
+        code === 'STORAGE_SCHEMA_UNSUPPORTED' ||
+        code === 'LEGACY_ENCRYPTED_SPACE' ||
+        code === 'NOT_PAIRED' ||
+        code === 'CLOUD_TRANSPORT';
       const errorText =
         code === 'INVALID_COLLECTION' || code === 'UNKNOWN_ACTION' || /collection.*not exist|-502005/i.test(msg)
           ? '请先在云端创建 ledger 集合并部署云函数'
-          : '加载失败，下拉重试';
+          : (showDetail && error && error.message ? error.message : '加载失败，下拉重试');
       this.setData({
         loading: false,
         errorText: errorText,

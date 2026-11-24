@@ -9,6 +9,19 @@ const images = require('../../utils/images.js');
 const motion = require('../../utils/motion.js');
 const promiseUtil = require('../../utils/promise.js');
 
+const PASS_THROUGH_ERROR_CODES = {
+  INVALID_ARGS: true,
+  FORBIDDEN: true,
+  WRITE_CONFLICT: true,
+  NOT_PAIRED: true,
+  CLOUD_TRANSPORT: true,
+  SERVER_ERROR: true,
+  STORAGE_KEY_UNAVAILABLE: true,
+  STORAGE_DECRYPT_FAILED: true,
+  STORAGE_SCHEMA_UNSUPPORTED: true,
+  LEGACY_ENCRYPTED_SPACE: true,
+};
+
 function errorTextOf(error, fallback) {
   const code = error && error.code;
   const msg = String((error && (error.errMsg || error.message)) || '');
@@ -16,7 +29,7 @@ function errorTextOf(error, fallback) {
   if (code === 'INVALID_COLLECTION' || /collection.*not exist|-502005/i.test(msg)) {
     return '请先在云端创建 promise 集合';
   }
-  if ((code === 'INVALID_ARGS' || code === 'FORBIDDEN') && error && error.message) {
+  if (code && PASS_THROUGH_ERROR_CODES[code] && error && error.message) {
     return error.message;
   }
   return fallback || '操作失败';
