@@ -335,6 +335,140 @@ async function main() {
   });
   page.onUnload();
 
+  console.log('\n【约定页：拉钩原地变形、FLIP 下移滑动与失败回退】');
+  rt.storage.couple_local_state.promise = [
+    {
+      _id: 'ta_1',
+      who: 'ta',
+      title: '一起看海',
+      note: '',
+      pinnedAt: 0,
+      createdDate: '2026-11-24',
+      myAgreed: false,
+      taAgreed: true,
+      done: false,
+      doneDate: '',
+      donePhoto: '',
+      doneNotes: { momo: '', ta: '' },
+      _createdAt: 2000,
+    },
+    {
+      _id: 'ta_2',
+      who: 'ta',
+      title: '一起买花',
+      note: '',
+      pinnedAt: 0,
+      createdDate: '2026-11-23',
+      myAgreed: false,
+      taAgreed: true,
+      done: false,
+      doneDate: '',
+      donePhoto: '',
+      doneNotes: { momo: '', ta: '' },
+      _createdAt: 1000,
+    },
+  ];
+  const page2 = rt.instantiatePage('pages/promise/promise.js');
+  page2.onLoad();
+  await new Promise(function (r) { setTimeout(r, 40); });
+
+  const flipSnapshots = [];
+  const origSetData2 = page2.setData;
+  page2.setData = function (patch, cb) {
+    origSetData2.call(page2, patch, function () {
+      if (patch && (patch.flipPhase !== undefined || patch.agreeMorphId !== undefined || patch.agreeingId !== undefined)) {
+        flipSnapshots.push({
+          agreeingId: page2.data.agreeingId,
+          agreeMorphId: page2.data.agreeMorphId,
+          justAgreedId: page2.data.justAgreedId,
+          agreeSlidingId: page2.data.agreeSlidingId,
+          flipPhase: page2.data.flipPhase,
+          order: (page2.data.list || []).map(function (x) { return x._id; }),
+          flipYs: (page2.data.list || []).reduce(function (acc, x) { acc[x._id] = x.flipY || 0; return acc; }, {}),
+        });
+      }
+      if (typeof cb === 'function') cb();
+    });
+  };
+  page2.createSelectorQuery = function () {
+    return {
+      selectAll: function () { return this; },
+      boundingClientRect: function (cb) {
+        this._cb = cb;
+        return this;
+      },
+      exec: function (execCb) {
+        const rects = [
+          { dataset: { id: 'ta_1' }, top: 0, height: 80 },
+          { dataset: { id: 'ta_2' }, top: 100, height: 80 },
+        ];
+        if (this._cb) this._cb(rects);
+        if (execCb) execCb([rects]);
+      },
+    };
+  };
+
+  const agreeTask = page2.onPendingAction(rt.ev({ id: 'ta_1' }));
+  await new Promise(function (r) { setTimeout(r, 15); });
+  const midTapAgreeing = page2.data.agreeingId;
+  await new Promise(function (r) { setTimeout(r, 220); });
+  const midMorphId = page2.data.agreeMorphId;
+  const midJustAgreedId = page2.data.justAgreedId;
+  const midOrder = (page2.data.list || []).map(function (x) { return x._id; });
+  const midFirstAgreed = page2.data.list[0] && page2.data.list[0].myAgreed;
+  const midFirstState = page2.data.list[0] && page2.data.list[0].state;
+  await agreeTask;
+
+  const invertSnap = flipSnapshots.find(function (s) { return s.flipPhase === 'invert'; });
+  const playSnap = flipSnapshots.find(function (s) { return s.flipPhase === 'play'; });
+  check('拉钩按顺序经历按下反馈、原地变形为完成态，再经 FLIP 滑到未拉钩下方（零振动）', function () {
+    assert.strictEqual(midTapAgreeing, 'ta_1');
+    assert.strictEqual(midMorphId, 'ta_1');
+    assert.strictEqual(midJustAgreedId, 'ta_1');
+    assert.deepStrictEqual(midOrder, ['ta_1', 'ta_2']);
+    assert.strictEqual(midFirstAgreed, true);
+    assert.strictEqual(midFirstState, 'agreed');
+    assert.ok(invertSnap);
+    assert.deepStrictEqual(invertSnap.order, ['ta_2', 'ta_1']);
+    assert.strictEqual(invertSnap.agreeSlidingId, 'ta_1');
+    assert.strictEqual(invertSnap.flipYs.ta_1, -100);
+    assert.strictEqual(invertSnap.flipYs.ta_2, 100);
+    assert.ok(playSnap);
+    assert.deepStrictEqual(playSnap.order, ['ta_2', 'ta_1']);
+    assert.strictEqual(playSnap.agreeSlidingId, 'ta_1');
+    assert.strictEqual(playSnap.flipYs.ta_1, 0);
+    assert.strictEqual(playSnap.flipYs.ta_2, 0);
+    assert.deepStrictEqual(page2.data.list.map(function (x) { return x._id; }), ['ta_2', 'ta_1']);
+    assert.strictEqual(page2.data.flipPhase, '');
+    assert.strictEqual(page2.data.agreeSlidingId, '');
+    assert.strictEqual(rt.getVibrateCount(), 0);
+  });
+
+  page2.onPendingAction(rt.ev({ id: 'ta_1' }));
+  check('变形为完成态后点击同一按钮打开兑现卡片', function () {
+    assert.strictEqual(page2.data.fulfilling, true);
+    assert.strictEqual(page2.data.checkingId, 'ta_1');
+    assert.strictEqual(page2.data.agreeMorphId, '');
+  });
+  page2.closeFulfill();
+
+  const origMutate2 = store.mutatePromise;
+  store.mutatePromise = async function () {
+    throw new Error('network error');
+  };
+  await page2.agreePromise(rt.ev({ id: 'ta_2' }));
+  store.mutatePromise = origMutate2;
+  check('拉钩失败时清理动画状态并保留待拉钩原状', function () {
+    assert.strictEqual(page2.data.agreeingId, '');
+    assert.strictEqual(page2.data.agreeMorphId, '');
+    assert.strictEqual(page2.data.justAgreedId, '');
+    assert.strictEqual(page2.data.agreeSlidingId, '');
+    assert.strictEqual(page2.data.flipPhase, '');
+    assert.strictEqual(page2.findById('ta_2').state, 'need_my_agree');
+    assert.strictEqual(rt.toasts[rt.toasts.length - 1], '操作失败');
+  });
+  page2.onUnload();
+
   console.log('\n【首页：约定入口摘要与容错降级】');
   rt.storage.couple_local_state.promise = [
     {

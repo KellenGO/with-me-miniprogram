@@ -37,7 +37,8 @@
       <view
         wx:for="{{list}}"
         wx:key="_id"
-        class="promise-card {{item.state === 'need_my_agree' ? 'promise-card--need' : ''}}"
+        class="promise-card js-prom-card {{item.state === 'need_my_agree' ? 'promise-card--need' : ''}} {{justAgreedId === item._id ? 'promise-card--just-agreed' : ''}} {{flipPhase === 'invert' ? 'is-flip-hold' : flipPhase === 'play' ? 'is-flip-play' : ''}} {{agreeSlidingId === item._id ? 'is-agree-sliding' : ''}}"
+        style="{{item.flipY ? '--flip-y:' + item.flipY + 'px;' : ''}}"
         data-id="{{item._id}}"
         bindtap="openEdit"
         bindlongpress="removeById"
@@ -52,7 +53,7 @@
 
             <view class="promise-card__meta">
               <view class="promise-card__avs">
-                <view class="concept-avatar promise-card__av {{item.myAgreed ? '' : 'is-wait'}}">
+                <view class="concept-avatar promise-card__av promise-card__av--momo {{item.myAgreed ? '' : 'is-wait'}}">
                   <image wx:if="{{momoAvatar}}" class="concept-avatar__photo" src="{{momoAvatar}}" mode="aspectFill" />
                   <text wx:else>{{momoInitial}}</text>
                 </view>
@@ -68,23 +69,16 @@
 
           <view class="promise-card__ops">
             <view
-              wx:if="{{item.state === 'need_my_agree'}}"
-              class="promise-agree-pill"
+              class="promise-op-btn {{item.state === 'need_my_agree' ? 'promise-op-btn--agree' : 'promise-op-btn--done'}} {{agreeingId === item._id ? 'is-agreeing' : ''}} {{agreeMorphId === item._id ? 'is-morphing' : ''}} {{checkingId === item._id ? 'is-checking' : ''}}"
               data-id="{{item._id}}"
-              catchtap="agreePromise"
-              aria-label="拉钩"
+              catchtap="onPendingAction"
+              aria-label="{{item.state === 'need_my_agree' ? '拉钩' : '完成'}}"
             >
-              <image class="promise-agree-pill__ic" src="/images/ic/promise-white.png" mode="aspectFit" />
-              <text>拉钩</text>
-            </view>
-            <view
-              wx:else
-              class="promise-done-circle {{checkingId === item._id ? 'is-checking' : ''}}"
-              data-id="{{item._id}}"
-              catchtap="openFulfill"
-              aria-label="完成"
-            >
-              <image class="promise-done-circle__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+              <view class="promise-op-btn__icons">
+                <image class="promise-op-btn__ic promise-op-btn__ic--agree" src="/images/ic/promise-white.png" mode="aspectFit" />
+                <image class="promise-op-btn__ic promise-op-btn__ic--done" src="/images/ic/check-white.png" mode="aspectFit" />
+              </view>
+              <text class="promise-op-btn__label">拉钩</text>
             </view>
           </view>
         </view>

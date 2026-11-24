@@ -140,6 +140,48 @@ function summarizeForHome(rawList) {
   };
 }
 
+function computeFlipOffsets(oldIds, newIds, rects) {
+  if (!Array.isArray(oldIds) || !Array.isArray(newIds) || !Array.isArray(rects)) return null;
+  if (oldIds.length < 2 || rects.length !== oldIds.length || newIds.length !== oldIds.length) return null;
+  if (oldIds.every(function (id, idx) { return id === newIds[idx]; })) return null;
+
+  const rectById = Object.create(null);
+  for (let i = 0; i < rects.length; i += 1) {
+    const r = rects[i];
+    const id = (r && r.dataset && r.dataset.id) || oldIds[i];
+    if (!id || !r || !Number.isFinite(r.top) || !Number.isFinite(r.height) || r.height <= 0) return null;
+    if (rectById[id]) return null;
+    rectById[id] = r;
+  }
+
+  const orderedOld = [];
+  for (let i = 0; i < oldIds.length; i += 1) {
+    if (!rectById[oldIds[i]]) return null;
+    orderedOld.push(rectById[oldIds[i]]);
+  }
+
+  let gapSum = 0;
+  for (let i = 0; i < orderedOld.length - 1; i += 1) {
+    gapSum += orderedOld[i + 1].top - (orderedOld[i].top + orderedOld[i].height);
+  }
+  const apparentGap = gapSum / (orderedOld.length - 1);
+
+  const offsets = {};
+  let cursorTop = orderedOld[0].top;
+  let hasMotion = false;
+  for (let j = 0; j < newIds.length; j += 1) {
+    const id = newIds[j];
+    const old = rectById[id];
+    if (!old) return null;
+    const delta = Math.round((old.top - cursorTop) * 10) / 10;
+    const val = Math.abs(delta) >= 0.5 ? delta : 0;
+    offsets[id] = val;
+    if (val !== 0) hasMotion = true;
+    cursorTop += old.height + apparentGap;
+  }
+  return hasMotion ? offsets : null;
+}
+
 module.exports = {
   STATES: STATES,
   formatDotDate: formatDotDate,
@@ -149,4 +191,5 @@ module.exports = {
   sortDone: sortDone,
   splitLists: splitLists,
   summarizeForHome: summarizeForHome,
+  computeFlipOffsets: computeFlipOffsets,
 };

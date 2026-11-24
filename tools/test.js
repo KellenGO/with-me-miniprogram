@@ -1496,6 +1496,71 @@ ok('getState、formatDotDate、排序与首页摘要逻辑正确', function () {
   eq(emptySummary.progressText, '');
 });
 
+ok('computeFlipOffsets 正确计算 FLIP 位移（含不等高与冰箱旋转）', function () {
+  deepEq(
+    promiseUtil.computeFlipOffsets(
+      ['a', 'b'],
+      ['b', 'a'],
+      [
+        { dataset: { id: 'a' }, top: 0, height: 80 },
+        { dataset: { id: 'b' }, top: 100, height: 80 },
+      ]
+    ),
+    { b: 100, a: -100 }
+  );
+
+  deepEq(
+    promiseUtil.computeFlipOffsets(
+      ['a', 'b', 'c'],
+      ['b', 'a', 'c'],
+      [
+        { dataset: { id: 'a' }, top: 0, height: 70 },
+        { dataset: { id: 'b' }, top: 90, height: 110 },
+        { dataset: { id: 'c' }, top: 220, height: 80 },
+      ]
+    ),
+    { b: 90, a: -130, c: 0 }
+  );
+
+  // fridge 皮肤 rotate(±1deg) 导致外框高度略增、负/小表观间距，应互相抵消
+  deepEq(
+    promiseUtil.computeFlipOffsets(
+      ['a', 'b', 'c'],
+      ['b', 'c', 'a'],
+      [
+        { dataset: { id: 'a' }, top: 10, height: 86 },
+        { dataset: { id: 'b' }, top: 110, height: 86 },
+        { dataset: { id: 'c' }, top: 210, height: 86 },
+      ]
+    ),
+    { b: 100, c: 100, a: -200 }
+  );
+
+  eq(
+    promiseUtil.computeFlipOffsets(
+      ['a', 'b'],
+      ['a', 'b'],
+      [
+        { dataset: { id: 'a' }, top: 0, height: 80 },
+        { dataset: { id: 'b' }, top: 100, height: 80 },
+      ]
+    ),
+    null
+  );
+
+  eq(
+    promiseUtil.computeFlipOffsets(
+      ['a', 'b'],
+      ['b', 'x'],
+      [
+        { dataset: { id: 'a' }, top: 0, height: 80 },
+        { dataset: { id: 'b' }, top: 100, height: 80 },
+      ]
+    ),
+    null
+  );
+});
+
 ok('store.mutatePromise 本地模式支持完整生命周期与伴侣一句互不覆盖', async function () {
   const savedWx = global.wx;
   const storage = {};

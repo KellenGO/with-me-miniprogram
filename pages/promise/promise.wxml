@@ -50,7 +50,8 @@
       <view
         wx:for="{{list}}"
         wx:key="_id"
-        class="prom-card press-soft {{item.state === 'need_my_agree' ? 'prom-card--need' : ''}}"
+        class="prom-card js-prom-card press-soft {{item.state === 'need_my_agree' ? 'prom-card--need' : ''}} {{justAgreedId === item._id ? 'prom-card--just-agreed' : ''}} {{flipPhase === 'invert' ? 'is-flip-hold' : flipPhase === 'play' ? 'is-flip-play' : ''}} {{agreeSlidingId === item._id ? 'is-agree-sliding' : ''}}"
+        style="{{item.flipY ? '--flip-y:' + item.flipY + 'px;' : ''}}"
         data-id="{{item._id}}"
         bindtap="openEdit"
         bindlongpress="removeById"
@@ -66,7 +67,7 @@
 
             <view class="prom-card__foot">
               <view class="prom-avs">
-                <view class="avatar avatar--momo prom-av {{item.myAgreed ? '' : 'is-wait'}}" aria-label="{{momoName}}{{item.myAgreed ? '已拉钩' : '待拉钩'}}">
+                <view class="avatar avatar--momo prom-av prom-av--momo {{item.myAgreed ? '' : 'is-wait'}}" aria-label="{{momoName}}{{item.myAgreed ? '已拉钩' : '待拉钩'}}">
                   <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
                   <text wx:else>{{momoInitial}}</text>
                 </view>
@@ -82,23 +83,16 @@
 
           <view class="prom-card__right">
             <view
-              wx:if="{{item.state === 'need_my_agree'}}"
-              class="prom-agree-btn press"
+              class="prom-op-btn {{item.state === 'need_my_agree' ? 'prom-op-btn--agree' : 'prom-op-btn--done'}} {{agreeingId === item._id ? 'is-agreeing' : ''}} {{agreeMorphId === item._id ? 'is-morphing' : ''}} {{checkingId === item._id ? 'is-checking' : ''}}"
               data-id="{{item._id}}"
-              catchtap="agreePromise"
-              aria-label="拉钩"
+              catchtap="onPendingAction"
+              aria-label="{{item.state === 'need_my_agree' ? '拉钩' : '完成'}}"
             >
-              <image class="prom-agree-btn__ic" src="/images/ic/promise-white.png" mode="aspectFit" />
-              <text>拉钩</text>
-            </view>
-            <view
-              wx:else
-              class="prom-done-btn press-icon {{checkingId === item._id ? 'is-checking' : ''}}"
-              data-id="{{item._id}}"
-              catchtap="openFulfill"
-              aria-label="完成"
-            >
-              <image class="prom-done-btn__ic" src="/images/ic/check-white.png" mode="aspectFit" />
+              <view class="prom-op-btn__icons">
+                <image class="prom-op-btn__ic prom-op-btn__ic--agree" src="/images/ic/promise-white.png" mode="aspectFit" />
+                <image class="prom-op-btn__ic prom-op-btn__ic--done" src="/images/ic/check-white.png" mode="aspectFit" />
+              </view>
+              <text class="prom-op-btn__label">拉钩</text>
             </view>
           </view>
         </view>

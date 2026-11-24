@@ -36,6 +36,28 @@
   border: 2.3rpx solid var(--line-local);
   border-radius: var(--skin-control);
   background: var(--paper);
+  transform: translate3d(0, var(--flip-y, 0px), 0);
+  transition:
+    background-color 300ms var(--ease-out),
+    border-color 300ms var(--ease-out),
+    box-shadow 300ms var(--ease-out);
+}
+
+.promise-card.is-flip-hold {
+  transition: none !important;
+}
+
+.promise-card.is-flip-play {
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 320ms var(--ease-out),
+    border-color 320ms var(--ease-out),
+    box-shadow 320ms var(--ease-out) !important;
+  will-change: transform;
+}
+
+.promise-card.is-agree-sliding {
+  z-index: 4;
 }
 
 .promise-card__pin {
@@ -106,6 +128,10 @@
   height: 44rpx;
   flex-basis: 44rpx;
   font-size: 20rpx;
+  transition:
+    opacity 280ms var(--ease-out),
+    border-color 280ms var(--ease-out),
+    transform 280ms var(--ease-out);
 }
 
 .promise-card__av.is-wait {
@@ -129,38 +155,39 @@
   flex-shrink: 0;
 }
 
-.promise-agree-pill {
+.promise-op-btn {
+  position: relative;
+  overflow: visible;
   display: inline-flex;
   align-items: center;
-  gap: 6rpx;
+  justify-content: center;
   height: 60rpx;
-  padding: 0 20rpx;
+  min-width: 60rpx;
+  padding: 0 16rpx;
+  box-sizing: border-box;
   border-radius: var(--skin-control);
-  background: var(--partner-deep);
+  background: var(--deep);
   color: #fff;
   font-size: 24rpx;
   font-weight: 700;
+  transition:
+    background-color 320ms var(--ease-out),
+    padding 340ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    transform 180ms var(--ease-spring),
+    opacity 180ms var(--ease-out);
 }
 
-.promise-agree-pill__ic {
-  width: 26rpx;
-  height: 26rpx;
+.promise-op-btn:active {
+  opacity: 0.84;
+  transform: scale(0.95);
 }
 
-.promise-done-circle {
-  position: relative;
-  overflow: visible;
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: var(--skin-control);
-  background: var(--deep);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 180ms var(--ease-spring);
+.promise-op-btn--agree {
+  padding: 0 20rpx;
+  background: var(--partner-deep);
 }
 
-.promise-done-circle::after {
+.promise-op-btn::after {
   content: '';
   position: absolute;
   inset: -4rpx;
@@ -170,21 +197,94 @@
   pointer-events: none;
 }
 
-.promise-done-circle.is-checking {
+.promise-op-btn--agree::after {
+  border-color: var(--partner-deep);
+}
+
+.promise-op-btn__icons {
+  position: relative;
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+}
+
+.promise-op-btn__ic {
+  position: absolute;
+  inset: 0;
+  width: 28rpx;
+  height: 28rpx;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.promise-op-btn--agree .promise-op-btn__ic--agree {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.promise-op-btn--agree .promise-op-btn__ic--done {
+  opacity: 0;
+  transform: scale(0.45) rotate(-22deg);
+}
+
+.promise-op-btn--done .promise-op-btn__ic--agree {
+  opacity: 0;
+  transform: scale(0.35) rotate(24deg);
+}
+
+.promise-op-btn--done .promise-op-btn__ic--done {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.promise-op-btn__label {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0;
+  margin-left: 0;
+  opacity: 0;
+  transform: translate3d(-8rpx, 0, 0) scale(0.82);
+  transition:
+    width 320ms cubic-bezier(0.34, 1.24, 0.64, 1),
+    margin-left 320ms var(--ease-out),
+    opacity 180ms var(--ease-out),
+    transform 240ms var(--ease-out);
+}
+
+.promise-op-btn--agree .promise-op-btn__label {
+  width: 54rpx;
+  margin-left: 6rpx;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.promise-op-btn.is-agreeing,
+.promise-op-btn.is-checking {
   animation: promise-circle-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.promise-done-circle.is-checking::after {
+.promise-op-btn.is-agreeing::after,
+.promise-op-btn.is-checking::after {
   animation: promise-circle-ring 380ms var(--ease-out);
 }
 
-.promise-done-circle__ic {
-  width: 28rpx;
-  height: 28rpx;
+.promise-op-btn.is-agreeing .promise-op-btn__ic--agree,
+.promise-op-btn.is-checking .promise-op-btn__ic--done {
+  animation: promise-ic-snap 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.promise-done-circle.is-checking .promise-done-circle__ic {
-  animation: promise-ic-snap 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+.promise-op-btn.is-morphing {
+  animation: promise-morph-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.promise-op-btn.is-morphing::after {
+  animation: promise-morph-ring 400ms var(--ease-out);
+}
+
+.promise-op-btn.is-morphing .promise-op-btn__ic--done {
+  animation: promise-morph-ic-in 360ms cubic-bezier(0.34, 1.56, 0.64, 1) 70ms both;
 }
 
 @keyframes promise-circle-pop {
@@ -203,6 +303,24 @@
   0% { transform: scale(0.68) rotate(-14deg); }
   62% { transform: scale(1.18) rotate(5deg); }
   100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes promise-morph-pop {
+  0% { transform: scale(1); }
+  24% { transform: scale(0.9); }
+  66% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes promise-morph-ring {
+  0% { opacity: 0.72; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.56); }
+}
+
+@keyframes promise-morph-ic-in {
+  0% { opacity: 0; transform: scale(0.4) rotate(-22deg); }
+  65% { opacity: 1; transform: scale(1.18) rotate(5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
 
 /* ---------- 已兑现（概念皮肤） ---------- */
@@ -365,10 +483,10 @@
   border-radius: 9.4rpx 18.8rpx 14.1rpx 9.4rpx;
   background: #fffaed;
   box-shadow: 2.3rpx 7rpx 7rpx #243a2e30;
-  transform: rotate(-1deg);
+  transform: translate3d(0, var(--flip-y, 0px), 0) rotate(-1deg);
 }
 .concept-phone.fridge .promise-card:nth-child(even) {
-  transform: rotate(1deg);
+  transform: translate3d(0, var(--flip-y, 0px), 0) rotate(1deg);
   background: #f7e2e5;
 }
 .concept-phone.fridge .promise-card::before {
@@ -390,6 +508,18 @@
   opacity: 0.8;
 }
 
+.promise-card--just-agreed {
+  animation: promise-card-glow 950ms var(--ease-out);
+}
+
+.promise-card--just-agreed .promise-card__av--momo {
+  animation: promise-av-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.promise-card--just-agreed .promise-card__seal {
+  animation: promise-seal-stamp 440ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms both;
+}
+
 .promise-card--just-done {
   animation: promise-card-glow 950ms var(--ease-out);
 }
@@ -408,6 +538,18 @@
   }
 }
 
+@keyframes promise-av-pop {
+  0% { transform: scale(0.86); }
+  60% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes promise-seal-stamp {
+  0% { opacity: 0; transform: scale(1.75) rotate(-18deg); }
+  65% { opacity: 1; transform: scale(0.92) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
 @keyframes promise-stamp-settle {
   0% { opacity: 0.4; transform: scale(1.55) rotate(-16deg); }
   65% { opacity: 1; transform: scale(0.92) rotate(4deg); }
@@ -415,10 +557,26 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .promise-done-circle,
-  .promise-done-circle.is-checking,
-  .promise-done-circle.is-checking::after,
-  .promise-done-circle.is-checking .promise-done-circle__ic,
+  .promise-card,
+  .promise-card.is-flip-play,
+  .promise-card--just-agreed,
+  .promise-card--just-agreed .promise-card__av--momo,
+  .promise-card--just-agreed .promise-card__seal,
+  .promise-card__av,
+  .promise-card__seal,
+  .promise-op-btn,
+  .promise-op-btn::after,
+  .promise-op-btn__ic,
+  .promise-op-btn__label,
+  .promise-op-btn.is-agreeing,
+  .promise-op-btn.is-agreeing::after,
+  .promise-op-btn.is-agreeing .promise-op-btn__ic--agree,
+  .promise-op-btn.is-morphing,
+  .promise-op-btn.is-morphing::after,
+  .promise-op-btn.is-morphing .promise-op-btn__ic--done,
+  .promise-op-btn.is-checking,
+  .promise-op-btn.is-checking::after,
+  .promise-op-btn.is-checking .promise-op-btn__ic--done,
   .promise-card--just-done,
   .promise-card--just-done .promise-card__stamp {
     animation: none !important;

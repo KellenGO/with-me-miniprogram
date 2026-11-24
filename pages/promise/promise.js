@@ -93,6 +93,11 @@ Page({
     fulfillStamped: false,
     checkingId: '',
     justFulfilledId: '',
+    agreeingId: '',
+    agreeMorphId: '',
+    justAgreedId: '',
+    agreeSlidingId: '',
+    flipPhase: '',
 
     noting: false,
     notingMounted: false,
@@ -108,6 +113,10 @@ Page({
 
   onLoad: function () {
     this._unloaded = false;
+    this._agreeingId = '';
+    this._agreeSeq = 0;
+    this._agreeBeatCancel = null;
+    this._agreeFlipCancel = null;
     this._fulfillBeatResolve = null;
     this._sessionUploadedPhotos = [];
     const app = getApp();
@@ -136,6 +145,7 @@ Page({
 
   onUnload: function () {
     this._unloaded = true;
+    this._cancelAgreeMotion();
     if (typeof this._fulfillBeatResolve === 'function') {
       const done = this._fulfillBeatResolve;
       this._fulfillBeatResolve = null;
@@ -202,63 +212,97 @@ Page({
     return null;
   },
 
+  async fetchViewData() {
+    const results = await Promise.all([
+      store.fetchAll('promise'),
+      store.loadProfile(),
+    ]);
+    const raw = results[0];
+    const profile = results[1];
+    if (getApp() && getApp().globalData) {
+      getApp().globalData.profile = profile;
+    }
+
+    const photoIds = (raw || []).map(function (item) {
+      return item && item.done ? item.donePhoto : '';
+    });
+    const mediaUrls = await store.getMediaUrls(
+      [profile.momoAvatar, profile.taAvatar].concat(photoIds)
+    );
+    const resolve = function (src) {
+      return images.display(src, mediaUrls);
+    };
+
+    const split = promiseUtil.splitLists(raw);
+    const attachSrc = function (item, extra) {
+      return Object.assign({}, item, {
+        donePhotoSrc: item.donePhoto ? resolve(item.donePhoto) : '',
+      }, extra || null);
+    };
+    const pendingList = split.pending.map(function (item) {
+      return attachSrc(item, { flipY: 0 });
+    });
+    const doneList = split.done.map(function (item) {
+      return attachSrc(item);
+    });
+    const t = theme.applyFromProfile(profile);
+    theme.syncNavBar(t.myTheme);
+
+    const momoName = profile.momoName || '我';
+    const taName = profile.taName || 'Ta';
+    return {
+      today: time.formatDate(new Date()),
+      pendingList: pendingList,
+      doneList: doneList,
+      counts: split.counts,
+      momoName: momoName,
+      taName: taName,
+      momoAvatar: resolve(profile.momoAvatar),
+      taAvatar: resolve(profile.taAvatar),
+      momoInitial: momoName.slice(0, 1) || '我',
+      taInitial: taName.slice(0, 1) || 'T',
+      themeStyle: t.themeStyle,
+      skinKey: t.skinKey,
+      myTint: t.myTint,
+      taTint: t.taTint,
+      conceptLayout: theme.hasConceptLayout(t.skinKey),
+    };
+  },
+
+  _buildViewPatch: function (snap, extra) {
+    const activeTab = this.data.tab === 'done' ? 'done' : 'pending';
+    const pendingList = extra && extra.pendingList ? extra.pendingList : snap.pendingList;
+    const doneList = extra && extra.doneList ? extra.doneList : snap.doneList;
+    return Object.assign({
+      loading: false,
+      errorText: '',
+      today: snap.today,
+      pendingList: pendingList,
+      doneList: doneList,
+      list: activeTab === 'done' ? doneList : pendingList,
+      counts: snap.counts,
+      momoName: snap.momoName,
+      taName: snap.taName,
+      momoAvatar: snap.momoAvatar,
+      taAvatar: snap.taAvatar,
+      momoInitial: snap.momoInitial,
+      taInitial: snap.taInitial,
+      themeStyle: snap.themeStyle,
+      skinKey: snap.skinKey,
+      myTint: snap.myTint,
+      taTint: snap.taTint,
+      conceptLayout: snap.conceptLayout,
+    }, extra || null);
+  },
+
   async refresh() {
     try {
-      const results = await Promise.all([
-        store.fetchAll('promise'),
-        store.loadProfile(),
-      ]);
-      const raw = results[0];
-      const profile = results[1];
-      if (getApp() && getApp().globalData) {
-        getApp().globalData.profile = profile;
-      }
-
-      const photoIds = (raw || []).map(function (item) {
-        return item && item.done ? item.donePhoto : '';
-      });
-      const mediaUrls = await store.getMediaUrls(
-        [profile.momoAvatar, profile.taAvatar].concat(photoIds)
-      );
-      const resolve = function (src) {
-        return images.display(src, mediaUrls);
-      };
-
-      const split = promiseUtil.splitLists(raw);
-      const attachSrc = function (item) {
-        return Object.assign({}, item, {
-          donePhotoSrc: item.donePhoto ? resolve(item.donePhoto) : '',
-        });
-      };
-      const pendingList = split.pending.map(attachSrc);
-      const doneList = split.done.map(attachSrc);
-      const t = theme.applyFromProfile(profile);
-      theme.syncNavBar(t.myTheme);
-
-      const momoName = profile.momoName || '我';
-      const taName = profile.taName || 'Ta';
-      const activeTab = this.data.tab === 'done' ? 'done' : 'pending';
-
-      this.setData({
-        loading: false,
-        errorText: '',
-        today: time.formatDate(new Date()),
-        pendingList: pendingList,
-        doneList: doneList,
-        list: activeTab === 'done' ? doneList : pendingList,
-        counts: split.counts,
-        momoName: momoName,
-        taName: taName,
-        momoAvatar: resolve(profile.momoAvatar),
-        taAvatar: resolve(profile.taAvatar),
-        momoInitial: momoName.slice(0, 1) || '我',
-        taInitial: taName.slice(0, 1) || 'T',
-        themeStyle: t.themeStyle,
-        skinKey: t.skinKey,
-        myTint: t.myTint,
-        taTint: t.taTint,
-        conceptLayout: theme.hasConceptLayout(t.skinKey),
-      });
+      const snap = await this.fetchViewData();
+      if (this._unloaded) return;
+      this.setData(this._buildViewPatch(snap, {
+        flipPhase: '',
+        agreeSlidingId: '',
+      }));
     } catch (error) {
       console.error('[promise] 加载失败', error);
       const msg = String((error && (error.errMsg || error.message)) || '');
@@ -278,11 +322,23 @@ Page({
     const next = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab;
     if (next !== 'pending' && next !== 'done') return;
     if (next === this.data.tab) return;
+    this._agreeSeq = (this._agreeSeq || 0) + 1;
+    this._agreeingId = '';
+    this._cancelAgreeMotion();
     motion.cancelTimer(this, 'justFulfilled');
+    const pendingList = (this.data.pendingList || []).map(function (item) {
+      return item && item.flipY ? Object.assign({}, item, { flipY: 0 }) : item;
+    });
     this.setData({
       tab: next,
-      list: next === 'done' ? this.data.doneList : this.data.pendingList,
+      pendingList: pendingList,
+      list: next === 'done' ? this.data.doneList : pendingList,
       justFulfilledId: '',
+      agreeingId: '',
+      agreeMorphId: '',
+      justAgreedId: '',
+      agreeSlidingId: '',
+      flipPhase: '',
     });
   },
 
@@ -306,6 +362,7 @@ Page({
   },
 
   openEdit: function (e) {
+    if (this._agreeingId) return;
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const item = this.findById(id);
     if (!item) return;
@@ -477,14 +534,246 @@ Page({
     }
   },
 
+  _cancelAgreeMotion: function () {
+    if (typeof this._agreeBeatCancel === 'function') {
+      const done = this._agreeBeatCancel;
+      this._agreeBeatCancel = null;
+      done();
+    }
+    if (typeof this._agreeFlipCancel === 'function') {
+      const cancelFrame = this._agreeFlipCancel;
+      this._agreeFlipCancel = null;
+      cancelFrame();
+    }
+    motion.cancelTimer(this, 'agreeTapBeat');
+    motion.cancelTimer(this, 'agreeMorphBeat');
+    motion.cancelTimer(this, 'agreeSlideBeat');
+    motion.cancelTimer(this, 'justAgreed');
+  },
+
+  _waitAgreeBeat: function (timerName, ms) {
+    const self = this;
+    return new Promise(function (resolve) {
+      let settled = false;
+      const done = function () {
+        if (settled) return;
+        settled = true;
+        if (self._agreeBeatCancel === done) self._agreeBeatCancel = null;
+        resolve();
+      };
+      self._agreeBeatCancel = done;
+      motion.scheduleTimer(self, timerName, done, ms);
+    });
+  },
+
+  _waitAgreeFrame: function (delay) {
+    const self = this;
+    return new Promise(function (resolve) {
+      let settled = false;
+      let rawCancel = null;
+      const done = function () {
+        if (settled) return;
+        settled = true;
+        if (self._agreeFlipCancel === cancelWrapper) self._agreeFlipCancel = null;
+        resolve();
+      };
+      const cancelWrapper = function () {
+        if (typeof rawCancel === 'function') {
+          const cancel = rawCancel;
+          rawCancel = null;
+          cancel();
+        }
+        done();
+      };
+      self._agreeFlipCancel = cancelWrapper;
+      rawCancel = motion.nextFrame(done, delay);
+    });
+  },
+
+  _setDataAsync: function (patch) {
+    const self = this;
+    return new Promise(function (resolve) {
+      self.setData(patch, resolve);
+    });
+  },
+
+  _measurePendingCards: function () {
+    const query = typeof this.createSelectorQuery === 'function'
+      ? this.createSelectorQuery()
+      : (typeof wx !== 'undefined' && typeof wx.createSelectorQuery === 'function'
+          ? wx.createSelectorQuery().in(this)
+          : null);
+    if (!query || typeof query.selectAll !== 'function') {
+      return Promise.resolve(null);
+    }
+    return new Promise(function (resolve) {
+      let settled = false;
+      const finish = function (rects) {
+        if (settled) return;
+        settled = true;
+        resolve(Array.isArray(rects) ? rects : null);
+      };
+      try {
+        query
+          .selectAll('.js-prom-card')
+          .boundingClientRect(function (rects) {
+            finish(rects);
+          })
+          .exec(function (res) {
+            if (!settled && Array.isArray(res)) {
+              finish(res[0]);
+            } else if (!settled) {
+              finish(null);
+            }
+          });
+      } catch (e) {
+        finish(null);
+      }
+    });
+  },
+
+  onPendingAction: function (e) {
+    const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
+    const item = this.findById(id);
+    if (!item) return;
+    if (item.state === promiseUtil.STATES.NEED_MY_AGREE) {
+      return this.agreePromise(e);
+    }
+    return this.openFulfill(e);
+  },
+
   async agreePromise(e) {
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
-    if (!id || this._agreeingId === id) return;
+    if (!id || this._agreeingId) return;
     this._agreeingId = id;
+    const seq = (this._agreeSeq || 0) + 1;
+    this._agreeSeq = seq;
+    motion.cancelTimer(this, 'justAgreed');
+
     try {
-      await store.mutatePromise('agree', id);
-      await this.refresh();
+      // Phase 1：先给拉钩按钮一个清脆的按下反馈，并行发起云端写入
+      this.setData({
+        agreeingId: id,
+        agreeMorphId: '',
+        justAgreedId: '',
+        agreeSlidingId: '',
+        flipPhase: '',
+      });
+      await Promise.all([
+        store.mutatePromise('agree', id),
+        this._waitAgreeBeat('agreeTapBeat', 180),
+      ]);
+      if (this._unloaded || this._agreeSeq !== seq) return;
+
+      // Phase 2：原地把按钮变形为完成态并盖上火漆印章，同时后台拉取最新列表
+      const fetchTask = this.fetchViewData();
+      const prevPending = this.data.pendingList || [];
+      let wasNeedMyAgree = false;
+      const inPlacePending = prevPending.map(function (item) {
+        if (!item || item._id !== id) {
+          return item && item.flipY ? Object.assign({}, item, { flipY: 0 }) : item;
+        }
+        wasNeedMyAgree = item.state === promiseUtil.STATES.NEED_MY_AGREE;
+        return Object.assign({}, item, {
+          myAgreed: true,
+          state: item.taAgreed ? promiseUtil.STATES.AGREED : promiseUtil.STATES.NEED_TA_AGREE,
+          flipY: 0,
+        });
+      });
+      const prevCounts = this.data.counts || {};
+      const nextNeed = wasNeedMyAgree
+        ? Math.max(0, (Number(prevCounts.needMyAgree) || 0) - 1)
+        : (Number(prevCounts.needMyAgree) || 0);
+      const nextCounts = Object.assign({}, prevCounts, { needMyAgree: nextNeed });
+
+      this.setData({
+        pendingList: inPlacePending,
+        list: this.data.tab === 'pending' ? inPlacePending : this.data.list,
+        counts: nextCounts,
+        agreeingId: '',
+        agreeMorphId: id,
+        justAgreedId: id,
+      });
+
+      const settled = await Promise.all([
+        fetchTask,
+        this._waitAgreeBeat('agreeMorphBeat', 360),
+      ]);
+      const snap = settled[0];
+      if (this._unloaded || this._agreeSeq !== seq) return;
+
+      // Phase 3：若排序下移，用 FLIP 平滑滑入新位置
+      const oldIds = (this.data.pendingList || []).map(function (x) { return x._id; });
+      const newIds = (snap.pendingList || []).map(function (x) { return x._id; });
+      const orderChanged = oldIds.length >= 2 &&
+        oldIds.length === newIds.length &&
+        oldIds.some(function (x, i) { return x !== newIds[i]; });
+
+      if (orderChanged && this.data.tab === 'pending') {
+        const rects = await this._measurePendingCards();
+        if (this._unloaded || this._agreeSeq !== seq || this.data.tab !== 'pending') return;
+        const offsets = promiseUtil.computeFlipOffsets(oldIds, newIds, rects);
+        if (offsets) {
+          const invertedPending = snap.pendingList.map(function (it) {
+            return Object.assign({}, it, { flipY: offsets[it._id] || 0 });
+          });
+          await this._setDataAsync(this._buildViewPatch(snap, {
+            pendingList: invertedPending,
+            list: invertedPending,
+            flipPhase: 'invert',
+            agreeSlidingId: id,
+          }));
+          await this._waitAgreeFrame(32);
+          if (this._unloaded || this._agreeSeq !== seq || this.data.tab !== 'pending') return;
+
+          const settledPending = snap.pendingList.map(function (it) {
+            return Object.assign({}, it, { flipY: 0 });
+          });
+          this.setData({
+            pendingList: settledPending,
+            list: settledPending,
+            flipPhase: 'play',
+          });
+          await this._waitAgreeBeat('agreeSlideBeat', 440);
+          if (this._unloaded || this._agreeSeq !== seq) return;
+          this.setData({
+            flipPhase: '',
+            agreeSlidingId: '',
+          });
+        } else {
+          this.setData(this._buildViewPatch(snap, {
+            flipPhase: '',
+            agreeSlidingId: '',
+          }));
+        }
+      } else {
+        this.setData(this._buildViewPatch(snap, {
+          flipPhase: '',
+          agreeSlidingId: '',
+        }));
+      }
+
+      // Phase 4：高亮落稳后收尾
+      const self = this;
+      motion.scheduleTimer(this, 'justAgreed', function () {
+        if (!self._unloaded && self.data.justAgreedId === id) {
+          self.setData({
+            justAgreedId: '',
+            agreeMorphId: '',
+          });
+        }
+      }, 800);
     } catch (error) {
+      this._cancelAgreeMotion();
+      if (!this._unloaded) {
+        this.setData({
+          agreeingId: '',
+          agreeMorphId: '',
+          justAgreedId: '',
+          agreeSlidingId: '',
+          flipPhase: '',
+        });
+      }
       console.error('[promise] 拉钩失败', error);
       wx.showToast({ title: errorTextOf(error, '操作失败'), icon: 'none' });
     } finally {
@@ -493,14 +782,17 @@ Page({
   },
 
   openFulfill: function (e) {
-    if (this.data.fulfilling) return;
+    if (this.data.fulfilling || this._agreeingId) return;
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const item = this.findById(id);
     if (!item) return;
     const self = this;
     const today = this.data.today || time.formatDate(new Date());
+    motion.cancelTimer(this, 'justAgreed');
     this._sessionUploadedPhotos = [];
     motion.openSheet(this, 'fulfilling', {
+      agreeMorphId: '',
+      justAgreedId: '',
       checkingId: item._id,
       fulfillId: item._id,
       fulfillTitle: item.title || '',
