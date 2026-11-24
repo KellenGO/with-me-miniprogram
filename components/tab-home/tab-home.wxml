@@ -220,7 +220,10 @@
   <root-portal wx:if="{{statusSheet || statusSheetMounted}}" enable="{{true}}">
     <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
       <view class="mask mask--motion mask--status {{statusSheetVisible || (statusSheet && !statusSheetMounted) ? 'is-open' : ''}}" bindtap="closeStatusSheet" catchtouchmove="noop"></view>
-      <view class="sheet sheet--motion sheet--status {{statusSheetVisible || (statusSheet && !statusSheetMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet sheet--motion sheet--status {{statusSheetVisible || (statusSheet && !statusSheetMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+        style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+      >
         <view
           class="sheet__drag"
           data-sheet=".sheet--status"
@@ -263,14 +266,15 @@
               <text class="stcompose__label">{{statusDraftLabel}}</text>
             </view>
             <input class="stcompose__input" value="{{statusNote}}" maxlength="24"
-              placeholder="备注" confirm-type="done"
-              bindinput="onStatusNoteInput" bindconfirm="saveStatus" />
+              placeholder="备注" adjust-position="{{false}}" confirm-type="done"
+              bindinput="onStatusNoteInput" bindconfirm="saveStatus"
+              bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
             <view wx:if="{{statusNote}}" class="stcompose__clear press-icon" bindtap="clearStatusNote" aria-label="清空">
               <image class="stcompose__clear-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
             </view>
           </view>
 
-          <scroll-view class="stscroll" scroll-y>
+          <scroll-view class="stscroll sheet__scroll sheet__scroll--compose" scroll-y>
             <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stgroup">
               <view class="stgroup__title">
                 <view class="stgroup__dot"></view>
@@ -297,7 +301,7 @@
         </view>
 
         <view wx:else class="sheet-mode-pane">
-          <scroll-view class="stauto-scroll" scroll-y>
+          <scroll-view class="stauto-scroll sheet__scroll sheet__scroll--nofoot" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
             <view class="opt-group stauto-group">
               <view class="opt-row" bindtap="toggleAutoClass" aria-role="switch" aria-label="上课时段" aria-checked="{{autoClassEnabled}}">
                 <image class="opt-row__ic" src="/images/st/school-{{myTint}}.png" mode="aspectFit" />
@@ -331,7 +335,7 @@
               </view>
             </view>
 
-            <view class="stauto-add">
+            <view id="kb-home-rule-note" class="stauto-add">
               <view class="stauto-add__row">
                 <picker mode="time" value="{{ruleStart}}" bindchange="onRuleStartChange">
                   <view class="stauto-time">{{ruleStart}}</view>
@@ -358,8 +362,9 @@
 
               <view class="stauto-add__row stauto-add__row--foot">
                 <input class="stauto-note-input" value="{{ruleNote}}" maxlength="24"
-                  placeholder="备注" confirm-type="done"
-                  bindinput="onRuleNoteInput" bindconfirm="addAutoRule" />
+                  placeholder="备注" adjust-position="{{false}}" data-kb-target="kb-home-rule-note" confirm-type="done"
+                  bindinput="onRuleNoteInput" bindconfirm="addAutoRule"
+                  bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
                 <button class="btn btn--small" bindtap="addAutoRule">添加</button>
               </view>
             </view>

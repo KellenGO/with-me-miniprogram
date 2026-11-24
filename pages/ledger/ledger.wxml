@@ -233,7 +233,10 @@
 <root-portal wx:if="{{entrySheet || entrySheetMounted}}" enable="{{true}}">
   <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
     <view class="mask mask--motion mask--ledger-entry {{entrySheetVisible || (entrySheet && !entrySheetMounted) ? 'is-open' : ''}}" bindtap="closeEntrySheet" catchtouchmove="noop"></view>
-    <view class="sheet sheet--motion sheet--ledger-entry {{entrySheetVisible || (entrySheet && !entrySheetMounted) ? 'is-open' : ''}}">
+    <view
+      class="sheet sheet--motion sheet--ledger-entry {{entrySheetVisible || (entrySheet && !entrySheetMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+      style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+    >
       <view
         class="sheet__drag"
         data-sheet=".sheet--ledger-entry"
@@ -255,7 +258,7 @@
         </view>
       </view>
 
-      <scroll-view class="ledger-sheet-scroll" scroll-y>
+      <scroll-view class="ledger-sheet-scroll sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
         <view class="field">
           <view class="field__label">类型</view>
           <view class="ledger-dir-row">
@@ -264,11 +267,13 @@
           </view>
         </view>
 
-        <view class="field">
+        <view id="kb-ledger-amount" class="field">
           <view class="field__label">金额</view>
           <view class="ledger-amt-box">
             <text class="ledger-amt-box__yen">¥</text>
-            <input class="ledger-amt-box__input" type="digit" value="{{entryAmount}}" maxlength="12" placeholder="0.00" bindinput="onEntryAmountInput" />
+            <input class="ledger-amt-box__input" type="digit" value="{{entryAmount}}" maxlength="12" placeholder="0.00"
+              adjust-position="{{false}}" data-kb-target="kb-ledger-amount"
+              bindinput="onEntryAmountInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
           </view>
         </view>
 
@@ -293,11 +298,13 @@
           </view>
 
           <view wx:if="{{creatingInlineCat}}" class="inline-cat-box">
-            <view class="inline-cat-head">
+            <view id="kb-ledger-inline-cat" class="inline-cat-head">
               <view class="ledger-ic-box" style="{{inlineCatPreviewStyle}}">
                 <image class="ledger-ic-box__img" src="{{inlineCatIconSrc}}" mode="aspectFit" />
               </view>
-              <input class="input inline-cat-head__input" value="{{inlineCatName}}" maxlength="16" placeholder="分类名称" bindinput="onInlineCatNameInput" />
+              <input class="input inline-cat-head__input" value="{{inlineCatName}}" maxlength="16" placeholder="分类名称"
+                adjust-position="{{false}}" data-kb-target="kb-ledger-inline-cat"
+                bindinput="onInlineCatNameInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
             </view>
 
             <view class="color-dots">
@@ -337,9 +344,11 @@
           </view>
         </view>
 
-        <view class="field">
+        <view id="kb-ledger-title" class="field">
           <view class="field__label">名称</view>
-          <input class="input" value="{{entryTitle}}" maxlength="30" placeholder="选填" bindinput="onEntryTitleInput" />
+          <input class="input" value="{{entryTitle}}" maxlength="30" placeholder="选填"
+            adjust-position="{{false}}" data-kb-target="kb-ledger-title"
+            bindinput="onEntryTitleInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         </view>
 
         <view class="field">
@@ -352,9 +361,11 @@
           </picker>
         </view>
 
-        <view class="field">
+        <view id="kb-ledger-note" class="field">
           <view class="field__label">备注</view>
-          <textarea class="textarea ledger-textarea" value="{{entryNote}}" maxlength="120" placeholder="选填" bindinput="onEntryNoteInput" />
+          <textarea class="textarea ledger-textarea" value="{{entryNote}}" maxlength="120" placeholder="选填"
+            adjust-position="{{false}}" data-kb-target="kb-ledger-note"
+            bindinput="onEntryNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         </view>
 
         <view class="opt-group">
@@ -383,7 +394,10 @@
 <root-portal wx:if="{{categorySheet || categorySheetMounted}}" enable="{{true}}">
   <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
     <view class="mask mask--motion mask--ledger-cat {{categorySheetVisible || (categorySheet && !categorySheetMounted) ? 'is-open' : ''}}" bindtap="closeCategorySheet" catchtouchmove="noop"></view>
-    <view class="sheet sheet--motion sheet--ledger-cat {{categorySheetVisible || (categorySheet && !categorySheetMounted) ? 'is-open' : ''}}">
+    <view
+      class="sheet sheet--motion sheet--ledger-cat {{categorySheetVisible || (categorySheet && !categorySheetMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+      style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+    >
       <view
         class="sheet__drag"
         data-sheet=".sheet--ledger-cat"
@@ -405,14 +419,16 @@
         </view>
       </view>
 
-      <scroll-view class="ledger-sheet-scroll" scroll-y>
-        <view class="field">
+      <scroll-view class="ledger-sheet-scroll sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
+        <view id="kb-ledger-cat-name" class="field">
           <view class="field__label">名称</view>
           <view class="inline-cat-head">
             <view class="ledger-ic-box" style="{{catPreviewStyle}}">
               <image class="ledger-ic-box__img" src="{{catIconSrc}}" mode="aspectFit" />
             </view>
-            <input class="input inline-cat-head__input" value="{{catName}}" maxlength="16" placeholder="分类名称" bindinput="onCatNameInput" />
+            <input class="input inline-cat-head__input" value="{{catName}}" maxlength="16" placeholder="分类名称"
+              adjust-position="{{false}}" data-kb-target="kb-ledger-cat-name"
+              bindinput="onCatNameInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
           </view>
         </view>
 

@@ -13,6 +13,7 @@ const status = require('../../utils/status.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
 const confirmLeaveSpace = require('../../utils/pair-confirm.js');
 const motion = require('../../utils/motion.js');
+const keyboard = require('../../utils/keyboard.js');
 
 /** 概念版页头标题：四套皮肤都叫「我的」（见协作手册的文案表） */
 const CONCEPT_TITLE = {
@@ -85,6 +86,7 @@ Page({
     editingScheduleMounted: false,
     editingScheduleVisible: false,
     ...scheduleEditor.initialData(),
+    ...keyboard.initialData(),
   },
 
   onLoad: function () {
@@ -100,8 +102,14 @@ Page({
 
   noop: function () {},
 
+  ...keyboard.methods,
+
   onShow: function () {
     if (!this.data.loading) this.refresh();
+  },
+
+  onHide: function () {
+    keyboard.reset(this);
   },
 
   onPullDownRefresh: function () {
@@ -299,6 +307,14 @@ Page({
   onMomoNameInput: function (e) {
     this._draftMomo = e.detail.value;
     this.setData({ draftMomoName: e.detail.value });
+  },
+
+  onMomoNameBlur: function (e) {
+    if (e && e.detail && typeof e.detail.value === 'string') {
+      this._draftMomo = e.detail.value;
+      this.setData({ draftMomoName: e.detail.value });
+    }
+    this.onKbBlur(e);
   },
 
   onMomoBioInput: function (e) {

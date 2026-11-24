@@ -192,7 +192,10 @@
 <root-portal wx:if="{{editing || editingMounted}}" enable="{{true}}">
   <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
     <view class="mask mask--motion mask--prom-edit {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}}" bindtap="closeEdit" catchtouchmove="noop"></view>
-    <view class="sheet sheet--motion sheet--prom-edit {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}}">
+    <view
+      class="sheet sheet--motion sheet--prom-edit {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+      style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+    >
       <view
         class="sheet__drag"
         data-sheet=".sheet--prom-edit"
@@ -214,15 +217,19 @@
         </view>
       </view>
 
-      <scroll-view class="prom-sheet-scroll" scroll-y>
-        <view class="field">
+      <scroll-view class="prom-sheet-scroll sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
+        <view id="kb-prom-title" class="field">
           <view class="field__label">名称</view>
-          <input class="input" value="{{formTitle}}" maxlength="24" placeholder="一起去滑雪、看海等" bindinput="onTitleInput" />
+          <input class="input" value="{{formTitle}}" maxlength="24" placeholder="一起去滑雪、看海等"
+            adjust-position="{{false}}" data-kb-target="kb-prom-title"
+            bindinput="onTitleInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         </view>
 
-        <view class="field">
+        <view id="kb-prom-note" class="field">
           <view class="field__label">备注</view>
-          <textarea class="textarea prom-textarea" value="{{formNote}}" maxlength="120" placeholder="选填" bindinput="onNoteInput" />
+          <textarea class="textarea prom-textarea" value="{{formNote}}" maxlength="120" placeholder="选填"
+            adjust-position="{{false}}" data-kb-target="kb-prom-note"
+            bindinput="onNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         </view>
 
         <block wx:if="{{formId && formDone}}">
@@ -246,9 +253,11 @@
             </view>
           </view>
 
-          <view class="field">
+          <view id="kb-prom-mynote" class="field">
             <view class="field__label">我的一句话</view>
-            <textarea class="textarea prom-textarea" value="{{formMyNote}}" maxlength="80" placeholder="选填" bindinput="onMyNoteInput" />
+            <textarea class="textarea prom-textarea" value="{{formMyNote}}" maxlength="80" placeholder="选填"
+              adjust-position="{{false}}" data-kb-target="kb-prom-mynote"
+              bindinput="onMyNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
           </view>
 
           <view wx:if="{{formTaNote}}" class="field">
@@ -295,7 +304,11 @@
 <root-portal wx:if="{{fulfilling || fulfillingMounted}}" enable="{{true}}">
   <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
     <view class="mask mask--motion mask--prom-fulfill {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}}" bindtap="closeFulfill" catchtouchmove="noop"></view>
-    <view class="fulfill-wrap {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}}" bindtap="closeFulfill">
+    <view
+      class="fulfill-wrap {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+      style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+      bindtap="closeFulfill"
+    >
       <view
         class="fulfill-card {{fulfillingVisible || (fulfilling && !fulfillingMounted) ? 'is-open' : ''}} {{fulfillStamped ? 'is-stamped' : ''}}"
         catchtap="noop"
@@ -320,7 +333,7 @@
           </view>
         </view>
 
-        <scroll-view class="fulfill-card__scroll" scroll-y>
+        <scroll-view class="fulfill-card__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
           <view class="fulfill-polaroid">
             <view wx:if="{{fulfillPhotoPreview}}" class="fulfill-polaroid__filled" data-mode="fulfill" bindtap="chooseDonePhoto">
               <image class="fulfill-polaroid__img" src="{{fulfillPhotoPreview}}" mode="aspectFill" />
@@ -338,14 +351,16 @@
             </view>
           </view>
 
-          <view class="fulfill-caption">
+          <view id="kb-fulfill-caption" class="fulfill-caption">
             <view class="avatar avatar--momo fulfill-caption__av">
               <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
               <text wx:else>{{momoInitial}}</text>
             </view>
             <view class="fulfill-caption__box">
               <view class="fulfill-caption__label">我的一句话</view>
-              <textarea class="fulfill-caption__input" value="{{fulfillMyNote}}" maxlength="80" placeholder="选填" cursor-spacing="28" bindinput="onMyNoteInput" />
+              <textarea class="fulfill-caption__input" value="{{fulfillMyNote}}" maxlength="80" placeholder="选填"
+                adjust-position="{{false}}" data-kb-target="kb-fulfill-caption"
+                bindinput="onMyNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
             </view>
           </view>
         </scroll-view>
@@ -390,7 +405,10 @@
 <root-portal wx:if="{{noting || notingMounted}}" enable="{{true}}">
   <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
     <view class="mask mask--motion mask--prom-note {{notingVisible || (noting && !notingMounted) ? 'is-open' : ''}}" bindtap="closeNoteSheet" catchtouchmove="noop"></view>
-    <view class="sheet sheet--motion sheet--prom-note {{notingVisible || (noting && !notingMounted) ? 'is-open' : ''}}">
+    <view
+      class="sheet sheet--motion sheet--prom-note {{notingVisible || (noting && !notingMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+      style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+    >
       <view
         class="sheet__drag"
         data-sheet=".sheet--prom-note"
@@ -412,10 +430,14 @@
         </view>
       </view>
 
-      <view class="field">
-        <view class="field__label">我的一句话</view>
-        <textarea class="textarea prom-textarea" value="{{noteDraft}}" maxlength="80" placeholder="选填" bindinput="onQuickNoteInput" />
-      </view>
+      <scroll-view class="sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
+        <view id="kb-prom-quick-note" class="field">
+          <view class="field__label">我的一句话</view>
+          <textarea class="textarea prom-textarea" value="{{noteDraft}}" maxlength="80" placeholder="选填"
+            adjust-position="{{false}}" data-kb-target="kb-prom-quick-note"
+            bindinput="onQuickNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
+        </view>
+      </scroll-view>
 
       <view class="btn-row prom-sheet-foot">
         <button class="btn grow" disabled="{{saving}}" bindtap="saveMyNote">保存</button>

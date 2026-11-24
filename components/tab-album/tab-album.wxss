@@ -168,12 +168,10 @@
 
 /* ---------- 命名弹层 ---------- */
 .dialog {
-  position: fixed;
-  left: 56rpx;
-  right: 56rpx;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 100;
+  position: relative;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
   background: var(--surface);
   border: 2rpx solid var(--line-strong);
   border-radius: 28rpx;

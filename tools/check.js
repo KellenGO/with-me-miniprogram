@@ -11,7 +11,9 @@ const fs = require('fs');
 const path = require('path');
 const theme = require('../utils/theme.js');
 const scheduleEditor = require('../utils/schedule-editor.js');
+const keyboard = require('../utils/keyboard.js');
 const readWxml = require('./read-wxml.js');
+const parseWxml = require('./parse-wxml.js');
 
 let problems = 0;
 
@@ -62,6 +64,7 @@ function checkUnit(base, isComponent) {
   const js = fs.readFileSync(base + '.js', 'utf8');
   const usesBehavior = isComponent && /tab-behavior\.js/.test(js);
   const usesScheduleEditor = /\.\.\.scheduleEditor\.methods\b/.test(js);
+  const usesKeyboard = /\.\.\.keyboard\.methods\b/.test(js);
   const { staticIcons, dynamic } = scanIcons(wxml);
 
   staticIcons.forEach(function (src) {
@@ -90,10 +93,45 @@ function checkUnit(base, isComponent) {
 
   Object.keys(seen).forEach(function (fn) {
     if (usesScheduleEditor && Object.prototype.hasOwnProperty.call(scheduleEditor.methods, fn)) return;
+    if (usesKeyboard && Object.prototype.hasOwnProperty.call(keyboard.methods, fn)) return;
     if (!hasMethod(js, fn, usesBehavior)) {
       fail(base + '.js 缺少方法 ' + fn + '()');
     }
   });
+
+  // 弹窗 / 底部弹层内的输入控件必须关闭 adjust-position 并接入统一键盘避让事件
+  const ast = parseWxml(wxml);
+  const modalClassRe = /(?:^|\s)(sheet|dialog|dialog-wrap|fulfill-card)(?:\s|$)/;
+  let hasModalInputs = false;
+  function checkModalInputs(node, inModal) {
+    if (!node || node.type !== 'element') return;
+    const cls = node.attrs && typeof node.attrs.class === 'string' ? node.attrs.class : '';
+    const nextInModal = inModal || node.tag === 'root-portal' || modalClassRe.test(cls);
+    if (nextInModal && (node.tag === 'input' || node.tag === 'textarea')) {
+      hasModalInputs = true;
+      const attrs = node.attrs || {};
+      const label = '<' + node.tag + (cls ? ' class="' + cls + '"' : '') + '>';
+      if (attrs['adjust-position'] !== '{{false}}') {
+        fail(base + '.wxml 弹窗输入控件 ' + label + ' 必须设置 adjust-position="{{false}}"');
+      }
+      if (!attrs.bindfocus && !attrs['bind:focus']) {
+        fail(base + '.wxml 弹窗输入控件 ' + label + ' 缺少 bindfocus 避让处理');
+      }
+      if (!attrs.bindblur && !attrs['bind:blur']) {
+        fail(base + '.wxml 弹窗输入控件 ' + label + ' 缺少 bindblur 避让处理');
+      }
+      if (!attrs.bindkeyboardheightchange && !attrs['bind:keyboardheightchange']) {
+        fail(base + '.wxml 弹窗输入控件 ' + label + ' 缺少 bindkeyboardheightchange 避让处理');
+      }
+    }
+    (node.children || []).forEach(function (child) {
+      checkModalInputs(child, nextInModal);
+    });
+  }
+  checkModalInputs(ast, false);
+  if (hasModalInputs && !usesBehavior && !/\.\.\.keyboard\.initialData\s*\(/.test(js) && !/\bkeyboardHeight\s*:/.test(js)) {
+    fail(base + '.js 存在弹窗输入控件但缺少 keyboardHeight 数据字段（请引入 keyboard.initialData()）');
+  }
 }
 
 if (fs.existsSync('pages')) {

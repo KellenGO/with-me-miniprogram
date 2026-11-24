@@ -99,7 +99,10 @@
   <root-portal wx:if="{{editing || editingMounted}}" enable="{{true}}">
     <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
       <view class="mask mask--motion mask--cal {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}}" bindtap="closeForm" catchtouchmove="noop"></view>
-      <view class="sheet sheet--motion sheet--cal {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}}">
+      <view
+        class="sheet sheet--motion sheet--cal {{editingVisible || (editing && !editingMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+        style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+      >
         <view
           class="sheet__drag"
           data-sheet=".sheet--cal"
@@ -121,7 +124,7 @@
           </view>
         </view>
 
-        <scroll-view class="cal-scroll" scroll-y>
+        <scroll-view class="cal-scroll sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
           <view class="cal-hero cal-hero--{{formDir}} {{formBgPreview ? 'cal-hero--has-bg' : ''}} press-soft" bindtap="chooseBgImage" aria-label="背景图片">
             <image wx:if="{{formBgPreview}}" class="cal-hero__bg" src="{{formBgPreview}}" mode="aspectFill" />
             <view wx:if="{{formBgPreview}}" class="cal-hero__scrim"></view>
@@ -139,10 +142,11 @@
             </view>
           </view>
 
-          <view class="field">
+          <view id="kb-cal-title" class="field">
             <view class="field__label">名称</view>
             <input class="input" value="{{formTitle}}" maxlength="20" placeholder="生日、纪念日等"
-              bindinput="onTitleInput" />
+              adjust-position="{{false}}" data-kb-target="kb-cal-title"
+              bindinput="onTitleInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
           </view>
 
           <view class="field">
@@ -198,10 +202,11 @@
             </view>
           </view>
 
-          <view class="field">
+          <view id="kb-cal-note" class="field">
             <view class="field__label">备注</view>
             <textarea class="textarea cal-textarea" value="{{formNote}}" maxlength="200" placeholder="选填"
-              bindinput="onNoteInput" />
+              adjust-position="{{false}}" data-kb-target="kb-cal-note"
+              bindinput="onNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
           </view>
         </scroll-view>
 

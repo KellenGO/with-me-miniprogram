@@ -21,8 +21,9 @@
    --------------------------------------------------------------- */
 .main-shell.concept-phone.pair-concept {
   box-sizing: border-box;
-  height: 100vh;
-  overflow: hidden;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
 }
 .pair-concept.village { padding: 0 39.8rpx 28.1rpx; }
 .pair-concept.press-paper { padding: 28.1rpx 32.8rpx 39.8rpx; }

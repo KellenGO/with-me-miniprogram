@@ -32,7 +32,10 @@
   <!-- ============ 状态编辑弹层 ============ -->
   <block wx:if="{{editingStatus || editingStatusMounted}}">
     <view class="mask mask--motion mask--mine-status {{editingStatusVisible || (editingStatus && !editingStatusMounted) ? 'is-open' : ''}}" bindtap="closeStatusSheet" catchtouchmove="noop"></view>
-    <view class="sheet sheet--motion sheet--mine-status {{editingStatusVisible || (editingStatus && !editingStatusMounted) ? 'is-open' : ''}}">
+    <view
+      class="sheet sheet--motion sheet--mine-status {{editingStatusVisible || (editingStatus && !editingStatusMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+      style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+    >
       <view
         class="sheet__drag"
         data-sheet=".sheet--mine-status"
@@ -64,14 +67,15 @@
           <text class="stcompose__label">{{statusDraftLabel}}</text>
         </view>
         <input class="stcompose__input" value="{{statusDraftNote}}" maxlength="24"
-          placeholder="备注" confirm-type="done"
-          bindinput="onStatusNoteInput" bindconfirm="saveStatus" />
+          placeholder="备注" adjust-position="{{false}}" confirm-type="done"
+          bindinput="onStatusNoteInput" bindconfirm="saveStatus"
+          bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         <view wx:if="{{statusDraftNote}}" class="stcompose__clear press-icon" bindtap="clearStatusNote" aria-label="清空">
           <image class="stcompose__clear-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
         </view>
       </view>
 
-      <scroll-view class="stscroll" scroll-y>
+      <scroll-view class="stscroll sheet__scroll sheet__scroll--compose" scroll-y>
         <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stgroup">
           <view class="stgroup__title">
             <view class="stgroup__dot"></view>
@@ -101,7 +105,10 @@
   <!-- ============ 资料编辑弹层 ============ -->
   <block wx:if="{{editingProfile || editingProfileMounted}}">
     <view class="mask mask--motion mask--mine-profile {{editingProfileVisible || (editingProfile && !editingProfileMounted) ? 'is-open' : ''}}" bindtap="closeProfileSheet" catchtouchmove="noop"></view>
-    <view class="sheet sheet--motion sheet--mine-profile {{editingProfileVisible || (editingProfile && !editingProfileMounted) ? 'is-open' : ''}}">
+    <view
+      class="sheet sheet--motion sheet--mine-profile {{editingProfileVisible || (editingProfile && !editingProfileMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+      style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+    >
       <view
         class="sheet__drag"
         data-sheet=".sheet--mine-profile"
@@ -123,36 +130,40 @@
         </view>
       </view>
 
-      <view class="field">
-        <view class="field__label">昵称</view>
-        <input class="input" type="nickname" value="{{draftMomoName}}" maxlength="12"
-          placeholder="昵称" bindinput="onMomoNameInput" />
-      </view>
+      <scroll-view class="sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
+        <view id="kb-mine-name" class="field">
+          <view class="field__label">昵称</view>
+          <input class="input" type="nickname" value="{{draftMomoName}}" maxlength="12"
+            placeholder="昵称" adjust-position="{{false}}" data-kb-target="kb-mine-name"
+            bindinput="onMomoNameInput" bindfocus="onKbFocus" bindblur="onMomoNameBlur" bindkeyboardheightchange="onKbHeightChange" />
+        </view>
 
-      <view class="field">
-        <view class="field__label">个性签名</view>
-        <input class="input" value="{{draftMomoBio}}" maxlength="32"
-          placeholder="个性签名" confirm-type="done"
-          bindinput="onMomoBioInput" bindconfirm="saveProfileSheet" />
-      </view>
+        <view id="kb-mine-bio" class="field">
+          <view class="field__label">个性签名</view>
+          <input class="input" value="{{draftMomoBio}}" maxlength="32"
+            placeholder="个性签名" adjust-position="{{false}}" data-kb-target="kb-mine-bio" confirm-type="done"
+            bindinput="onMomoBioInput" bindconfirm="saveProfileSheet"
+            bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
+        </view>
 
-      <view class="field">
-        <view class="field__label">性别</view>
-        <view class="gender-pills">
-          <view class="gender-pill press {{draftMomoGender === 'male' ? 'is-on' : ''}}"
-            data-gender="male" bindtap="pickDraftGender" aria-label="男生">
-            <image class="gender-pill__ic" src="/images/ic/mars-{{draftMomoGender === 'male' ? 'white' : 'ink'}}.png" mode="aspectFit" />
-            <text>男</text>
-          </view>
-          <view class="gender-pill press {{draftMomoGender === 'female' ? 'is-on' : ''}}"
-            data-gender="female" bindtap="pickDraftGender" aria-label="女生">
-            <image class="gender-pill__ic" src="/images/ic/venus-{{draftMomoGender === 'female' ? 'white' : 'ink'}}.png" mode="aspectFit" />
-            <text>女</text>
+        <view class="field">
+          <view class="field__label">性别</view>
+          <view class="gender-pills">
+            <view class="gender-pill press {{draftMomoGender === 'male' ? 'is-on' : ''}}"
+              data-gender="male" bindtap="pickDraftGender" aria-label="男生">
+              <image class="gender-pill__ic" src="/images/ic/mars-{{draftMomoGender === 'male' ? 'white' : 'ink'}}.png" mode="aspectFit" />
+              <text>男</text>
+            </view>
+            <view class="gender-pill press {{draftMomoGender === 'female' ? 'is-on' : ''}}"
+              data-gender="female" bindtap="pickDraftGender" aria-label="女生">
+              <image class="gender-pill__ic" src="/images/ic/venus-{{draftMomoGender === 'female' ? 'white' : 'ink'}}.png" mode="aspectFit" />
+              <text>女</text>
+            </view>
           </view>
         </view>
-      </view>
+      </scroll-view>
 
-      <view class="btn-row" style="margin-top: 8rpx;">
+      <view class="btn-row sheet__foot" style="margin-top: 8rpx;">
         <button class="btn grow" bindtap="saveProfileSheet">保存</button>
       </view>
     </view>

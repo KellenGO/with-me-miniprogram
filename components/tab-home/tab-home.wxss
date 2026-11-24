@@ -656,6 +656,14 @@
   animation: sheet-mode-in 220ms var(--ease-out) both;
 }
 
+.sheet.is-keyboard-open .sheet-mode-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 @keyframes sheet-mode-in {
   from {
     opacity: 0;

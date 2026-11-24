@@ -8,6 +8,7 @@ const theme = require('../../utils/theme.js');
 const images = require('../../utils/images.js');
 const motion = require('../../utils/motion.js');
 const promiseUtil = require('../../utils/promise.js');
+const keyboard = require('../../utils/keyboard.js');
 
 const PASS_THROUGH_ERROR_CODES = {
   INVALID_ARGS: true,
@@ -102,6 +103,7 @@ Page({
 
     photoUploading: false,
     saving: false,
+    ...keyboard.initialData(),
   },
 
   onLoad: function () {
@@ -126,6 +128,10 @@ Page({
   onShow: function () {
     if (this._shownOnce) this.refresh();
     this._shownOnce = true;
+  },
+
+  onHide: function () {
+    keyboard.reset(this);
   },
 
   onUnload: function () {
@@ -155,6 +161,8 @@ Page({
   },
 
   noop: function () {},
+
+  ...keyboard.methods,
 
   extOf: function (path) {
     const m = /\.([a-zA-Z0-9]+)$/.exec(String(path || ''));
@@ -444,6 +452,7 @@ Page({
       payload.myNote = String(this.data.formMyNote || '').trim();
     }
 
+    keyboard.reset(this, true);
     this.setData({ saving: true });
     wx.showLoading({ title: '保存中', mask: true });
     try {
@@ -530,6 +539,7 @@ Page({
       myNote: String(this.data.fulfillMyNote || '').trim(),
     };
 
+    keyboard.reset(this, true);
     this.setData({ saving: true });
     wx.showLoading({ title: '保存中', mask: true });
     try {
@@ -596,6 +606,7 @@ Page({
 
   async saveMyNote() {
     if (this.data.saving || !this.data.noteId) return;
+    keyboard.reset(this, true);
     this.setData({ saving: true });
     wx.showLoading({ title: '保存中', mask: true });
     try {

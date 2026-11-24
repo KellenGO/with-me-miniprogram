@@ -46,6 +46,64 @@ function createInMemoryCloudSdk() {
     return JSON.parse(JSON.stringify(v));
   }
 
+  function isPlainObject(v) {
+    return Boolean(v) && typeof v === 'object' && !Array.isArray(v) && !Object.prototype.hasOwnProperty.call(v, '__set');
+  }
+
+  function collectUpdatePaths(obj, prefix, out) {
+    Object.keys(obj).forEach(function (k) {
+      const val = obj[k];
+      if (val === undefined) return;
+      const pathSegs = prefix.concat(k);
+      if (isPlainObject(val)) {
+        collectUpdatePaths(val, pathSegs, out);
+      } else {
+        out.push([pathSegs, val]);
+      }
+    });
+  }
+
+  function applyCloudUpdate(doc, patch) {
+    const next = clone(doc);
+    Object.keys(patch || {}).forEach(function (key) {
+      const val = patch[key];
+      if (val === undefined) return;
+      if (val && typeof val === 'object' && Object.prototype.hasOwnProperty.call(val, '__set')) {
+        if (val.__set !== undefined) {
+          next[key] = val.__set === null ? null : clone(val.__set);
+        }
+        return;
+      }
+      if (isPlainObject(val)) {
+        const paths = [];
+        collectUpdatePaths(val, [key], paths);
+        paths.forEach(function ([segments, leafVal]) {
+          let cursor = next;
+          for (let i = 0; i < segments.length - 1; i += 1) {
+            const seg = segments[i];
+            if (cursor[seg] === undefined) {
+              cursor[seg] = {};
+            } else if (cursor[seg] === null || typeof cursor[seg] !== 'object' || Array.isArray(cursor[seg])) {
+              throw new Error(
+                "Cannot create field '" + segments[i + 1] + "' in element {" + seg + ': ' + JSON.stringify(cursor[seg]) + '}'
+              );
+            }
+            cursor = cursor[seg];
+          }
+          const resolvedLeaf = leafVal && typeof leafVal === 'object' && Object.prototype.hasOwnProperty.call(leafVal, '__set')
+            ? leafVal.__set
+            : leafVal;
+          if (resolvedLeaf !== undefined) {
+            cursor[segments[segments.length - 1]] = resolvedLeaf === null ? null : clone(resolvedLeaf);
+          }
+        });
+        return;
+      }
+      next[key] = val === null ? null : clone(val);
+    });
+    return next;
+  }
+
   function matchCond(doc, cond) {
     if (!cond) return true;
     if (cond.__or) {
@@ -106,7 +164,7 @@ function createInMemoryCloudSdk() {
         let updated = 0;
         tables[name].forEach(function (d, idx) {
           if (matchCond(d, cond)) {
-            tables[name][idx] = Object.assign({}, d, clone(opts.data));
+            tables[name][idx] = applyCloudUpdate(d, opts.data);
             updated += 1;
           }
         });
@@ -131,6 +189,7 @@ function createInMemoryCloudSdk() {
       gt: value => ({ __gt: value }),
       in: value => ({ __in: value }),
       elemMatch: value => ({ __elemMatch: value }),
+      set: value => ({ __set: value }),
     },
     collection: function (name) {
       const base = makeQuery(name, null, null, null, 0, undefined);
@@ -154,7 +213,7 @@ function createInMemoryCloudSdk() {
               return d._id === id;
             });
             if (idx < 0) return { stats: { updated: 0 } };
-            tables[name][idx] = Object.assign({}, tables[name][idx], clone(opts.data));
+            tables[name][idx] = applyCloudUpdate(tables[name][idx], opts.data);
             return { stats: { updated: 1 } };
           },
           remove: async function () {
@@ -185,7 +244,7 @@ function createInMemoryCloudSdk() {
         }
         const index = tables[operation.name].findIndex(row => row._id === operation.id);
         if (index < 0 || tables[operation.name][index] !== operation.snapshot) continue;
-        tables[operation.name][index] = Object.assign({}, operation.snapshot, operation.data);
+        tables[operation.name][index] = applyCloudUpdate(operation.snapshot, operation.data);
         return value;
       }
       throw new Error('simulated transaction conflict');
@@ -1677,9 +1736,13 @@ async function main() {
     assert.strictEqual(bItem._creatorOpenid, undefined);
 
     // B 拉钩，再次拉钩保持幂等
+    const rawPromiseBeforeAgree = cloudEnv.tables.promise.find(function (x) { return x._id === promiseId; });
+    assert.strictEqual(rawPromiseBeforeAgree.agreedB, null);
     const bAgreed1 = await clientB.store.mutatePromise('agree', promiseId);
     assert.strictEqual(bAgreed1.item.myAgreed, true);
     assert.strictEqual(bAgreed1.item.taAgreed, true);
+    const rawPromiseAfterAgree = cloudEnv.tables.promise.find(function (x) { return x._id === promiseId; });
+    assert.deepStrictEqual(rawPromiseAfterAgree.agreedB, { author: 'openid_B', at: bAgreed1.item.myAgreedAt });
     const bAgreed2 = await clientB.store.mutatePromise('agree', promiseId);
     assert.strictEqual(bAgreed2.item.myAgreedAt, bAgreed1.item.myAgreedAt);
 

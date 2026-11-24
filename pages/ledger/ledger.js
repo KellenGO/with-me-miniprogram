@@ -10,6 +10,7 @@ const motion = require('../../utils/motion.js');
 const courseColors = require('../../utils/course-colors.js');
 const ledgerIcons = require('../../utils/ledger-icons.js');
 const ledgerUtil = require('../../utils/ledger.js');
+const keyboard = require('../../utils/keyboard.js');
 
 const DEFAULT_COLOR_KEY = courseColors.COURSE_COLORS[0].key;
 
@@ -153,6 +154,7 @@ Page({
     catIconGroupIdx: 0,
 
     saving: false,
+    ...keyboard.initialData(),
   },
 
   onLoad: function () {
@@ -183,6 +185,10 @@ Page({
     this._shownOnce = true;
   },
 
+  onHide: function () {
+    keyboard.reset(this);
+  },
+
   onUnload: function () {
     motion.clearTimers(this);
   },
@@ -203,6 +209,8 @@ Page({
   },
 
   noop: function () {},
+
+  ...keyboard.methods,
 
   async refresh() {
     try {

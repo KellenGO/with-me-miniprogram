@@ -6,6 +6,7 @@ const promiseUtil = require('../../utils/promise.js');
 const ledgerUtil = require('../../utils/ledger.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const motion = require('../../utils/motion.js');
+const keyboard = require('../../utils/keyboard.js');
 
 Component({
   behaviors: [tabBehavior],
@@ -359,6 +360,7 @@ Component({
     },
 
     toggleAutoMode: function () {
+      keyboard.reset(this, true);
       this.setData({
         statusMode: this.data.statusMode === 'auto' ? 'manual' : 'auto',
         rulePickingKind: false,

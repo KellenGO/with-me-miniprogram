@@ -8,6 +8,7 @@ const courseWeeks = require('../../utils/course-weeks.js');
 const courseColors = require('../../utils/course-colors.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const motion = require('../../utils/motion.js');
+const keyboard = require('../../utils/keyboard.js');
 
 const WEEK = ['一', '二', '三', '四', '五', '六', '日'];
 const CELL_HEIGHT = 100;
@@ -924,10 +925,12 @@ Component({
         note: weeks.length > 0 ? '' : (list[idx].note || ''),
         checked: true,
       });
+      keyboard.reset(this, true);
       this.setData(Object.assign(this.buildImportState(list, this.data.importMode), { importEditIndex: -1 }));
     },
 
     cancelImportEdit: function () {
+      keyboard.reset(this, true);
       this.setData({ importEditIndex: -1 });
     },
 

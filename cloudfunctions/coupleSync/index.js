@@ -1118,11 +1118,14 @@ async function handleMutatePromise(openid, event) {
         item: translatePromiseItem(existing, role, found.doc),
       };
     }
+    const agreeValue = { author: openid, at: now };
     const patch = {
-      [agreeKey]: { author: openid, at: now },
+      [agreeKey]: agreeValue,
       _updatedAt: now,
     };
-    const result = await records.where(scope).update({ data: await sealPatch('promise', existing, patch) });
+    const updateData = await sealPatch('promise', existing, patch);
+    updateData[agreeKey] = _.set(agreeValue);
+    const result = await records.where(scope).update({ data: updateData });
     if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '约定已更新，请重试');
     return {
       ok: true,

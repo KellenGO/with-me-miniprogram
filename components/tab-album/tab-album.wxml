@@ -79,13 +79,32 @@
   <root-portal wx:if="{{naming || namingMounted}}" enable="{{true}}">
     <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
       <view class="mask mask--motion {{namingVisible || (naming && !namingMounted) ? 'is-open' : ''}}" bindtap="closeNaming" catchtouchmove="noop"></view>
-      <view class="dialog dialog--motion {{namingVisible || (naming && !namingMounted) ? 'is-open' : ''}}">
-        <view class="dialog__title">{{nameMode === 'rename' ? '重命名相册' : '新建相册'}}</view>
-        <input class="input dialog__input" value="{{nameValue}}" maxlength="16"
-          placeholder="相册名称" focus bindinput="onNameInput" bindconfirm="saveName" />
-        <view class="btn-row">
-          <button class="btn btn--quiet grow" bindtap="closeNaming">取消</button>
-          <button class="btn grow" bindtap="saveName">保存</button>
+      <view
+        class="dialog-wrap {{namingVisible || (naming && !namingMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+        style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+        bindtap="closeNaming"
+        catchtouchmove="noop"
+      >
+        <view class="dialog dialog--motion {{namingVisible || (naming && !namingMounted) ? 'is-open' : ''}}" catchtap="noop">
+          <view class="dialog__title">{{nameMode === 'rename' ? '重命名相册' : '新建相册'}}</view>
+          <input
+            class="input dialog__input"
+            value="{{nameValue}}"
+            maxlength="16"
+            placeholder="相册名称"
+            focus="{{namingVisible}}"
+            adjust-position="{{false}}"
+            confirm-type="done"
+            bindinput="onNameInput"
+            bindconfirm="saveName"
+            bindfocus="onKbFocus"
+            bindblur="onKbBlur"
+            bindkeyboardheightchange="onKbHeightChange"
+          />
+          <view class="btn-row">
+            <button class="btn btn--quiet grow" bindtap="closeNaming">取消</button>
+            <button class="btn grow" bindtap="saveName">保存</button>
+          </view>
         </view>
       </view>
     </view>

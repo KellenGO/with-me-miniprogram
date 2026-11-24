@@ -1,4 +1,6 @@
 /** 交互动效工具：两段式弹层开关、FLIP 共享元素计算、定时器管理 */
+var keyboard = require('./keyboard.js');
+
 function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 function ensureTimers(inst) {
   if (!inst._motionTimers) inst._motionTimers = Object.create(null);
@@ -41,6 +43,7 @@ function openSheet(inst, key, extraData) {
   if (!extraData || !Object.prototype.hasOwnProperty.call(extraData, key)) patch[key] = true;
   patch[key + 'Mounted'] = true;
   patch[key + 'Visible'] = false;
+  keyboard.attach(inst, key, patch);
   inst.setData(patch);
   slot.openCancel = nextFrame(function () {
     slot.openCancel = null;
@@ -60,6 +63,7 @@ function closeSheet(inst, key, extraData, duration, unmountExtra) {
   var patch = Object.assign({}, extraData || {});
   if (!extraData || !Object.prototype.hasOwnProperty.call(extraData, key)) patch[key] = typeof cur === 'string' ? '' : false;
   patch[key + 'Visible'] = false;
+  keyboard.detach(inst, key, patch);
   inst.setData(patch);
   slot.closeTimer = setTimeout(function () {
     slot.closeTimer = null;
@@ -71,6 +75,7 @@ function closeSheet(inst, key, extraData, duration, unmountExtra) {
   }, dur);
 }
 function clearTimers(inst) {
+  keyboard.cleanup(inst);
   if (!inst || !inst._motionTimers) return;
   Object.keys(inst._motionTimers).forEach(function (k) {
     var e = inst._motionTimers[k];

@@ -6,6 +6,7 @@
  */
 
 const theme = require('./theme.js');
+const keyboard = require('./keyboard.js');
 
 module.exports = Behavior({
   properties: {
@@ -20,10 +21,30 @@ module.exports = Behavior({
   data: {
     refreshing: false,
     scrollTop: 0,
+    keyboardHeight: 0,
+    kbScrollTarget: '',
+  },
+
+  pageLifetimes: {
+    hide: function () {
+      keyboard.reset(this);
+    },
   },
 
   methods: {
     noop: function () {},
+
+    onKbFocus: function (e) {
+      keyboard.handleFocus(this, e);
+    },
+
+    onKbBlur: function (e) {
+      keyboard.handleBlur(this, e);
+    },
+
+    onKbHeightChange: function (e) {
+      keyboard.handleHeightChange(this, e);
+    },
 
     syncTabBar: function (hidden) {
       if (typeof this.triggerEvent === 'function') {

@@ -73,67 +73,73 @@
 </block>
 
 <block wx:else>
-  <view class="field">
-    <view class="field__label">课程名称</view>
-    <input class="input" value="{{importFormName}}" maxlength="20" placeholder="高等数学" bindinput="onImportNameInput" />
-  </view>
+  <scroll-view class="sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
+    <view id="kb-import-name" class="field">
+      <view class="field__label">课程名称</view>
+      <input class="input" value="{{importFormName}}" maxlength="20" placeholder="高等数学"
+        adjust-position="{{false}}" data-kb-target="kb-import-name"
+        bindinput="onImportNameInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
+    </view>
 
-  <view class="field">
-    <view class="field__label">地点</view>
-    <input class="input" value="{{importFormRoom}}" maxlength="20" placeholder="教三 201" bindinput="onImportRoomInput" />
-  </view>
+    <view id="kb-import-room" class="field">
+      <view class="field__label">地点</view>
+      <input class="input" value="{{importFormRoom}}" maxlength="20" placeholder="教三 201"
+        adjust-position="{{false}}" data-kb-target="kb-import-room"
+        bindinput="onImportRoomInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
+    </view>
 
-  <view class="sheet__pair">
-    <view class="field grow">
-      <view class="field__label">星期</view>
-      <picker mode="selector" range="{{weekOptions}}" value="{{importFormDayIndex}}" bindchange="onImportDayChange">
-        <view class="input picker-value">{{weekOptions[importFormDayIndex]}}</view>
-      </picker>
-    </view>
-    <view class="field grow">
-      <view class="field__label">开始节次</view>
-      <picker mode="selector" range="{{importStartOptions}}" value="{{importFormStartIndex}}" bindchange="onImportStartChange">
-        <view class="input picker-value">第{{importFormStartIndex + 1}}节</view>
-      </picker>
-    </view>
-    <view class="field grow">
-      <view class="field__label">结束节次</view>
-      <picker mode="selector" range="{{importEndOptions}}" value="{{importFormEndIndex - importFormStartIndex}}" bindchange="onImportEndChange">
-        <view class="input picker-value">第{{importFormEndIndex + 1}}节</view>
-      </picker>
-    </view>
-  </view>
-
-  <view class="field">
-    <view class="field__head">
-      <text class="field__label">周次</text>
-      <text wx:if="{{importFormWeeksPreset === 'custom'}}" class="field__summary">{{importFormWeeksLabel}}</text>
-    </view>
-    <view class="weeks-row">
-      <view class="weeks-chip press {{importFormWeeksPreset === 'all' ? 'is-on' : ''}}" data-target="importForm" data-preset="all" bindtap="pickWeeksPreset">每周</view>
-      <view class="weeks-chip press {{importFormWeeksPreset === 'odd' ? 'is-on' : ''}}" data-target="importForm" data-preset="odd" bindtap="pickWeeksPreset">单周</view>
-      <view class="weeks-chip press {{importFormWeeksPreset === 'even' ? 'is-on' : ''}}" data-target="importForm" data-preset="even" bindtap="pickWeeksPreset">双周</view>
-      <view class="weeks-chip press {{importFormWeeksPreset === 'custom' || importFormWeeksOpen ? 'is-on' : ''}}" data-target="importForm" data-preset="custom" bindtap="pickWeeksPreset">自选</view>
-    </view>
-    <view wx:if="{{importFormWeeksOpen}}" class="weeks-panel">
-      <view class="weeks-quick">
-        <view class="weeks-quick__btn press" data-target="importForm" data-range="first" bindtap="pickWeekRange">1-8周</view>
-        <view class="weeks-quick__btn press" data-target="importForm" data-range="second" bindtap="pickWeekRange">9-16周</view>
+    <view class="sheet__pair">
+      <view class="field grow">
+        <view class="field__label">星期</view>
+        <picker mode="selector" range="{{weekOptions}}" value="{{importFormDayIndex}}" bindchange="onImportDayChange">
+          <view class="input picker-value">{{weekOptions[importFormDayIndex]}}</view>
+        </picker>
       </view>
-      <view class="weeks-grid">
-        <view
-          wx:for="{{importWeekChips}}"
-          wx:key="num"
-          class="weeks-cell press {{item.on ? 'is-on' : ''}}"
-          data-target="importForm"
-          data-num="{{item.num}}"
-          bindtap="toggleWeekChip"
-        >{{item.num}}</view>
+      <view class="field grow">
+        <view class="field__label">开始节次</view>
+        <picker mode="selector" range="{{importStartOptions}}" value="{{importFormStartIndex}}" bindchange="onImportStartChange">
+          <view class="input picker-value">第{{importFormStartIndex + 1}}节</view>
+        </picker>
+      </view>
+      <view class="field grow">
+        <view class="field__label">结束节次</view>
+        <picker mode="selector" range="{{importEndOptions}}" value="{{importFormEndIndex - importFormStartIndex}}" bindchange="onImportEndChange">
+          <view class="input picker-value">第{{importFormEndIndex + 1}}节</view>
+        </picker>
       </view>
     </view>
-  </view>
 
-  <view class="btn-row">
+    <view class="field">
+      <view class="field__head">
+        <text class="field__label">周次</text>
+        <text wx:if="{{importFormWeeksPreset === 'custom'}}" class="field__summary">{{importFormWeeksLabel}}</text>
+      </view>
+      <view class="weeks-row">
+        <view class="weeks-chip press {{importFormWeeksPreset === 'all' ? 'is-on' : ''}}" data-target="importForm" data-preset="all" bindtap="pickWeeksPreset">每周</view>
+        <view class="weeks-chip press {{importFormWeeksPreset === 'odd' ? 'is-on' : ''}}" data-target="importForm" data-preset="odd" bindtap="pickWeeksPreset">单周</view>
+        <view class="weeks-chip press {{importFormWeeksPreset === 'even' ? 'is-on' : ''}}" data-target="importForm" data-preset="even" bindtap="pickWeeksPreset">双周</view>
+        <view class="weeks-chip press {{importFormWeeksPreset === 'custom' || importFormWeeksOpen ? 'is-on' : ''}}" data-target="importForm" data-preset="custom" bindtap="pickWeeksPreset">自选</view>
+      </view>
+      <view wx:if="{{importFormWeeksOpen}}" class="weeks-panel">
+        <view class="weeks-quick">
+          <view class="weeks-quick__btn press" data-target="importForm" data-range="first" bindtap="pickWeekRange">1-8周</view>
+          <view class="weeks-quick__btn press" data-target="importForm" data-range="second" bindtap="pickWeekRange">9-16周</view>
+        </view>
+        <view class="weeks-grid">
+          <view
+            wx:for="{{importWeekChips}}"
+            wx:key="num"
+            class="weeks-cell press {{item.on ? 'is-on' : ''}}"
+            data-target="importForm"
+            data-num="{{item.num}}"
+            bindtap="toggleWeekChip"
+          >{{item.num}}</view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view class="btn-row sheet__foot">
     <button class="btn grow" bindtap="saveImportEdit">完成</button>
     <button class="btn btn--ghost" bindtap="cancelImportEdit">取消</button>
   </view>

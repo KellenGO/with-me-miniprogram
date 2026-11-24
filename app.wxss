@@ -492,7 +492,7 @@ page button.btn--block:not([size='mini']) {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--kb-h, 0px);
   z-index: 100;
   background: var(--surface);
   border-top: 2rpx solid var(--line-strong);
@@ -502,6 +502,39 @@ page button.btn--block:not([size='mini']) {
   overflow-y: auto;
   box-shadow: 0 -10rpx 32rpx var(--shadow-deep);
   animation: sheet-up 300ms var(--ease-out) both;
+}
+
+.sheet.is-keyboard-open {
+  padding-bottom: 20rpx;
+  max-height: calc(100vh - var(--kb-h, 0px) - 24rpx);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sheet.is-keyboard-open .sheet__drag,
+.sheet.is-keyboard-open .sheet__foot,
+.sheet.is-keyboard-open .stcompose,
+.sheet.is-keyboard-open .btn-row {
+  flex-shrink: 0;
+}
+
+.sheet__scroll {
+  max-height: 62vh;
+}
+
+.sheet.is-keyboard-open .sheet__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(100vh - var(--kb-h, 0px) - 300rpx);
+}
+
+.sheet.is-keyboard-open .sheet__scroll--compose {
+  max-height: calc(100vh - var(--kb-h, 0px) - 404rpx);
+}
+
+.sheet.is-keyboard-open .sheet__scroll--nofoot {
+  max-height: calc(100vh - var(--kb-h, 0px) - 184rpx);
 }
 
 @keyframes sheet-up {
@@ -518,22 +551,45 @@ page button.btn--block:not([size='mini']) {
 .sheet--motion {
   animation: none;
   transform: translate3d(0, 100%, 0);
-  transition: transform var(--dur-sheet-out) var(--ease-in-out);
+  transition:
+    transform var(--dur-sheet-out) var(--ease-in-out),
+    bottom 200ms var(--ease-in-out);
   will-change: transform;
 }
 
 .sheet--motion.is-open {
   transform: translate3d(0, 0, 0);
-  transition: transform var(--dur-sheet-in) var(--ease-out);
+  transition:
+    transform var(--dur-sheet-in) var(--ease-out),
+    bottom 200ms var(--ease-out);
 }
 
 .sheet__drag {
   touch-action: pan-x;
 }
 
+.dialog-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: var(--kb-h, 0px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx 56rpx;
+  pointer-events: none;
+  transition: bottom 200ms var(--ease-out);
+}
+
+.dialog-wrap.is-open {
+  pointer-events: auto;
+}
+
 .dialog--motion {
   opacity: 0;
-  transform: translate3d(0, -50%, 0) scale(0.92);
+  transform: scale(0.92);
   transition:
     opacity 220ms var(--ease-in-out),
     transform 240ms var(--ease-in-out);
@@ -542,7 +598,7 @@ page button.btn--block:not([size='mini']) {
 
 .dialog--motion.is-open {
   opacity: 1;
-  transform: translate3d(0, -50%, 0) scale(1);
+  transform: scale(1);
   transition:
     opacity 240ms var(--ease-out),
     transform 300ms var(--ease-out);
@@ -1339,6 +1395,7 @@ page button.btn--block:not([size='mini']) {
   .sheet--motion,
   .mask,
   .mask--motion,
+  .dialog-wrap,
   .dialog--motion,
   .sched-builder__chev,
   .sched-builder__grid,

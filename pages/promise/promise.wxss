@@ -566,10 +566,24 @@
   justify-content: center;
   padding: 36rpx 32rpx;
   pointer-events: none;
+  transition: bottom 200ms var(--ease-out);
 }
 
 .fulfill-wrap.is-open {
   pointer-events: auto;
+}
+
+.fulfill-wrap.is-keyboard-open {
+  bottom: var(--kb-h, 0px);
+  padding: 20rpx 32rpx;
+}
+
+.fulfill-wrap.is-keyboard-open .fulfill-card {
+  max-height: 100%;
+}
+
+.fulfill-wrap.is-keyboard-open .fulfill-card__scroll {
+  max-height: calc(100vh - var(--kb-h, 0px) - 320rpx);
 }
 
 .fulfill-card {
@@ -1163,6 +1177,7 @@ page button.fulfill-btn:not([size='mini']):active {
   .prom-done-btn.is-checking .prom-done-btn__ic,
   .done-card--just-done,
   .done-card--just-done .done-card__stamp,
+  .fulfill-wrap,
   .fulfill-card,
   .fulfill-celebrate,
   .fulfill-stamp-ring,
