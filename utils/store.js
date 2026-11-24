@@ -13,7 +13,7 @@ const DEFAULT_CLOUD_ENV = 'cloud1-d8gqi5is99e70295c';
 const LOCAL_KEY = 'couple_local_state';
 const PAIR_ENTERED_PREFIX = 'pair_entered_';
 const MESSAGE_SEEN_PREFIX = 'message_seen_at_';
-const MEDIA_URL_TTL_MS = 90 * 60 * 1000;
+const MEDIA_URL_TTL_MS = 8 * 60 * 1000;
 
 const periods = require('./periods.js');
 const status = require('./status.js');
@@ -35,10 +35,9 @@ let _cloudError = '';
 let _localBypass = false;
 let readScope = 0;
 let supportsTimelineLookup = true;
-let supportsMediaUrls = true;
 const mediaUrlCache = new Map();
-const protectedMedia = new Map();
 const inFlightReads = new Map();
+const pendingCreates = new Map();
 const PROFILE_READ = 'profile';
 let _session = {
   paired: false,
@@ -89,10 +88,13 @@ function db() {
 }
 
 async function callCloud(action, data) {
-  const res = await wx.cloud.callFunction({
-    name: 'coupleSync',
-    data: Object.assign({ action: action }, data || {}),
-  });
+  if (!useCloudFn()) throw new Error('云端内容需要连接配对服务');
+  let res;
+  try {
+    res = await wx.cloud.callFunction({ name: 'coupleSync', data: Object.assign({ action: action }, data || {}) });
+  } catch (error) {
+    throw Object.assign(new Error(friendlyCloudError(error) || '云端连接失败，请重试'), { code: 'CLOUD_TRANSPORT' });
+  }
   const result = res && res.result;
   if (!result || typeof result !== 'object') {
     throw new Error('云函数返回异常');
@@ -105,58 +107,29 @@ async function callCloud(action, data) {
   return result;
 }
 
-async function encryptionSetup() {
-  if (!await ensureMode() || !useCloudFn()) throw new Error('加密同步需要连接云端');
-  const { createEncryptionSetup } = require('./e2ee/setup.js');
-  const scope = readScope;
-  return createEncryptionSetup(wx, async function (action, data) {
-    checkReadScope(scope);
-    const result = await callCloud(action, data);
-    checkReadScope(scope);
+async function createCloudRecord(action, data) {
+  const content = Object.assign({}, data.data);
+  if (data.collection === 'message') delete content.at;
+  const key = JSON.stringify([getCoupleId(), action, data.collection, content]);
+  const pending = pendingCreates.get(key);
+  const now = Date.now();
+  const requestId = pending && now - pending.at < 5 * 60 * 1000 ? pending.requestId : newId() + newId();
+  if (pendingCreates.size >= 24) pendingCreates.delete(pendingCreates.keys().next().value);
+  pendingCreates.set(key, { requestId, at: now });
+  try {
+    const result = await callCloud(action, Object.assign({}, data, { requestId }));
+    pendingCreates.delete(key);
     return result;
-  }, getMediaUrls, protectedMedia);
-}
-
-function isEncryptionProtected() {
-  return Boolean(_session.encryptionProtected);
-}
-
-async function encryptedRecords() {
-  if (!_session.encryptionGeneration) throw new Error('加密空间需要重新核对设备');
-  const session = _session;
-  const setup = await encryptionSetup();
-  return setup.liveRecords(session);
-}
-
-async function uploadProtectedImage(filePath) {
-  return (await encryptedRecords()).uploadImage(filePath);
-}
-
-async function encryptedProfile(base) {
-  const live = await encryptedRecords();
-  const [people, shared] = await Promise.all([live.list('profile'), live.read('spaceProfile', 'common')]);
-  const merged = Object.assign({}, base, shared ? { startDate: shared.startDate } : {});
-  const history = [];
-  for (const person of people) {
-    const self = person._id === _session.role;
-    const prefix = self ? 'momo' : 'ta';
-    const suffix = self ? 'Momo' : 'Ta';
-    ['Name', 'Bio', 'Avatar', 'Gender', 'Theme', 'Skin'].forEach(function (key) {
-      if (person['momo' + key] !== undefined) merged[prefix + key] = person['momo' + key];
-    });
-    if (person.statusMomo !== undefined) merged['status' + suffix] = person.statusMomo;
-    if (person.statusAutoMomo !== undefined) merged['statusAuto' + suffix] = person.statusAutoMomo;
-    for (const entry of person.statusHistory || []) history.push(Object.assign({}, entry, { who: self ? 'momo' : 'ta' }));
+  } catch (error) {
+    if (error.code !== 'CLOUD_TRANSPORT') pendingCreates.delete(key);
+    throw error;
   }
-  merged.statusHistory = history.sort((left, right) => left.at - right.at).slice(-60);
-  return normalizeProfile(merged);
 }
 
 function resetCloudReads() {
   readScope += 1;
   inFlightReads.clear();
   mediaUrlCache.clear();
-  protectedMedia.clear();
 }
 
 function invalidateCloudRead(key) {
@@ -210,19 +183,17 @@ function cloneCloudData(value) {
 function applySession(res) {
   const coupleId = (res && res.coupleId) || '';
   const role = (res && res.role) || '';
-  const encryptionProtected = Boolean(res && res.encryptionProtected);
-  const encryptionGeneration = (res && res.encryptionGeneration) || '';
-  if (_session.coupleId !== coupleId || _session.role !== role || Boolean(_session.encryptionProtected) !== encryptionProtected ||
-      (_session.encryptionGeneration || '') !== encryptionGeneration) resetCloudReads();
+  if (_session.coupleId !== coupleId || _session.role !== role) pendingCreates.clear();
+  if (_session.coupleId !== coupleId || _session.role !== role ||
+      _session.inviteCode !== ((res && res.inviteCode) || '') ||
+      _session.partnerJoined !== Boolean(res && res.partnerJoined)) resetCloudReads();
   _session = {
     paired: Boolean(res && res.paired),
     partnerJoined: Boolean(res && res.partnerJoined),
     coupleId: coupleId,
     inviteCode: (res && res.inviteCode) || '',
     role: role,
-    encryptionMigrationAvailable: Boolean(res && res.encryptionMigrationAvailable),
-    encryptionProtected,
-    encryptionGeneration,
+    serverStorageVerified: Boolean(res && res.serverStorageVerified),
     profile: res && res.profile ? normalizeProfile(res.profile) : null,
   };
   return _session;
@@ -235,12 +206,8 @@ function applySession(res) {
  * @returns {boolean}
  */
 function initCloud(env) {
-  if (wx.env && typeof wx.getFileSystemManager === 'function') {
-    require('./e2ee/legacy-media.js').clearRenderedImages(wx);
-  }
   resetCloudReads();
   supportsTimelineLookup = true;
-  supportsMediaUrls = true;
   try {
     if (!wx.cloud) {
       console.warn('[cloud] 基础库不支持云开发，改用本地存储');
@@ -282,10 +249,13 @@ async function probeMode() {
       _cloudError = '';
       return true;
     } catch (error) {
-      const msg = String((error && (error.errMsg || error.message)) || '');
       _cloudError = friendlyCloudError(error);
-      console.warn('[cloud] 云函数不可用，改用本地存储：', msg);
       resetCloudReads();
+      if (_session.paired || ['STORAGE_KEY_UNAVAILABLE', 'STORAGE_DECRYPT_FAILED', 'LEGACY_ENCRYPTED_SPACE'].includes(error.code)) {
+        _cloudOk = null;
+        throw error;
+      }
+      console.warn('[cloud] 云函数不可用');
       _cloudOk = false;
       return false;
     }
@@ -556,107 +526,53 @@ async function leaveSpace() {
   return true;
 }
 
-async function getAlbumPhotoUrls(fileList) {
-  if (isEncryptionProtected()) return (await encryptedRecords()).openImages(fileList);
-  const urls = new Map();
-  if (!useCloudFn() || !isCloudReady()) return urls;
-
-  const ids = Array.from(new Set(fileList.filter(function (id) {
-    return typeof id === 'string' && id.indexOf('cloud://') === 0;
-  })));
-  const requests = [];
-  for (let i = 0; i < ids.length; i += 50) {
-    requests.push(callCloud('getAlbumPhotoUrls', { fileList: ids.slice(i, i + 50) }).then(function (res) {
-      (res.fileList || []).forEach(function (file) {
-        if (file.status === 0 && file.tempFileURL) urls.set(file.fileID, file.tempFileURL);
-      });
-    }).catch(function (error) {
-      console.warn('[store] 获取相册照片链接失败：', error && error.message);
-    }));
-  }
-  await Promise.all(requests);
-  return urls;
+function getAlbumPhotoUrls(fileList) {
+  return getMediaUrls(fileList);
 }
 
 async function getMediaUrls(fileList) {
-  if (isEncryptionProtected()) return (await encryptedRecords()).openImages(fileList);
   const urls = new Map();
-  if (!Array.isArray(fileList) || fileList.length === 0 || !useCloudFn() || !isCloudReady()) {
-    return urls;
-  }
-
-  const ids = Array.from(new Set(fileList.filter(function (id) {
-    return typeof id === 'string' && id.indexOf('cloud://') === 0;
-  })));
-  if (ids.length === 0) return urls;
-
+  if (!Array.isArray(fileList) || !useCloudFn() || !isCloudReady()) return urls;
+  const ids = Array.from(new Set(fileList.filter(id => typeof id === 'string' && id.startsWith('cloud://'))));
   const now = Date.now();
-  const missing = [];
-  ids.forEach(function (id) {
+  const missing = ids.filter(function (id) {
     const cached = mediaUrlCache.get(id);
-    if (cached && cached.expireAt > now && cached.url) {
-      urls.set(id, cached.url);
-    } else {
-      missing.push(id);
-    }
+    if (!cached || cached.expireAt <= now) return true;
+    urls.set(id, cached.url);
+    return false;
   });
-  if (missing.length === 0) return urls;
-
-  if (!supportsMediaUrls) {
-    const fallback = await getAlbumPhotoUrls(missing);
-    fallback.forEach(function (url, id) {
-      urls.set(id, url);
-    });
-    return urls;
-  }
 
   const scope = readScope;
   const requests = [];
   for (let i = 0; i < missing.length; i += 50) {
     const chunk = missing.slice(i, i + 50);
     requests.push(
-      callCloud('getMediaUrls', { fileList: chunk })
+      readCloud('media:' + JSON.stringify(chunk), 'getMediaUrls', { fileList: chunk })
         .then(function (res) {
-          const expireAt = Date.now() + MEDIA_URL_TTL_MS;
           (res.fileList || []).forEach(function (file) {
-            if (file && file.status === 0 && file.tempFileURL) {
+            if (file && file.status === 0 && typeof file.tempFileURL === 'string' &&
+                /^https:\/\//.test(file.tempFileURL) && /[?&](?:sign|q-signature)=[^&#]+/.test(file.tempFileURL) &&
+                Number(file.maxAge) > 0 && Number(file.maxAge) <= 600) {
+              const cacheFor = Math.max(0, Math.min(MEDIA_URL_TTL_MS, (Number(file.maxAge) - 30) * 1000));
               urls.set(file.fileID, file.tempFileURL);
-              if (scope === readScope) {
-                mediaUrlCache.set(file.fileID, { url: file.tempFileURL, expireAt: expireAt });
-              }
+              if (scope === readScope && cacheFor > 0) mediaUrlCache.set(file.fileID, { url: file.tempFileURL, expireAt: Date.now() + cacheFor });
             }
           });
         })
-        .catch(function (error) {
-          if (error && error.code === 'UNKNOWN_ACTION') {
-            supportsMediaUrls = false;
-            return getAlbumPhotoUrls(chunk).then(function (fallback) {
-              const expireAt = Date.now() + MEDIA_URL_TTL_MS;
-              fallback.forEach(function (url, id) {
-                urls.set(id, url);
-                if (scope === readScope) {
-                  mediaUrlCache.set(id, { url: url, expireAt: expireAt });
-                }
-              });
-            });
-          }
-          console.warn('[store] 获取媒体链接失败：', error && error.message);
+        .catch(function () {
+          console.warn('[store] 获取媒体链接失败');
         })
     );
   }
   await Promise.all(requests);
-  return urls;
+  return scope === readScope ? urls : new Map();
 }
 
 async function deleteCloudFiles(fileList) {
   if (!Array.isArray(fileList) || fileList.length === 0) return;
   const cloud = await ensureMode();
   if (!cloud) return;
-  if (useCloudFn()) {
-    await callCloud('deleteFiles', { fileList: fileList });
-    return;
-  }
-  await wx.cloud.deleteFile({ fileList: fileList });
+  await callCloud('deleteFiles', { fileList: fileList });
 }
 
 // ---------------- 对外数据接口 ----------------
@@ -674,21 +590,8 @@ async function loadProfile() {
     return normalizeProfile(local.profile);
   }
 
-  if (useCloudFn()) {
-    const res = await readCloud(PROFILE_READ, 'loadProfile');
-    if (isEncryptionProtected()) return encryptedProfile(res.profile);
-    return normalizeProfile(res.profile);
-  }
-
-  try {
-    const res = await db().collection('couple').doc(APP_ID).get();
-    const data = res && res.data;
-    if (!data) return normalizeProfile(null);
-    return normalizeProfile(data);
-  } catch (error) {
-    if (isMissingDocument(error)) return normalizeProfile(null);
-    throw error;
-  }
+  const res = await readCloud(PROFILE_READ, 'loadProfile');
+  return normalizeProfile(res.profile);
 }
 
 /**
@@ -714,50 +617,16 @@ async function saveProfile(profile, partial, historyEntry) {
     return normalizeProfile(local.profile);
   }
 
-  if (useCloudFn()) {
-    if (isEncryptionProtected()) {
-      const live = await encryptedRecords();
-      const shared = {};
-      const schedule = {};
-      const person = {};
-      ['momoName', 'momoBio', 'momoAvatar', 'momoGender', 'momoTheme', 'momoSkin', 'statusMomo', 'statusAutoMomo']
-        .forEach(function (key) { if (payload[key] !== undefined) person[key] = payload[key]; });
-      ['scheduleMomo', 'termStartMomo'].forEach(function (key) { if (payload[key] !== undefined) schedule[key] = payload[key]; });
-      if (time.parseDate(payload.startDate)) shared.startDate = payload.startDate;
-      if (Object.keys(person).length || historyEntry) {
-        await live.putFixed('profile', _session.role, function (current) {
-          return historyEntry ? Object.assign({}, person, { statusHistory: status.pushHistory(current.statusHistory, historyEntry) }) : person;
-        });
-      }
-      if (Object.keys(shared).length) await live.putFixed('spaceProfile', 'common', shared);
-      if (Object.keys(schedule).length) await callCloud('saveProfile', { profile: schedule });
-      invalidateCloudRead(PROFILE_READ);
-      return loadProfile();
-    }
-    if (historyEntry) payload.statusHistory = [historyEntry];
-    const scope = readScope;
-    const res = await callCloud('saveProfile', { profile: payload });
-    checkReadScope(scope);
-    invalidateCloudRead(PROFILE_READ);
-    if (res.profile) {
-      _session.profile = normalizeProfile(res.profile);
-      return _session.profile;
-    }
-    return partial ? null : normalizeProfile(payload);
+  if (historyEntry) payload.statusHistory = [historyEntry];
+  const scope = readScope;
+  const res = await callCloud('saveProfile', { profile: payload });
+  checkReadScope(scope);
+  invalidateCloudRead(PROFILE_READ);
+  if (res.profile) {
+    _session.profile = normalizeProfile(res.profile);
+    return _session.profile;
   }
-
-  if (historyEntry) {
-    const current = await loadProfile();
-    payload.statusHistory = status.pushHistory(current.statusHistory, historyEntry);
-  }
-  const col = db().collection('couple');
-  try {
-    const res = await col.doc(APP_ID).update({ data: payload });
-    if (!res || !res.stats || res.stats.updated !== 0) return;
-  } catch (error) {
-    if (!isMissingDocument(error)) throw error;
-  }
-  await col.add({ data: Object.assign({ _id: APP_ID }, payload) });
+  return partial ? null : normalizeProfile(payload);
 }
 
 async function saveMyStatus(option, note) {
@@ -787,13 +656,11 @@ async function fetchAll(name) {
   }
 
   if (useCloudFn()) {
-    if (isEncryptionProtected() && name !== 'course' && name !== 'promise') {
-      return (await encryptedRecords()).list(name);
-    }
     const res = await readCloud('collection:' + name, 'fetchAll', { collection: name });
     return res.list || [];
   }
 
+  if (name !== 'course') throw new Error('云端内容需要连接配对服务');
   try {
     const col = db().collection(name);
     const PAGE = 20;
@@ -821,7 +688,6 @@ async function fetchAll(name) {
 async function loadTimelineRecord(id) {
   const cloud = await ensureMode();
   const scope = readScope;
-  if (cloud && useCloudFn() && isEncryptionProtected()) return (await encryptedRecords()).read('timeline', id);
   if (cloud && useCloudFn() && supportsTimelineLookup) {
     try {
       const res = await callCloud('loadTimelineRecord', { id: id });
@@ -861,14 +727,12 @@ async function addItem(name, data) {
   }
 
   if (useCloudFn()) {
-    if (isEncryptionProtected() && name !== 'course' && name !== 'promise') {
-      return (await encryptedRecords()).add(name, data);
-    }
-    const res = await callCloud('addItem', { collection: name, data: data });
+    const res = await createCloudRecord('addItem', { collection: name, data: data });
     invalidateCloudRead('collection:' + name);
     return res.item;
   }
 
+  if (name !== 'course') throw new Error('云端内容需要连接配对服务');
   try {
     const res = await db().collection(name).add({ data: payload });
     return Object.assign({ _id: res._id }, payload);
@@ -904,14 +768,12 @@ async function updateItem(name, id, data) {
   }
 
   if (useCloudFn()) {
-    if (isEncryptionProtected() && name !== 'course' && name !== 'promise') {
-      return (await encryptedRecords()).update(name, id, data);
-    }
     await callCloud('updateItem', { collection: name, id: id, data: data });
     invalidateCloudRead('collection:' + name);
     return;
   }
 
+  if (name !== 'course') throw new Error('云端内容需要连接配对服务');
   try {
     await db().collection(name).doc(id).update({ data: payload });
   } catch (error) {
@@ -939,14 +801,12 @@ async function removeItem(name, id) {
   }
 
   if (useCloudFn()) {
-    if (isEncryptionProtected() && name !== 'course' && name !== 'promise') {
-      return (await encryptedRecords()).remove(name, id);
-    }
     await callCloud('removeItem', { collection: name, id: id });
     invalidateCloudRead('collection:' + name);
     return;
   }
 
+  if (name !== 'course') throw new Error('云端内容需要连接配对服务');
   try {
     await db().collection(name).doc(id).remove();
   } catch (error) {
@@ -1005,7 +865,6 @@ async function mutateFootprint(operation, id, data) {
   const cloud = await ensureMode();
   if (cloud) {
     if (!useCloudFn()) throw new Error('双人足迹需要 coupleSync 云函数');
-    if (isEncryptionProtected()) return (await encryptedRecords()).mutateFootprint(operation, id, data || {});
     const result = await callCloud('mutateFootprint', { operation, id, data });
     invalidateCloudRead('collection:timeline');
     return result;
@@ -1089,9 +948,9 @@ function parseLocalPromisePinnedAt(val, fallback) {
 async function mutatePromise(operation, id, data) {
   const cloud = await ensureMode();
   if (cloud) {
-    if (isEncryptionProtected()) throw new Error('此空间的约定尚未接入加密同步');
     if (!useCloudFn()) throw new Error('约定需要 coupleSync 云函数');
-    const result = await callCloud('mutatePromise', { operation: operation, id: id, data: data });
+    const input = { operation: operation, id: id, data: data };
+    const result = operation === 'create' ? await createCloudRecord('mutatePromise', input) : await callCloud('mutatePromise', input);
     invalidateCloudRead('collection:promise');
     return result;
   }
@@ -1494,9 +1353,6 @@ module.exports = {
   joinSpace: joinSpace,
   regenerateCode: regenerateCode,
   leaveSpace: leaveSpace,
-  encryptionSetup,
-  isEncryptionProtected,
-  uploadProtectedImage,
   getAlbumPhotoUrls: getAlbumPhotoUrls,
   getMediaUrls: getMediaUrls,
   deleteCloudFiles: deleteCloudFiles,

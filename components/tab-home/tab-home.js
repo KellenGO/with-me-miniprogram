@@ -1,4 +1,5 @@
 const store = require('../../utils/store.js');
+const images = require('../../utils/images.js');
 const time = require('../../utils/time.js');
 const status = require('../../utils/status.js');
 const timeline = require('../../utils/timeline.js');
@@ -156,7 +157,7 @@ Component({
 
     render(profile, milestones, courses, timeline, messages, mediaUrls, promises) {
       const resolve = function (src) {
-        return (src && mediaUrls && mediaUrls.get(src)) || src || '';
+        return images.display(src, mediaUrls);
       };
       const now = new Date();
       const start = time.parseDate(profile.startDate);

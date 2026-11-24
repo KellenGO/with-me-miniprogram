@@ -17,6 +17,7 @@
  */
 
 const store = require('../../utils/store.js');
+const images = require('../../utils/images.js');
 const time = require('../../utils/time.js');
 const theme = require('../../utils/theme.js');
 const motion = require('../../utils/motion.js');
@@ -186,7 +187,7 @@ Page({
     const from = item.who === 'ta' || item.from === 'ta' ? 'ta' : 'momo';
     const mine = from === this.data.me;
     const rawAvatar = from === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || '';
-    const avatar = (rawAvatar && mediaUrls && mediaUrls.get(rawAvatar)) || rawAvatar;
+    const avatar = images.display(rawAvatar, mediaUrls);
 
     const at = new Date(Number(item.at) || 0);
     const prevGap = this._lastAt ? at.getTime() - this._lastAt : Infinity;

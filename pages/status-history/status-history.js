@@ -11,6 +11,7 @@
  */
 
 const store = require('../../utils/store.js');
+const images = require('../../utils/images.js');
 const time = require('../../utils/time.js');
 const theme = require('../../utils/theme.js');
 
@@ -65,7 +66,7 @@ Page({
       const profile = await store.loadProfile();
       const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
       const resolve = function (src) {
-        return (src && mediaUrls.get(src)) || src || '';
+        return images.display(src, mediaUrls);
       };
       const raw = profile.statusHistory || [];
 

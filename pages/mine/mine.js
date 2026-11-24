@@ -29,8 +29,8 @@ Page({
     cloudError: '',
     inviteCode: '',
     partnerJoined: false,
+    serverStorageVerified: false,
     pairBusy: false,
-    encryptionMigrationAvailable: false,
     daysTogether: 0,
     startDateText: '',
     today: '',
@@ -135,9 +135,6 @@ Page({
         wx.reLaunch({ url: '/pages/pair/pair' });
         return;
       }
-      if (session && session.encryptionProtected) {
-        this.setData({ cloudReady, partnerJoined: session.partnerJoined, encryptionMigrationAvailable: session.encryptionMigrationAvailable });
-      }
       const results = await Promise.all([
         store.loadProfile(),
         store.fetchAll('course').catch(function () { return []; }),
@@ -146,7 +143,7 @@ Page({
       const courses = results[1];
       const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
       const resolve = function (src) {
-        return (src && mediaUrls.get(src)) || src || '';
+        return images.display(src, mediaUrls);
       };
       const app = getApp();
       if (app && app.globalData) {
@@ -188,7 +185,7 @@ Page({
         cloudError: cloudReady ? '' : (session && session.cloudError) || '',
         inviteCode: (session && session.inviteCode) || profile.inviteCode || '',
         partnerJoined: Boolean((session && session.partnerJoined) || profile.partnerJoined),
-        encryptionMigrationAvailable: Boolean(session && session.encryptionMigrationAvailable),
+        serverStorageVerified: Boolean(session && session.serverStorageVerified),
       }, themePatch));
     } catch (error) {
       if (error && error.code === 'NOT_PAIRED') {
@@ -585,56 +582,6 @@ Page({
     try {
       store.setLocalBypass(false);
       await this.refresh();
-    } finally {
-      this.setData({ pairBusy: false });
-    }
-  },
-
-  async prepareEncryption() {
-    if (this.data.pairBusy || !this.data.partnerJoined) return;
-    this.setData({ pairBusy: true });
-    try {
-      const setup = await store.encryptionSetup();
-      let status = await setup.status();
-      if (status.state === 'enable') status = await setup.register();
-      if (status.state === 'waiting') {
-        wx.showToast({ title: '等待对方登记设备', icon: 'none' });
-        return;
-      }
-      if (status.state === 'restore') {
-        const input = await wx.showModal({ title: '恢复设备', editable: true, placeholderText: '恢复码' });
-        if (input.confirm) await setup.restore(input.content);
-        return;
-      }
-      if (status.state === 'verify') {
-        const input = await wx.showModal({ title: '核对双方设备', content: status.code, editable: true, placeholderText: '对方设备的核对码' });
-        if (input.confirm) {
-          await setup.verify(input.content);
-          wx.showToast({ title: '设备已核对', icon: 'none' });
-        }
-        return;
-      }
-      const option = await wx.showActionSheet({ itemList: ['复制恢复码', '准备密文副本'] });
-      if (option.tapIndex === 0) {
-        await wx.setClipboardData({ data: await setup.backup() });
-      } else if (option.tapIndex === 1) {
-        wx.showLoading({ title: '核对密文副本', mask: true });
-        let result;
-        try {
-          result = await setup.prepareCopies();
-          result.summaries = await setup.reviewCopies();
-        } finally {
-          wx.hideLoading();
-        }
-        const blocked = result.blocked ? '\n' + result.blocked + ' 项旧数据待处理' : '';
-        const media = result.mediaRecords ? '\n其中 ' + result.mediaRecords + ' 条含图片' : '';
-        const counts = result.summaries.map(side => side.count + '/' + side.total).join(' · ');
-        await wx.showModal({ title: '密文副本', content: '已核对 ' + result.count + ' 条' + blocked + media + '\n双方进度 ' + counts, showCancel: false });
-      }
-    } catch (error) {
-      if (!/cancel/i.test(String(error && error.errMsg || ''))) {
-        wx.showToast({ title: error.message || '加密准备失败', icon: 'none' });
-      }
     } finally {
       this.setData({ pairBusy: false });
     }

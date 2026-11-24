@@ -1,9 +1,9 @@
 <wxs src="../../utils/sheet-drag.wxs" module="sheetDrag" />
 <template name="letter-gallery">
   <view wx:if="{{photos.length}}" class="letter-gallery {{photos.length >= 5 ? 'letter-gallery--mosaic' : photos.length === 4 ? 'letter-gallery--four' : ''}}" aria-label="记录照片">
-    <view wx:for="{{photos}}" wx:key="url" class="letter-gallery__tile" data-url="{{item.preview || item.url}}"
+    <view wx:for="{{photos}}" wx:key="url" class="letter-gallery__tile" data-url="{{item.preview}}"
       bindtap="previewPhoto" aria-role="button" aria-label="查看第 {{index + 1}} 张照片">
-      <image class="letter-gallery__image" src="{{item.preview || item.url}}" mode="aspectFill" lazy-load />
+      <image class="letter-gallery__image" src="{{item.preview}}" mode="aspectFill" lazy-load />
     </view>
   </view>
 </template>

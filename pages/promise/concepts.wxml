@@ -121,9 +121,9 @@
         <view wx:if="{{item.donePhoto}}" class="promise-card__media">
           <image
             class="promise-card__photo"
-            src="{{item.donePhotoSrc || item.donePhoto}}"
+            src="{{item.donePhotoSrc}}"
             mode="aspectFill"
-            data-src="{{item.donePhotoSrc || item.donePhoto}}"
+            data-src="{{item.donePhotoSrc}}"
             catchtap="previewPhoto"
             aria-label="约定照片"
           />

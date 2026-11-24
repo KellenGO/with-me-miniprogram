@@ -245,8 +245,8 @@ Page({
         );
         const rawAvatar = (profile && profile.momoAvatar) || '';
         const rawTaAvatar = (profile && profile.taAvatar) || '';
-        const whoAvatar = (rawAvatar && avatarUrls.get(rawAvatar)) || rawAvatar;
-        const taAvatar = (rawTaAvatar && avatarUrls.get(rawTaAvatar)) || rawTaAvatar;
+        const whoAvatar = images.display(rawAvatar, avatarUrls);
+        const taAvatar = images.display(rawTaAvatar, avatarUrls);
         const myName = (profile && profile.momoName) || '我';
         const taName = (profile && profile.taName) || 'Ta';
         const tid = stationery.resolveTemplateId(q.templateId || (conceptLayout ? 'envelope' : undefined));
@@ -349,7 +349,7 @@ Page({
 
   fillFromRecord(item, profile, wantEdit, mediaUrls) {
     const resolve = function (src) {
-      return (src && mediaUrls && mediaUrls.get(src)) || src || '';
+      return images.display(src, mediaUrls);
     };
     this._journalUndo = [];
     this._journalRedo = [];
@@ -387,7 +387,8 @@ Page({
     const openEdit = Boolean(wantEdit && (isFootprint || isMine));
     const recordPhotos = photos.fromRecord(item);
     const viewPhotos = recordPhotos.map(function (photo) {
-      return Object.assign({}, photo, { url: resolve(photo.url) });
+      const preview = resolve(photo.url);
+      return Object.assign({}, photo, { url: preview, preview });
     });
     const place = isFootprint ? (item.place || item.title || '') : '';
     const dualNotes = isFootprint
@@ -1173,9 +1174,9 @@ Page({
   },
 
   previewPhoto: function (e) {
-    const urls = this.data.mode === 'view'
+    const urls = (this.data.mode === 'view'
       ? (this.data.viewItem ? this.data.viewItem.photos.map((photo) => photo.url) : [])
-      : this.data.formPhotos.map((photo) => photo.preview);
+      : this.data.formPhotos.map((photo) => photo.preview)).filter(Boolean);
     const data = e && e.currentTarget && e.currentTarget.dataset;
     const url = (e && e.detail && e.detail.url) || (data && data.url);
     if (urls.length) wx.previewImage({ urls: urls, current: urls.indexOf(url) >= 0 ? url : urls[0] });

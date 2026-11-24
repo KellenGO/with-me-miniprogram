@@ -188,7 +188,7 @@ Page({
         [profile.momoAvatar, profile.taAvatar].concat(photoIds)
       );
       const resolve = function (src) {
-        return (src && mediaUrls && mediaUrls.get(src)) || src || '';
+        return images.display(src, mediaUrls);
       };
 
       const split = promiseUtil.splitLists(raw);
@@ -285,7 +285,7 @@ Page({
       formDone: Boolean(item.done),
       formDoneDate: item.doneDate || this.data.today || time.formatDate(new Date()),
       formDonePhoto: item.donePhoto || '',
-      formDonePhotoPreview: item.donePhotoSrc || item.donePhoto || '',
+      formDonePhotoPreview: item.donePhotoSrc || '',
       formMyNote: notes.momo || '',
       formTaNote: notes.ta || '',
       photoUploading: false,

@@ -1,10 +1,16 @@
 /** 图片与数据使用同一种存储模式；本地文件必须持久保存。 */
 const store = require('./store.js');
 
+function display(src, urls) {
+  if (typeof src !== 'string') return '';
+  if (!src.startsWith('cloud://')) return src;
+  return (urls && urls.get(src)) || '';
+}
+
 async function save(filePath, cloudPath) {
   if (await store.ensureMode()) {
-    if (store.isEncryptionProtected()) return store.uploadProtectedImage(filePath);
     const coupleId = typeof store.getCoupleId === 'function' ? store.getCoupleId() : '';
+    if (!coupleId) throw new Error('请先连接配对空间');
     const targetPath =
       coupleId && String(cloudPath).indexOf('couples/') !== 0
         ? 'couples/' + coupleId + '/' + String(cloudPath).replace(/^\/+/, '')
@@ -30,11 +36,7 @@ async function save(filePath, cloudPath) {
 async function remove(fileID) {
   if (!fileID) return;
   if (fileID.indexOf('cloud://') === 0) {
-    if (typeof store.deleteCloudFiles === 'function') {
-      await store.deleteCloudFiles([fileID]);
-    } else {
-      await wx.cloud.deleteFile({ fileList: [fileID] });
-    }
+    await store.deleteCloudFiles([fileID]);
     return;
   }
   return new Promise(function (resolve, reject) {
@@ -59,4 +61,4 @@ function errorTitle(error) {
   return '图片保存失败';
 }
 
-module.exports = { save: save, remove: remove, errorTitle: errorTitle };
+module.exports = { save: save, remove: remove, errorTitle: errorTitle, display: display };

@@ -137,9 +137,9 @@
           <image class="done-card__tape" src="/images/journal/washi-tape.png" mode="aspectFit" />
           <image
             class="done-card__photo"
-            src="{{item.donePhotoSrc || item.donePhoto}}"
+            src="{{item.donePhotoSrc}}"
             mode="aspectFill"
-            data-src="{{item.donePhotoSrc || item.donePhoto}}"
+            data-src="{{item.donePhotoSrc}}"
             catchtap="previewPhoto"
             aria-label="约定照片"
           />

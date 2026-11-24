@@ -7,6 +7,16 @@ const assert = require('assert');
 const crypto = require('crypto');
 const Module = require('module');
 const path = require('path');
+const storageKey = require('../cloudfunctions/coupleSync/storage-key.js');
+const requestStorageKey = storageKey.getKey;
+
+const syntheticKey = crypto.randomBytes(32);
+let keyUnavailable = false;
+storageKey.writeVersion = () => 'synthetic-v1';
+storageKey.getKey = async function (version) {
+  if (keyUnavailable || version !== 'synthetic-v1') throw storageKey.unavailable();
+  return syntheticKey;
+};
 
 let passed = 0;
 
@@ -20,13 +30,14 @@ function createInMemoryCloudSdk() {
     course: [],
     message: [],
     promise: [],
-    encryptedMigration: [],
+    ledger: [],
   };
   let seq = 1;
   let currentOpenid = 'openid_default';
   const deletedFiles = [];
   const photoUrlRequests = [];
   const files = Object.create(null);
+  let beforeTransactionCommit = null;
 
   function clone(v) {
     return JSON.parse(JSON.stringify(v));
@@ -40,6 +51,8 @@ function createInMemoryCloudSdk() {
       });
     }
     return Object.keys(cond).every(function (k) {
+      if (cond[k] && cond[k].__exists !== undefined) return Object.prototype.hasOwnProperty.call(doc, k) === cond[k].__exists;
+      if (cond[k] && cond[k].__gt !== undefined) return doc[k] > cond[k].__gt;
       return doc[k] === cond[k];
     });
   }
@@ -58,6 +71,12 @@ function createInMemoryCloudSdk() {
       limit: function (n) {
         return makeQuery(name, cond, sortField, sortDir, skipN, n);
       },
+      field: function (projection) {
+        return { get: async function () {
+          const { data } = await q.get();
+          return { data: data.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => projection[key]))) };
+        } };
+      },
       get: async function () {
         let list = (tables[name] || []).filter(function (d) {
           return matchCond(d, cond);
@@ -66,7 +85,8 @@ function createInMemoryCloudSdk() {
           list = list.slice().sort(function (a, b) {
             const va = a[sortField] || 0;
             const vb = b[sortField] || 0;
-            return sortDir === 'desc' ? vb - va : va - vb;
+            const diff = va === vb ? 0 : va < vb ? -1 : 1;
+            return sortDir === 'desc' ? -diff : diff;
           });
         }
         const s = skipN || 0;
@@ -97,6 +117,8 @@ function createInMemoryCloudSdk() {
       or: function (arr) {
         return { __or: arr };
       },
+      exists: value => ({ __exists: value }),
+      gt: value => ({ __gt: value }),
     },
     collection: function (name) {
       const base = makeQuery(name, null, null, null, 0, undefined);
@@ -133,6 +155,29 @@ function createInMemoryCloudSdk() {
       };
       return base;
     },
+    runTransaction: async function (apply) {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        let operation;
+        const value = await apply({ collection: name => ({ doc: id => {
+          const snapshot = tables[name].find(row => row._id === id);
+          return {
+            get: async () => ({ data: snapshot ? clone(snapshot) : null }),
+            update: async ({ data }) => { operation = { name, id, snapshot, data }; },
+          };
+        } }) });
+        if (!operation) return value;
+        if (beforeTransactionCommit) {
+          const change = beforeTransactionCommit;
+          beforeTransactionCommit = null;
+          await change(operation);
+        }
+        const index = tables[operation.name].findIndex(row => row._id === operation.id);
+        if (index < 0 || tables[operation.name][index] !== operation.snapshot) continue;
+        tables[operation.name][index] = Object.assign({}, operation.snapshot, operation.data);
+        return value;
+      }
+      throw new Error('simulated transaction conflict');
+    },
   };
 
   const sdk = {
@@ -145,11 +190,14 @@ function createInMemoryCloudSdk() {
       return { OPENID: currentOpenid };
     },
     getTempFileURL: async function (opts) {
-      photoUrlRequests.push(opts.fileList.slice());
+      photoUrlRequests.push(opts.fileList.map(file => typeof file === 'string' ? file : file.fileID));
       return {
-        fileList: opts.fileList.map(function (id) {
+        fileList: opts.fileList.map(function (file) {
+          const id = typeof file === 'string' ? file : file.fileID;
+          if (typeof file !== 'string') assert.strictEqual(file.maxAge, 600);
           if (id.endsWith('/missing.jpg')) return { fileID: id, status: -1 };
-          return { fileID: id, status: 0, tempFileURL: 'https://example.test/' + id.slice(8) };
+          const query = id.endsWith('/public-bucket.jpg') ? '' : '?sign=synthetic';
+          return { fileID: id, status: 0, maxAge: 600, tempFileURL: 'https://example.test/' + id.slice(8) + query };
         }),
       };
     },
@@ -180,6 +228,7 @@ function createInMemoryCloudSdk() {
     files: files,
     deletedFiles: deletedFiles,
     photoUrlRequests: photoUrlRequests,
+    changeBeforeTransactionCommit: fn => { beforeTransactionCommit = fn; },
     setOpenid: function (id) {
       currentOpenid = id;
     },
@@ -354,14 +403,16 @@ async function main() {
       visibility: 'self',
     });
     aTimelineId = priv._id;
+    const aPhoto = await clientA.images.save('tmp/a.jpg', 'timeline/a.jpg');
+    const bPhoto = await clientA.images.save('tmp/b.jpg', 'timeline/b.jpg');
     const shared = await clientA.store.addItem('timeline', {
       who: 'momo',
       title: '公开日记',
       visibility: 'both',
       stickerId: 'flower-kitten',
       stickerSide: 'left',
-      photoUrl: 'cloud://a.jpg',
-      photos: [{ url: 'cloud://a.jpg', x: 50, y: 13 }, { url: 'cloud://b.jpg', x: 50, y: 50 }],
+      photoUrl: aPhoto,
+      photos: [{ url: aPhoto, x: 50, y: 13 }, { url: bPhoto, x: 50, y: 50 }],
     });
 
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
@@ -370,16 +421,16 @@ async function main() {
     assert.strictEqual(bTimeline[0].title, '公开日记');
     assert.strictEqual(bTimeline[0].who, 'ta');
     assert.deepStrictEqual([bTimeline[0].stickerId, bTimeline[0].stickerSide], ['flower-kitten', 'left']);
-    assert.deepStrictEqual(bTimeline[0].photos, [{ url: 'cloud://a.jpg', x: 50, y: 13 }, { url: 'cloud://b.jpg', x: 50, y: 50 }]);
+    assert.deepStrictEqual(bTimeline[0].photos, [{ url: aPhoto, x: 50, y: 13 }, { url: bPhoto, x: 50, y: 50 }]);
 
     clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
     await clientA.store.updateItem('timeline', shared._id, {
-      stickerId: '', stickerSide: 'right', photoUrl: 'cloud://b.jpg', photos: bTimeline[0].photos.slice().reverse(),
+      stickerId: '', stickerSide: 'right', photoUrl: bPhoto, photos: bTimeline[0].photos.slice().reverse(),
     });
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
     const updated = (await clientB.store.fetchAll('timeline'))[0];
     assert.strictEqual(updated.stickerId, '');
-    assert.strictEqual(updated.photoUrl, 'cloud://b.jpg');
+    assert.strictEqual(updated.photoUrl, bPhoto);
     assert.strictEqual(updated.photos[1].y, 13);
 
     // B 不能修改 A 的日记
@@ -414,388 +465,188 @@ async function main() {
     );
   });
 
-  await check('正式配对空间的加密准备可恢复、可重试，并保留旧记录和双方足迹便签', async function () {
-    const { createEncryptionSetup } = require('../utils/e2ee/setup.js');
-    const migrationCloud = createInMemoryCloudSdk();
-    const migrationSync = loadCoupleSync(migrationCloud.sdk);
-    const openidA = 'migration_A';
-    const openidB = 'migration_B';
-    const oldImage = Buffer.from('synthetic-image-content');
-    const oldImageId = 'cloud://legacy/synthetic.jpg';
-    const files = new Map([[oldImageId, Uint8Array.from(oldImage).buffer]]);
-    let fileSequence = 0;
-
-    async function request(openid, action, data) {
-      migrationCloud.setOpenid(openid);
-      const response = await migrationSync.main(Object.assign({ action }, data));
-      if (!response.ok) throw Object.assign(new Error(response.message), { code: response.code });
-      return response;
+  await check('服务端加密支持原空间升级、换机、事务迁移与权限隔离', async function () {
+    const { performance } = require('perf_hooks');
+    const env = createInMemoryCloudSdk();
+    const sync = loadCoupleSync(env.sdk);
+    const coupleId = 'existing-space';
+    const image = 'cloud://cloud1-d8gqi5is99e70295c/couples/' + coupleId + '/timeline/legacy.jpg';
+    const secret = '虚构私密日记, never in logs';
+    const legacyProfile = { _id: coupleId, slotAOpenid: 'storage_A', slotBOpenid: 'storage_B', inviteCode: 'EXIST1',
+      momoName: '虚构昵称A', momoBio: '虚构签名', statusMomo: { kind: 'busy', text: '虚构状态' },
+      statusHistory: [{ who: 'momo', at: 1, text: '虚构状态历史' }], scheduleMomo: [{ start: 500, end: 530 }], termStartMomo: '2026-09-07' };
+    env.tables.couple.push(legacyProfile);
+    env.tables.timeline.push({ _id: 'legacy-private', coupleId, _creatorOpenid: 'storage_A', who: 'momo', visibility: 'self',
+      title: secret, text: '虚构私密正文', photoUrl: image, photos: [{ url: image, x: 40, y: 50 }], _createdAt: 10 });
+    env.tables.timeline.push({ _id: 'legacy-footprint', coupleId, _creatorOpenid: 'storage_A', who: 'momo', visibility: 'both', kind: 'footprint',
+      title: '虚构足迹地点', place: '虚构足迹地点', footprintNoteA: { author: 'storage_A', text: '虚构A的足迹便签' },
+      footprintNoteB: { author: 'storage_B', text: '虚构B的足迹便签' }, _createdAt: 9 });
+    env.tables.photo.push({ _id: 'legacy-photo', coupleId, fileID: 'cloud://cloud1-d8gqi5is99e70295c/couple-photos/2026-11-22/example.jpg', caption: '虚构相册题注' });
+    env.tables.album.push({ _id: 'legacy-album', coupleId, name: '虚构相册名称' });
+    env.tables.milestone.push({ _id: 'legacy-day', coupleId, title: '虚构日子名称', note: '虚构日子备注', date: '2026-11-22' });
+    env.tables.promise.push({ _id: 'legacy-promise', coupleId, title: '虚构约定', note: '虚构约定备注', done: true,
+      agreedA: { author: 'storage_A', at: 10 }, doneNoteA: { author: 'storage_A', text: '虚构兑现留念' } });
+    env.tables.course.push({ _id: 'legacy-course', coupleId, _creatorOpenid: 'storage_A', name: '课程继续按原样同步' });
+    for (let i = 0; i < 160; i += 1) {
+      env.tables.message.push({ _id: 'old-message-' + i, coupleId, _creatorOpenid: 'storage_B', from: 'ta', text: '虚构历史留言 ' + i, _createdAt: i });
     }
+    env.setFile(image, Buffer.from('synthetic object bytes'));
+    const originalObject = Buffer.from(env.files[image]);
 
-    function device(openid, dispatch = request) {
-      const storage = new Map();
-      const localFiles = new Map();
-      localFiles.set('/synthetic-device-image.jpg', Uint8Array.from(oldImage).buffer);
-      const api = {
-        getStorageSync: key => storage.get(key),
-        setStorageSync: (key, value) => storage.set(key, value),
-        arrayBufferToBase64: bytes => Buffer.from(bytes).toString('base64'),
-        base64ToArrayBuffer: encoded => Uint8Array.from(Buffer.from(encoded, 'base64')).buffer,
-        getRandomValues: options => options.success({ randomValues: Uint8Array.from(crypto.randomBytes(options.length)).buffer }),
-        env: { USER_DATA_PATH: '/data' },
-        getFileSystemManager: () => ({
-          stat: ({ path: file, success }) => success({ stats: { size: localFiles.get(file).byteLength } }),
-          readFile: ({ filePath, success }) => success({ data: localFiles.get(filePath).slice(0) }),
-          writeFile: ({ filePath, data, success }) => { localFiles.set(filePath, data.slice(0)); success(); },
-          unlink: ({ filePath, success }) => { localFiles.delete(filePath); success(); },
-        }),
-        cloud: {
-          downloadFile: async ({ fileID }) => {
-            assert.ok(files.has(fileID));
-            const tempFilePath = '/download/' + ++fileSequence;
-            localFiles.set(tempFilePath, files.get(fileID).slice(0));
-            return { tempFilePath };
-          },
-          uploadFile: async ({ cloudPath, filePath }) => {
-            assert.match(cloudPath, /^couples\/[0-9a-z_]+\/encrypted\/[0-9a-f]{64}\/[0-9a-f]{32}\.bin$/);
-            const fileID = 'cloud://migration/' + cloudPath;
-            const encrypted = localFiles.get(filePath).slice(0);
-            assert.ok(!Buffer.from(encrypted).includes(oldImage));
-            files.set(fileID, encrypted);
-            return { fileID };
-          },
-        },
-      };
-      return createEncryptionSetup(api, (action, data) => dispatch(openid, action, data));
+    const received = [];
+    async function request(openid, action, data = {}) {
+      env.setOpenid(openid);
+      return sync.main(Object.assign({ action }, data));
     }
+    const normalA = makeClientFor('storage_A', env, sync.main);
+    const upgraded = await normalA.store.ensureSession();
+    assert.strictEqual(upgraded.coupleId, coupleId);
+    assert.strictEqual(upgraded.partnerJoined, true);
+    assert.strictEqual(normalA.store.shouldShowPairGate(), false);
+    assert.strictEqual((await normalA.store.loadTimelineRecord('legacy-private')).title, secret);
+    assert.ok((await normalA.store.getMediaUrls([image])).has(image));
+    assert.strictEqual((await request('storage_B', 'loadTimelineRecord', { id: 'legacy-private' })).item, null);
+    assert.strictEqual((await request('storage_B', 'getMediaUrls', { fileList: [image] })).fileList.length, 0);
+    assert.strictEqual((await request('unpaired', 'fetchAll', { collection: 'timeline' })).code, 'NOT_PAIRED');
+    assert.strictEqual((await request('', 'fetchAll', { collection: 'timeline', openid: 'storage_A' })).code, 'NO_OPENID');
+    assert.strictEqual((await request('storage_A', 'migrateStoragePage', { collection: 'timeline' })).code, 'UNKNOWN_ACTION');
 
-    const space = await request(openidA, 'createSpace');
-    await request(openidB, 'joinSpace', { inviteCode: space.inviteCode });
-    const message = await request(openidA, 'addItem', { collection: 'message', data: { text: '旧留言 🌙' } });
-    const secret = await request(openidA, 'addItem', { collection: 'timeline', data: { text: '旧私密日记', visibility: 'self' } });
-    await request(openidA, 'addItem', { collection: 'course', data: { name: '保留原云同步的课程' } });
-    await request(openidA, 'saveProfile', { profile: { termStartMomo: '2026-09-07' } });
-    migrationCloud.tables.timeline.push({
-      _id: 'legacy-footprint', coupleId: space.coupleId, kind: 'footprint', who: 'momo', _creatorOpenid: openidA,
-      title: '旧足迹', photoUrl: oldImageId,
-      footprintNoteA: { author: openidA, text: 'A 便签' }, footprintNoteB: { author: openidB, text: 'B 便签' },
+    const startLegacy = performance.now();
+    const beforeMessages = await normalA.store.fetchAll('message');
+    const legacyMs = performance.now() - startLegacy;
+    env.changeBeforeTransactionCommit(async function (operation) {
+      assert.strictEqual(operation.id, 'legacy-footprint');
+      const side = await request('storage_B', 'mutateFootprint', { operation: 'note', id: operation.id,
+        data: { text: '并发更新后的虚构足迹' } });
+      assert.ok(side.ok);
     });
-    migrationCloud.tables.timeline.push({
-      _id: 'unknown-private-owner', coupleId: space.coupleId, who: 'ta', visibility: 'self', text: '未知作者的私密旧记录',
-    });
-    const planA = (await request(openidA, 'planEncryptionMigration')).job;
-    const planB = (await request(openidB, 'planEncryptionMigration')).job;
-    assert.ok(!JSON.stringify(planA).includes('B 便签'));
-    assert.ok(!JSON.stringify(planB).includes('旧私密日记'));
-    assert.ok(!JSON.stringify(planB).includes('未知作者的私密旧记录'));
-    assert.ok(!planA.records.some(row => row.collection === 'course'));
-    const profileCopy = planA.records.find(row => row.collection === 'profile');
-    assert.strictEqual(profileCopy.data.termStartMomo, undefined);
-    assert.strictEqual(profileCopy.data.scheduleMomo, undefined);
-    assert.deepStrictEqual(planA.blocked, [{ collection: 'timeline', id: 'unknown-private-owner', reason: 'unavailable-owner' }]);
-    assert.ok(planB.records.some(row => row.collection === 'footprintNote' && row.data.text === 'B 便签'));
-    assert.strictEqual(planA.mediaRecords, 1);
+    let populated = 0;
+    const collections = ['timeline', 'couple', 'album', 'photo', 'milestone', 'promise', 'message'];
+    for (const collection of collections) {
+      let after = '';
+      do {
+        const page = await sync.migrateStoragePage(collection, after);
+        populated += page.migrated;
+        after = page.next;
+      } while (after);
+      assert.strictEqual((await sync.migrateStoragePage(collection)).migrated, 0);
+    }
+    assert.strictEqual(populated, 167);
+    assert.deepStrictEqual(env.files[image], originalObject);
+    assert.strictEqual(env.tables.timeline[0].photoUrl, image);
+    assert.strictEqual(env.tables.timeline[0].visibility, 'self');
+    assert.strictEqual(env.tables.timeline[0]._creatorOpenid, 'storage_A');
+    assert.strictEqual(env.tables.couple[0].termStartMomo, legacyProfile.termStartMomo);
+    assert.deepStrictEqual(env.tables.couple[0].scheduleMomo, legacyProfile.scheduleMomo);
+    assert.deepStrictEqual(env.tables.course[0].name, '课程继续按原样同步');
+    assert.match(env.tables.timeline[0].text, /^~withme:gcm1:synthetic-v1:/);
+    assert.ok(!JSON.stringify(env.tables).includes('虚构'));
 
-    let interrupted = false;
-    const a = device(openidA, async function (openid, action, data) {
-      const result = await request(openid, action, data);
-      if (!interrupted && action === 'stageEncryptionMigration') {
-        interrupted = true;
-        throw new Error('模拟响应丢失');
+    async function lossyMain(event) {
+      const result = await sync.main(event);
+      if (event.action === 'addItem' && !received.length) {
+        received.push(result.item._id);
+        throw new Error('network interrupted after committing ' + secret);
       }
       return result;
-    });
-    const b = device(openidB);
-    assert.deepStrictEqual(await a.status(), { state: 'enable' });
-    assert.deepStrictEqual(await a.register(), { state: 'waiting' });
-    const bStatus = await b.register();
-    const aStatus = await a.status();
-    assert.strictEqual(aStatus.code, bStatus.code);
-    await assert.rejects(a.verify('错误核对码'), /核对码不一致/);
-    await a.verify(bStatus.code);
-    await b.verify(aStatus.code);
-
-    await assert.rejects(a.prepareCopies(), /模拟响应丢失/);
-    const resumed = await a.prepareCopies();
-    assert.deepStrictEqual(resumed, { count: planA.records.length, written: planA.records.length - 1, blocked: 1, mediaRecords: 1 });
-    assert.strictEqual((await a.prepareCopies()).written, 0);
-    assert.strictEqual(files.size, 2);
-    assert.deepStrictEqual(Buffer.from(files.get(oldImageId)), oldImage);
-    const filePair = Array.from(files.entries()).find(entry => entry[0] !== oldImageId);
-    const tamperedImage = new Uint8Array(filePair[1].slice(0));
-    tamperedImage[tamperedImage.length - 1] ^= 0x01;
-    files.set(filePair[0], tamperedImage.buffer);
-    await assert.rejects(a.prepareCopies(), /图片密文校验失败/);
-    files.set(filePair[0], filePair[1]);
-    assert.strictEqual((await b.prepareCopies()).count, planB.records.length);
-    assert.deepStrictEqual(await a.reviewCopies(), [
-      { count: planA.records.length, total: planA.records.length, blocked: 1 },
-      { count: planB.records.length, total: planB.records.length, blocked: 0 },
-    ]);
-    const stored = migrationCloud.tables.encryptedMigration;
-    assert.ok(!JSON.stringify(stored).includes('旧私密日记'));
-    assert.ok(!JSON.stringify(stored).includes('B 便签'));
-    const privateReadAsB = await request(openidB, 'readEncryptionMigration', {
-      generation: planB.generation, collection: 'timeline', id: secret.item._id,
-    });
-    assert.strictEqual(privateReadAsB.row, null);
-    assert.strictEqual((await request(openidA, 'fetchAll', { collection: 'message' })).list[0].text, '旧留言 🌙');
-    assert.strictEqual((await request(openidA, 'fetchAll', { collection: 'course' })).list[0].name, '保留原云同步的课程');
-
-    const backup = await a.backup();
-    const newA = device(openidA);
-    assert.deepStrictEqual(await newA.status(), { state: 'restore' });
-    await assert.rejects(device(openidB).restore(backup), /当前配对设备不匹配/);
-    const codeParts = backup.split('.');
-    const original = codeParts[6];
-    codeParts[6] = (original[0] === 'A' ? 'B' : 'A') + original.slice(1);
-    await assert.rejects(newA.restore(codeParts.join('.')), /密文校验失败/);
-    assert.deepStrictEqual(await newA.restore(backup), { state: 'ready' });
-    assert.strictEqual((await newA.prepareCopies()).written, 0);
-
-    const previous = stored.find(row => row.collection === 'message');
-    const oldRevision = previous.sourceRevision;
-    await request(openidA, 'updateItem', { collection: 'message', id: message.item._id, data: { text: '旧留言已更新' } });
-    await assert.rejects(request(openidA, 'stageEncryptionMigration', { generation: planA.generation, record: previous }),
-      error => error.code === 'SOURCE_CHANGED');
-    assert.strictEqual((await newA.prepareCopies()).written, 1);
-    const replacement = migrationCloud.tables.encryptedMigration.find(row => row.collection === 'message');
-    assert.strictEqual(replacement._id, previous._id);
-    assert.notStrictEqual(replacement.sourceRevision, oldRevision);
-
-    // Only the in-memory environment is switched for the read/write check.
-    const doc = migrationCloud.tables.couple.find(row => row._id === space.coupleId);
-    doc.encryptionGeneration = planA.generation;
-    const aSession = await request(openidA, 'getSession');
-    const bSession = await request(openidB, 'getSession');
-    assert.strictEqual(aSession.encryptionProtected, true);
-    assert.strictEqual(aSession.profile.momoName, undefined);
-    await assert.rejects(request(openidA, 'fetchAll', { collection: 'message' }), error => error.code === 'ENCRYPTION_REQUIRED');
-    await assert.rejects(request(openidA, 'addItem', { collection: 'message', data: { text: '不应写入的明文' } }),
-      error => error.code === 'ENCRYPTION_REQUIRED');
-    await assert.rejects(request(openidA, 'mutatePromise', { operation: 'create', data: { title: '不应写入的明文约定' } }),
-      error => error.code === 'ENCRYPTION_REQUIRED');
-    const liveA = await newA.liveRecords(aSession);
-    const liveB = await b.liveRecords(bSession);
-    const migrated = (await liveB.list('message'))[0];
-    assert.strictEqual(migrated.text, '旧留言已更新');
-    assert.strictEqual(migrated.from, 'ta');
-    assert.strictEqual(await liveB.read('timeline', secret.item._id), null);
-    assert.strictEqual((await liveA.read('timeline', secret.item._id)).text, '旧私密日记');
-    const newMessage = await liveA.add('message', { text: '新增的密文留言 🐾' });
-    assert.strictEqual((await liveB.read('message', newMessage._id)).text, '新增的密文留言 🐾');
-    await assert.rejects(liveB.update('message', newMessage._id, { text: '无权编辑' }), /无权修改/);
-    await liveA.update('message', newMessage._id, { text: '编辑后的密文留言' });
-    assert.strictEqual((await liveB.read('message', newMessage._id)).text, '编辑后的密文留言');
-    await liveA.remove('message', newMessage._id);
-    assert.strictEqual(await liveB.read('message', newMessage._id), null);
-    const footprint = await liveB.read('timeline', 'legacy-footprint');
-    assert.deepStrictEqual(footprint.footprintNotes, { momo: 'B 便签', ta: 'A 便签' });
-    assert.notStrictEqual(footprint.photoUrl, oldImageId);
-    const openedImages = await liveB.openImages([footprint.photoUrl]);
-    assert.ok(openedImages.get(footprint.photoUrl).startsWith('/data/withme-e2ee-render-'));
-    await liveB.mutateFootprint('note', footprint._id, { text: 'B 的新便签' });
-    const footprintAsA = await liveA.read('timeline', footprint._id);
-    assert.deepStrictEqual(footprintAsA.footprintNotes, { momo: 'A 便签', ta: 'B 的新便签' });
-    await assert.rejects(liveB.mutateFootprint('delete', footprint._id, { revision: 0 }), /只有创建者/);
-    const alias = await liveA.uploadImage('/synthetic-device-image.jpg');
-    const addedPhoto = await liveA.add('photo', { name: '加密相片', fileID: alias });
-    assert.strictEqual((await liveB.read('photo', addedPhoto._id)).fileID, alias);
-    assert.ok((await liveB.openImages([alias])).has(alias));
-    await liveB.putFixed('spaceProfile', 'common', { startDate: '2026-02-03' });
-    assert.strictEqual((await liveA.read('spaceProfile', 'common')).startDate, '2026-02-03');
-    assert.strictEqual((await request(openidA, 'fetchAll', { collection: 'course' })).list[0].name, '保留原云同步的课程');
-
-    const normal = makeClientFor(openidA, migrationCloud, migrationSync.main);
-    global.wx.arrayBufferToBase64 = bytes => Buffer.from(bytes).toString('base64');
-    global.wx.base64ToArrayBuffer = encoded => Uint8Array.from(Buffer.from(encoded, 'base64')).buffer;
-    global.wx.getRandomValues = options => options.success({ randomValues: Uint8Array.from(crypto.randomBytes(options.length)).buffer });
-    assert.strictEqual((await normal.store.ensureSession()).encryptionProtected, true);
-
-    // Courses and screenshot import remain available even without restored encryption keys.
-    const previousKey = process.env.DEEPSEEK_API_KEY;
-    process.env.DEEPSEEK_API_KEY = 'test-fake-key';
-    migrationSync._setVisionRequester(async function (options) {
-      assert.match(options.dataUrl, /^data:image\/png;base64,/);
-      return '{"courses":[{"name":"截图导入的课","day":2,"start":3,"end":4,"weeks":"1-16周"}]}';
-    });
-    try {
-      const parsed = await normal.store.parseScheduleImage('tmp/paired-schedule.png', 11);
-      const imported = await normal.store.importCourses(parsed.courses, 'append');
-      assert.strictEqual(imported.importedCount, 1);
-      assert.ok((await normal.store.fetchAll('course')).some(item => item.name === '截图导入的课'));
-      assert.ok(migrationCloud.deletedFiles.some(fileId => fileId.includes('/schedule-import/')));
-      assert.ok(migrationCloud.tables.course.some(item => item.name === '截图导入的课'));
-      assert.ok(!migrationCloud.tables.encryptedMigration.some(row => row.collection === 'course'));
-    } finally {
-      migrationSync._setVisionRequester(null);
-      if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY;
-      else process.env.DEEPSEEK_API_KEY = previousKey;
     }
+    const fresh = makeClientFor('storage_A', env, lossyMain);
+    assert.strictEqual((await fresh.store.ensureSession()).coupleId, coupleId);
+    assert.strictEqual((await fresh.store.loadProfile()).momoBio, '虚构签名');
+    assert.strictEqual((await fresh.store.fetchAll('promise'))[0].doneNotes.momo, '虚构兑现留念');
+    assert.strictEqual((await fresh.store.loadTimelineRecord('legacy-footprint')).footprintNotes.ta, '并发更新后的虚构足迹');
+    const startEncrypted = performance.now();
+    const afterMessages = await fresh.store.fetchAll('message');
+    const encryptedMs = performance.now() - startEncrypted;
+    assert.deepStrictEqual(afterMessages, beforeMessages);
+    console.log('  160 条留言内存模拟，旧明文 ' + legacyMs.toFixed(1) + ' ms，解密后 ' + encryptedMs.toFixed(1) + ' ms');
 
-    await (await normal.store.encryptionSetup()).restore(backup);
-    assert.strictEqual((await normal.store.loadProfile()).startDate, '2026-02-03');
-    const updated = await normal.store.saveProfile({ momoName: '密文昵称', termStartMomo: '2026-09-14' }, true);
-    assert.strictEqual(updated.momoName, '密文昵称');
-    assert.strictEqual(updated.termStartMomo, '2026-09-14');
-    const profileDoc = migrationCloud.tables.couple.find(row => row._id === space.coupleId);
-    assert.notStrictEqual(profileDoc.momoName, '密文昵称');
-    assert.strictEqual(profileDoc.termStartMomo, '2026-09-14');
-    const fromNormalPage = await normal.store.addItem('message', { text: '正式入口写入密文' });
-    assert.strictEqual(fromNormalPage.text, '正式入口写入密文');
-    assert.ok((await normal.store.fetchAll('message')).some(item => item._id === fromNormalPage._id));
-    assert.ok(!JSON.stringify(migrationCloud.tables).includes('正式入口写入密文'));
+    await assert.rejects(fresh.store.addItem('message', { text: '虚构重试正文', at: 100 }), /网络异常/);
+    const retried = await fresh.store.addItem('message', { text: '虚构重试正文', at: 101 });
+    assert.strictEqual(retried._id, received[0]);
+    assert.strictEqual(env.tables.message.length, 161);
+    assert.ok(!JSON.stringify(env.tables).includes('虚构重试正文'));
 
-    await request(openidB, 'leaveSpace');
-    const remaining = await request(openidA, 'getSession');
-    assert.strictEqual(remaining.encryptionProtected, true);
-    assert.strictEqual(remaining.encryptionGeneration, '');
-    await request(openidB, 'joinSpace', { inviteCode: remaining.inviteCode });
-    const rejoined = await request(openidB, 'getSession');
-    assert.strictEqual(rejoined.encryptionProtected, true);
-    assert.strictEqual(rejoined.encryptionGeneration, '');
-    await assert.rejects(request(openidB, 'getEncryptionDevices'), error => error.code === 'ENCRYPTION_STATE');
-    await assert.rejects(request(openidB, 'listEncryptedRecords', { collection: 'message', generation: planA.generation }),
-      error => error.code === 'ENCRYPTION_STATE');
-    await assert.rejects(request(openidB, 'fetchAll', { collection: 'message' }), error => error.code === 'ENCRYPTION_REQUIRED');
+    const raw = env.tables.timeline.find(item => item._id === 'legacy-private');
+    const originalTitle = raw.title;
+    raw.title = raw.text;
+    const logs = [];
+    const oldLog = console.error;
+    console.error = (...args) => logs.push(args);
+    try {
+      assert.strictEqual((await request('storage_B', 'loadTimelineRecord', { id: raw._id })).item, null);
+      assert.strictEqual((await request('storage_A', 'loadTimelineRecord', { id: raw._id })).code, 'STORAGE_DECRYPT_FAILED');
+      assert.strictEqual((await request('storage_A', 'updateItem', { collection: 'timeline', id: raw._id, data: { title: secret } })).code, 'STORAGE_DECRYPT_FAILED');
+      raw.title = originalTitle;
+      keyUnavailable = true;
+      assert.strictEqual((await request('storage_A', 'addItem', { collection: 'message', data: { text: secret } })).code, 'STORAGE_KEY_UNAVAILABLE');
+      assert.strictEqual((await request('storage_A', 'fetchAll', { collection: 'course' })).list[0].name, '课程继续按原样同步');
+      assert.strictEqual(env.tables.message.length, 161);
+    } finally {
+      keyUnavailable = false;
+      console.error = oldLog;
+    }
+    assert.deepStrictEqual(logs, [['[coupleSync]', 'STORAGE_DECRYPT_FAILED'], ['[coupleSync]', 'STORAGE_DECRYPT_FAILED'], ['[coupleSync]', 'STORAGE_KEY_UNAVAILABLE']]);
+    assert.ok(!JSON.stringify(logs).includes(secret));
+
+    env.tables.couple[0].encryptionGeneration = 'legacy-device-key-required';
+    await assert.rejects(sync.migrateStoragePage('timeline'), error => error.code === 'LEGACY_ENCRYPTED_SPACE');
+    assert.strictEqual(env.tables.timeline.find(item => item._id === 'legacy-private').title, originalTitle);
   });
 
-  await check('核对设备公钥后双向同步加密留言，并可用恢复码打开历史', async function () {
-    const messages = require('./e2ee-message/messages.js');
-    const testCloud = createInMemoryCloudSdk();
-    const sync = loadCoupleSync(testCloud.sdk);
-    const env = 'withme-encryption-test';
-    const calls = [];
-    const textA = '你好，With ME 🌙\n测试留言 %&';
-    const textB = '收到 🐾';
-
-    function makeApi(openid) {
-      const storage = new Map();
-      return {
-        cloud: {
-          init: function (config) { assert.strictEqual(config.env, env); },
-          callFunction: async function (request) {
-            assert.strictEqual(request.name, 'coupleSync');
-            assert.strictEqual(request.config.env, env);
-            calls.push(request);
-            testCloud.setOpenid(openid);
-            return { result: await sync.main(request.data) };
-          },
-        },
-        arrayBufferToBase64: function (buffer) { return Buffer.from(buffer).toString('base64'); },
-        base64ToArrayBuffer: function (value) { return Uint8Array.from(Buffer.from(value, 'base64')).buffer; },
-        getRandomValues: function (request) {
-          request.success({ randomValues: Uint8Array.from(crypto.randomBytes(request.length)).buffer });
-        },
-        getStorageSync: function (name) { return storage.get(name); },
-        setStorageSync: function (name, value) { storage.set(name, value); },
+  await check('凭据管理按版本请求并合并取钥，错误不包含凭据正文', async function () {
+    const https = require('https');
+    const { EventEmitter } = require('events');
+    const env = {
+      TENCENTCLOUD_SECRETID: 'synthetic-role-id', TENCENTCLOUD_SECRETKEY: 'synthetic-role-secret',
+      TENCENTCLOUD_SESSIONTOKEN: 'synthetic-session-token', WITHME_STORAGE_KEY_REGION: 'ap-guangzhou',
+      WITHME_STORAGE_KEY_SECRET: 'synthetic-withme-credential',
+    };
+    const prior = Object.fromEntries(Object.keys(env).map(name => [name, process.env[name]]));
+    Object.assign(process.env, env);
+    const originalRequest = https.request;
+    let observed = 0;
+    https.request = function (options, callback) {
+      assert.strictEqual(options.hostname, 'ssm.tencentcloudapi.com');
+      assert.strictEqual(options.headers['X-TC-Token'], env.TENCENTCLOUD_SESSIONTOKEN);
+      assert.strictEqual(options.headers['X-TC-Region'], 'ap-guangzhou');
+      assert.match(options.headers.Authorization, /^TC3-HMAC-SHA256 Credential=synthetic-role-id\/\d{4}-\d{2}-\d{2}\/ssm\/tc3_request, SignedHeaders=content-type;host;x-tc-action, Signature=[a-f0-9]{64}$/);
+      const req = new EventEmitter();
+      req.setTimeout = () => {};
+      req.end = function (body) {
+        observed += 1;
+        const { SecretName, VersionId } = JSON.parse(body);
+        assert.strictEqual(SecretName, env.WITHME_STORAGE_KEY_SECRET);
+        const response = new EventEmitter();
+        response.statusCode = 200;
+        response.setEncoding = () => {};
+        queueMicrotask(function () {
+          callback(response);
+          response.emit('data', JSON.stringify({ Response: { SecretName, VersionId,
+            SecretString: VersionId === 'present' ? syntheticKey.toString('base64') : 'untrusted response body' } }));
+          response.emit('end');
+        });
       };
+      return req;
+    };
+    try {
+      const [one, two] = await Promise.all([requestStorageKey('present'), requestStorageKey('present')]);
+      assert.deepStrictEqual(one, syntheticKey);
+      assert.deepStrictEqual(two, syntheticKey);
+      assert.strictEqual(observed, 1);
+      for (let i = 0; i < 2; i += 1) {
+        await assert.rejects(requestStorageKey('invalid'), function (error) {
+          return error.code === 'STORAGE_KEY_UNAVAILABLE' && !error.message.includes('untrusted response body');
+        });
+      }
+      assert.strictEqual(observed, 3);
+    } finally {
+      https.request = originalRequest;
+      for (const name of Object.keys(prior)) {
+        if (prior[name] === undefined) delete process.env[name];
+        else process.env[name] = prior[name];
+      }
     }
-
-    function makeDevice(openid, options) {
-      return messages.createClient(Object.assign(makeApi(openid), options), env);
-    }
-
-    const offlineApi = makeApi('local_device');
-    delete offlineApi.cloud;
-    await messages.checkDevice(offlineApi);
-    assert.throws(function () { messages.createClient({}, clientA.store.DEFAULT_CLOUD_ENV); }, /测试通行码/);
-    const sender = makeDevice('encrypted_sender');
-    const recipient = makeDevice('encrypted_recipient');
-    const space = await sender.createSpace();
-    await assert.rejects(sender.publishDevice(space), /完成测试配对/);
-    await assert.rejects(sender.sendMessage(space, '', textA), /完成测试配对/);
-
-    const joined = await recipient.joinSpace(space.inviteCode);
-    assert.strictEqual(recipient.loadKey(joined), '');
-    await assert.rejects(recipient.recoverKey(joined, space.inviteCode), /恢复码格式无效/);
-    const paired = await sender.getSession();
-    assert.deepStrictEqual(await sender.getPairing(paired), { status: 'start' });
-    await sender.publishDevice(paired);
-    await sender.publishDevice(paired);
-    assert.deepStrictEqual(await sender.getPairing(paired), { status: 'waiting' });
-    await recipient.publishDevice(joined);
-    const senderCheck = await sender.getPairing(paired);
-    const recipientCheck = await recipient.getPairing(joined);
-    assert.deepStrictEqual(senderCheck, recipientCheck);
-    assert.match(senderCheck.code, /^[0-9a-f]{64}$/);
-    assert.strictEqual(sender.loadKey(paired), '');
-    assert.strictEqual(recipient.loadKey(joined), '');
-    await assert.rejects(sender.confirmDevice(paired, '123456'), /核对码不一致/);
-
-    const offers = testCloud.tables.message.filter(function (item) { return item.keyOffer; });
-    assert.strictEqual(offers.length, 2);
-    const peerOffer = offers[1].keyOffer;
-    const realPeerKey = peerOffer.publicKey;
-    const replacement = crypto.generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'der' });
-    peerOffer.publicKey = replacement.subarray(-32).toString('base64');
-    await assert.rejects(sender.confirmDevice(paired, recipientCheck.code), /核对码不一致/);
-    peerOffer.publicKey = Buffer.alloc(32).toString('base64');
-    const invalidCheck = await sender.getPairing(paired);
-    await assert.rejects(sender.confirmDevice(paired, invalidCheck.code), /设备公钥无效/);
-    assert.strictEqual(sender.loadKey(paired), '');
-    peerOffer.publicKey = realPeerKey;
-
-    const key = await sender.confirmDevice(paired, recipientCheck.code);
-    const groupedCode = senderCheck.code.match(/.{4}/g).join(' ').toUpperCase();
-    assert.strictEqual(await recipient.confirmDevice(joined, groupedCode), key);
-    assert.strictEqual(recipient.loadKey(joined), key);
-    const saved = await sender.sendMessage(paired, key, textA);
-    const reply = await recipient.sendMessage(joined, key, textB);
-    assert.notStrictEqual(saved.encrypted.nonce, reply.encrypted.nonce);
-    assert.strictEqual(saved.text, undefined);
-    const stored = testCloud.tables.message.find(function (item) { return item._id === saved._id; });
-    assert.deepStrictEqual(stored.encrypted, saved.encrypted);
-    assert.strictEqual(stored.text, undefined);
-    const writes = calls.filter(function (call) { return call.data.action === 'addItem'; });
-    assert.deepStrictEqual(writes.map(function (call) { return Object.keys(call.data.data); }), [
-      ['keyOffer'], ['keyOffer'], ['encrypted'], ['encrypted'],
-    ]);
-    writes.slice(0, 2).forEach(function (call) {
-      assert.deepStrictEqual(Object.keys(call.data.data.keyOffer), ['version', 'publicKey']);
-    });
-    [textA, textB, key].forEach(function (value) {
-      assert.ok(!JSON.stringify(calls).includes(value));
-      assert.ok(!JSON.stringify(testCloud.tables.message).includes(value));
-    });
-    const fromA = (await recipient.readMessages(joined, key)).find(function (item) { return item.id === saved._id; });
-    const fromB = (await sender.readMessages(paired, key)).find(function (item) { return item.id === reply._id; });
-    assert.strictEqual(fromA.text, textA);
-    assert.strictEqual(fromB.text, textB);
-    assert.strictEqual(fromA.mine, false);
-    assert.strictEqual(fromB.mine, false);
-
-    const restored = makeDevice('encrypted_recipient');
-    const restoredSession = await restored.getSession();
-    assert.strictEqual(restored.loadKey(restoredSession), '');
-    assert.deepStrictEqual(await restored.getPairing(restoredSession), { status: 'recover' });
-    await assert.rejects(restored.publishDevice(restoredSession), /导入恢复码/);
-    const wrongKey = crypto.randomBytes(32).toString('base64');
-    const unreadable = await restored.readMessages(restoredSession, wrongKey);
-    assert.strictEqual(unreadable.length, 2);
-    assert.ok(unreadable.every(function (item) { return item.unreadable; }));
-    await assert.rejects(restored.recoverKey(restoredSession, wrongKey), /无法解密历史留言/);
-    assert.strictEqual(restored.loadKey(restoredSession), '');
-    await restored.recoverKey(restoredSession, key);
-    const history = await restored.readMessages(restoredSession, restored.loadKey(restoredSession));
-    assert.deepStrictEqual(history.map(function (item) { return item.text; }).sort(), [textA, textB].sort());
-
-    const outsider = makeDevice('encrypted_outsider');
-    const otherSpace = await outsider.createSpace();
-    await outsider.recoverKey(otherSpace, key);
-    assert.deepStrictEqual(await outsider.readMessages(otherSpace, key), []);
-    testCloud.tables.message.push(Object.assign({}, stored, { _id: 'copied', coupleId: otherSpace.coupleId }));
-    assert.deepStrictEqual(await outsider.readMessages(otherSpace, key), [{ id: 'copied', unreadable: true }]);
-
-    const ciphertext = stored.encrypted.ciphertext;
-    stored.encrypted.ciphertext = (ciphertext[0] === 'A' ? 'B' : 'A') + ciphertext.slice(1);
-    const tampered = (await recipient.readMessages(joined, key)).find(function (item) { return item.id === saved._id; });
-    assert.deepStrictEqual(tampered, { id: saved._id, unreadable: true });
-
-    const noRandom = makeDevice('encrypted_sender', { getRandomValues: undefined });
-    const callCount = calls.length;
-    await assert.rejects(noRandom.sendMessage(paired, key, textA), /不支持安全随机数/);
-    assert.strictEqual(calls.length, callCount);
   });
 
   await check('足迹并发创建、共享手帐排版、双方独立正文与原子冲突控制', async function () {
@@ -933,10 +784,11 @@ async function main() {
     const urls = await clientB.store.getAlbumPhotoUrls([photoId, photoId, missing, privatePhoto, traversal, 'saved/p.jpg']);
     assert.strictEqual(urls.size, 1);
     assert.ok(urls.get(photoId).startsWith('https://'));
-    assert.deepStrictEqual(cloudEnv.photoUrlRequests[1], [photoId, missing]);
+    assert.deepStrictEqual(cloudEnv.photoUrlRequests[1], [photoId]);
     assert.strictEqual(cloudEnv.tables.photo[0].fileID, photoId);
 
     const many = Array.from({ length: 51 }, function (_, i) { return photoDir + i + '.jpg'; });
+    many.forEach((fileID, index) => cloudEnv.tables.photo.push({ _id: 'batch-photo-' + index, coupleId: couple1Id, fileID }));
     assert.strictEqual((await clientB.store.getAlbumPhotoUrls(many)).size, 51);
     assert.deepStrictEqual(cloudEnv.photoUrlRequests.slice(2).map(function (ids) { return ids.length; }), [50, 1]);
 
@@ -1136,11 +988,21 @@ async function main() {
     assert.strictEqual(urlsB.has(tlPriv), false);
     assert.strictEqual(urlsB.has(tlSched), false);
 
-    // 另一对情侣 C 即使把情侣 1 的 fileID 写入自己的资料或时光，也无法换链
+    // A second attachment with the same file ID cannot override a private reference.
+    await clientB.store.addItem('timeline', { title: '重复引用', photoUrl: tlPriv });
+    assert.strictEqual((await clientB.store.getMediaUrls([tlPriv])).size, 0);
+    await clientB.images.remove(tlPriv);
+    assert.ok(!cloudEnv.deletedFiles.includes(tlPriv));
+    const publicObject = await clientB.images.save('tmp/example.jpg', 'timeline/public-bucket.jpg');
+    await clientB.store.addItem('timeline', { title: '模拟公开桶', photoUrl: publicObject });
+    assert.strictEqual((await clientB.store.getMediaUrls([publicObject])).size, 0);
+    assert.strictEqual(clientB.images.display(publicObject, new Map()), '');
+
+    // 另一对情侣 C 不能植入另一空间的文件引用，也无法换链。
     clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
     await clientC.store.ensureSession();
-    await clientC.store.saveProfile({ momoAvatar: avatarA }, true);
-    await clientC.store.addItem('timeline', { who: 'momo', title: '偷图', photoUrl: tlPub, photos: [{ url: tlPub, x: 50, y: 50 }] });
+    await assert.rejects(clientC.store.saveProfile({ momoAvatar: avatarA }, true), /头像路径无效/);
+    await assert.rejects(clientC.store.addItem('timeline', { title: '异空间引用', photoUrl: tlPub }), /图片引用无效/);
     const urlsC = await clientC.store.getMediaUrls(allFiles);
     assert.strictEqual(urlsC.size, 0);
   });

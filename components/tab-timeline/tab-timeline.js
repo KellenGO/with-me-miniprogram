@@ -139,7 +139,7 @@ Component({
         });
         const mediaUrls = await store.getMediaUrls(mediaIds);
         const resolve = function (src) {
-          return (src && mediaUrls.get(src)) || src || '';
+          return images.display(src, mediaUrls);
         };
 
         const momoName = profile.momoName || '我';
@@ -266,7 +266,7 @@ Component({
 
     decorate(item, profile, mediaUrls) {
       const resolve = function (src) {
-        return (src && mediaUrls && mediaUrls.get(src)) || src || '';
+        return images.display(src, mediaUrls);
       };
       const p = profile || {};
       const who = item.who === 'ta' ? 'ta' : 'momo';

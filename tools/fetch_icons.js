@@ -13,6 +13,7 @@ const path = require('path');
 const https = require('https');
 const sharp = require('sharp');
 const theme = require('../utils/theme.js');
+const ledgerIcons = require('../utils/ledger-icons.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const BASE_TABLER = 'https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/';
@@ -123,6 +124,8 @@ const ICON_JOBS = [
   { name: 'eye', source: 'lucide', out: 'ic/eye', sizes: [[64, 'ink', INK], [64, 'white', WHITE]] },
   { name: 'heart-handshake', source: 'lucide', out: 'ic/promise', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
   { name: 'badge-check', source: 'lucide', out: 'ic/stamp', sizes: THEME_SIZES_64 },
+  { name: 'wallet', source: 'lucide', out: 'ic/ledger', sizes: [[64, 'white', WHITE]].concat(THEME_SIZES_64) },
+  { name: 'folder', source: 'lucide', out: 'ic/folder', sizes: [[64, 'ink', INK]].concat(THEME_SIZES_64) },
 ];
 
 const JOBS = [...tabJobs, ...ICON_JOBS, ...statusJobs];
@@ -241,5 +244,52 @@ function recolor(svg, color, job) {
     });
   });
 
+  // 记账分包图标：单色 64×64 PNG 存放在 pages/ledger/icons/，不占用主包额度
+  const ledgerDir = path.join(ROOT, 'pages', 'ledger', 'icons');
+  if (!fs.existsSync(ledgerDir)) fs.mkdirSync(ledgerDir, { recursive: true });
+  const generatedLedger = Object.create(null);
+
+  for (const iconId of ledgerIcons.LEDGER_ICONS) {
+    const cacheKey = 'lucide-' + iconId;
+    let svg = cache[cacheKey];
+    if (!svg) {
+      const file = path.join(cacheDir, cacheKey + '.svg');
+      if (fs.existsSync(file)) {
+        svg = fs.readFileSync(file, 'utf8');
+      } else {
+        try {
+          svg = await get(BASE_LUCIDE + iconId + '.svg');
+          fs.writeFileSync(file, svg);
+        } catch (e) {
+          console.error('下载失败 ' + iconId + ': ' + e.message);
+          fail += 1;
+          continue;
+        }
+      }
+      cache[cacheKey] = svg;
+    }
+
+    const outName = iconId + '.png';
+    const outPath = path.join(ledgerDir, outName);
+    await sharp(Buffer.from(recolor(svg, INK, { source: 'lucide', out: 'ledger/' + iconId })))
+      .resize(64, 64, {
+        fit: 'contain',
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      })
+      .png({ compressionLevel: 9 })
+      .toFile(outPath);
+    generatedLedger[outName] = true;
+    ok += 1;
+  }
+
+  fs.readdirSync(ledgerDir).forEach(function (f) {
+    if (!f.endsWith('.png')) return;
+    if (!generatedLedger[f]) {
+      fs.unlinkSync(path.join(ledgerDir, f));
+      removed += 1;
+    }
+  });
+
   console.log('生成 ' + ok + ' 个图标，清理旧图 ' + removed + ' 个，失败 ' + fail);
+  if (fail > 0) process.exitCode = 1;
 })();

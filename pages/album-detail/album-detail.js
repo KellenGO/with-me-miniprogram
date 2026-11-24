@@ -85,7 +85,7 @@ Page({
       const displayList = list.map(function (p) {
         return Object.assign({}, p, {
           dateText: p.date ? time.monthDayText(p.date) : '',
-          imageSrc: urls.get(p.fileID) || p.fileID,
+          imageSrc: images.display(p.fileID, urls),
         });
       });
 
@@ -229,7 +229,7 @@ Page({
     this._previewingPhoto = true;
     wx.previewImage({
       current: current,
-      urls: this.data.urls,
+      urls: this.data.urls.filter(Boolean),
       fail: () => { this._previewingPhoto = false; },
     });
   },

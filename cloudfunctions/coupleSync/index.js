@@ -2,26 +2,14 @@ const cloud = require('wx-server-sdk');
 const crypto = require('crypto');
 const http = require('http');
 const https = require('https');
-const { createMigrationHandlers, encryptedGeneration } = require('./encryption-migration.js');
-
+const { sealPatch, openRecord, migratePage } = require('./storage-encryption.js');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const db = cloud.database();
 const _ = db.command;
 
-const encryptionMigration = createMigrationHandlers(db, {
-  fetchCollection: fetchCollectionByCouple,
-  fetchOne: async function (collection, coupleId, id) {
-    const result = await db.collection(collection).where({ _id: id, coupleId }).limit(1).get();
-    return result.data || [];
-  },
-  translateItem,
-  translateProfile,
-  error: errRes,
-});
-
 const COUPLE_COL = 'couple';
-const DATA_COLS = new Set(['milestone', 'timeline', 'photo', 'album', 'course', 'message', 'promise']);
+const DATA_COLS = new Set(['milestone', 'timeline', 'photo', 'album', 'course', 'message', 'promise', 'ledger']);
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const HISTORY_MAX = 60;
 const VALID_THEMES = {
@@ -44,6 +32,35 @@ const RETIRED_SKINS = ['journal', 'notebook', 'airmail'];
 
 function errRes(code, message) {
   return { ok: false, code: code, message: message };
+}
+
+async function insertProtected(collection, payload, requestId) {
+  if (requestId !== undefined && (typeof requestId !== 'string' || !/^[a-z0-9]{8,40}$/.test(requestId))) return null;
+  payload._id = requestId
+    ? crypto.createHash('sha256').update(JSON.stringify([collection, payload.coupleId, payload._creatorOpenid, requestId])).digest('hex').slice(0, 32)
+    : crypto.randomBytes(16).toString('hex');
+  const records = db.collection(collection);
+  const scope = { _id: payload._id, coupleId: payload.coupleId, _creatorOpenid: payload._creatorOpenid };
+  if (requestId) {
+    const { data } = await records.where(scope).limit(1).get();
+    if (data[0]) return openRecord(collection, data[0]);
+  }
+  const encrypted = await sealPatch(collection, payload, payload);
+  try {
+    await records.add({ data: encrypted });
+    return payload;
+  } catch (error) {
+    if (!requestId) throw error;
+    const { data } = await records.where(scope).limit(1).get();
+    if (!data[0]) throw error;
+    return openRecord(collection, data[0]);
+  }
+}
+
+function requireSupportedSpace(doc) {
+  if (doc && doc.encryptionGeneration) {
+    throw Object.assign(new Error('此空间需要通过旧版本恢复，请联系管理员'), { code: 'LEGACY_ENCRYPTED_SPACE' });
+  }
 }
 
 function todayStr() {
@@ -93,23 +110,25 @@ async function findSpaceByOpenid(openid) {
     .get();
   const doc = res.data && res.data[0];
   if (!doc) return null;
+  requireSupportedSpace(doc);
   const role = doc.slotAOpenid === openid ? 'A' : 'B';
   return { doc: doc, role: role };
 }
 
-async function fetchCollectionByCouple(colName, coupleId) {
+async function fetchCollectionByCouple(colName, coupleId, projection) {
   const PAGE = 100;
   let out = [];
   let skip = 0;
 
   for (;;) {
-    const res = await db
+    let query = db
       .collection(colName)
       .where({ coupleId: coupleId })
       .orderBy('_createdAt', 'desc')
       .skip(skip)
-      .limit(PAGE)
-      .get();
+      .limit(PAGE);
+    if (projection) query = query.field(projection);
+    const res = await query.get();
     const chunk = res.data || [];
     out = out.concat(chunk);
     if (chunk.length < PAGE || skip >= 5000) break;
@@ -200,22 +219,7 @@ function translateProfile(doc, role) {
   return out;
 }
 
-function requireLegacyAccess(found) {
-  if (!found.doc.encryptionGeneration) return null;
-  return errRes('ENCRYPTION_REQUIRED', '此空间需要加密读写');
-}
-
-function profileForSession(found) {
-  const { doc, role } = found;
-  const profile = translateProfile(doc, role);
-  if (!doc.encryptionGeneration) return profile;
-  const scheduled = {};
-  ['_id', 'myRole', 'inviteCode', 'partnerJoined', 'scheduleMomo', 'scheduleTa', 'termStartMomo', 'termStartTa']
-    .forEach(key => { scheduled[key] = profile[key]; });
-  return scheduled;
-}
-
-function buildSession(found) {
+async function buildSession(found) {
   if (!found || !found.doc) {
     return {
       ok: true,
@@ -235,10 +239,8 @@ function buildSession(found) {
     coupleId: doc._id,
     inviteCode: doc.inviteCode || '',
     role: found.role,
-    encryptionMigrationAvailable: true,
-    encryptionProtected: Boolean(doc.encryptionGeneration),
-    encryptionGeneration: encryptedGeneration(doc),
-    profile: profileForSession(found),
+    serverStorageVerified: process.env.WITHME_STORAGE_VERIFIED === '1',
+    profile: translateProfile(await openRecord(COUPLE_COL, doc), found.role),
   };
 }
 
@@ -246,6 +248,7 @@ function translateItem(item, role, space) {
   const out = Object.assign({}, item);
   delete out._openid;
   delete out._creatorOpenid;
+  delete out._storageRevision;
   if (out.who === 'momo' || out.who === 'ta') {
     out.who = translateWho(out.who, role);
   }
@@ -325,11 +328,8 @@ function translatePromiseItem(item, role, space) {
 }
 
 function toStorageData(data, role) {
-  const out = Object.assign({}, data || {});
-  delete out._id;
-  delete out._openid;
-  delete out.coupleId;
-  delete out._creatorOpenid;
+  const out = Object.fromEntries(Object.entries(data || {}).filter(([key]) => /^[a-z][a-zA-Z0-9]{0,63}$/.test(key) &&
+    !['constructor', 'prototype', 'coupleId', 'footprintRequest', 'footprintRevision', 'footprintNoteA', 'footprintNoteB'].includes(key)));
   if (out.who === 'momo' || out.who === 'ta') {
     out.who = toStorageWho(out.who, role);
   }
@@ -341,8 +341,10 @@ function toStorageData(data, role) {
 
 function ownsRecord(collection, item, openid, role) {
   const myStorageWho = role === 'A' ? 'momo' : 'ta';
-  if (collection === 'message' || collection === 'timeline' || collection === 'course') {
-    if (item._creatorOpenid) return item._creatorOpenid === openid;
+  if (collection === 'message' || collection === 'timeline' || collection === 'course' || collection === 'ledger') {
+    if (item._creatorOpenid || item._openid) return (item._creatorOpenid || item._openid) === openid;
+    if ((collection === 'timeline' && (item.visibility === 'self' || Number(item.visibleAt) > Date.now())) ||
+        (collection === 'ledger' && item.private === true)) return false;
     if (collection === 'message') {
       const sender = item.from === 'ta' || item.who === 'ta' ? 'ta' : 'momo';
       return sender === myStorageWho;
@@ -383,12 +385,13 @@ function mergeStatusHistory(existingList, incomingList, role) {
 async function handleCreateSpace(openid, event) {
   const existing = await findSpaceByOpenid(openid);
   if (existing) {
-    return Object.assign(buildSession(existing), { alreadyExists: true });
+    return Object.assign(await buildSession(existing), { alreadyExists: true });
   }
 
   const inviteCode = await generateUniqueCode();
   const now = Date.now();
   const doc = {
+    _id: crypto.randomBytes(16).toString('hex'),
     inviteCode: inviteCode,
     slotAOpenid: openid,
     slotBOpenid: '',
@@ -409,8 +412,8 @@ async function handleCreateSpace(openid, event) {
     _createdAt: now,
     _updatedAt: now,
   };
-  const added = await db.collection(COUPLE_COL).add({ data: doc });
-  return buildSession({ doc: Object.assign({ _id: added._id }, doc), role: 'A' });
+  await db.collection(COUPLE_COL).add({ data: await sealPatch(COUPLE_COL, doc, doc) });
+  return buildSession({ doc, role: 'A' });
 }
 
 async function handleJoinSpace(openid, event) {
@@ -424,6 +427,7 @@ async function handleJoinSpace(openid, event) {
   if (!target) {
     return errRes('INVALID_CODE', '匹配码不存在，请核对后再试');
   }
+  requireSupportedSpace(target);
 
   if (target.slotAOpenid === openid || target.slotBOpenid === openid) {
     const role = target.slotAOpenid === openid ? 'A' : 'B';
@@ -445,12 +449,12 @@ async function handleJoinSpace(openid, event) {
   const slotField = !target.slotBOpenid ? 'slotBOpenid' : 'slotAOpenid';
   const upd = await db
     .collection(COUPLE_COL)
-    .where({ _id: target._id, [slotField]: '' })
+    .where({ _id: target._id, [slotField]: '', inviteCode: code })
     .update({
-      data: {
+      data: await sealPatch(COUPLE_COL, target, {
         [slotField]: openid,
         _updatedAt: Date.now(),
-      },
+      }),
     });
 
   if (!upd || !upd.stats || upd.stats.updated !== 1) {
@@ -481,7 +485,7 @@ async function handleRegenerateCode(openid) {
   }
   const inviteCode = await generateUniqueCode();
   await db.collection(COUPLE_COL).doc(found.doc._id).update({
-    data: { inviteCode: inviteCode, _updatedAt: Date.now() },
+    data: await sealPatch(COUPLE_COL, found.doc, { inviteCode: inviteCode, _updatedAt: Date.now() }),
   });
   return { ok: true, inviteCode: inviteCode };
 }
@@ -505,10 +509,9 @@ async function handleLeaveSpace(openid) {
   const inviteCode = await generateUniqueCode();
   const membership = { _id: doc._id, slotAOpenid: doc.slotAOpenid, slotBOpenid: doc.slotBOpenid, inviteCode: doc.inviteCode };
   const result = await db.collection(COUPLE_COL).where(membership).update({
-    data: {
+    data: await sealPatch(COUPLE_COL, doc, {
       [slotField]: '',
       inviteCode: inviteCode,
-      encryptionMembershipNonce: crypto.randomBytes(16).toString('hex'),
       [myPrefix + 'Name']: '',
       [myPrefix + 'Avatar']: '',
       [myPrefix + 'Bio']: '',
@@ -520,22 +523,20 @@ async function handleLeaveSpace(openid) {
       ['schedule' + myCap]: null,
       ['termStart' + myCap]: '',
       _updatedAt: Date.now(),
-    },
+    }),
   });
   if (result.stats.updated !== 1) return errRes('SPACE_CHANGED', '配对已变更，请刷新后重试');
   return { ok: true };
 }
 
-async function handleSaveProfile(openid, event) {
+async function handleSaveProfile(openid, event, retries = 2) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
 
-  const doc = found.doc;
+  const stored = found.doc;
+  const doc = await openRecord(COUPLE_COL, stored);
   const role = found.role;
   const incoming = (event && event.profile) || {};
-  if (doc.encryptionGeneration && Object.keys(incoming).some(function (key) {
-    return !['scheduleMomo', 'termStartMomo', '_updatedAt'].includes(key);
-  })) return requireLegacyAccess(found);
   const isA = role === 'A';
   const myPrefix = isA ? 'momo' : 'ta';
   const myCap = isA ? 'Momo' : 'Ta';
@@ -548,7 +549,9 @@ async function handleSaveProfile(openid, event) {
     }
   }
   if (incoming.momoAvatar !== undefined) {
-    patch[myPrefix + 'Avatar'] = String(incoming.momoAvatar || '');
+    const avatar = incoming.momoAvatar || '';
+    if (!validMediaReference(avatar, 'couple', doc._id, [doc[myPrefix + 'Avatar']])) return errRes('INVALID_ARGS', '头像路径无效');
+    patch[myPrefix + 'Avatar'] = avatar;
   }
   if (incoming.momoBio !== undefined) {
     patch[myPrefix + 'Bio'] = String(incoming.momoBio || '').trim().slice(0, 32);
@@ -596,20 +599,21 @@ async function handleSaveProfile(openid, event) {
     patch.statusHistory = mergeStatusHistory(doc.statusHistory, incoming.statusHistory, role);
   }
 
-  await db.collection(COUPLE_COL).doc(doc._id).update({ data: patch });
-  const latest = await db.collection(COUPLE_COL).doc(doc._id).get();
+  const scope = { _id: doc._id, ['slot' + role + 'Openid']: openid,
+    _storageRevision: stored._storageRevision || _.exists(false) };
+  const result = await db.collection(COUPLE_COL).where(scope).update({ data: await sealPatch(COUPLE_COL, doc, patch) });
+  if (result.stats.updated !== 1) {
+    if (retries > 0) return handleSaveProfile(openid, event, retries - 1);
+    return errRes('WRITE_CONFLICT', '资料已更新，请重试');
+  }
   return {
     ok: true,
-    profile: profileForSession({ doc: latest.data, role }),
+    profile: translateProfile(Object.assign({}, doc, patch), role),
   };
 }
 
 function canReadTimeline(item, openid, role, now) {
-  if (item && item._creatorOpenid) {
-    if (item._creatorOpenid === openid) return true;
-  } else if (translateWho(item && item.who, role) === 'momo') {
-    return true;
-  }
+  if ((item._creatorOpenid || item._openid) === openid) return true;
   if (item.visibility === 'self') return false;
   const visibleAt = Number(item.visibleAt) || 0;
   return visibleAt <= 0 || now >= visibleAt;
@@ -621,13 +625,13 @@ async function handleLoadTimelineRecord(openid, event) {
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   const res = await db.collection('timeline').where({ _id: id, coupleId: found.doc._id }).limit(1).get();
   const item = res.data && res.data[0];
   return {
     ok: true,
-    item: item && canReadTimeline(item, openid, found.role, Date.now()) ? translateItem(item, found.role, found.doc) : null,
+    item: item && canReadTimeline(item, openid, found.role, Date.now())
+      ? translateItem(await openRecord('timeline', item), found.role, found.doc) : null,
   };
 }
 
@@ -637,27 +641,43 @@ async function handleFetchAll(openid, event) {
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (colName !== 'course' && requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   const coupleId = found.doc._id;
   const role = found.role;
   const out = await fetchCollectionByCouple(colName, coupleId);
 
   const nowMs = Date.now();
-  const filtered =
-    colName === 'timeline'
-      ? out.filter(function (item) {
-          return canReadTimeline(item, openid, role, nowMs);
-        })
-      : out;
+  let filtered = out;
+  if (colName === 'timeline') {
+    filtered = out.filter(function (item) {
+      return canReadTimeline(item, openid, role, nowMs);
+    });
+  } else if (colName === 'ledger') {
+    const privateCategoryIds = new Set();
+    out.forEach(function (item) {
+      if (
+        item &&
+        item.kind === 'category' &&
+        item.private === true &&
+        !ownsRecord('ledger', item, openid, role) &&
+        item._id
+      ) {
+        privateCategoryIds.add(item._id);
+      }
+    });
+    filtered = out.filter(function (item) {
+      return canReadLedgerItem(item, openid, role, privateCategoryIds);
+    });
+  }
 
   return {
     ok: true,
-    list: filtered.map(function (item) {
+    list: await Promise.all(filtered.map(async function (raw) {
+      const item = await openRecord(colName, raw);
       return colName === 'promise'
         ? translatePromiseItem(item, role, found.doc)
         : translateItem(item, role, found.doc);
-    }),
+    })),
   };
 }
 
@@ -665,11 +685,11 @@ async function handleAddItem(openid, event) {
   const colName = String((event && event.collection) || '');
   if (!DATA_COLS.has(colName)) return errRes('INVALID_COLLECTION', '无效集合');
   if (colName === 'promise') return errRes('INVALID_ARGS', '请通过约定入口操作');
+  if (colName === 'ledger') return errRes('INVALID_ARGS', '请通过记账入口操作');
   if (event.data && event.data.kind === 'footprint') return errRes('INVALID_ARGS', '请通过足迹入口保存');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (colName !== 'course' && requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   const payload = Object.assign(toStorageData(event && event.data, found.role), {
     coupleId: found.doc._id,
@@ -685,10 +705,12 @@ async function handleAddItem(openid, event) {
       payload.weeks = normalizeScheduleWeeks(payload.weeks);
     }
   }
-  const res = await db.collection(colName).add({ data: payload });
+  if (!validateItemMedia(colName, found.doc._id, payload)) return errRes('INVALID_ARGS', '图片引用无效');
+  const added = await insertProtected(colName, payload, event.requestId);
+  if (!added) return errRes('INVALID_ARGS', '请求编号无效');
   return {
     ok: true,
-    item: translateItem(Object.assign({ _id: res._id }, payload), found.role, found.doc),
+    item: translateItem(added, found.role, found.doc),
   };
 }
 
@@ -697,10 +719,10 @@ async function handleUpdateItem(openid, event) {
   const id = String((event && event.id) || '');
   if (!DATA_COLS.has(colName) || !id) return errRes('INVALID_ARGS', '参数无效');
   if (colName === 'promise') return errRes('INVALID_ARGS', '请通过约定入口操作');
+  if (colName === 'ledger') return errRes('INVALID_ARGS', '请通过记账入口操作');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (colName !== 'course' && requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   let existing = null;
   try {
@@ -730,7 +752,12 @@ async function handleUpdateItem(openid, event) {
       payload.weeks = normalizeScheduleWeeks(payload.weeks);
     }
   }
-  await db.collection(colName).doc(id).update({ data: payload });
+  if (!validateItemMedia(colName, found.doc._id, payload, existing)) return errRes('INVALID_ARGS', '图片引用无效');
+  await openRecord(colName, existing);
+  const scope = { _id: id, coupleId: found.doc._id };
+  if (colName !== 'course') scope._storageRevision = existing._storageRevision || _.exists(false);
+  const result = await db.collection(colName).where(scope).update({ data: await sealPatch(colName, existing, payload) });
+  if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '记录已更新，请重试');
   return { ok: true };
 }
 
@@ -739,10 +766,10 @@ async function handleRemoveItem(openid, event) {
   const id = String((event && event.id) || '');
   if (!DATA_COLS.has(colName) || !id) return errRes('INVALID_ARGS', '参数无效');
   if (colName === 'promise') return errRes('INVALID_ARGS', '请通过约定入口操作');
+  if (colName === 'ledger') return errRes('INVALID_ARGS', '请通过记账入口操作');
 
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (colName !== 'course' && requireLegacyAccess(found)) return requireLegacyAccess(found);
 
   let existing = null;
   try {
@@ -866,7 +893,6 @@ function footprintDetails(data, coupleId) {
 async function handleMutateFootprint(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
   const coupleId = found.doc._id;
   const data = event.data || {};
   const op = event.operation;
@@ -889,19 +915,20 @@ async function handleMutateFootprint(openid, event) {
     }
     const scope = { coupleId, _creatorOpenid: openid, kind: 'footprint', footprintRequest: data.requestId };
     const { data: matches } = await records.where(scope).limit(1).get();
-    if (matches[0]) return { ok: true, item: translateItem(matches[0], found.role, found.doc) };
+    if (matches[0]) return { ok: true, item: translateItem(await openRecord('timeline', matches[0]), found.role, found.doc) };
     const payload = Object.assign(details, scope, {
       who: toStorageWho('momo', found.role), visibility: 'both', _createdAt: now,
       footprintRevision: 0, [noteKey]: note,
     });
     // The same request can reach two function instances before either lookup sees it.
     payload._id = crypto.createHash('sha256').update(JSON.stringify([coupleId, openid, data.requestId])).digest('hex').slice(0, 32);
+    const encrypted = await sealPatch('timeline', payload, payload);
     try {
-      await records.add({ data: payload });
+      await records.add({ data: encrypted });
     } catch (error) {
       const retry = await records.where(scope).limit(1).get();
       if (!retry.data[0]) throw error;
-      return { ok: true, item: translateItem(retry.data[0], found.role, found.doc) };
+      return { ok: true, item: translateItem(await openRecord('timeline', retry.data[0]), found.role, found.doc) };
     }
     return { ok: true, item: translateItem(payload, found.role, found.doc) };
   }
@@ -910,15 +937,16 @@ async function handleMutateFootprint(openid, event) {
     return errRes('INVALID_ARGS', '参数无效');
   }
   const scope = { _id: event.id, coupleId, kind: 'footprint' };
+  const { data: matches } = await records.where(scope).limit(1).get();
+  const current = matches[0];
+  if (!current || !canReadTimeline(current, openid, found.role, now)) return errRes('FORBIDDEN', '足迹不存在或已删除');
+  await openRecord('timeline', current);
   if (op === 'note') {
     // Each identity updates its own field. Neither writer replaces the other writer's note.
-    const res = await records.where(scope).update({ data: { [noteKey]: note, _updatedAt: now } });
+    const res = await records.where(scope).update({ data: await sealPatch('timeline', current, { [noteKey]: note, _updatedAt: now }) });
     return res.stats.updated === 1 ? { ok: true } : errRes('FORBIDDEN', '足迹不存在或已删除');
   }
 
-  const { data: matches } = await records.where(scope).limit(1).get();
-  const current = matches[0];
-  if (!current) return errRes('FORBIDDEN', '足迹不存在或已删除');
   if (op === 'delete' && !ownsRecord('timeline', current, openid, found.role)) {
     return errRes('FORBIDDEN', '只有创建者可以删除足迹');
   }
@@ -932,7 +960,7 @@ async function handleMutateFootprint(openid, event) {
         { footprintRevision: revision + 1, _updatedAt: now }
       )
     : null;
-  const result = op === 'delete' ? await target.remove() : await target.update({ data: updateData });
+  const result = op === 'delete' ? await target.remove() : await target.update({ data: await sealPatch('timeline', current, updateData) });
   const changed = op === 'delete' ? result.stats.removed : result.stats.updated;
   if (changed !== 1) return errRes('FOOTPRINT_CONFLICT', '足迹已更新，请重新打开');
   const prevUrls = [];
@@ -979,7 +1007,6 @@ function validatePromisePhoto(url, coupleId) {
 async function handleMutatePromise(openid, event) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
   const coupleId = found.doc._id;
   const role = found.role;
   const otherRole = role === 'A' ? 'B' : 'A';
@@ -1023,10 +1050,11 @@ async function handleMutatePromise(openid, event) {
       _createdAt: now,
       _updatedAt: now,
     };
-    const added = await records.add({ data: payload });
+    const added = await insertProtected('promise', payload, event.requestId);
+    if (!added) return errRes('INVALID_ARGS', '请求编号无效');
     return {
       ok: true,
-      item: translatePromiseItem(Object.assign({ _id: added._id }, payload), role, found.doc),
+      item: translatePromiseItem(added, role, found.doc),
     };
   }
 
@@ -1045,6 +1073,9 @@ async function handleMutatePromise(openid, event) {
   if (!existing || existing.coupleId !== coupleId) {
     return errRes('FORBIDDEN', '约定不存在或无权操作');
   }
+  const scope = { _id: id, coupleId };
+  const current = records.where(Object.assign({}, scope, { _storageRevision: existing._storageRevision || _.exists(false) }));
+  existing = await openRecord('promise', existing);
 
   if (op === 'agree') {
     const agreeKey = 'agreed' + role;
@@ -1059,7 +1090,8 @@ async function handleMutatePromise(openid, event) {
       [agreeKey]: { author: openid, at: now },
       _updatedAt: now,
     };
-    await records.doc(id).update({ data: patch });
+    const result = await records.where(scope).update({ data: await sealPatch('promise', existing, patch) });
+    if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '约定已更新，请重试');
     return {
       ok: true,
       item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
@@ -1109,7 +1141,8 @@ async function handleMutatePromise(openid, event) {
         patch['doneNote' + role] = { author: openid, text: myText };
       }
     }
-    await records.doc(id).update({ data: patch });
+    const result = await current.update({ data: await sealPatch('promise', existing, patch) });
+    if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '约定已更新，请重试');
     return {
       ok: true,
       item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
@@ -1140,7 +1173,8 @@ async function handleMutatePromise(openid, event) {
       const myText = typeof data.myNote === 'string' ? data.myNote.trim().slice(0, 80) : '';
       patch['doneNote' + role] = { author: openid, text: myText };
     }
-    await records.doc(id).update({ data: patch });
+    const result = await current.update({ data: await sealPatch('promise', existing, patch) });
+    if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '约定已更新，请重试');
     return {
       ok: true,
       item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
@@ -1157,7 +1191,8 @@ async function handleMutatePromise(openid, event) {
       ['doneNote' + role]: { author: openid, text: myText },
       _updatedAt: now,
     };
-    await records.doc(id).update({ data: patch });
+    const result = await records.where(Object.assign({}, scope, { done: true })).update({ data: await sealPatch('promise', existing, patch) });
+    if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '约定已更新，请重试');
     return {
       ok: true,
       item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
@@ -1174,7 +1209,8 @@ async function handleMutatePromise(openid, event) {
       doneNoteB: null,
       _updatedAt: now,
     };
-    await records.doc(id).update({ data: patch });
+    const result = await current.update({ data: await sealPatch('promise', existing, patch) });
+    if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '约定已更新，请重试');
     return {
       ok: true,
       item: translatePromiseItem(Object.assign({}, existing, patch), role, found.doc),
@@ -1183,7 +1219,8 @@ async function handleMutatePromise(openid, event) {
   }
 
   const retiredPhoto = existing.donePhoto || '';
-  await records.doc(id).remove();
+  const result = await current.remove();
+  if (result.stats.removed !== 1) return errRes('WRITE_CONFLICT', '约定已更新，请重试');
   return {
     ok: true,
     retiredPhoto: retiredPhoto,
@@ -1206,119 +1243,122 @@ async function handleDeleteFiles(openid, event) {
     );
   });
 
-  if (allowed.length === 0) return { ok: true, deleted: 0 };
-  const res = await cloud.deleteFile({ fileList: allowed });
+  const { visible, blocked } = await referencedMedia(found, allowed, openid);
+  const unused = allowed.filter(id => !visible.has(id) && !blocked.has(id));
+  if (unused.length === 0) return { ok: true, deleted: 0 };
+  const res = await cloud.deleteFile({ fileList: unused });
   return { ok: true, fileList: res.fileList || [] };
 }
 
-async function handleGetAlbumPhotoUrls(openid, event) {
-  const found = await findSpaceByOpenid(openid);
-  if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
+const MEDIA_MAX_AGE = 600;
+const MEDIA_PROJECTIONS = {
+  timeline: { _id: true, _openid: true, _creatorOpenid: true, visibility: true, visibleAt: true, photoUrl: true, photos: true },
+  milestone: { _id: true, bgImage: true },
+  photo: { _id: true, fileID: true },
+  promise: { _id: true, done: true, donePhoto: true },
+};
 
-  const prefix = 'couples/' + found.doc._id + '/couple-photos/';
-  const requested = Array.isArray(event && event.fileList) ? event.fileList.slice(0, 50) : [];
-  const allowed = requested.filter(function (id) {
-    const rel = parseCloudFile(id);
-    if (!rel || rel.indexOf(prefix) !== 0) return false;
-    return /^\d{4}-\d{2}-\d{2}\/[a-z0-9]+\.[a-z0-9]+$/i.test(rel.slice(prefix.length));
+function mediaCollection(fileID, coupleId) {
+  const path = parseCloudFile(fileID);
+  const root = 'couples/' + coupleId + '/';
+  if (path.startsWith('couples/') && !path.startsWith(root)) return '';
+  const scoped = path.startsWith(root);
+  const relative = scoped ? path.slice(root.length) : path;
+  if (/^avatars\/[a-z0-9._-]+$/i.test(relative)) return 'couple';
+  if (/^timeline\/[a-z0-9._-]+$/i.test(relative)) return 'timeline';
+  if (/^milestone\/[a-z0-9._-]+$/i.test(relative)) return 'milestone';
+  if (/^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(relative)) return 'photo';
+  if (scoped && /^promise\/[a-z0-9._-]+$/i.test(relative)) return 'promise';
+  return '';
+}
+
+function mediaReferences(collection, item) {
+  switch (collection) {
+    case 'couple': return [item.momoAvatar, item.taAvatar];
+    case 'timeline': return [item.photoUrl].concat((Array.isArray(item.photos) ? item.photos : []).map(photo => photo && photo.url));
+    case 'milestone': return [item.bgImage];
+    case 'photo': return [item.fileID];
+    case 'promise': return item.done === true ? [item.donePhoto] : [];
+    default: return [];
+  }
+}
+
+function validMediaReference(value, collection, coupleId, previous) {
+  if (value === '') return true;
+  if (typeof value !== 'string') return false;
+  if (previous.includes(value)) return true;
+  return parseCloudFile(value).startsWith('couples/' + coupleId + '/') && mediaCollection(value, coupleId) === collection;
+}
+
+function validateItemMedia(collection, coupleId, patch, existing = {}) {
+  const previous = mediaReferences(collection, existing);
+  const field = { timeline: 'photoUrl', milestone: 'bgImage', photo: 'fileID' }[collection];
+  if (field && patch[field] !== undefined && !validMediaReference(patch[field], collection, coupleId, previous)) return false;
+  if (collection !== 'timeline' || patch.photos === undefined) return true;
+  if (!Array.isArray(patch.photos) || patch.photos.length > 9) return false;
+  for (const photo of patch.photos) {
+    if (!photo || typeof photo !== 'object' || !validMediaReference(photo.url || '', collection, coupleId, previous)) return false;
+  }
+  patch.photos = patch.photos.map(function (photo) {
+    const out = {};
+    if (photo.url) out.url = photo.url;
+    if (Number.isFinite(photo.x)) out.x = photo.x;
+    if (Number.isFinite(photo.y)) out.y = photo.y;
+    return out;
   });
-  if (allowed.length === 0) return { ok: true, fileList: [] };
-
-  const res = await cloud.getTempFileURL({ fileList: allowed });
-  return { ok: true, fileList: res.fileList || [] };
+  return true;
 }
 
-async function handleGetMediaUrls(openid, event) {
+async function referencedMedia(found, ids, openid) {
+  const coupleId = found.doc._id;
+  const groups = new Map();
+  for (const id of ids) {
+    const collection = mediaCollection(id, coupleId);
+    if (!collection) continue;
+    if (!groups.has(collection)) groups.set(collection, new Set());
+    groups.get(collection).add(id);
+  }
+  const visible = new Set();
+  const blocked = new Set();
+  const now = Date.now();
+  await Promise.all(Array.from(groups, async function ([collection, wanted]) {
+    const items = collection === 'couple' ? [found.doc] : await fetchCollectionByCouple(collection, coupleId, MEDIA_PROJECTIONS[collection]);
+    if (collection === 'timeline' && items.length >= 5100) {
+      wanted.forEach(id => blocked.add(id));
+      return;
+    }
+    for (const row of items) {
+      const readable = collection !== 'timeline' || canReadTimeline(row, openid, found.role, now);
+      mediaReferences(collection, row).forEach(function (id) {
+        if (wanted.has(id)) (readable ? visible : blocked).add(id);
+      });
+    }
+  }));
+  return { visible, blocked };
+}
+
+function isTemporaryMedia(file) {
+  if (!file || file.status !== 0) return false;
+  try {
+    const url = new URL(file.tempFileURL);
+    const maxAge = Number(file.maxAge);
+    return url.protocol === 'https:' && Boolean(url.searchParams.get('sign') || url.searchParams.get('q-signature')) &&
+      maxAge > 0 && maxAge <= MEDIA_MAX_AGE;
+  } catch (_) { return false; }
+}
+
+async function handleGetMediaUrls(openid, event, onlyAlbum) {
   const found = await findSpaceByOpenid(openid);
   if (!found) return errRes('NOT_PAIRED', '尚未配对');
-  if (requireLegacyAccess(found)) return requireLegacyAccess(found);
-
-  const prefix = 'couples/' + found.doc._id + '/';
   const requested = Array.isArray(event && event.fileList) ? event.fileList.slice(0, 50) : [];
-  const seen = Object.create(null);
-  const directAllowed = [];
-  const timelineCandidates = [];
-  const legacyMilestoneCandidates = [];
-  const legacyPhotoCandidates = [];
+  const ids = Array.from(new Set(requested)).filter(id => !onlyAlbum || mediaCollection(id, found.doc._id) === 'photo');
+  const { visible, blocked } = await referencedMedia(found, ids, openid);
+  const allowed = ids.filter(id => visible.has(id) && !blocked.has(id));
+  if (!allowed.length) return { ok: true, fileList: [] };
 
-  for (let i = 0; i < requested.length; i += 1) {
-    const id = requested[i];
-    if (typeof id !== 'string' || seen[id]) continue;
-    seen[id] = true;
-
-    const rel = parseCloudFile(id);
-    if (!rel || rel.indexOf('fonts/') === 0) continue;
-
-    if (rel.indexOf('couples/') === 0) {
-      if (rel.indexOf(prefix) !== 0) continue;
-      const sub = rel.slice(prefix.length);
-      if (/^(?:avatars|milestone|promise)\/[a-z0-9._-]+$/i.test(sub)) {
-        directAllowed.push(id);
-      } else if (/^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(sub)) {
-        directAllowed.push(id);
-      } else if (/^timeline\/[a-z0-9._-]+$/i.test(sub)) {
-        timelineCandidates.push(id);
-      }
-      continue;
-    }
-
-    if (id === found.doc.momoAvatar || id === found.doc.taAvatar) {
-      directAllowed.push(id);
-    } else if (/^timeline\/[a-z0-9._-]+$/i.test(rel)) {
-      timelineCandidates.push(id);
-    } else if (/^milestone\/[a-z0-9._-]+$/i.test(rel)) {
-      legacyMilestoneCandidates.push(id);
-    } else if (/^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(rel)) {
-      legacyPhotoCandidates.push(id);
-    }
-  }
-
-  const allowed = directAllowed.slice();
-  const nowMs = Date.now();
-
-  if (timelineCandidates.length > 0) {
-    const items = await fetchCollectionByCouple('timeline', found.doc._id);
-    const visibleUrls = new Set();
-    items.forEach(function (item) {
-      if (!canReadTimeline(item, openid, found.role, nowMs)) return;
-      if (typeof item.photoUrl === 'string' && item.photoUrl) visibleUrls.add(item.photoUrl);
-      if (Array.isArray(item.photos)) {
-        item.photos.forEach(function (p) {
-          if (p && typeof p.url === 'string' && p.url) visibleUrls.add(p.url);
-        });
-      }
-    });
-    timelineCandidates.forEach(function (id) {
-      if (visibleUrls.has(id)) allowed.push(id);
-    });
-  }
-
-  if (legacyMilestoneCandidates.length > 0) {
-    const milestones = await fetchCollectionByCouple('milestone', found.doc._id);
-    const bgUrls = new Set();
-    milestones.forEach(function (m) {
-      if (typeof m.bgImage === 'string' && m.bgImage) bgUrls.add(m.bgImage);
-    });
-    legacyMilestoneCandidates.forEach(function (id) {
-      if (bgUrls.has(id)) allowed.push(id);
-    });
-  }
-
-  if (legacyPhotoCandidates.length > 0) {
-    const photos = await fetchCollectionByCouple('photo', found.doc._id);
-    const photoIds = new Set();
-    photos.forEach(function (p) {
-      if (typeof p.fileID === 'string' && p.fileID) photoIds.add(p.fileID);
-    });
-    legacyPhotoCandidates.forEach(function (id) {
-      if (photoIds.has(id)) allowed.push(id);
-    });
-  }
-
-  if (allowed.length === 0) return { ok: true, fileList: [] };
-  const res = await cloud.getTempFileURL({ fileList: allowed });
-  return { ok: true, fileList: res.fileList || [] };
+  const res = await cloud.getTempFileURL({ fileList: allowed.map(fileID => ({ fileID, maxAge: MEDIA_MAX_AGE })) });
+  const fileList = (res.fileList || []).filter(file => allowed.includes(file.fileID) && isTemporaryMedia(file));
+  return { ok: true, fileList };
 }
 
 async function handleGetFontUrls(event) {
@@ -2010,7 +2050,7 @@ exports.main = async function (event) {
   const openid = wxContext.OPENID;
   if (!openid) return errRes('NO_OPENID', '无法获取用户身份');
 
-  const action = String((event && event.action) || 'getSession');
+  const action = event && typeof event.action === 'string' ? event.action : 'getSession';
   try {
     switch (action) {
       case 'getSession':
@@ -2019,7 +2059,7 @@ exports.main = async function (event) {
         if (action === 'loadProfile' && !found) {
           return errRes('NOT_PAIRED', '尚未配对');
         }
-        return buildSession(found);
+        return await buildSession(found);
       }
       case 'createSpace':
         return await handleCreateSpace(openid, event);
@@ -2052,39 +2092,30 @@ exports.main = async function (event) {
       case 'deleteFiles':
         return await handleDeleteFiles(openid, event);
       case 'getAlbumPhotoUrls':
-        return await handleGetAlbumPhotoUrls(openid, event);
+        return await handleGetMediaUrls(openid, event, true);
       case 'getMediaUrls':
         return await handleGetMediaUrls(openid, event);
       case 'getFontUrls':
         return await handleGetFontUrls(event);
-      case 'getEncryptionDevices':
-      case 'registerEncryptionDevice':
-      case 'planEncryptionMigration':
-      case 'readEncryptionMigration':
-      case 'stageEncryptionMigration':
-      case 'reviewEncryptionMigration':
-      case 'listEncryptedRecords':
-      case 'readEncryptedRecord':
-      case 'putEncryptedRecord':
-      case 'removeEncryptedRecord':
-        return await encryptionMigration(await findSpaceByOpenid(openid), event);
-      case 'getEncryptedMediaUrls': {
-        const found = await findSpaceByOpenid(openid);
-        const generation = found && encryptedGeneration(found.doc);
-        if (!generation) return errRes('ENCRYPTION_STATE', '加密空间尚未就绪');
-        const prefix = 'couples/' + found.doc._id + '/encrypted/' + generation + '/';
-        const fileList = (Array.isArray(event.fileList) ? event.fileList : []).slice(0, 50).filter(function (fileID) {
-          const path = parseCloudFile(fileID);
-          return path.startsWith(prefix) && /^[0-9a-f]{32}\.bin$/.test(path.slice(prefix.length));
-        });
-        const result = fileList.length ? await cloud.getTempFileURL({ fileList }) : { fileList: [] };
-        return { ok: true, fileList: result.fileList || [] };
-      }
       default:
-        return errRes('UNKNOWN_ACTION', '未知操作: ' + action);
+        return errRes('UNKNOWN_ACTION', '未知操作');
     }
   } catch (error) {
-    console.error('[coupleSync]', action, error);
-    return errRes('SERVER_ERROR', String((error && error.message) || error || '服务异常'));
+    const code = error && error.code;
+    const messages = {
+      STORAGE_KEY_UNAVAILABLE: '服务端加密密钥暂不可用，请稍后重试',
+      STORAGE_DECRYPT_FAILED: '内容解密失败，请稍后重试或联系管理员',
+      STORAGE_SCHEMA_UNSUPPORTED: '此数据类型尚未配置服务端加密',
+      LEGACY_ENCRYPTED_SPACE: '此空间需要通过旧版本恢复，请联系管理员',
+    };
+    const known = Object.prototype.hasOwnProperty.call(messages, code);
+    // SDK errors can contain request data or signed URLs. Keep only the stable category.
+    console.error('[coupleSync]', known ? code : 'SERVER_ERROR');
+    return known ? errRes(code, messages[code]) : errRes('SERVER_ERROR', '服务异常，请稍后重试');
   }
+};
+
+// Management-only entry point. This is not an action exposed by main.
+exports.migrateStoragePage = function (collection, after) {
+  return migratePage(db, collection, after);
 };

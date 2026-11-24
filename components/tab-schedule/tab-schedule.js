@@ -1,4 +1,5 @@
 const store = require('../../utils/store.js');
+const images = require('../../utils/images.js');
 const time = require('../../utils/time.js');
 const periods = require('../../utils/periods.js');
 const scheduleEditor = require('../../utils/schedule-editor.js');
@@ -195,7 +196,7 @@ Component({
         const courses = results[1];
         const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
         const resolve = function (src) {
-          return (src && mediaUrls.get(src)) || src || '';
+          return images.display(src, mediaUrls);
         };
 
         this._profile = profile;

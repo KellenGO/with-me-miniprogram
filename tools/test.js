@@ -693,6 +693,9 @@ ok('云正常时 ensureMode 返回 true（文档不存在也算通）', async fu
   const s4 = require('../utils/store.js');
   s4.initCloud();
   eq(await s4.ensureMode(), true, '云可用');
+  await assert.rejects(s4.saveProfile({ momoBio: '模拟资料' }, true), /需要连接配对服务/);
+  await assert.rejects(s4.addItem('timeline', { text: '模拟正文' }), /需要连接配对服务/);
+  await assert.rejects(s4.fetchAll('timeline'), /需要连接配对服务/);
 
   global.wx = savedWx;
   delete require.cache[require.resolve('../utils/store.js')];

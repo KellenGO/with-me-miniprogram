@@ -1,4 +1,5 @@
 const store = require('../../utils/store.js');
+const images = require('../../utils/images.js');
 const tabBehavior = require('../../utils/tab-behavior.js');
 const motion = require('../../utils/motion.js');
 
@@ -105,7 +106,7 @@ Component({
         });
         const urls = await store.getAlbumPhotoUrls(coverIds);
         albums.forEach(function (a) {
-          a.preview = a.preview.map(function (id) { return urls.get(id) || id; });
+          a.preview = a.preview.map(function (id) { return images.display(id, urls); });
           a.cover = a.preview[0] || '';
         });
 

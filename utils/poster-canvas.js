@@ -281,20 +281,9 @@ function measurePosterHeight(options) {
 async function resolveDrawableSrc(src) {
   if (!src) return '';
   if (src.indexOf('cloud://') === 0) {
-    try {
-      const store = require('./store.js');
-      if (store && typeof store.getMediaUrls === 'function') {
-        const urls = await store.getMediaUrls([src]);
-        const signed = urls && urls.get(src);
-        if (signed) return signed;
-      }
-    } catch (e) {
-      /* 回退到云端下载 */
-    }
-    if (typeof wx !== 'undefined' && wx.cloud && typeof wx.cloud.downloadFile === 'function') {
-      const r = await wx.cloud.downloadFile({ fileID: src });
-      return (r && r.tempFilePath) || '';
-    }
+    const store = require('./store.js');
+    const urls = await store.getMediaUrls([src]);
+    return urls.get(src) || '';
   }
   return src;
 }

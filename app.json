@@ -1,14 +1,37 @@
 {
   "pages": [
     "pages/pair/pair",
-    "pages/main/main",
-    "pages/album-detail/album-detail",
-    "pages/message/message",
-    "pages/status-history/status-history",
-    "pages/mine/mine",
-    "pages/letter/letter",
-    "pages/footprint/footprint",
-    "pages/promise/promise"
+    "pages/main/main"
+  ],
+  "subpackages": [
+    {
+      "root": "pages/album-detail",
+      "pages": ["album-detail"]
+    },
+    {
+      "root": "pages/message",
+      "pages": ["message"]
+    },
+    {
+      "root": "pages/status-history",
+      "pages": ["status-history"]
+    },
+    {
+      "root": "pages/mine",
+      "pages": ["mine"]
+    },
+    {
+      "root": "pages/letter",
+      "pages": ["letter"]
+    },
+    {
+      "root": "pages/footprint",
+      "pages": ["footprint"]
+    },
+    {
+      "root": "pages/promise",
+      "pages": ["promise"]
+    }
   ],
   "window": {
     "backgroundTextStyle": "light",

@@ -69,7 +69,7 @@ Component({
 
         const all = raw
           .map(function (m) {
-            const bgImageSrc = (m.bgImage && mediaUrls.get(m.bgImage)) || m.bgImage || '';
+            const bgImageSrc = images.display(m.bgImage, mediaUrls);
             const info = time.dayInfo(m, now);
             if (!info) {
               return Object.assign({}, m, {
