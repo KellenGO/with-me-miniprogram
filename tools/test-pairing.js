@@ -36,8 +36,10 @@ function createInMemoryCloudSdk() {
   let currentOpenid = 'openid_default';
   const deletedFiles = [];
   const photoUrlRequests = [];
+  const databaseReads = [];
   const files = Object.create(null);
   let beforeTransactionCommit = null;
+  let beforeQueryUpdate = null;
 
   function clone(v) {
     return JSON.parse(JSON.stringify(v));
@@ -50,9 +52,12 @@ function createInMemoryCloudSdk() {
         return matchCond(doc, sub);
       });
     }
+    if (cond.__and) return cond.__and.every(sub => matchCond(doc, sub));
     return Object.keys(cond).every(function (k) {
       if (cond[k] && cond[k].__exists !== undefined) return Object.prototype.hasOwnProperty.call(doc, k) === cond[k].__exists;
       if (cond[k] && cond[k].__gt !== undefined) return doc[k] > cond[k].__gt;
+      if (cond[k] && cond[k].__in) return cond[k].__in.includes(doc[k]);
+      if (cond[k] && cond[k].__elemMatch) return Array.isArray(doc[k]) && doc[k].some(item => item && matchCond(item, cond[k].__elemMatch));
       return doc[k] === cond[k];
     });
   }
@@ -91,9 +96,12 @@ function createInMemoryCloudSdk() {
         }
         const s = skipN || 0;
         const l = limitN !== undefined ? limitN : list.length;
-        return { data: clone(list.slice(s, s + l)) };
+        const data = clone(list.slice(s, s + l));
+        databaseReads.push({ name, count: data.length });
+        return { data };
       },
       update: async function (opts) {
+        if (beforeQueryUpdate) await beforeQueryUpdate(name, cond, opts.data);
         let updated = 0;
         tables[name].forEach(function (d, idx) {
           if (matchCond(d, cond)) {
@@ -117,8 +125,11 @@ function createInMemoryCloudSdk() {
       or: function (arr) {
         return { __or: arr };
       },
+      and: value => ({ __and: value }),
       exists: value => ({ __exists: value }),
       gt: value => ({ __gt: value }),
+      in: value => ({ __in: value }),
+      elemMatch: value => ({ __elemMatch: value }),
     },
     collection: function (name) {
       const base = makeQuery(name, null, null, null, 0, undefined);
@@ -228,7 +239,9 @@ function createInMemoryCloudSdk() {
     files: files,
     deletedFiles: deletedFiles,
     photoUrlRequests: photoUrlRequests,
+    databaseReads: databaseReads,
     changeBeforeTransactionCommit: fn => { beforeTransactionCommit = fn; },
+    changeBeforeQueryUpdate: fn => { beforeQueryUpdate = fn; },
     setOpenid: function (id) {
       currentOpenid = id;
     },
@@ -539,7 +552,7 @@ async function main() {
     assert.strictEqual(env.tables.couple[0].termStartMomo, legacyProfile.termStartMomo);
     assert.deepStrictEqual(env.tables.couple[0].scheduleMomo, legacyProfile.scheduleMomo);
     assert.deepStrictEqual(env.tables.course[0].name, '课程继续按原样同步');
-    assert.match(env.tables.timeline[0].text, /^~withme:gcm1:synthetic-v1:/);
+    assert.deepStrictEqual(env.tables.timeline[0].text.slice(0, 2), ['withme/storage/gcm1', 'synthetic-v1']);
     assert.ok(!JSON.stringify(env.tables).includes('虚构'));
 
     async function lossyMain(event) {
@@ -592,6 +605,39 @@ async function main() {
     env.tables.couple[0].encryptionGeneration = 'legacy-device-key-required';
     await assert.rejects(sync.migrateStoragePage('timeline'), error => error.code === 'LEGACY_ENCRYPTED_SPACE');
     assert.strictEqual(env.tables.timeline.find(item => item._id === 'legacy-private').title, originalTitle);
+  });
+
+  await check('正文以加密前缀开头仍可读取和迁移，兼容旧密文并拦截损坏的密文', async function () {
+    const env = createInMemoryCloudSdk();
+    const sync = loadCoupleSync(env.sdk);
+    const { sealPatch, openRecord } = require('../cloudfunctions/coupleSync/storage-encryption.js');
+    const coupleId = 'prefix-space';
+    const plain = { _id: 'prefix-note', coupleId, title: '~withme:普通标题', text: '~withme:gcm1:普通正文' };
+    const old = { _id: 'old-sealed-note', coupleId, text: '旧版已加密正文' };
+    const oldStored = await sealPatch('timeline', old, old);
+    oldStored.text = '~withme:gcm1:' + oldStored.text.slice(1).join(':');
+    env.tables.couple.push({ _id: coupleId, slotAOpenid: 'prefix-owner' });
+    env.tables.timeline.push(plain, oldStored);
+    env.setOpenid('prefix-owner');
+
+    async function readPlainNote() {
+      const result = await sync.main({ action: 'fetchAll', collection: 'timeline' });
+      assert.ok(result.ok);
+      assert.strictEqual(result.list.find(item => item._id === old._id).text, old.text);
+      const note = result.list.find(item => item._id === plain._id);
+      assert.strictEqual(note.title, plain.title);
+      assert.strictEqual(note.text, plain.text);
+    }
+    await readPlainNote();
+    assert.ok((await sync.main({ action: 'updateItem', collection: 'timeline', id: plain._id, data: { title: plain.title } })).ok);
+    await readPlainNote();
+    assert.strictEqual((await sync.migrateStoragePage('timeline')).migrated, 1);
+    assert.strictEqual((await sync.migrateStoragePage('timeline')).migrated, 0);
+    await readPlainNote();
+    const stored = env.tables.timeline.find(item => item._id === plain._id);
+    assert.ok(!JSON.stringify(stored).includes('普通'));
+    await assert.rejects(openRecord('timeline', Object.assign({}, stored, { text: [stored.text[0], stored.text[1]] })),
+      { code: 'STORAGE_DECRYPT_FAILED' });
   });
 
   await check('凭据管理按版本请求并合并取钥，错误不包含凭据正文', async function () {
@@ -1005,6 +1051,36 @@ async function main() {
     await assert.rejects(clientC.store.addItem('timeline', { title: '异空间引用', photoUrl: tlPub }), /图片引用无效/);
     const urlsC = await clientC.store.getMediaUrls(allFiles);
     assert.strictEqual(urlsC.size, 0);
+  });
+
+  await check('超过 5100 条时光仍能按文件找到旧图，并检查下一页的私密引用', async function () {
+    const env = createInMemoryCloudSdk();
+    const sync = loadCoupleSync(env.sdk);
+    const coupleId = 'large-space';
+    const prefix = 'cloud://cloud1-d8gqi5is99e70295c/couples/' + coupleId + '/timeline/';
+    const shared = prefix + 'old-shared.jpg';
+    const repeated = prefix + 'repeated.jpg';
+    env.tables.couple.push({ _id: coupleId, slotAOpenid: 'large-owner', slotBOpenid: 'large-partner' });
+    env.tables.timeline.push({ _id: 'old-shared', coupleId, photos: [{ url: shared }], _createdAt: 0 });
+    for (let i = 0; i < 5100; i += 1) {
+      env.tables.timeline.push({ _id: 'row-' + String(i).padStart(4, '0'), coupleId, _createdAt: i + 1,
+        photoUrl: i < 100 ? repeated : prefix + 'other-' + i + '.jpg' });
+    }
+    env.tables.timeline.push({ _id: 'zzz-private', coupleId, photos: [{ url: repeated }],
+      visibility: 'self', _creatorOpenid: 'large-owner', _createdAt: -1 });
+    env.setOpenid('large-partner');
+
+    const result = await sync.main({ action: 'getMediaUrls', fileList: [shared] });
+    assert.deepStrictEqual(result.fileList.map(file => file.fileID), [shared]);
+    assert.deepStrictEqual(env.databaseReads.filter(read => read.name === 'timeline').map(read => read.count), [1]);
+
+    env.databaseReads.length = 0;
+    const denied = await sync.main({ action: 'getMediaUrls', fileList: [repeated] });
+    assert.deepStrictEqual(denied.fileList, []);
+    assert.deepStrictEqual(env.databaseReads.filter(read => read.name === 'timeline').map(read => read.count), [100, 1]);
+    assert.deepStrictEqual(env.photoUrlRequests, [[shared]]);
+    await sync.main({ action: 'deleteFiles', fileList: [shared, repeated] });
+    assert.deepStrictEqual(env.deletedFiles, []);
   });
 
   await check('防伪造伴侣身份写入记录与状态历史，且返回记录剥离 _openid / _creatorOpenid', async function () {
@@ -1608,7 +1684,7 @@ async function main() {
 
     // 校验服务端密文落库与元数据保留
     const rawCatDoc = cloudEnv.tables.ledger.find(function (d) { return d._id === pubCatId; });
-    assert.ok(rawCatDoc && String(rawCatDoc.name).startsWith('~withme:gcm1:'));
+    assert.strictEqual(rawCatDoc.name[0], 'withme/storage/gcm1');
     assert.strictEqual(rawCatDoc.kind, 'category');
     assert.strictEqual(rawCatDoc.private, false);
 
@@ -1637,8 +1713,8 @@ async function main() {
     assert.strictEqual(ePub.item.amountCents, 2450);
 
     const rawEntryDoc = cloudEnv.tables.ledger.find(function (d) { return d._id === ePub.item._id; });
-    assert.ok(rawEntryDoc && String(rawEntryDoc.amountCents).startsWith('~withme:gcm1:'));
-    assert.ok(String(rawEntryDoc.title).startsWith('~withme:gcm1:'));
+    assert.strictEqual(rawEntryDoc.amountCents[0], 'withme/storage/gcm1');
+    assert.strictEqual(rawEntryDoc.title[0], 'withme/storage/gcm1');
     assert.strictEqual(rawEntryDoc.date, '2026-11-24');
     assert.strictEqual(rawEntryDoc.monthKey, '2026-11');
 
@@ -1723,8 +1799,38 @@ async function main() {
     assert.strictEqual(detachedPub.categoryName, '餐饮');
     assert.strictEqual(detachedPub.categoryIcon, 'utensils');
     assert.strictEqual(detachedPub.amountCents, 2450);
+    assert.strictEqual(detachedPub.private, false);
+
+    const privateEntryId = eUnderPrivCat.item._id;
+    cloudEnv.changeBeforeQueryUpdate(function (collection, where, patch) {
+      if (collection !== 'ledger' || where._id !== privateEntryId || patch.categoryId !== '') return;
+      cloudEnv.changeBeforeQueryUpdate(null);
+      const stored = cloudEnv.tables.ledger.find(row => row._id === privateEntryId);
+      stored._storageRevision = 'concurrent-update';
+    });
+    await assert.rejects(clientA.store.mutateLedger('deleteCategory', privCatId), { code: 'WRITE_CONFLICT' });
+    await assert.rejects(clientA.store.mutateLedger('updateCategory', privCatId, { name: '仍在删除' }), { code: 'WRITE_CONFLICT' });
+    const lateEntry = { _id: 'late-ledger-entry', coupleId: rawCatDoc.coupleId, _creatorOpenid: 'openid_A',
+      kind: 'entry', who: 'momo', private: false, categoryId: privCatId, amountCents: 100 };
+    cloudEnv.changeBeforeQueryUpdate(function (collection, where, patch) {
+      if (collection !== 'ledger' || where._id !== privateEntryId || patch.categoryId !== '') return;
+      cloudEnv.changeBeforeQueryUpdate(null);
+      cloudEnv.tables.ledger.push(lateEntry);
+    });
+    assert.strictEqual((await clientA.store.mutateLedger('deleteCategory', privCatId)).detachedCount, 1);
+    const ownedLedger = await clientA.store.fetchAll('ledger');
+    const detachedPrivate = ownedLedger.find(item => item._id === privateEntryId);
+    assert.strictEqual(detachedPrivate.categoryId, '');
+    assert.strictEqual(detachedPrivate.categoryName, '惊喜礼物');
+    assert.strictEqual(detachedPrivate.private, true);
+    assert.ok(ownedLedger.some(item => item._id === lateEntry._id));
+    clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+    const partnerLedger = await clientB.store.fetchAll('ledger');
+    assert.ok(!partnerLedger.some(item => item._id === privateEntryId || item._id === lateEntry._id));
 
     // A 更新并删除单笔账目
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
     const updEntry = await clientA.store.mutateLedger('updateEntry', ePub.item._id, {
       type: 'expense',
       amountCents: 2600,

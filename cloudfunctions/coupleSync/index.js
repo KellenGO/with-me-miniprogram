@@ -115,26 +115,39 @@ async function findSpaceByOpenid(openid) {
   return { doc: doc, role: role };
 }
 
-async function fetchCollectionByCouple(colName, coupleId, projection) {
+async function fetchCollectionByCouple(colName, coupleId) {
   const PAGE = 100;
   let out = [];
   let skip = 0;
 
   for (;;) {
-    let query = db
+    const res = await db
       .collection(colName)
       .where({ coupleId: coupleId })
       .orderBy('_createdAt', 'desc')
       .skip(skip)
-      .limit(PAGE);
-    if (projection) query = query.field(projection);
-    const res = await query.get();
+      .limit(PAGE)
+      .get();
     const chunk = res.data || [];
     out = out.concat(chunk);
     if (chunk.length < PAGE || skip >= 5000) break;
     skip += PAGE;
   }
   return out;
+}
+
+async function* matchingPages(collection, scope, projection) {
+  const pageSize = 100;
+  let after = '';
+  for (;;) {
+    const criteria = after ? _.and([scope, { _id: _.gt(after) }]) : scope;
+    let query = db.collection(collection).where(criteria).orderBy('_id', 'asc').limit(pageSize);
+    if (projection) query = query.field(projection);
+    const { data } = await query.get();
+    yield data;
+    if (data.length < pageSize) return;
+    after = data[data.length - 1]._id;
+  }
 }
 
 async function cleanupSpaceRecords(coupleId) {
@@ -635,13 +648,11 @@ function parseLedgerAmountCents(v) {
   return n;
 }
 
-function canReadLedgerItem(item, openid, role, privateCategoryIds) {
+function canReadLedgerItem(item, openid, role, categories) {
   if (ownsRecord('ledger', item, openid, role)) return true;
-  if (item && item.private === true) return false;
-  if (item && item.kind === 'entry' && item.categoryId && privateCategoryIds && privateCategoryIds.has(item.categoryId)) {
-    return false;
-  }
-  return true;
+  if (item.private === true) return false;
+  // A dangling reference can be a write racing with deletion of a private category.
+  return item.kind !== 'entry' || !item.categoryId || categories.get(item.categoryId) === false;
 }
 
 async function handleLoadTimelineRecord(openid, event) {
@@ -678,20 +689,16 @@ async function handleFetchAll(openid, event) {
       return canReadTimeline(item, openid, role, nowMs);
     });
   } else if (colName === 'ledger') {
-    const privateCategoryIds = new Set();
-    out.forEach(function (item) {
-      if (
-        item &&
-        item.kind === 'category' &&
-        item.private === true &&
-        !ownsRecord('ledger', item, openid, role) &&
-        item._id
-      ) {
-        privateCategoryIds.add(item._id);
-      }
-    });
+    const categories = new Map(out.filter(item => item.kind === 'category').map(item => [item._id, item.private === true]));
+    const missing = Array.from(new Set(out.filter(item => item.kind === 'entry' && item.categoryId && !categories.has(item.categoryId) &&
+      item.private !== true && !ownsRecord('ledger', item, openid, role)).map(item => item.categoryId)));
+    for (let i = 0; i < missing.length; i += 50) {
+      const { data } = await db.collection('ledger').where({ coupleId, kind: 'category', _id: _.in(missing.slice(i, i + 50)) })
+        .limit(50).field({ _id: true, private: true }).get();
+      data.forEach(item => categories.set(item._id, item.private === true));
+    }
     filtered = out.filter(function (item) {
-      return canReadLedgerItem(item, openid, role, privateCategoryIds);
+      return canReadLedgerItem(item, openid, role, categories);
     });
   }
 
@@ -1321,6 +1328,7 @@ async function resolveLedgerCategoryForWrite(records, spaceDoc, openid, role, da
   if (!ownsRecord('ledger', cat, openid, role)) {
     return { error: errRes('FORBIDDEN', '只能选择自己的分类') };
   }
+  if (cat._deleting) return { error: errRes('WRITE_CONFLICT', '分类正在删除，请重新选择') };
   cat = await openRecord('ledger', cat);
   return {
     categoryId: cat._id,
@@ -1435,10 +1443,12 @@ async function handleMutateLedger(openid, event) {
       return errRes('FORBIDDEN', op === 'updateCategory' ? '只能修改自己的分类' : '只能删除自己的分类');
     }
     const scope = { _id: id, coupleId: coupleId };
-    const current = records.where(Object.assign({}, scope, { _storageRevision: existing._storageRevision || _.exists(false) }));
+    let current = records.where(Object.assign({}, scope, { _storageRevision: existing._storageRevision || _.exists(false) }));
+    const deleting = existing._deleting === true;
     existing = await openRecord('ledger', existing);
 
     if (op === 'updateCategory') {
+      if (deleting) return errRes('WRITE_CONFLICT', '分类正在删除，请重试删除');
       const catCheck = validateLedgerCategoryData(data);
       if (catCheck.error) return catCheck.error;
       const patch = {
@@ -1456,25 +1466,34 @@ async function handleMutateLedger(openid, event) {
       };
     }
 
-    // deleteCategory: 先给关联账目保留分类快照并置空 categoryId，再删除分类
-    const allDocs = await fetchCollectionByCouple('ledger', coupleId);
+    // Keep the category visibility fixed while moving its entries. A retry can resume a partial deletion.
+    if (!deleting) {
+      const lock = await sealPatch('ledger', existing, { _deleting: true });
+      const result = await current.update({ data: lock });
+      if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '分类已更新，请重试');
+      current = records.where(Object.assign({}, scope, { _storageRevision: lock._storageRevision }));
+    }
+    const entryScope = { coupleId, kind: 'entry', categoryId: id };
     let detachedCount = 0;
-    for (let i = 0; i < allDocs.length; i += 1) {
-      const rawEntry = allDocs[i];
-      if (!rawEntry || rawEntry.kind !== 'entry' || rawEntry.categoryId !== id) continue;
-      if (!ownsRecord('ledger', rawEntry, openid, role)) continue;
-      const opened = await openRecord('ledger', rawEntry);
-      const detachPatch = {
-        categoryId: '',
-        categoryName: existing.name || '',
-        categoryIcon: validLedgerIcon(existing.icon),
-        categoryColor: validLedgerColor(existing.color),
-        _updatedAt: now,
-      };
-      await records.where({ _id: rawEntry._id, coupleId: coupleId }).update({
-        data: await sealPatch('ledger', opened, detachPatch),
-      });
-      detachedCount += 1;
+    for await (const page of matchingPages('ledger', entryScope)) {
+      for (const rawEntry of page) {
+        if (!ownsRecord('ledger', rawEntry, openid, role)) continue;
+        const opened = await openRecord('ledger', rawEntry);
+        const detachPatch = {
+          categoryId: '',
+          categoryName: existing.name || '',
+          categoryIcon: validLedgerIcon(existing.icon),
+          categoryColor: validLedgerColor(existing.color),
+          private: opened.private === true || existing.private === true,
+          _updatedAt: now,
+        };
+        if (detachPatch.private && !rawEntry._creatorOpenid && !rawEntry._openid) detachPatch._creatorOpenid = openid;
+        const result = await records.where(Object.assign({}, entryScope, {
+          _id: rawEntry._id, _storageRevision: rawEntry._storageRevision || _.exists(false),
+        })).update({ data: await sealPatch('ledger', opened, detachPatch) });
+        if (result.stats.updated !== 1) return errRes('WRITE_CONFLICT', '关联账目已更新，请重试删除');
+        detachedCount += 1;
+      }
     }
     const delResult = await current.remove();
     if (delResult.stats.removed !== 1) return errRes('WRITE_CONFLICT', '分类已更新，请重试');
@@ -1587,6 +1606,7 @@ const MEDIA_PROJECTIONS = {
   photo: { _id: true, fileID: true },
   promise: { _id: true, done: true, donePhoto: true },
 };
+const MEDIA_FIELDS = { milestone: 'bgImage', photo: 'fileID', promise: 'donePhoto' };
 
 function mediaCollection(fileID, coupleId) {
   const path = parseCloudFile(fileID);
@@ -1652,16 +1672,21 @@ async function referencedMedia(found, ids, openid) {
   const blocked = new Set();
   const now = Date.now();
   await Promise.all(Array.from(groups, async function ([collection, wanted]) {
-    const items = collection === 'couple' ? [found.doc] : await fetchCollectionByCouple(collection, coupleId, MEDIA_PROJECTIONS[collection]);
-    if (collection === 'timeline' && items.length >= 5100) {
-      wanted.forEach(id => blocked.add(id));
+    if (collection === 'couple') {
+      mediaReferences(collection, found.doc).forEach(id => { if (wanted.has(id)) visible.add(id); });
       return;
     }
-    for (const row of items) {
-      const readable = collection !== 'timeline' || canReadTimeline(row, openid, found.role, now);
-      mediaReferences(collection, row).forEach(function (id) {
-        if (wanted.has(id)) (readable ? visible : blocked).add(id);
-      });
+    const matches = _.in(Array.from(wanted));
+    const scope = collection === 'timeline'
+      ? _.or([{ coupleId, photoUrl: matches }, { coupleId, photos: _.elemMatch({ url: matches }) }])
+      : { coupleId, [MEDIA_FIELDS[collection]]: matches };
+    for await (const page of matchingPages(collection, scope, MEDIA_PROJECTIONS[collection])) {
+      for (const row of page) {
+        const readable = collection !== 'timeline' || canReadTimeline(row, openid, found.role, now);
+        mediaReferences(collection, row).forEach(function (id) {
+          if (wanted.has(id)) (readable ? visible : blocked).add(id);
+        });
+      }
     }
   }));
   return { visible, blocked };

@@ -1303,6 +1303,7 @@ async function mutateLedger(operation, id, data) {
           categoryName: existing.name || '',
           categoryIcon: ledgerIcons.isValidLedgerIcon(existing.icon) ? existing.icon : ledgerIcons.DEFAULT_LEDGER_ICON,
           categoryColor: courseColors.isValidColor(existing.color) ? existing.color : '',
+          private: d.private === true || existing.private === true,
           _updatedAt: now,
         }));
       } else {

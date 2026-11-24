@@ -24,7 +24,7 @@
     <view class="pair-ops">
       <view class="pair-space__mode">
         <image class="mode__ic" src="/images/ic/cloud-check-{{myTint}}.png" mode="aspectFit" />
-        <text>{{serverStorageVerified ? '服务端加密' : '云端同步'}}</text>
+        <text>{{serverStorageVerified ? '正文加密' : '云端同步'}}</text>
       </view>
       <button size="mini" class="pair-action pair-action--danger press" bindtap="leaveSpace" disabled="{{pairBusy}}">
         <text class="pair-space__label">解除配对</text>

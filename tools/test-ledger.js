@@ -261,15 +261,17 @@ async function main() {
     assert.strictEqual(page.data.dayGroups[0].items.length, 2);
   });
 
+  await store.mutateLedger('updateCategory', snackCatId, { name: '零食', icon: 'coffee', color: 'amber', private: true });
   page.openEditCategory(rt.ev({ id: snackCatId }));
   rt.setModalAnswer(true);
   page.removeCategoryById();
   await new Promise(function (r) { setTimeout(r, 40); });
-  check('删除分类夹后历史账目保留并归入虚拟未分类夹', function () {
+  check('删除私密分类夹后历史账目移到未分类夹并保持私密', function () {
     assert.strictEqual(page.data.categories.length, 0);
     assert.strictEqual(page.data.summary.expenseCents, 3650);
     assert.strictEqual(page.data.folders[0]._id, ledgerUtil.UNCATEGORIZED_ID);
     assert.strictEqual(page.data.folders[0].monthCount, 2);
+    assert.strictEqual(page.data.dayGroups[0].items.filter(item => item.isPrivate).length, 2);
   });
 
   // 保存失败保留草稿与弹层
