@@ -76,16 +76,27 @@ const STATUS_GROUPS = [
 /** 拍平成一张表，方便按 kind 查。 */
 const STATUS_OPTIONS = [];
 const STATUS_MAP = Object.create(null);
+const STATUS_ICONS = [];
+const ICON_MAP = Object.create(null);
 STATUS_GROUPS.forEach(function (g) {
   g.items.forEach(function (it) {
     STATUS_OPTIONS.push(it);
     STATUS_MAP[it.kind] = it;
+    if (it.icon && !ICON_MAP[it.icon]) {
+      ICON_MAP[it.icon] = true;
+      STATUS_ICONS.push(it.icon);
+    }
   });
 });
 
 /** 按 kind 取状态定义。 */
 function findStatus(kind) {
   return (kind && Object.prototype.hasOwnProperty.call(STATUS_MAP, kind)) ? STATUS_MAP[kind] : null;
+}
+
+/** 图标名是否在状态图标库中。 */
+function isValidIcon(icon) {
+  return Boolean(icon && Object.prototype.hasOwnProperty.call(ICON_MAP, icon));
 }
 
 /**
@@ -103,18 +114,22 @@ const HISTORY_MAX = 60;
 /**
  * 造一条新状态。
  *
- * @param {{kind:string,text?:string,note?:string}} opt
+ * @param {{kind:string,text?:string,icon?:string,note?:string}} opt
  * @returns {{kind:string,text:string,note?:string,icon:string,at:number,expireAt:number}}
  */
 function makeStatus(opt) {
   const def = findStatus(opt.kind) || {};
   const at = Date.now();
   const note = opt.note !== undefined ? String(opt.note).trim() : '';
+  const text = opt.text !== undefined && String(opt.text).trim() !== ''
+    ? String(opt.text).trim()
+    : (def.text || '');
+  const icon = isValidIcon(opt.icon) ? opt.icon : (def.icon || 'sun');
   const out = {
     kind: opt.kind,
     // 听歌这类带自定义内容的用用户填的，其余用状态名
-    text: opt.text !== undefined && opt.text !== '' ? opt.text : def.text || '',
-    icon: def.icon || 'sun',
+    text: text,
+    icon: icon,
     at: at,
     expireAt: at + TTL_MS,
   };
@@ -229,15 +244,19 @@ function normalizeAutoConfig(raw) {
     const start = formatHHMM(r.start);
     const end = formatHHMM(r.end);
     if (!start || !end || start === end) continue;
-    const def = findStatus(r.kind);
-    if (!def) continue;
+    const isCustom = r.kind === 'custom';
+    const def = isCustom ? null : findStatus(r.kind);
+    if (!isCustom && !def) continue;
     const note = r.note !== undefined ? String(r.note).trim().slice(0, 30) : '';
+    const text = r.text ? String(r.text).trim().slice(0, 12) : (def ? def.text : '自定义');
+    const icon = isValidIcon(r.icon) ? r.icon : (def ? def.icon : 'sparkles');
     cleanRules.push({
       id: r.id ? String(r.id) : 'rule_' + i + '_' + start + '_' + end,
       start: start,
       end: end,
-      kind: def.kind,
-      text: r.text ? String(r.text).trim() : def.text,
+      kind: isCustom ? 'custom' : def.kind,
+      icon: icon,
+      text: text,
       note: note,
       enabled: r.enabled !== false,
     });
@@ -283,7 +302,7 @@ function resolveAutoStatus(autoCfg, courses, who, schedule, now, week) {
       const def = findStatus(r.kind) || {};
       return {
         kind: r.kind,
-        icon: def.icon || 'sun',
+        icon: isValidIcon(r.icon) ? r.icon : (def.icon || 'sun'),
         text: r.text || def.text || '',
         note: r.note || '',
         source: 'rule',
@@ -394,7 +413,12 @@ function applyManualStatus(profile, who, opt, note) {
   const targetWho = who === 'ta' ? 'ta' : 'momo';
   const key = targetWho === 'ta' ? 'statusTa' : 'statusMomo';
   const cleanNote = String(note || '').trim();
-  const next = makeStatus({ kind: opt.kind, note: cleanNote });
+  const next = makeStatus({
+    kind: opt.kind,
+    text: opt.text,
+    icon: opt.icon,
+    note: cleanNote,
+  });
   p[key] = next;
   p.statusHistory = pushHistory(p.statusHistory, {
     who: targetWho,
@@ -423,7 +447,9 @@ function clearManualStatus(profile, who) {
 module.exports = {
   STATUS_GROUPS: STATUS_GROUPS,
   STATUS_OPTIONS: STATUS_OPTIONS,
+  STATUS_ICONS: STATUS_ICONS,
   findStatus: findStatus,
+  isValidIcon: isValidIcon,
   TTL_MS: TTL_MS,
   HISTORY_MAX: HISTORY_MAX,
   makeStatus: makeStatus,

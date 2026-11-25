@@ -928,6 +928,42 @@
   color: var(--ink);
 }
 
+.stauto-custom {
+  width: 100%;
+  margin-top: 8rpx;
+  padding-top: 12rpx;
+  border-top: 1.5rpx dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.stauto-custom__icons {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8rpx;
+}
+
+.stauto-custom__icon {
+  height: 54rpx;
+  border-radius: 12rpx;
+  background: var(--surface);
+  border: 1.5rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stauto-custom__icon.is-on {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.stauto-custom__icon-img {
+  width: 28rpx;
+  height: 28rpx;
+}
+
 @keyframes breathe-av-theme {
   0%, 100% {
     box-shadow: 0 0 0 0 var(--primary-shadow);

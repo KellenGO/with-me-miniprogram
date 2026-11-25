@@ -78,8 +78,11 @@ Page({
     statusDraftKind: 'idle',
     statusDraftIcon: 'sun',
     statusDraftLabel: '空闲',
+    statusCustomIcon: 'sparkles',
+    statusCustomText: '',
     statusDraftNote: '',
     statusGroups: status.STATUS_GROUPS,
+    statusIcons: status.STATUS_ICONS,
 
     editingSchedule: '',
     editingScheduleMounted: false,
@@ -487,12 +490,17 @@ Page({
     const who = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.who) || 'momo';
     if (who !== 'momo') return;
     const cur = this.data.myStatus || {};
+    const isCustom = cur.isManual && cur.manualKind === 'custom';
     const kind = cur.isManual ? cur.manualKind : 'idle';
-    const opt = status.findStatus(kind) || status.findStatus('idle');
+    const opt = isCustom ? null : (status.findStatus(kind) || status.findStatus('idle'));
+    const customIcon = isCustom && status.isValidIcon(cur.icon) ? cur.icon : 'sparkles';
+    const customText = isCustom ? String(cur.text || '').trim() : '';
     motion.openSheet(this, 'editingStatus', {
-      statusDraftKind: opt ? opt.kind : 'idle',
-      statusDraftIcon: opt ? opt.icon : 'sun',
-      statusDraftLabel: opt ? opt.text : '空闲',
+      statusDraftKind: isCustom ? 'custom' : (opt ? opt.kind : 'idle'),
+      statusDraftIcon: isCustom ? customIcon : (opt ? opt.icon : 'sun'),
+      statusDraftLabel: isCustom ? (customText || '自定义') : (opt ? opt.text : '空闲'),
+      statusCustomIcon: customIcon,
+      statusCustomText: customText,
       statusDraftNote: cur.isManual ? (cur.note || '') : '',
     });
   },
@@ -513,6 +521,35 @@ Page({
     });
   },
 
+  selectCustomStatus: function () {
+    const icon = status.isValidIcon(this.data.statusCustomIcon) ? this.data.statusCustomIcon : 'sparkles';
+    const text = String(this.data.statusCustomText || '').trim();
+    this.setData({
+      statusDraftKind: 'custom',
+      statusDraftIcon: icon,
+      statusDraftLabel: text || '自定义',
+    });
+  },
+
+  selectCustomIcon: function (e) {
+    const icon = e.currentTarget.dataset.icon;
+    if (!status.isValidIcon(icon)) return;
+    const patch = { statusCustomIcon: icon };
+    if (this.data.statusDraftKind === 'custom') {
+      patch.statusDraftIcon = icon;
+    }
+    this.setData(patch);
+  },
+
+  onCustomTextInput: function (e) {
+    const val = e.detail.value;
+    const patch = { statusCustomText: val };
+    if (this.data.statusDraftKind === 'custom') {
+      patch.statusDraftLabel = String(val || '').trim() || '自定义';
+    }
+    this.setData(patch);
+  },
+
   onStatusNoteInput: function (e) {
     this.setData({ statusDraftNote: e.detail.value });
   },
@@ -522,6 +559,15 @@ Page({
   },
 
   saveStatus() {
+    if (this.data.statusDraftKind === 'custom') {
+      const text = String(this.data.statusCustomText || '').trim();
+      if (!text) {
+        wx.showToast({ title: '请输入名称', icon: 'none' });
+        return;
+      }
+      const icon = status.isValidIcon(this.data.statusCustomIcon) ? this.data.statusCustomIcon : 'sparkles';
+      return this.updateStatus({ kind: 'custom', text: text, icon: icon });
+    }
     const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
     if (!opt) return;
     return opt.kind === 'idle' ? this.clearStatus() : this.updateStatus(opt);

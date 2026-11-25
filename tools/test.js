@@ -842,6 +842,46 @@ ok('resolvePersonStatus 综合手动与自动状态', function () {
   eq(rAuto.autoTag, '课表');
 });
 
+ok('自定义状态支持自选 icon、名称与自动规则', function () {
+  assert.ok(statusMod.STATUS_ICONS.indexOf('coffee') >= 0);
+  assert.strictEqual(statusMod.isValidIcon('coffee'), true);
+  assert.strictEqual(statusMod.isValidIcon('not-an-icon'), false);
+
+  const prof = {};
+  const applied = statusMod.applyManualStatus(prof, 'momo', { kind: 'custom', text: '去图书馆', icon: 'book' }, '三楼靠窗');
+  eq(applied.next.kind, 'custom');
+  eq(applied.next.text, '去图书馆');
+  eq(applied.next.icon, 'book');
+  eq(applied.next.note, '三楼靠窗');
+
+  const resolved = statusMod.resolveManualStatus(prof.statusMomo);
+  eq(resolved.isIdle, false);
+  eq(resolved.kind, 'custom');
+  eq(resolved.text, '去图书馆');
+  eq(resolved.icon, 'book');
+  eq(resolved.note, '三楼靠窗');
+
+  const autoCfg = statusMod.normalizeAutoConfig({
+    classEnabled: false,
+    rules: [{ start: '09:00', end: '11:30', kind: 'custom', icon: 'coffee', text: '早咖', note: '美式' }],
+  });
+  eq(autoCfg.rules.length, 1);
+  eq(autoCfg.rules[0].kind, 'custom');
+  eq(autoCfg.rules[0].icon, 'coffee');
+  eq(autoCfg.rules[0].text, '早咖');
+
+  const autoRes = statusMod.resolvePersonStatus(
+    { statusMomo: { kind: 'idle', text: '', at: 0 }, statusAutoMomo: autoCfg },
+    [],
+    'momo',
+    new Date(2026, 3, 13, 10, 0)
+  );
+  eq(autoRes.hasStatus, true);
+  eq(autoRes.icon, 'coffee');
+  eq(autoRes.text, '早咖');
+  eq(autoRes.note, '美式');
+});
+
 
 // ======================================================================
 console.log('\n【波纹：跟手定位】');

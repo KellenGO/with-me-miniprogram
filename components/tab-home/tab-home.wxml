@@ -275,6 +275,32 @@
           </view>
 
           <scroll-view class="stscroll sheet__scroll sheet__scroll--compose" scroll-y>
+            <view class="stgroup">
+              <view class="stgroup__title">
+                <view class="stgroup__dot"></view>
+                <text>自定义</text>
+              </view>
+              <view class="stcustom {{statusDraftKind === 'custom' ? 'is-on' : ''}}">
+                <view class="stcustom__head" bindtap="selectCustomStatus">
+                  <view class="stcustom__badge">
+                    <image class="stcustom__ic" src="/images/st/{{statusCustomIcon}}-{{myTint}}.png" mode="aspectFit" />
+                  </view>
+                  <input wx:if="{{statusDraftKind === 'custom'}}" class="stcustom__input" value="{{statusCustomText}}"
+                    maxlength="12" placeholder="名称" adjust-position="{{false}}" confirm-type="done"
+                    bindinput="onCustomTextInput" bindconfirm="saveStatus"
+                    bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
+                  <text wx:else class="stcustom__placeholder">{{statusCustomText || '自定义'}}</text>
+                </view>
+                <view wx:if="{{statusDraftKind === 'custom'}}" class="stcustom__icons">
+                  <view wx:for="{{statusIcons}}" wx:key="*this"
+                    class="stcustom__icon {{statusCustomIcon === item ? 'is-on' : ''}}"
+                    data-icon="{{item}}" bindtap="selectCustomIcon" aria-label="{{item}}">
+                    <image class="stcustom__icon-img" src="/images/st/{{item}}-{{myTint}}.png" mode="aspectFit" />
+                  </view>
+                </view>
+              </view>
+            </view>
+
             <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stgroup">
               <view class="stgroup__title">
                 <view class="stgroup__dot"></view>
@@ -357,6 +383,19 @@
                   data-kind="{{item.kind}}" bindtap="pickRuleKind">
                   <image class="stauto-chip__ic" src="/images/st/{{item.icon}}-{{myTint}}.png" mode="aspectFit" />
                   <text class="stauto-chip__text">{{item.text}}</text>
+                </view>
+                <view wx:if="{{ruleKind === 'custom'}}" class="stauto-custom">
+                  <input class="stauto-note-input" value="{{ruleCustomText}}" maxlength="12"
+                    placeholder="名称" adjust-position="{{false}}" data-kb-target="kb-home-rule-note" confirm-type="done"
+                    bindinput="onRuleCustomTextInput"
+                    bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
+                  <view class="stauto-custom__icons">
+                    <view wx:for="{{statusIcons}}" wx:key="*this"
+                      class="stauto-custom__icon {{ruleCustomIcon === item ? 'is-on' : ''}}"
+                      data-icon="{{item}}" bindtap="pickRuleCustomIcon" aria-label="{{item}}">
+                      <image class="stauto-custom__icon-img" src="/images/st/{{item}}-{{myTint}}.png" mode="aspectFit" />
+                    </view>
+                  </view>
                 </view>
               </view>
 

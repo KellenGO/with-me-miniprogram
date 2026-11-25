@@ -49,18 +49,22 @@ Component({
     statusDraftKind: 'idle',
     statusDraftIcon: 'sun',
     statusDraftLabel: '空闲',
+    statusCustomIcon: 'sparkles',
+    statusCustomText: '',
     statusNote: '',
 
     autoClassEnabled: false,
     autoRules: [],
     autoStatusChoices: status.STATUS_OPTIONS.filter(function (o) {
       return o.kind !== 'idle';
-    }),
+    }).concat([{ kind: 'custom', text: '自定义', icon: 'sparkles' }]),
     ruleStart: '23:00',
     ruleEnd: '07:30',
     ruleKind: 'sleep',
     ruleIcon: 'zzz',
     ruleLabel: '睡觉',
+    ruleCustomIcon: 'sparkles',
+    ruleCustomText: '',
     ruleNote: '',
     rulePickingKind: false,
 
@@ -88,6 +92,7 @@ Component({
       summaryText: '',
     },
     statusGroups: status.STATUS_GROUPS,
+    statusIcons: status.STATUS_ICONS,
   },
 
   lifetimes: {
@@ -228,7 +233,7 @@ Component({
       return (rules || []).map(function (r) {
         const def = status.findStatus(r.kind) || {};
         return Object.assign({}, r, {
-          icon: def.icon || 'sun',
+          icon: status.isValidIcon(r.icon) ? r.icon : (def.icon || 'sun'),
           label: r.text || def.text || '',
         });
       });
@@ -343,15 +348,20 @@ Component({
     openSheetFor() {
       const curKind = this.data.myStatusKind;
       const curNote = this.data.myStatusNote;
-      const opt = status.findStatus(curKind) || status.findStatus('idle');
+      const isCustom = curKind === 'custom';
+      const opt = isCustom ? null : (status.findStatus(curKind) || status.findStatus('idle'));
+      const customIcon = isCustom && status.isValidIcon(this.data.myStatusIcon) ? this.data.myStatusIcon : 'sparkles';
+      const customText = isCustom ? String(this.data.myStatusText || '').trim() : '';
       const prof = (getApp().globalData && getApp().globalData.profile) || {};
       const autoMomo = status.normalizeAutoConfig(prof.statusAutoMomo);
       this.syncTabBar(true);
       motion.openSheet(this, 'statusSheet', {
         statusMode: 'manual',
-        statusDraftKind: opt ? opt.kind : 'idle',
-        statusDraftIcon: opt ? opt.icon : 'sun',
-        statusDraftLabel: opt ? opt.text : '空闲',
+        statusDraftKind: isCustom ? 'custom' : (opt ? opt.kind : 'idle'),
+        statusDraftIcon: isCustom ? customIcon : (opt ? opt.icon : 'sun'),
+        statusDraftLabel: isCustom ? (customText || '自定义') : (opt ? opt.text : '空闲'),
+        statusCustomIcon: customIcon,
+        statusCustomText: customText,
         statusNote: curKind && curKind !== 'idle' ? (curNote || '') : '',
         autoClassEnabled: autoMomo.classEnabled,
         autoRules: this.decorAutoRules(autoMomo.rules),
@@ -396,6 +406,35 @@ Component({
       });
     },
 
+    selectCustomStatus: function () {
+      const icon = status.isValidIcon(this.data.statusCustomIcon) ? this.data.statusCustomIcon : 'sparkles';
+      const text = String(this.data.statusCustomText || '').trim();
+      this.setData({
+        statusDraftKind: 'custom',
+        statusDraftIcon: icon,
+        statusDraftLabel: text || '自定义',
+      });
+    },
+
+    selectCustomIcon: function (e) {
+      const icon = e.currentTarget.dataset.icon;
+      if (!status.isValidIcon(icon)) return;
+      const patch = { statusCustomIcon: icon };
+      if (this.data.statusDraftKind === 'custom') {
+        patch.statusDraftIcon = icon;
+      }
+      this.setData(patch);
+    },
+
+    onCustomTextInput: function (e) {
+      const val = e.detail.value;
+      const patch = { statusCustomText: val };
+      if (this.data.statusDraftKind === 'custom') {
+        patch.statusDraftLabel = String(val || '').trim() || '自定义';
+      }
+      this.setData(patch);
+    },
+
     onStatusNoteInput: function (e) {
       this.setData({ statusNote: e.detail.value });
     },
@@ -405,6 +444,15 @@ Component({
     },
 
     saveStatus: function () {
+      if (this.data.statusDraftKind === 'custom') {
+        const text = String(this.data.statusCustomText || '').trim();
+        if (!text) {
+          wx.showToast({ title: '请输入名称', icon: 'none' });
+          return;
+        }
+        const icon = status.isValidIcon(this.data.statusCustomIcon) ? this.data.statusCustomIcon : 'sparkles';
+        return this.updateStatus({ kind: 'custom', text: text, icon: icon });
+      }
       const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
       if (!opt) return;
       return opt.kind === 'idle' ? this.clearStatus() : this.updateStatus(opt);
@@ -534,6 +582,17 @@ Component({
 
     pickRuleKind: function (e) {
       const kind = e.currentTarget.dataset.kind;
+      if (kind === 'custom') {
+        const icon = status.isValidIcon(this.data.ruleCustomIcon) ? this.data.ruleCustomIcon : 'sparkles';
+        const text = String(this.data.ruleCustomText || '').trim();
+        this.setData({
+          ruleKind: 'custom',
+          ruleIcon: icon,
+          ruleLabel: text || '自定义',
+          rulePickingKind: true,
+        });
+        return;
+      }
       const opt = status.findStatus(kind);
       if (!opt) return;
       this.setData({
@@ -542,6 +601,25 @@ Component({
         ruleLabel: opt.text,
         rulePickingKind: false,
       });
+    },
+
+    pickRuleCustomIcon: function (e) {
+      const icon = e.currentTarget.dataset.icon;
+      if (!status.isValidIcon(icon)) return;
+      const patch = { ruleCustomIcon: icon };
+      if (this.data.ruleKind === 'custom') {
+        patch.ruleIcon = icon;
+      }
+      this.setData(patch);
+    },
+
+    onRuleCustomTextInput: function (e) {
+      const val = e.detail.value;
+      const patch = { ruleCustomText: val };
+      if (this.data.ruleKind === 'custom') {
+        patch.ruleLabel = String(val || '').trim() || '自定义';
+      }
+      this.setData(patch);
     },
 
     onRuleNoteInput: function (e) {
@@ -554,7 +632,17 @@ Component({
       if (!start || !end || start === end) {
         return wx.showToast({ title: '起止时间不能相同', icon: 'none' });
       }
-      const opt = status.findStatus(this.data.ruleKind) || status.findStatus('sleep');
+      let opt;
+      if (this.data.ruleKind === 'custom') {
+        const text = String(this.data.ruleCustomText || '').trim();
+        if (!text) {
+          return wx.showToast({ title: '请输入名称', icon: 'none' });
+        }
+        const icon = status.isValidIcon(this.data.ruleCustomIcon) ? this.data.ruleCustomIcon : 'sparkles';
+        opt = { kind: 'custom', text: text, icon: icon };
+      } else {
+        opt = status.findStatus(this.data.ruleKind) || status.findStatus('sleep');
+      }
       if (!opt) return;
       const rules = (this.data.autoRules || []).slice();
       rules.push({
@@ -562,6 +650,7 @@ Component({
         start: start,
         end: end,
         kind: opt.kind,
+        icon: opt.icon,
         text: opt.text,
         note: String(this.data.ruleNote || '').trim(),
         enabled: true,
@@ -571,7 +660,7 @@ Component({
         rules: rules,
       });
       if (ok && !this._detached) {
-        this.setData({ ruleNote: '', rulePickingKind: false });
+        this.setData({ ruleNote: '', ruleCustomText: '', rulePickingKind: false });
       }
     },
   },
