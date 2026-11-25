@@ -106,7 +106,7 @@ function triggerScroll(inst, st, target) {
   }, 50);
 }
 
-function applyHeight(inst, rawHeight, immediateZero) {
+function applyHeight(inst, rawHeight, immediateZero, forceScroll) {
   if (!supportsKeyboard(inst)) return;
   var st = ensureState(inst);
   var h = clampHeight(rawHeight);
@@ -118,7 +118,7 @@ function applyHeight(inst, rawHeight, immediateZero) {
     if (changed) {
       inst.setData({ keyboardHeight: h });
     }
-    if (st.target) {
+    if (st.target && (changed || forceScroll)) {
       triggerScroll(inst, st, st.target);
     }
     return;
@@ -155,7 +155,7 @@ function handleFocus(inst, e) {
   st.target = target;
   var h = clampHeight(e && e.detail && e.detail.height);
   if (h > 0) {
-    applyHeight(inst, h, false);
+    applyHeight(inst, h, false, true);
   } else if ((st.height > 0 || inst.data.keyboardHeight > 0) && target) {
     triggerScroll(inst, st, target);
   }
@@ -188,19 +188,24 @@ function attach(inst, sheetKey, patchOut) {
     st.height = 0;
     st.focused = false;
     st.target = '';
-    if (patchOut && (inst.data.keyboardHeight !== 0 || inst.data.kbScrollTarget)) {
-      patchOut.keyboardHeight = 0;
-      patchOut.kbScrollTarget = '';
+    if (inst.data.keyboardHeight !== 0 || inst.data.kbScrollTarget) {
+      if (patchOut) {
+        patchOut.keyboardHeight = 0;
+        patchOut.kbScrollTarget = '';
+      } else {
+        inst.setData({ keyboardHeight: 0, kbScrollTarget: '' });
+      }
     }
   }
   if (!st.globalListener && typeof wx !== 'undefined' && typeof wx.onKeyboardHeightChange === 'function') {
-    st.globalListener = function (res) {
-      if (hasOpenSheet(st)) {
+    var listener = function (res) {
+      if (inst._kbState === st && st.globalListener === listener && hasOpenSheet(st)) {
         applyHeight(inst, res && res.height, false);
       }
     };
     try {
-      wx.onKeyboardHeightChange(st.globalListener);
+      wx.onKeyboardHeightChange(listener);
+      st.globalListener = listener;
     } catch (e) {
       /* 忽略监听注册异常 */
     }

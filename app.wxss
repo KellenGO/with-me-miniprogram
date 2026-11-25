@@ -172,6 +172,11 @@ page button:not([size='mini'])::after {
   --dur-mid: 320ms;
   --dur-sheet-in: 360ms;
   --dur-sheet-out: 280ms;
+  --t-hero: 112rpx;
+  --t-h1: 44rpx;
+  --t-h2: 34rpx;
+  --t-body: 30rpx;
+  --t-meta: 26rpx;
   color: var(--ink);
   font-family: -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
   font-size: var(--t-body);

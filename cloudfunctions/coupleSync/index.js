@@ -497,9 +497,16 @@ async function handleRegenerateCode(openid) {
     return errRes('ALREADY_PAIRED', '已配对满两人，无需更换匹配码');
   }
   const inviteCode = await generateUniqueCode();
-  await db.collection(COUPLE_COL).doc(found.doc._id).update({
+  const result = await db.collection(COUPLE_COL).where({
+    _id: found.doc._id,
+    slotAOpenid: found.doc.slotAOpenid,
+    slotBOpenid: found.doc.slotBOpenid,
+  }).update({
     data: await sealPatch(COUPLE_COL, found.doc, { inviteCode: inviteCode, _updatedAt: Date.now() }),
   });
+  if (!result || !result.stats || result.stats.updated !== 1) {
+    return errRes('SPACE_CHANGED', '配对已变更，请刷新后重试');
+  }
   return { ok: true, inviteCode: inviteCode };
 }
 
@@ -1929,7 +1936,16 @@ function parseSchedulePeriodInt(raw) {
   return -1;
 }
 
+function isSchedulePayloadCandidate(parsed) {
+  if (!parsed || typeof parsed !== 'object') return false;
+  if (!Array.isArray(parsed)) return Array.isArray(parsed.courses);
+  return parsed.some(function (item) {
+    return item && typeof item === 'object' && !Array.isArray(item);
+  });
+}
+
 function findBalancedScheduleJson(text) {
+  let firstFallback = null;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     if (ch !== '{' && ch !== '[') continue;
@@ -1960,7 +1976,10 @@ function findBalancedScheduleJson(text) {
           stack.pop();
           if (stack.length === 0) {
             try {
-              return JSON.parse(text.slice(i, j + 1));
+              const parsed = JSON.parse(text.slice(i, j + 1));
+              if (isSchedulePayloadCandidate(parsed)) return parsed;
+              if (firstFallback === null) firstFallback = parsed;
+              break;
             } catch (e) {
               break;
             }
@@ -1971,7 +1990,7 @@ function findBalancedScheduleJson(text) {
       }
     }
   }
-  return null;
+  return firstFallback;
 }
 
 function parseScheduleJson(rawText) {
@@ -2132,8 +2151,17 @@ function defaultVisionRequest(options) {
       },
       function (res) {
         const chunks = [];
+        let totalBytes = 0;
         res.on('data', function (chunk) {
+          totalBytes += chunk.length;
+          if (totalBytes > 2 * 1024 * 1024) {
+            req.destroy(createVisionError('AI_ERROR', '识图响应过大'));
+            return;
+          }
           chunks.push(chunk);
+        });
+        res.on('error', function (err) {
+          finish(createVisionError('AI_NETWORK_ERROR', '识图响应读取失败：' + String((err && err.message) || '网络异常')));
         });
         res.on('end', function () {
           const text = Buffer.concat(chunks).toString('utf8');

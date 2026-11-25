@@ -190,6 +190,7 @@ Page({
   },
 
   onUnload: function () {
+    this._unloaded = true;
     motion.clearTimers(this);
   },
 
@@ -213,11 +214,14 @@ Page({
   ...keyboard.methods,
 
   async refresh() {
+    const seq = (this._refreshSeq || 0) + 1;
+    this._refreshSeq = seq;
     try {
       const results = await Promise.all([
         store.fetchAll('ledger'),
         store.loadProfile(),
       ]);
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const raw = Array.isArray(results[0]) ? results[0] : [];
       const profile = results[1];
       if (getApp() && getApp().globalData) {
@@ -225,6 +229,7 @@ Page({
       }
 
       const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const resolve = function (src) {
         return images.display(src, mediaUrls);
       };
@@ -275,6 +280,7 @@ Page({
         conceptLayout: theme.hasConceptLayout(t.skinKey),
       });
     } catch (error) {
+      if (this._unloaded || seq !== this._refreshSeq) return;
       console.error('[ledger] 加载失败', error);
       const msg = String((error && (error.errMsg || error.message)) || '');
       const code = error && error.code;
@@ -436,6 +442,7 @@ Page({
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     const item = this.findEntryById(id);
     if (!item) return;
+    this._editingInitialCategoryId = item.categoryId || '';
     const meta = buildPreviewMeta(ledgerIcons.DEFAULT_LEDGER_ICON, DEFAULT_COLOR_KEY);
     motion.openSheet(this, 'entrySheet', {
       editingEntryId: item._id,
@@ -490,7 +497,7 @@ Page({
   pickEntryCategory: function (e) {
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     if (!id) return;
-    const nextId = this.data.entryCategoryId === id ? '' : id;
+    const nextId = (this.data.entryCategoryId === id && !this.data.creatingInlineCat) ? '' : id;
     this.setData({
       entryCategoryId: nextId,
       creatingInlineCat: false,
@@ -548,6 +555,7 @@ Page({
       private: Boolean(this.data.entryPrivate),
     };
 
+    const isEdit = Boolean(this.data.editingEntryId);
     if (this.data.creatingInlineCat) {
       const catName = String(this.data.inlineCatName || '').trim();
       if (!catName) {
@@ -559,11 +567,10 @@ Page({
         color: this.data.inlineCatColor,
         private: false,
       };
-    } else {
+    } else if (!(isEdit && !this._editingInitialCategoryId && !this.data.entryCategoryId)) {
       payload.categoryId = this.data.entryCategoryId || '';
     }
 
-    const isEdit = Boolean(this.data.editingEntryId);
     this.setData({ saving: true });
     wx.showLoading({ title: '保存中', mask: true });
     try {
@@ -589,7 +596,7 @@ Page({
   },
 
   removeEntryById: function (e) {
-    if (this.data.viewWho !== 'momo') return;
+    if (this.data.viewWho !== 'momo' || this.data.saving) return;
     const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
     const id = ds.id || this.data.editingEntryId;
     if (!id) return;
@@ -601,14 +608,22 @@ Page({
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {
-        if (!res.confirm) return;
+        if (!res.confirm || self._unloaded || self.data.saving) return;
+        self.setData({ saving: true });
+        wx.showLoading({ title: '删除中', mask: true });
         try {
           await store.mutateLedger('deleteEntry', id);
-          motion.closeSheet(self, 'entrySheet');
+          wx.hideLoading();
+          if (self._unloaded) return;
+          if (self.data.entrySheet) motion.closeSheet(self, 'entrySheet');
           await self.refresh();
         } catch (error) {
+          wx.hideLoading();
+          if (self._unloaded) return;
           console.error('[ledger] 删除账目失败', error);
           wx.showToast({ title: errorTextOf(error, '删除失败'), icon: 'none' });
+        } finally {
+          if (!self._unloaded) self.setData({ saving: false });
         }
       },
     });
@@ -726,7 +741,7 @@ Page({
   },
 
   removeCategoryById: function (e) {
-    if (this.data.viewWho !== 'momo') return;
+    if (this.data.viewWho !== 'momo' || this.data.saving) return;
     const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
     const id = ds.id || this.data.editingCatId;
     if (!id) return;
@@ -739,17 +754,25 @@ Page({
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {
-        if (!res.confirm) return;
+        if (!res.confirm || self._unloaded || self.data.saving) return;
+        self.setData({ saving: true });
+        wx.showLoading({ title: '删除中', mask: true });
         try {
           await store.mutateLedger('deleteCategory', id);
+          wx.hideLoading();
+          if (self._unloaded) return;
           if (self.data.activeFolderId === id) {
             self.setData({ activeFolderId: '' });
           }
-          motion.closeSheet(self, 'categorySheet');
+          if (self.data.categorySheet) motion.closeSheet(self, 'categorySheet');
           await self.refresh();
         } catch (error) {
+          wx.hideLoading();
+          if (self._unloaded) return;
           console.error('[ledger] 删除分类失败', error);
           wx.showToast({ title: errorTextOf(error, '删除失败'), icon: 'none' });
+        } finally {
+          if (!self._unloaded) self.setData({ saving: false });
         }
       },
     });

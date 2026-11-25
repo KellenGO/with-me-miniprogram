@@ -1,7 +1,7 @@
 var getSt = function (ownerInstance) {
   var st = ownerInstance.getState();
   if (typeof st.active === 'undefined') {
-    st.active = false; st.dragging = false; st.closingByDrag = false;
+    st.active = false; st.dragging = false; st.closingSheet = '';
     st.startX = 0; st.startY = 0; st.startTime = 0; st.dy = 0;
     st.sheetSel = '.sheet--motion'; st.maskSel = '.mask--motion'; st.closeMethod = '';
   }
@@ -19,8 +19,8 @@ var onStart = function (e, ownerInstance) {
   st.sheetSel = (ds && ds.sheet) || '.sheet--motion';
   st.maskSel = (ds && ds.mask) || '.mask--motion';
   st.closeMethod = (ds && ds.close) || '';
-  st.closingByDrag = false; st.startX = e.touches[0].clientX; st.startY = e.touches[0].clientY;
-  st.startTime = Date.now(); st.dy = 0; st.dragging = false; st.active = true;
+  st.closingSheet = ''; st.startX = e.touches[0].clientX; st.startY = e.touches[0].clientY;
+  st.startTime = getDate().getTime(); st.dy = 0; st.dragging = false; st.active = true;
 };
 var onMove = function (e, ownerInstance) {
   var st = getSt(ownerInstance);
@@ -40,10 +40,11 @@ var onEnd = function (e, ownerInstance) {
   st.active = false;
   if (!st.dragging) return;
   st.dragging = false;
-  var dy = st.dy || 0, dt = Date.now() - st.startTime;
+  var cancelled = e && e.type === 'touchcancel';
+  var dy = st.dy || 0, dt = getDate().getTime() - st.startTime;
   var sheet = ownerInstance.selectComponent(st.sheetSel), mask = st.maskSel ? ownerInstance.selectComponent(st.maskSel) : null;
-  if ((dy > 85 || (dy > 36 && dt < 220)) && st.closeMethod) {
-    st.closingByDrag = true;
+  if (!cancelled && (dy > 85 || (dy > 36 && dt < 220)) && st.closeMethod) {
+    st.closingSheet = st.sheetSel;
     if (sheet) sheet.setStyle({ transition: 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1)', transform: 'translate3d(0, 100%, 0)' });
     if (mask) mask.setStyle({ transition: 'opacity 240ms ease', opacity: '0' });
     ownerInstance.callMethod(st.closeMethod);
@@ -55,8 +56,13 @@ var onEnd = function (e, ownerInstance) {
 var onVisibleChange = function (newVal, oldVal, ownerInstance, instance) {
   var st = getSt(ownerInstance), ds = instance && instance.getDataset ? instance.getDataset() : null;
   var sheetSel = (ds && ds.sheet) || st.sheetSel, maskSel = (ds && ds.mask) || st.maskSel;
-  if (newVal) { st.closingByDrag = false; clearStyles(ownerInstance, sheetSel, maskSel); }
-  else if (st.closingByDrag) { st.closingByDrag = false; }
-  else { clearStyles(ownerInstance, sheetSel, maskSel); }
+  if (newVal) {
+    if (st.closingSheet === sheetSel) st.closingSheet = '';
+    clearStyles(ownerInstance, sheetSel, maskSel);
+  } else if (st.closingSheet && st.closingSheet === sheetSel) {
+    st.closingSheet = '';
+  } else {
+    clearStyles(ownerInstance, sheetSel, maskSel);
+  }
 };
 module.exports = { onStart: onStart, onMove: onMove, onEnd: onEnd, onVisibleChange: onVisibleChange };

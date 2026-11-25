@@ -45,6 +45,11 @@ Page({
     if (!this.data.loading) this.refresh();
   },
 
+  onUnload: function () {
+    this._unloaded = true;
+    this._refreshSeq = (this._refreshSeq || 0) + 1;
+  },
+
   onPullDownRefresh: function () {
     this.refresh().then(function () {
       wx.stopPullDownRefresh();
@@ -62,9 +67,13 @@ Page({
   },
 
   async refresh() {
+    const seq = (this._refreshSeq || 0) + 1;
+    this._refreshSeq = seq;
     try {
       const profile = await store.loadProfile();
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const resolve = function (src) {
         return images.display(src, mediaUrls);
       };
@@ -76,11 +85,13 @@ Page({
         .sort(function (a, b) {
           return (Number(b.at) || 0) - (Number(a.at) || 0);
         })
-        .map(function (item) {
-          const d = new Date(Number(item.at) || 0);
+        .map(function (item, idx) {
+          const atNum = Number(item.at) || 0;
+          const d = new Date(atNum);
           const who = item.who === 'ta' ? 'ta' : 'momo';
           return {
-            at: Number(item.at) || 0,
+            rowKey: who + '_' + atNum + '_' + idx,
+            at: atNum,
             who: who,
             whoName: who === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我',
             whoAvatar: resolve(who === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || ''),
@@ -94,6 +105,7 @@ Page({
         });
 
       // 按天分组
+      const now = new Date();
       const groups = [];
       const index = {};
       list.forEach(function (item) {
@@ -102,7 +114,7 @@ Page({
           const week = time.weekdayText(time.parseDate(item.dayKey));
           groups.push({
             key: item.dayKey,
-            title: time.relativeDayText(item.dayKey, new Date()) + ' · ' + week,
+            title: time.relativeDayText(item.dayKey, now) + ' · ' + week,
             // 概念版的日期标题照参考稿：「11月20日 · 周五」（不用「今天 / 昨天」）
             dateText: time.monthDayText(item.dayKey) + ' · ' + week,
             items: [],
@@ -123,6 +135,7 @@ Page({
         conceptLayout: theme.hasConceptLayout(t.skinKey),
       });
     } catch (error) {
+      if (this._unloaded || seq !== this._refreshSeq) return;
       if (error && error.code === 'NOT_PAIRED') {
         wx.reLaunch({ url: '/pages/pair/pair' });
         return;

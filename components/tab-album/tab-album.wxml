@@ -38,7 +38,7 @@
               <block wx:if="{{item.preview.length > 0}}">
                 <image wx:if="{{item.preview.length === 1}}" class="ab__img" src="{{item.preview[0]}}"
                   mode="aspectFill" lazy-load />
-                <view wx:else class="ab__mosaic">
+                <view wx:else class="ab__mosaic {{item.preview.length === 2 ? 'ab__mosaic--2' : ''}}">
                   <image wx:for="{{item.preview}}" wx:for-item="src" wx:key="*this" class="ab__mosaic-img"
                     src="{{src}}" mode="aspectFill" lazy-load />
                 </view>

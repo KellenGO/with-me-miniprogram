@@ -23,7 +23,7 @@
       <view class="daygroup__title">{{g.title}}</view>
 
       <view class="timeline">
-        <view wx:for="{{g.items}}" wx:for-item="it" wx:key="at" class="hrow">
+        <view wx:for="{{g.items}}" wx:for-item="it" wx:key="rowKey" class="hrow">
           <view class="hrow__time">{{it.timeText}}</view>
 
           <view class="hrow__dot hrow__dot--{{it.who}}"></view>

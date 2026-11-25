@@ -42,12 +42,12 @@
 
       <view wx:elif="{{list.length > 0}}" class="day-list">
         <view wx:for="{{list}}" wx:key="_id"
-          class="day day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}} {{item.bgImage ? 'day--has-bg' : ''}} {{item.pinnedAt ? 'day--pinned' : ''}}"
+          class="day day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}} {{item.bgImageSrc ? 'day--has-bg' : ''}} {{item.pinnedAt ? 'day--pinned' : ''}}"
           data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById" hover-class="none">
 
-          <image wx:if="{{item.bgImage}}" class="day__bg" src="{{item.bgImageSrc || item.bgImage}}" mode="aspectFill" />
-          <view wx:if="{{item.bgImage}}" class="day__scrim"></view>
-          <image wx:if="{{item.pinnedAt && item.bgImage}}" class="day__pin" src="/images/ic/pin-line-white.png" mode="aspectFit" aria-label="已置顶" />
+          <image wx:if="{{item.bgImageSrc}}" class="day__bg" src="{{item.bgImageSrc}}" mode="aspectFill" />
+          <view wx:if="{{item.bgImageSrc}}" class="day__scrim"></view>
+          <image wx:if="{{item.pinnedAt && item.bgImageSrc}}" class="day__pin" src="/images/ic/pin-line-white.png" mode="aspectFit" aria-label="已置顶" />
           <image wx:elif="{{item.pinnedAt}}" class="day__pin" src="/images/ic/pin-line-{{myTint}}.png" mode="aspectFit" aria-label="已置顶" />
 
           <view class="day__main">

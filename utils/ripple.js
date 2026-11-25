@@ -14,6 +14,7 @@
  */
 
 const MAX_RIPPLES = 4;
+let _rippleSeq = 0;
 
 /**
  * 造一组可以挂到 setData 上的波纹数据。
@@ -36,11 +37,12 @@ function makeRipple(e, size) {
   const half = d / 2;
   const left = x - half;
   const top = y - half;
+  _rippleSeq += 1;
 
   return {
     x: x,
     y: y,
-    key: Date.now() + Math.floor(Math.random() * 1000),
+    key: _rippleSeq,
     // 用内联样式定位，比生成一堆 class 省事
     style:
       'left:' + left + 'rpx;top:' + top + 'rpx;' +

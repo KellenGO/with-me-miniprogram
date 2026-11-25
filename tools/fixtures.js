@@ -1580,7 +1580,7 @@ module.exports = {
       page: 'calendar',
       data: Object.assign({}, calendarFull, {
         list: calendarFull.list.map(function (item, index) {
-          return index === 0 ? Object.assign({}, item, { bgImage: SAMPLE_BG, pinnedAt: 1 }) : item;
+          return index === 0 ? Object.assign({}, item, { bgImage: SAMPLE_BG, bgImageSrc: SAMPLE_BG, pinnedAt: 1 }) : item;
         }),
       }),
     },

@@ -62,7 +62,7 @@ function updatePeriodStart(rows, index, hhmmStr) {
   const next = (rows || []).slice();
   const row = next[index];
   if (!row) return next;
-  const start = toMinutes(hhmmStr);
+  const start = Math.min(toMinutes(hhmmStr), 23 * 60 + 54);
   const duration = Math.max(5, row.end - row.start);
   const end = Math.min(start + duration, 23 * 60 + 59);
   next[index] = Object.assign({}, row, {
@@ -92,9 +92,9 @@ function addPeriod(rows) {
   if (list.length >= 18) return { rows: list, error: '最多 18 节课' };
   const last = list[list.length - 1];
   const duration = last ? Math.max(15, last.end - last.start) : 45;
-  const start = last ? Math.min(last.end + 10, 23 * 60 + 40) : 8 * 60;
+  const start = last ? last.end + 10 : 8 * 60;
   const end = Math.min(start + duration, 23 * 60 + 59);
-  if (end <= start) return { rows: list, error: '时间已到当天末尾' };
+  if (start >= 23 * 60 + 59 || end <= start) return { rows: list, error: '时间已到当天末尾' };
   list.push({
     index: list.length + 1,
     start: start,

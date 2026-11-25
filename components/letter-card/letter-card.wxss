@@ -451,11 +451,16 @@
   max-height: 92rpx;
 }
 
+.lc--compact .lc-body--one .lc-dual__snippet {
+  max-height: 54px;
+}
+
 .lc--compact .lc-body--dotted .lc-dual__snippet,
 .lc--compact .lc-body--solid .lc-dual__snippet,
 .lc--compact .lc-body--grid .lc-dual__snippet {
   font-size: 11px;
   line-height: 18px;
+  max-height: 36px;
 }
 
 /* 拍立得配图框 */

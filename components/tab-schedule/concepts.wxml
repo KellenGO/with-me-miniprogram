@@ -8,7 +8,7 @@
     <view class="screen-head__main">
       <text class="screen-head__title">{{conceptTitle}}</text>
     </view>
-    <view wx:if="{{viewWho === 'momo'}}" class="schedule-actions">
+    <view wx:if="{{!loading && viewWho === 'momo'}}" class="schedule-actions">
       <view class="screen-back" bindtap="openImport" aria-label="导入课表">
         <image class="screen-back__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
       </view>
@@ -21,6 +21,9 @@
     </view>
   </view>
 
+  <view wx:if="{{loading}}" class="loading">加载中…</view>
+
+  <block wx:else>
   <view class="band">
     <text class="band__title">{{conceptRange}}</text>
     <view class="person-switch">
@@ -61,7 +64,7 @@
         wx:for="{{row.cells}}"
         wx:for-item="cell"
         wx:key="key"
-        class="timetable__cell timetable__cell--{{cell.tint}} {{cell.filled ? 'timetable__cell--course timetable__cell--hit' : ''}} {{cell.span > 1 ? 'timetable__cell--multi' : ''}} {{cell.isNow ? 'timetable__cell--now' : ''}} {{cell.key === week.length - 1 ? 'timetable__edge-right' : ''}} {{ri + cell.span === conceptRows.length ? 'timetable__edge-bottom' : ''}}"
+        class="timetable__cell {{cell.filled ? 'timetable__cell--' + cell.tint + ' timetable__cell--course timetable__cell--hit' : ''}} {{cell.span > 1 ? 'timetable__cell--multi' : ''}} {{cell.isNow ? 'timetable__cell--now' : ''}} {{cell.key === week.length - 1 ? 'timetable__edge-right' : ''}} {{ri + cell.span === conceptRows.length ? 'timetable__edge-bottom' : ''}}"
         style="grid-column: {{cell.key + 2}}; grid-row: {{ri + 2}} / span {{cell.span}}; {{cell.colorStyle}}"
         data-day="{{cell.key}}"
         data-period="{{ri}}"
@@ -75,10 +78,11 @@
   <view class="current-classes">
     <view class="current-classes__title">今天</view>
     <view wx:for="{{todayCourses}}" wx:key="_id" class="current-classes__row"
-      data-day="{{todayDay}}" data-period="{{item.start - 1}}" bindtap="openEdit">
+      data-id="{{item._id}}" data-day="{{todayDay}}" data-period="{{item.start - 1}}" bindtap="openEdit">
       <text>{{item.name}}</text>
       <text class="current-classes__time">{{item.timeText}}</text>
     </view>
     <view wx:if="{{todayCourses.length === 0}}" class="current-classes__empty">今天没课</view>
   </view>
+  </block>
 </view>

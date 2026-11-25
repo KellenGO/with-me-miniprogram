@@ -41,7 +41,7 @@
 
     <view class="composer">
       <input class="composer__input" value="{{draft}}" placeholder="输入留言" maxlength="200"
-        adjust-position="{{false}}" confirm-type="send"
+        adjust-position="{{false}}" hold-keyboard="{{true}}" confirm-type="send"
         bindinput="onInput" bindconfirm="send" bindkeyboardheightchange="onKeyboardHeight" bindblur="onInputBlur" />
       <view class="composer__send press-icon {{draft ? 'is-on' : ''}}" bindtap="send" aria-label="发送">
         <image class="composer__ic" src="/images/ic/send-white.png" mode="aspectFit" />

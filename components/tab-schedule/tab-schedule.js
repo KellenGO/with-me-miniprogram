@@ -171,31 +171,37 @@ Component({
       this.refresh();
     },
     detached: function () {
+      this._detached = true;
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
       motion.clearTimers(this);
     },
   },
 
   observers: {
     skinKey: function (skinKey) {
-      // 概念版标题随皮肤切换；表格格子的色板槽位也按新皮肤重算
+      // 概念版标题随皮肤切换
       const meta = CONCEPT_META[skinKey];
-      this.setData({
-        conceptTitle: meta ? meta.title : CONCEPT_META.village.title,
-        conceptRows: buildConceptRows(this.data.grid),
-      });
+      const nextTitle = meta ? meta.title : CONCEPT_META.village.title;
+      if (nextTitle !== this.data.conceptTitle) {
+        this.setData({ conceptTitle: nextTitle });
+      }
     },
   },
 
   methods: {
     async refresh() {
+      const seq = (this._refreshSeq || 0) + 1;
+      this._refreshSeq = seq;
       try {
         const results = await Promise.all([
           store.loadProfile(),
           store.fetchAll('course'),
         ]);
+        if (this._detached || seq !== this._refreshSeq) return;
         const profile = results[0];
         const courses = results[1];
         const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+        if (this._detached || seq !== this._refreshSeq) return;
         const resolve = function (src) {
           return images.display(src, mediaUrls);
         };
@@ -203,23 +209,23 @@ Component({
         this._profile = profile;
         this._courses = courses;
 
-        this.setData({
+        const keepWeek = this._hasAppliedWeek ? this.data.viewWeek : null;
+        this.applyWho(this.data.viewWho, keepWeek, {
           loading: false,
           momoName: profile.momoName || '我',
           taName: profile.taName || 'Ta',
           momoAvatar: resolve(profile.momoAvatar),
           taAvatar: resolve(profile.taAvatar),
         });
-        const keepWeek = this._hasAppliedWeek ? this.data.viewWeek : null;
-        this.applyWho(this.data.viewWho, keepWeek);
       } catch (error) {
+        if (this._detached || seq !== this._refreshSeq) return;
         console.error('[schedule] 加载失败', error);
         this.setData({ loading: false });
         wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });
       }
     },
 
-    applyWho(who, preferredWeek) {
+    applyWho(who, preferredWeek, extraPatch) {
       const profile = this._profile || store.DEFAULT_PROFILE;
       const courses = this._courses || [];
       const schedule =
@@ -309,7 +315,7 @@ Component({
         todayDay,
         colorMap
       );
-      this.setData({
+      this.setData(Object.assign({
         viewWho: who,
         todayDay: todayDay,
         schedule: schedule,
@@ -332,7 +338,7 @@ Component({
           return '第' + row.index + '节 ' + row.startTime;
         }),
         importStartOptions: this.buildImportStartOptions(rows),
-      });
+      }, extraPatch || {}));
 
       if (this.data.editing) this.setData({ endOptions: this.endOptionsFor(this.data.formStartIndex) });
     },
@@ -369,13 +375,23 @@ Component({
       for (const course of courses) {
         const day = Number(course.day);
         if (!Number.isInteger(day) || day < 0 || day >= WEEK.length) continue;
-        const start = Number(course.start) || 1;
-        const end = Math.min(rows.length, Number(course.end || course.start) || start);
-        const first = Math.max(1, Math.ceil(start));
-        if (first > end) continue;
+        const start = Math.max(1, Math.floor(Number(course.start) || 1));
+        const end = Math.min(rows.length, Math.floor(Number(course.end || course.start) || start));
+        if (start > end) continue;
+        let hasCollision = false;
+        for (let p = start; p <= end; p += 1) {
+          if (grid[p - 1][day]) {
+            hasCollision = true;
+            break;
+          }
+        }
+        if (hasCollision) continue;
 
         const span = end - start + 1;
-        const height = span * CELL_HEIGHT + (span - 1) * 4;
+        let blockHeight = span * CELL_HEIGHT + (span - 1) * 4;
+        for (let i = start; i < end; i += 1) {
+          if (rows[i].gapBefore) blockHeight += 18;
+        }
         const isNow = day === todayDay && nowIndex >= start && nowIndex <= end;
         const palette = courseColors.resolveCourseColor(course, colorMap);
         const cell = {
@@ -396,16 +412,8 @@ Component({
           dotStyle: 'background: rgba(' + palette.rgb + ', 0.94);',
         };
 
-        for (let period = first; period <= end; period += 1) {
-          // 旧数据有重叠时，仍优先显示列表中第一门课。
-          if (grid[period - 1][day]) continue;
+        for (let period = start; period <= end; period += 1) {
           const isStart = period === start;
-          let blockHeight = height;
-          if (isStart) {
-            for (let i = period; i < end; i += 1) {
-              if (rows[i].gapBefore) blockHeight += 18;
-            }
-          }
           grid[period - 1][day] = {
             ...cell,
             isStart: isStart,
@@ -421,7 +429,7 @@ Component({
     // ---------------- 课程表单 ----------------
 
     openAdd: function (e) {
-      if (this.data.viewWho !== 'momo') return;
+      if (this.data.loading || this.data.viewWho !== 'momo') return;
       const day =
         e && e.currentTarget.dataset.day !== undefined
           ? Number(e.currentTarget.dataset.day)
@@ -440,7 +448,7 @@ Component({
     },
 
     openEdit: function (e) {
-      if (this.data.viewWho !== 'momo') return;
+      if (this.data.loading || this.data.viewWho !== 'momo') return;
       const day = Number(e.currentTarget.dataset.day);
       const period = Number(e.currentTarget.dataset.period);
       const id = e.currentTarget.dataset.id || '';
@@ -464,6 +472,9 @@ Component({
         return;
       }
 
+      const maxIdx = Math.max(0, this.data.schedule.length - 1);
+      const startIdx = Math.max(0, Math.min(maxIdx, (Number(cell.start) || 1) - 1));
+      const endIdx = Math.max(startIdx, Math.min(maxIdx, (Number(cell.end || cell.start) || 1) - 1));
       const cellName = matched ? (matched.name || '') : (cell.fullName || cell.name);
       this.syncTabBar(true);
       motion.openSheet(this, 'editing', Object.assign({
@@ -471,10 +482,10 @@ Component({
         formName: cellName,
         formRoom: cell.room || '',
         formDayIndex: Number(cell.day),
-        formStartIndex: Number(cell.start) - 1,
-        formEndIndex: Math.min(this.data.schedule.length - 1, Number(cell.end || cell.start) - 1),
+        formStartIndex: startIdx,
+        formEndIndex: endIdx,
         formColor: cell.color || '',
-        endOptions: this.endOptionsFor(Number(cell.start) - 1),
+        endOptions: this.endOptionsFor(startIdx),
       }, buildWeeksFields('form', cell.weeks, false)));
     },
 
@@ -545,7 +556,10 @@ Component({
       const idx = cur.indexOf(num);
       if (idx >= 0) cur.splice(idx, 1);
       else cur.push(num);
-      const next = cur.length >= courseWeeks.DEFAULT_TOTAL_WEEKS ? [] : cur;
+      const chips = this.data[target + 'WeekChips'] || [];
+      const total = chips.length || courseWeeks.DEFAULT_TOTAL_WEEKS;
+      const norm = courseWeeks.normalizeWeeks(cur);
+      const next = norm.length === total && norm[0] === 1 && norm[norm.length - 1] === total ? [] : norm;
       this.setData(buildWeeksFields(target, next, true));
     },
 
@@ -601,6 +615,7 @@ Component({
     },
 
     removeById: function () {
+      if (this._savingCourse || this._removing) return;
       const id = this.data.formId;
       if (!id) return;
       const self = this;
@@ -609,15 +624,23 @@ Component({
         confirmText: '删除',
         confirmColor: '#c25e7e',
         success: async function (res) {
-          if (!res.confirm) return;
+          if (!res.confirm || self._removing) return;
+          self._removing = true;
+          wx.showLoading({ title: '删除中', mask: true });
           try {
             await store.removeItem('course', id);
-            self.syncTabBar(false);
-            motion.closeSheet(self, 'editing');
+            wx.hideLoading();
+            if (self.data.editing && self.data.formId === id) {
+              self.syncTabBar(false);
+              motion.closeSheet(self, 'editing');
+            }
             self.refresh();
           } catch (error) {
+            wx.hideLoading();
             console.error('[schedule] 删除失败', error);
             self.toast('删除失败');
+          } finally {
+            self._removing = false;
           }
         },
       });
@@ -626,7 +649,7 @@ Component({
     // ---------------- 作息自定义 ----------------
 
     openScheduleEditor: function () {
-      if (this.data.viewWho !== 'momo') return;
+      if (this.data.loading || this.data.viewWho !== 'momo') return;
       const profile = this._profile || store.DEFAULT_PROFILE;
       const state = scheduleEditor.buildEditorState(profile.scheduleMomo, profile.termStartMomo);
       this.syncTabBar(true);
@@ -641,11 +664,13 @@ Component({
     ...scheduleEditor.methods,
 
     async saveSchedule() {
+      if (this._savingSchedule) return;
       const check = scheduleEditor.extractAndValidate(this.data.scheduleRows);
       if (!check.ok) {
         return this.toast(check.message);
       }
 
+      this._savingSchedule = true;
       wx.showLoading({ title: '保存中', mask: true });
       try {
         const profile = this._profile || (await store.loadProfile());
@@ -669,6 +694,8 @@ Component({
         wx.hideLoading();
         console.error('[schedule] 保存作息失败', error);
         this.toast('保存失败');
+      } finally {
+        this._savingSchedule = false;
       }
     },
 
@@ -787,7 +814,7 @@ Component({
     },
 
     async pickAndRecognizeSchedule(isRepick) {
-      if (this.data.viewWho !== 'momo' || this._pickingImport) return;
+      if (this.data.loading || this.data.viewWho !== 'momo' || this._pickingImport) return;
       this._pickingImport = true;
       let loadingShown = false;
       try {
@@ -834,7 +861,7 @@ Component({
 
     closeImport: function () {
       this.syncTabBar(false);
-      motion.closeSheet(this, 'importing', { importEditIndex: -1 });
+      motion.closeSheet(this, 'importing', null, undefined, { importEditIndex: -1 });
     },
 
     setImportMode: function (e) {
@@ -949,31 +976,34 @@ Component({
         return c && (!c.who || c.who === 'momo');
       });
 
-      if (mode === 'replace' && existingMine.length > 0) {
-        const confirmed = await new Promise(function (resolve) {
-          wx.showModal({
-            title: '替换现有课表？',
-            content: '将清空当前 ' + existingMine.length + ' 门课程并写入 ' + payloads.length + ' 门新课程。',
-            confirmText: '替换',
-            confirmColor: '#c25e7e',
-            success: function (res) { resolve(Boolean(res && res.confirm)); },
-            fail: function () { resolve(false); },
-          });
-        });
-        if (!confirmed) return;
-      }
-
       this._importingCourses = true;
-      wx.showLoading({ title: '导入中', mask: true });
+      let loadingShown = false;
       try {
+        if (mode === 'replace' && existingMine.length > 0) {
+          const confirmed = await new Promise(function (resolve) {
+            wx.showModal({
+              title: '替换现有课表？',
+              content: '将清空当前 ' + existingMine.length + ' 门课程并写入 ' + payloads.length + ' 门新课程。',
+              confirmText: '替换',
+              confirmColor: '#c25e7e',
+              success: function (res) { resolve(Boolean(res && res.confirm)); },
+              fail: function () { resolve(false); },
+            });
+          });
+          if (!confirmed) return;
+        }
+
+        wx.showLoading({ title: '导入中', mask: true });
+        loadingShown = true;
         const res = await store.importCourses(payloads, mode);
         wx.hideLoading();
+        loadingShown = false;
         this.syncTabBar(false);
-        motion.closeSheet(this, 'importing', { importEditIndex: -1 });
+        motion.closeSheet(this, 'importing', null, undefined, { importEditIndex: -1 });
         await this.refresh();
         this.toast('已导入 ' + ((res && res.importedCount) || payloads.length) + ' 门课程');
       } catch (error) {
-        wx.hideLoading();
+        if (loadingShown) wx.hideLoading();
         console.error('[schedule] 批量导入失败', error);
         wx.showModal({
           title: '导入失败',

@@ -40,7 +40,6 @@ Page({
     scrollTo: '',
     justSentId: '',
     keyboardHeight: 0,
-    today: '',
     themeStyle: theme.buildThemeStyle('oat'),
     skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
@@ -56,6 +55,7 @@ Page({
       conceptLayout: theme.hasConceptLayout(t0.skinKey),
     });
     theme.syncNavBar(t0.myTheme);
+    this._lastNavTheme = t0.myTheme;
     this.refresh();
   },
 
@@ -71,17 +71,15 @@ Page({
     this._refreshSeq = (this._refreshSeq || 0) + 1;
     this._refreshing = false;
     this.stopPolling();
+    if (this.data.keyboardHeight !== 0) {
+      this.setData({ keyboardHeight: 0 });
+    }
   },
 
   onUnload: function () {
+    this._unloaded = true;
     this.onHide();
     motion.clearTimers(this);
-  },
-
-  onPullDownRefresh: function () {
-    this.refresh().then(function () {
-      wx.stopPullDownRefresh();
-    });
   },
 
   /** 开始静默轮询新消息。 */
@@ -134,8 +132,11 @@ Page({
         return Object.keys(item).some(function (key) { return item[key] !== previous[index][key]; });
       });
       const t = theme.applyFromProfile(profile);
-      theme.syncNavBar(t.myTheme);
-      const patch = {
+      if (this._lastNavTheme !== t.myTheme) {
+        this._lastNavTheme = t.myTheme;
+        theme.syncNavBar(t.myTheme);
+      }
+      const nextMeta = {
         loading: false,
         me: 'momo',
         momoName: profile.momoName || '我',
@@ -145,6 +146,10 @@ Page({
         myTint: t.myTint,
         conceptLayout: theme.hasConceptLayout(t.skinKey),
       };
+      const patch = {};
+      Object.keys(nextMeta).forEach((key) => {
+        if (this.data[key] !== nextMeta[key]) patch[key] = nextMeta[key];
+      });
       if (changed || !silent) {
         patch.list = next;
         const last = next[next.length - 1];
@@ -153,7 +158,9 @@ Page({
           patch.scrollTo = last ? 'm' + last._id : '';
         }
       }
-      this.setData(patch);
+      if (Object.keys(patch).length > 0) {
+        this.setData(patch);
+      }
       if (this._visible) {
         const seenAt = raw.reduce(function (latest, item) {
           return item.who === 'ta' || item.from === 'ta' ? Math.max(latest, Number(item.at) || 0) : latest;
@@ -246,25 +253,29 @@ Page({
         at: Date.now(),
       });
       const sentId = (created && created._id) || '';
+      if (this._unloaded) return;
       this.setData({
         draft: this.data.draft === draft ? '' : this.data.draft,
         sending: false,
         justSentId: sentId,
       });
-      if (this._visible !== false) await this.refresh();
+      if (this._visible !== false && !this._unloaded) await this.refresh();
+      if (this._unloaded || this._visible === false) return;
       const activeSentId = sentId || (this.data.list && this.data.list.length > 0 ? this.data.list[this.data.list.length - 1]._id : '');
       if (activeSentId) {
         if (!sentId) this.setData({ justSentId: activeSentId });
         motion.scheduleTimer(this, 'justSent', () => {
-          if (this.data.justSentId === activeSentId) {
+          if (!this._unloaded && this.data.justSentId === activeSentId) {
             this.setData({ justSentId: '' });
           }
         }, 420);
       }
     } catch (error) {
       console.error('[message] 发送失败', error);
-      this.setData({ sending: false });
-      wx.showToast({ title: '发送失败', icon: 'none' });
+      if (!this._unloaded) {
+        this.setData({ sending: false });
+        wx.showToast({ title: '发送失败', icon: 'none' });
+      }
     }
   },
 
@@ -299,7 +310,7 @@ Page({
         if (!res.confirm) return;
         try {
           await store.removeItem('message', id);
-          self.refresh();
+          if (self._visible && !self._unloaded) self.refresh();
         } catch (error) {
           console.error('[message] 删除失败', error);
           wx.showToast({ title: '删除失败', icon: 'none' });

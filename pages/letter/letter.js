@@ -168,6 +168,7 @@ Page({
     fontVersion: 0,
     fontLoading: false,
     fontStatusMap: {},
+    fontCssMap: {},
     align: 'left',
     deskBg: stationery.getTemplate(stationery.DEFAULT_TEMPLATE_ID).deskBg,
     isDarkDesk: false,
@@ -183,6 +184,7 @@ Page({
     photoLimit: photos.MAX_PHOTOS,
     photoDrag: null,
     photoUploading: false,
+    saving: false,
     formVisibility: 'both',
     formPinned: false,
     formPinnedAt: 0,
@@ -370,7 +372,7 @@ Page({
     const myText = isFootprint ? (fpNotes.momo || '') : (item.text || '');
     const taText = isFootprint ? (fpNotes.ta || '') : '';
     const fid = isFootprint ? fonts.resolveFontId(fpFonts.momo, tid) : fonts.resolveFontId(item.fontId, tid);
-    const taFid = isFootprint ? fonts.resolveFontId(fpFonts.ta, tid) : tid;
+    const taFid = isFootprint ? fonts.resolveFontId(fpFonts.ta, tid) : '';
     const align = stationery.resolveAlign(item.align);
     const matchedMood = stationery.MOODS.filter(function (m) {
       return m.text === item.mood || m.key === item.mood;
@@ -556,24 +558,30 @@ Page({
     const status = fonts.getFontStatus(fontId);
     if (status === 'loaded' || status === 'fallback') {
       this.syncFontStatusMap();
+      if (this.data.fontLoading) this.setData({ fontLoading: false });
       return;
     }
     this.setData({ fontLoading: true });
     await fonts.ensureFontLoaded(fontId);
     this.syncFontStatusMap();
-    this.setData({
-      fontLoading: false,
+    const patch = {
       fontVersion: this.data.fontVersion + 1,
       writingFontCss: fonts.getFontFamilyCss(this.data.fontId),
-    });
+    };
+    if (this.data.fontId === fontId) {
+      patch.fontLoading = false;
+    }
+    this.setData(patch);
   },
 
   syncFontStatusMap() {
     const map = {};
+    const cssMap = {};
     fonts.FONT_LIST.forEach(function (f) {
       map[f.id] = fonts.getFontStatus(f.id);
+      cssMap[f.id] = fonts.getFontFamilyCss(f.id);
     });
-    this.setData({ fontStatusMap: map });
+    this.setData({ fontStatusMap: map, fontCssMap: cssMap });
   },
 
   refreshOptionsDot(patch) {
@@ -1185,6 +1193,7 @@ Page({
   // ---------------- 保存与删除 ----------------
 
   async submit() {
+    if (this.data.saving) return;
     if (this.data.photoUploading) return this.toast('图片处理中');
     if (this.data.isFootprint) return this.submitFootprint();
     const text = String(this.data.formText || '').trim();
@@ -1217,7 +1226,9 @@ Page({
       journal: journal,
     };
 
+    this.setData({ saving: true });
     wx.showLoading({ title: '保存中', mask: true });
+    let loadingShown = true;
     try {
       let saved;
       if (this.data.editId) {
@@ -1226,26 +1237,34 @@ Page({
         saved = await store.addItem('timeline', payload);
       }
       wx.hideLoading();
+      loadingShown = false;
       this.toast('已保存');
       if (this._openedAsEdit) {
         if (typeof wx.navigateBack === 'function') wx.navigateBack();
       } else {
-        const profile = await store.loadProfile();
-        const record = saved || Object.assign({ _id: this.data.editId }, payload);
-        const mediaIds = [profile && profile.momoAvatar].concat(
-          photos.fromRecord(record).map(function (p) { return p.url; })
-        );
-        const mediaUrls = await store.getMediaUrls(mediaIds);
-        this.fillFromRecord(record, profile, false, mediaUrls);
+        try {
+          const profile = await store.loadProfile();
+          const record = saved || Object.assign({ _id: this.data.editId }, payload);
+          const mediaIds = [profile && profile.momoAvatar].concat(
+            photos.fromRecord(record).map(function (p) { return p.url; })
+          );
+          const mediaUrls = await store.getMediaUrls(mediaIds);
+          this.fillFromRecord(record, profile, false, mediaUrls);
+        } catch (reloadErr) {
+          console.warn('[letter] 保存后刷新展示失败', reloadErr);
+        }
       }
     } catch (error) {
-      wx.hideLoading();
+      if (loadingShown) wx.hideLoading();
       console.error('[letter] 保存失败', error);
       this.toast('保存失败');
+    } finally {
+      this.setData({ saving: false });
     }
   },
 
   async submitFootprint() {
+    if (this.data.saving) return;
     const shared = buildFootprintShared(this.data);
     if (!shared.place) return this.toast('请输入地点');
     if (shared.place.length > 28) return this.toast('地点最多 28 个字');
@@ -1255,7 +1274,9 @@ Page({
     const fid = fonts.resolveFontId(this.data.fontId, this.data.templateId);
     const requestId = this._footprintRequestId || (this._footprintRequestId = store.newId());
 
+    this.setData({ saving: true });
     wx.showLoading({ title: '保存中', mask: true });
+    let loadingShown = true;
     try {
       let savedId = this.data.editId;
       let createdItem = null;
@@ -1295,31 +1316,38 @@ Page({
       }
 
       wx.hideLoading();
+      loadingShown = false;
       this.toast('已保存');
       if (this._openedAsEdit) {
         if (typeof wx.navigateBack === 'function') wx.navigateBack();
         return;
       }
 
-      const [profile, latest] = await Promise.all([
-        store.loadProfile(),
-        savedId ? store.loadTimelineRecord(savedId) : null,
-      ]);
-      const record = latest || createdItem;
-      if (!record) return;
-      const mediaIds = [profile && profile.momoAvatar, profile && profile.taAvatar].concat(
-        photos.fromRecord(record).map(function (p) { return p.url; })
-      ).filter(Boolean);
-      const mediaUrls = mediaIds.length ? await store.getMediaUrls(mediaIds) : new Map();
-      this.fillFromRecord(record, profile, false, mediaUrls);
+      try {
+        const [profile, latest] = await Promise.all([
+          store.loadProfile(),
+          savedId ? store.loadTimelineRecord(savedId) : null,
+        ]);
+        const record = latest || createdItem;
+        if (!record) return;
+        const mediaIds = [profile && profile.momoAvatar, profile && profile.taAvatar].concat(
+          photos.fromRecord(record).map(function (p) { return p.url; })
+        ).filter(Boolean);
+        const mediaUrls = mediaIds.length ? await store.getMediaUrls(mediaIds) : new Map();
+        this.fillFromRecord(record, profile, false, mediaUrls);
+      } catch (reloadErr) {
+        console.warn('[letter] 足迹保存后刷新展示失败', reloadErr);
+      }
     } catch (error) {
-      wx.hideLoading();
+      if (loadingShown) wx.hideLoading();
       console.error('[letter] 足迹保存失败', error);
       if (error && error.code === 'FOOTPRINT_CONFLICT') {
         this.toast('足迹已被对方更新，请返回刷新');
         return;
       }
       this.toast((error && error.message) || '保存失败');
+    } finally {
+      this.setData({ saving: false });
     }
   },
 
@@ -1401,6 +1429,7 @@ Page({
 
     this.setData({ exporting: true, canvasHeight: posterCanvas.measurePosterHeight(opts) });
     wx.showLoading({ title: '生成图片', mask: true });
+    let loadingShown = true;
     try {
       const fontIds = isFootprint
         ? [this.data.fontId, this.data.taFontId].filter(Boolean)
@@ -1410,10 +1439,11 @@ Page({
       }));
       const path = await posterCanvas.exportPosterTempFile(this, '#letterCanvas', opts);
       wx.hideLoading();
+      loadingShown = false;
       const res = await posterCanvas.saveTempFileToAlbum(path);
       if (res && res.saved) this.toast('已保存到相册');
     } catch (error) {
-      wx.hideLoading();
+      if (loadingShown) wx.hideLoading();
       console.error('[letter] 导出失败', error);
       const errors = {
         POSTER_PHOTO_LOAD_FAILED: '有照片加载失败，请重试',
@@ -1426,7 +1456,12 @@ Page({
   },
 
   goBack: function () {
-    if (typeof wx.navigateBack === 'function') wx.navigateBack();
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    if (pages && pages.length > 1) {
+      if (typeof wx.navigateBack === 'function') wx.navigateBack();
+      return;
+    }
+    if (typeof wx.reLaunch === 'function') wx.reLaunch({ url: '/pages/main/main' });
   },
 
   /** 概念版页头的返回：没有上一页时回到首页标签 */

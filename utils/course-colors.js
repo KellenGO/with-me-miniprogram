@@ -138,9 +138,9 @@ function hashName(name) {
  * - 未指定的按排序后课程名哈希 + 线性探测避开已占槽位，保证同课同色、异课尽量不同色。
  */
 function buildColorMap(courses) {
-  const map = {};
-  const used = {};
-  const pendingNames = {};
+  const map = Object.create(null);
+  const used = Object.create(null);
+  const pendingNames = Object.create(null);
 
   (courses || []).forEach(function (c) {
     if (!c) return;
@@ -148,7 +148,7 @@ function buildColorMap(courses) {
     if (!n) return;
     if (isValidColor(c.color)) {
       used[c.color] = true;
-      if (!map[n]) map[n] = COLOR_MAP[c.color];
+      if (!Object.prototype.hasOwnProperty.call(map, n)) map[n] = COLOR_MAP[c.color];
     } else {
       pendingNames[n] = true;
     }
@@ -157,7 +157,7 @@ function buildColorMap(courses) {
   const list = Object.keys(pendingNames).sort();
   const len = COURSE_COLORS.length;
   list.forEach(function (n) {
-    if (map[n]) return;
+    if (Object.prototype.hasOwnProperty.call(map, n)) return;
     const base = hashName(n) % len;
     let picked = null;
     for (let step = 0; step < len; step += 1) {
@@ -179,7 +179,7 @@ function resolveCourseColor(course, colorMap) {
     return COLOR_MAP[course.color];
   }
   const n = normalizeName(course && course.name);
-  if (n && colorMap && colorMap[n]) {
+  if (n && colorMap && Object.prototype.hasOwnProperty.call(colorMap, n)) {
     return colorMap[n];
   }
   return COURSE_COLORS[hashName(n) % COURSE_COLORS.length];

@@ -91,13 +91,19 @@ const GROUPS = [
 });
 
 const STICKERS = [].concat(...GROUPS.map(function (group) { return group.items; }));
-const LEGACY_STICKERS = ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'].map(getSticker);
+const STICKER_MAP = Object.create(null);
+STICKERS.forEach(function (sticker) {
+  STICKER_MAP[sticker.id] = sticker;
+});
 
 function getSticker(id) {
-  return STICKERS.find(function (sticker) { return sticker.id === id; }) || null;
+  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(STICKER_MAP, id) ? STICKER_MAP[id] : null;
 }
 
+const LEGACY_STICKERS = ['camera-dog', 'flower-kitten', 'steamy-coffee', 'ribbon-dog'].map(getSticker);
+
 function forRecord(item, useLegacy) {
+  if (!item || typeof item !== 'object') return null;
   // 空字符串表示用户明确选择不贴，只有缺少字段的旧信保留自动贴纸。
   if (item.stickerId !== undefined) return getSticker(item.stickerId);
   if (!useLegacy || !item._id) return null;

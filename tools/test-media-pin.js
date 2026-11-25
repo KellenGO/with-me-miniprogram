@@ -232,9 +232,15 @@ async function main() {
 
   await check('云端上传保存返回的 fileID', async function () {
     const cloud = cloudWith(async function () { return { data: {} }; });
+    cloud.callFunction = async function (options) {
+      if (options && options.data && options.data.action === 'getSession') {
+        return { result: { ok: true, paired: true, coupleId: 'space-1' } };
+      }
+      return { result: { ok: true } };
+    };
     cloud.uploadFile = async function (options) {
       assert.strictEqual(options.filePath, 'tmp/a.jpg');
-      assert.strictEqual(options.cloudPath, 'timeline/a.jpg');
+      assert.strictEqual(options.cloudPath, 'couples/space-1/timeline/a.jpg');
       return { fileID: 'cloud://a.jpg' };
     };
     const r = runtime(cloud);
@@ -245,6 +251,12 @@ async function main() {
   await check('云端无权限时报告失败，不假装保存到本地', async function () {
     const error = { errMsg: 'STORAGE_EXCEED_AUTHORITY permission denied' };
     const cloud = cloudWith(async function () { return { data: {} }; });
+    cloud.callFunction = async function (options) {
+      if (options && options.data && options.data.action === 'getSession') {
+        return { result: { ok: true, paired: true, coupleId: 'space-1' } };
+      }
+      return { result: { ok: true } };
+    };
     cloud.uploadFile = async function () { throw error; };
     const r = runtime(cloud);
     await assert.rejects(r.images.save('tmp/a.jpg', 'timeline/a.jpg'), function (e) { return e === error; });
@@ -436,13 +448,14 @@ async function main() {
   });
 
   await check('云端图片记录写入失败必须向页面报错', async function () {
-    const cloud = cloudWith(async function () { return { data: {} }; });
-    const collection = cloud.database().collection;
-    cloud.database = function () {
-      return { collection: function (name) {
-        if (name === 'couple') return collection(name);
-        return { add: async function () { throw new Error('permission denied'); } };
-      } };
+    const cloud = {
+      callFunction: async function (options) {
+        const req = options && options.data;
+        if (req && req.action === 'getSession') {
+          return { result: { ok: true, paired: true, coupleId: 'space-1' } };
+        }
+        return { result: { ok: false, code: 'FORBIDDEN', message: 'permission denied' } };
+      },
     };
     const r = runtime(cloud);
     await assert.rejects(r.store.addItem('photo', { fileID: 'cloud://a.jpg' }), /permission denied/);
@@ -542,13 +555,14 @@ async function main() {
   });
 
   await check('云端置顶保存失败时保留编辑草稿，列表原状态不变', async function () {
-    const cloud = cloudWith(async function () { return { data: {} }; });
-    const collection = cloud.database().collection;
-    cloud.database = function () {
-      return { collection: function (name) {
-        if (name === 'couple') return collection(name);
-        return { doc: function () { return { update: async function () { throw new Error('permission denied'); } }; } };
-      } };
+    const cloud = {
+      callFunction: async function (options) {
+        const req = options && options.data;
+        if (req && req.action === 'getSession') {
+          return { result: { ok: true, paired: true, coupleId: 'space-1' } };
+        }
+        return { result: { ok: false, code: 'FORBIDDEN', message: 'permission denied' } };
+      },
     };
     const r = runtime(cloud);
     const calendar = r.page('calendar');

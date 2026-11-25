@@ -278,6 +278,31 @@ function measurePosterHeight(options) {
     layout.extraHeight) + galleryHeight;
 }
 
+async function resolveDrawableSrcMap(srcs) {
+  const out = Object.create(null);
+  const cloudIds = [];
+  (srcs || []).forEach(function (src) {
+    if (!src) return;
+    if (src.indexOf('cloud://') === 0) cloudIds.push(src);
+    else out[src] = src;
+  });
+  const uniqueCloud = Array.from(new Set(cloudIds));
+  if (uniqueCloud.length > 0) {
+    try {
+      const store = require('./store.js');
+      if (typeof store.getMediaUrls === 'function') {
+        const urls = await store.getMediaUrls(uniqueCloud);
+        uniqueCloud.forEach(function (id) {
+          out[id] = (urls && urls.get(id)) || '';
+        });
+      }
+    } catch (e) {
+      /* 忽略云链批量解析失败 */
+    }
+  }
+  return out;
+}
+
 async function resolveDrawableSrc(src) {
   if (!src) return '';
   if (src.indexOf('cloud://') === 0) {
@@ -288,9 +313,12 @@ async function resolveDrawableSrc(src) {
   return src;
 }
 
-function loadCanvasImage(canvas, src) {
+function loadCanvasImage(canvas, src, resolvedMap) {
   if (!src) return Promise.resolve(null);
-  return resolveDrawableSrc(src).then(function (resolved) {
+  const resolvedPromise = resolvedMap && Object.prototype.hasOwnProperty.call(resolvedMap, src)
+    ? Promise.resolve(resolvedMap[src])
+    : resolveDrawableSrc(src);
+  return resolvedPromise.then(function (resolved) {
     if (!resolved) return null;
     return new Promise(function (resolve) {
       const img = canvas.createImage();
@@ -1002,12 +1030,39 @@ async function renderLetterToCanvas(canvas, options) {
       ...artwork.layers.map((layer) => layer.src),
     ].filter(Boolean)))
     : templatePaths;
+  const remoteSrcs = [];
+  if (inlinePhotoUrl) remoteSrcs.push(inlinePhotoUrl);
+  gallery.tiles.forEach(function (tile) {
+    if (tile && tile.url) remoteSrcs.push(tile.url);
+  });
+  const resolvedMap = await resolveDrawableSrcMap(remoteSrcs);
   const loadedEntries = await Promise.all(
     assetPaths.map(function (p) { return loadCanvasImage(canvas, p).then(function (img) { return [p, img]; }); })
-      .concat([loadCanvasImage(canvas, inlinePhotoUrl).then(function (img) { return ['__photo__', img]; })])
+      .concat([loadCanvasImage(canvas, inlinePhotoUrl, resolvedMap).then(function (img) { return ['__photo__', img]; })])
   );
   const imgs = Object.create(null);
   loadedEntries.forEach(function (pair) { imgs[pair[0]] = pair[1]; });
+  if (artwork && Array.isArray(artwork.layers)) {
+    for (const layer of artwork.layers) {
+      const stickerImg = imgs[layer.src];
+      if (!stickerImg || !stickerImg.width || !stickerImg.height) {
+        const error = new Error('手账贴纸加载失败');
+        error.code = 'POSTER_STICKER_LOAD_FAILED';
+        throw error;
+      }
+    }
+  }
+  const galleryImages = gallery.height
+    ? await Promise.all(gallery.tiles.map(function (tile) { return loadCanvasImage(canvas, tile.url, resolvedMap); }))
+    : [];
+  for (let gi = 0; gi < galleryImages.length; gi += 1) {
+    const image = galleryImages[gi];
+    if (!image || !image.width || !image.height) {
+      const error = new Error('海报配图加载失败');
+      error.code = 'POSTER_PHOTO_LOAD_FAILED';
+      throw error;
+    }
+  }
   const photoImg = imgs.__photo__ || null;
   let photoHeight = 0;
   if (photoImg && photoImg.width && photoImg.height) {
@@ -1050,21 +1105,20 @@ async function renderLetterToCanvas(canvas, options) {
   });
 
   const sysRatio = Number(opts.pixelRatio) || 2;
-  const dpr = Math.min(3, Math.max(2, sysRatio));
+  const totalH = H + gallery.height;
+  const baseDpr = Math.min(3, Math.max(2, sysRatio));
+  const maxDpr = Math.min(4096 / W, 4096 / Math.max(1, totalH));
+  const dpr = Math.min(baseDpr, maxDpr);
   canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round((H + gallery.height) * dpr);
+  canvas.height = Math.round(totalH * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   if (gallery.height) {
     ctx.fillStyle = tpl.deskBg;
     ctx.fillRect(0, 0, W, gallery.height);
-    for (const tile of gallery.tiles) {
-      const image = await loadCanvasImage(canvas, tile.url);
-      if (!image || !image.width || !image.height) {
-        const error = new Error('海报配图加载失败');
-        error.code = 'POSTER_PHOTO_LOAD_FAILED';
-        throw error;
-      }
+    for (let gi = 0; gi < gallery.tiles.length; gi += 1) {
+      const tile = gallery.tiles[gi];
+      const image = galleryImages[gi];
       const size = Math.min(image.width, image.height);
       ctx.save();
       drawRoundedRect(ctx, tile.x, tile.y, tile.size, tile.size, 4);
@@ -1265,9 +1319,14 @@ function saveTempFileToAlbum(filePath) {
                   fail: function () { resolve({ saved: false }); },
                 });
               } else {
-                wx.previewImage({ urls: [filePath] });
+                if (typeof wx.previewImage === 'function') {
+                  wx.previewImage({ urls: [filePath] });
+                }
                 resolve({ saved: false, previewed: true });
               }
+            },
+            fail: function () {
+              resolve({ saved: false });
             },
           });
           return;

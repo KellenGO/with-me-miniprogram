@@ -64,8 +64,16 @@
    padding 7px 0 4px，输入框 min-height 33px，发送 stretch 到同样高度。
    --------------------------------------------------------------- */
 .message-view .chat-compose {
-  padding: 16.4rpx 0 9.4rpx;
+  padding: 16.4rpx 0 calc(9.4rpx + env(safe-area-inset-bottom));
   background: transparent;
+}
+
+.message-concept.is-keyboard-open .message-view .chat-compose {
+  padding-bottom: 9.4rpx;
+}
+
+.message-view .loading {
+  flex: 1;
 }
 
 .message-view .chat-compose__input {

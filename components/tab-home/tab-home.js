@@ -18,7 +18,6 @@ Component({
     daysTogether: 0,
     startDateText: '',
     todayText: '',
-    weekdayText: '',
 
     momoName: '我',
     taName: 'Ta',
@@ -96,14 +95,19 @@ Component({
       this.refresh();
     },
     detached: function () {
+      this._detached = true;
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
       motion.clearTimers(this);
     },
   },
 
   methods: {
     async refresh() {
+      const seq = (this._refreshSeq || 0) + 1;
+      this._refreshSeq = seq;
       try {
         const session = await store.ensureSession();
+        if (this._detached || seq !== this._refreshSeq) return;
         if (store.shouldShowPairGate()) {
           wx.reLaunch({ url: '/pages/pair/pair' });
           return;
@@ -125,6 +129,7 @@ Component({
             return [];
           }),
         ]);
+        if (this._detached || seq !== this._refreshSeq) return;
         const profile = results[0];
         const milestones = results[1];
         const courses = results[2];
@@ -141,34 +146,45 @@ Component({
         const mediaUrls = typeof store.getMediaUrls === 'function'
           ? await store.getMediaUrls(mediaIds)
           : new Map();
-        this.render(profile, milestones, courses, messages, mediaUrls, promises, ledgerDocs);
+        if (this._detached || seq !== this._refreshSeq) return;
+        this.render(profile, milestones, courses, messages, mediaUrls, promises, ledgerDocs, nextMilestone, now);
         if (getApp() && getApp().globalData) {
           getApp().globalData.profile = profile;
         }
       } catch (error) {
+        if (this._detached || seq !== this._refreshSeq) return;
         if (error && error.code === 'NOT_PAIRED') {
           wx.reLaunch({ url: '/pages/pair/pair' });
           return;
         }
         console.error('[home] 加载失败', error);
-        this.setData({
-          loading: false,
-          errorText: '加载失败，下拉重试',
-        });
+        if (this._loadedOnce) {
+          this.setData({ loading: false, errorText: '' });
+          if (typeof wx !== 'undefined' && typeof wx.showToast === 'function') {
+            wx.showToast({ title: '刷新失败', icon: 'none' });
+          }
+        } else {
+          this.setData({
+            loading: false,
+            errorText: '加载失败，下拉重试',
+          });
+        }
       }
     },
 
-    render(profile, milestones, courses, messages, mediaUrls, promises, ledgerDocs) {
+    render(profile, milestones, courses, messages, mediaUrls, promises, ledgerDocs, precomputedNext, precomputedNow) {
       const resolve = function (src) {
         return images.display(src, mediaUrls);
       };
-      const now = new Date();
+      const now = precomputedNow || new Date();
       const start = time.parseDate(profile.startDate);
+      this._courses = Array.isArray(courses) ? courses : [];
+      this._loadedOnce = true;
 
-      const momo = this.buildPerson(profile, courses, 'momo', now);
-      const ta = this.buildPerson(profile, courses, 'ta', now);
+      const momo = this.buildPerson(profile, this._courses, 'momo', now);
+      const ta = this.buildPerson(profile, this._courses, 'ta', now);
       const autoMomo = status.normalizeAutoConfig(profile.statusAutoMomo);
-      const rawNext = this.findNext(milestones, now);
+      const rawNext = precomputedNext !== undefined ? precomputedNext : this.findNext(milestones, now);
       const nextMilestone = rawNext && rawNext.bgImage
         ? Object.assign({}, rawNext, { bgImage: resolve(rawNext.bgImage) })
         : rawNext;
@@ -177,9 +193,8 @@ Component({
         loading: false,
         errorText: '',
         daysTogether: time.daysTogether(profile.startDate, now),
-        startDateText: start ? this.fullDateText(start) : '',
+        startDateText: start ? time.fullDateText(start) : '',
         todayText: time.monthDayText(time.formatDate(now)) + ' · ' + time.weekdayText(now),
-        weekdayText: time.weekdayText(now),
         momoName: profile.momoName || '我',
         taName: profile.taName || 'Ta',
         momoAvatar: resolve(profile.momoAvatar),
@@ -232,10 +247,6 @@ Component({
         remain: resolved.remain,
         autoTag: resolved.autoTag,
       };
-    },
-
-    fullDateText(d) {
-      return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
     },
 
     summarizeMessages(messages, profile) {
@@ -404,48 +415,79 @@ Component({
     },
 
     async updateStatus(opt) {
+      if (this._savingStatus) return;
+      this._savingStatus = true;
       const clearing = !opt;
       try {
+        this._refreshSeq = (this._refreshSeq || 0) + 1;
         const latest = await store.saveMyStatus(opt, this.data.statusNote);
+        if (this._detached) return;
         if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-        const next = latest.statusMomo;
-        const isIdle = next.kind === 'idle';
+        const momo = this.buildPerson(latest, this._courses || [], 'momo', new Date());
         this.syncTabBar(false);
         motion.closeSheet(this, 'statusSheet', {
           rulePickingKind: clearing ? false : this.data.rulePickingKind,
-          myStatusHas: !isIdle,
-          myStatusKind: next.kind,
-          myStatusIcon: next.icon || 'sun',
-          myStatusText: isIdle ? '没设状态' : next.text,
-          myStatusNote: isIdle ? '' : next.note || '',
-          myStatusRemain: isIdle ? '' : status.remainingText(next),
-          myStatusAutoTag: '',
+          myStatusHas: momo.hasStatus,
+          myStatusKind: momo.manualKind,
+          myStatusIcon: momo.statusIcon,
+          myStatusText: momo.text,
+          myStatusNote: momo.note,
+          myStatusRemain: momo.remain,
+          myStatusAutoTag: momo.autoTag,
         });
-        this.refresh();
         if (clearing) wx.showToast({ title: '已清除', icon: 'none' });
       } catch (error) {
         console.error('[home] 更新状态失败', error);
         wx.showToast({ title: clearing ? '清除失败' : '保存失败', icon: 'none' });
+      } finally {
+        this._savingStatus = false;
       }
     },
 
     async saveAutoConfig(nextCfg) {
-      const clean = status.normalizeAutoConfig(nextCfg);
+      if (this._savingAuto) {
+        this._queuedAutoCfg = nextCfg;
+        return false;
+      }
+      this._savingAuto = true;
+      let ok = false;
       try {
-        const saved = await store.saveProfile({ statusAutoMomo: clean }, true);
-        const latest = saved || (await store.loadProfile());
-        if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
-        this.setData({
-          autoClassEnabled: clean.classEnabled,
-          autoRules: this.decorAutoRules(clean.rules),
-        });
-        this.refresh();
-        if (typeof this.triggerEvent === 'function') {
-          this.triggerEvent('profilechange', { source: 'home', profile: latest });
+        let pending = nextCfg;
+        while (pending) {
+          this._queuedAutoCfg = null;
+          const clean = status.normalizeAutoConfig(pending);
+          this._refreshSeq = (this._refreshSeq || 0) + 1;
+          const saved = await store.saveProfile({ statusAutoMomo: clean }, true);
+          if (this._detached) return false;
+          const latest = saved || (await store.loadProfile());
+          if (this._detached) return false;
+          if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+          const momo = this.buildPerson(latest, this._courses || [], 'momo', new Date());
+          this.setData({
+            autoClassEnabled: clean.classEnabled,
+            autoRules: this.decorAutoRules(clean.rules),
+            myStatusHas: momo.hasStatus,
+            myStatusKind: momo.manualKind,
+            myStatusIcon: momo.statusIcon,
+            myStatusText: momo.text,
+            myStatusNote: momo.note,
+            myStatusRemain: momo.remain,
+            myStatusAutoTag: momo.autoTag,
+          });
+          if (typeof this.triggerEvent === 'function') {
+            this.triggerEvent('profilechange', { source: 'home', profile: latest });
+          }
+          ok = true;
+          pending = this._queuedAutoCfg;
         }
+        return ok;
       } catch (error) {
+        this._queuedAutoCfg = null;
         console.error('[home] 保存自动状态失败', error);
         wx.showToast({ title: '保存失败', icon: 'none' });
+        return false;
+      } finally {
+        this._savingAuto = false;
       }
     },
 
@@ -506,7 +548,7 @@ Component({
       this.setData({ ruleNote: e.detail.value });
     },
 
-    addAutoRule: function () {
+    async addAutoRule() {
       const start = this.data.ruleStart;
       const end = this.data.ruleEnd;
       if (!start || !end || start === end) {
@@ -516,7 +558,7 @@ Component({
       if (!opt) return;
       const rules = (this.data.autoRules || []).slice();
       rules.push({
-        id: 'rule_' + Date.now(),
+        id: 'rule_' + store.newId(),
         start: start,
         end: end,
         kind: opt.kind,
@@ -524,11 +566,13 @@ Component({
         note: String(this.data.ruleNote || '').trim(),
         enabled: true,
       });
-      this.setData({ ruleNote: '', rulePickingKind: false });
-      this.saveAutoConfig({
+      const ok = await this.saveAutoConfig({
         classEnabled: this.data.autoClassEnabled,
         rules: rules,
       });
+      if (ok && !this._detached) {
+        this.setData({ ruleNote: '', rulePickingKind: false });
+      }
     },
   },
 });

@@ -3,7 +3,8 @@ function isVisible(item, now) {
   if (item.who !== 'ta') return true;
   if (item.visibility === 'self') return false;
   const visibleAt = Number(item.visibleAt) || 0;
-  return visibleAt <= 0 || now >= visibleAt;
+  const ts = now === undefined ? Date.now() : Number(now);
+  return visibleAt <= 0 || ts >= visibleAt;
 }
 
 function newestFirst(a, b) {

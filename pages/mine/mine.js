@@ -40,7 +40,6 @@ Page({
     myTint: 'oat',
     taTint: 'rose',
     myTheme: 'oat',
-    taTheme: 'rose',
     skinKey: theme.DEFAULT_SKIN,
     conceptLayout: false,
     conceptTitle: '我的',
@@ -97,6 +96,8 @@ Page({
   },
 
   onUnload: function () {
+    this._unloaded = true;
+    this._refreshSeq = (this._refreshSeq || 0) + 1;
     motion.clearTimers(this);
   },
 
@@ -125,7 +126,6 @@ Page({
       myTint: t.myTint,
       taTint: t.taTint,
       myTheme: t.myTheme,
-      taTheme: t.taTheme,
       skinKey: t.skinKey,
       // 四套概念皮肤走 concepts.wxml 的版式，其余（stickers）仍是旧版式
       conceptLayout: theme.hasConceptLayout(t.skinKey),
@@ -136,8 +136,11 @@ Page({
   },
 
   async refresh() {
+    const seq = (this._refreshSeq || 0) + 1;
+    this._refreshSeq = seq;
     try {
       const session = await store.ensureSession(true);
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const cloudReady = Boolean(session && session.cloudReady);
       if (cloudReady && !session.paired) {
         wx.reLaunch({ url: '/pages/pair/pair' });
@@ -147,9 +150,11 @@ Page({
         store.loadProfile(),
         store.fetchAll('course').catch(function () { return []; }),
       ]);
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const profile = results[0];
       const courses = results[1];
       const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const resolve = function (src) {
         return images.display(src, mediaUrls);
       };
@@ -165,7 +170,7 @@ Page({
 
       const myStatus = this.buildStatusRow(profile, courses, 'momo');
       const taStatus = this.buildStatusRow(profile, courses, 'ta');
-      this.setData(Object.assign({
+      const patch = Object.assign({
         loading: false,
         daysTogether: time.daysTogether(profile.startDate, new Date()),
         startDateText: time.fullDateText(profile.startDate),
@@ -177,9 +182,6 @@ Page({
         taBio: profile.taBio || '',
         momoGender: profile.momoGender || '',
         taGender: profile.taGender || '',
-        draftMomoName: profile.momoName || '我',
-        draftMomoBio: profile.momoBio || '',
-        draftMomoGender: profile.momoGender || '',
         draftStartDate: profile.startDate || '',
         momoMeta: this.metaOf(profile.scheduleMomo),
         taMeta: this.metaOf(profile.scheduleTa),
@@ -192,10 +194,19 @@ Page({
         cloudReady: cloudReady,
         cloudError: cloudReady ? '' : (session && session.cloudError) || '',
         inviteCode: (session && session.inviteCode) || profile.inviteCode || '',
-        partnerJoined: Boolean((session && session.partnerJoined) || profile.partnerJoined),
+        partnerJoined: profile.partnerJoined !== undefined
+          ? Boolean(profile.partnerJoined)
+          : Boolean(session && session.partnerJoined),
         serverStorageVerified: Boolean(session && session.serverStorageVerified),
-      }, themePatch));
+      }, themePatch);
+      if (!this.data.editingProfile) {
+        patch.draftMomoName = profile.momoName || '我';
+        patch.draftMomoBio = profile.momoBio || '';
+        patch.draftMomoGender = profile.momoGender || '';
+      }
+      this.setData(patch);
     } catch (error) {
+      if (this._unloaded || seq !== this._refreshSeq) return;
       if (error && error.code === 'NOT_PAIRED') {
         wx.reLaunch({ url: '/pages/pair/pair' });
         return;
@@ -247,6 +258,7 @@ Page({
     const writeLocal = isSkin ? theme.writeLocalSkin : theme.writeLocalTheme;
     if (this.data.savingAppearance || !isValid(key) || this.data[selection] === key) return;
 
+    this._refreshSeq = (this._refreshSeq || 0) + 1;
     this.setData({ savingAppearance: true });
     let previous;
     try {
@@ -323,6 +335,7 @@ Page({
   },
 
   async saveProfileSheet() {
+    if (this._savingProfile) return;
     const rawName = this._draftMomo !== undefined ? this._draftMomo : this.data.draftMomoName;
     const momoName = String(rawName || '').trim().slice(0, 12);
     if (!momoName) {
@@ -335,20 +348,24 @@ Page({
       ? this.data.draftMomoGender
       : (this.data.momoGender || '');
 
-    const profile = this._profile || (await store.loadProfile());
-
-    if (
-      profile.momoName === momoName &&
-      (profile.momoBio || '') === momoBio &&
-      (profile.momoGender || '') === nextGender
-    ) {
-      motion.closeSheet(this, 'editingProfile');
-      return;
-    }
-
+    this._savingProfile = true;
     try {
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
+      const profile = this._profile || (await store.loadProfile());
+      if (this._unloaded) return;
+
+      if (
+        profile.momoName === momoName &&
+        (profile.momoBio || '') === momoBio &&
+        (profile.momoGender || '') === nextGender
+      ) {
+        motion.closeSheet(this, 'editingProfile');
+        return;
+      }
+
       const patch = { momoName: momoName, momoBio: momoBio, momoGender: nextGender };
       const saved = await store.saveProfile(patch, true);
+      if (this._unloaded) return;
       const latest = saved || Object.assign({}, profile, patch);
       this._profile = latest;
       this._draftMomo = momoName;
@@ -365,6 +382,8 @@ Page({
     } catch (error) {
       console.error('[mine] 保存资料失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
+    } finally {
+      this._savingProfile = false;
     }
   },
 
@@ -374,12 +393,14 @@ Page({
     const value = e.detail.value;
     if (!time.parseDate(value)) return;
 
-    const profile = this._profile || (await store.loadProfile());
-    if (profile.startDate === value) return;
-
     try {
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
+      const profile = this._profile || (await store.loadProfile());
+      if (this._unloaded || profile.startDate === value) return;
+
       const patch = { startDate: value };
       const saved = await store.saveProfile(patch, true);
+      if (this._unloaded) return;
       const latest = saved || Object.assign({}, profile, patch);
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
@@ -403,14 +424,17 @@ Page({
     const tempPath = e.detail.avatarUrl;
     if (!tempPath) return;
 
-    const profile = this._profile || (await store.loadProfile());
-
+    let uploadedOk = false;
     wx.showLoading({ title: '上传中', mask: true });
     try {
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
+      const profile = this._profile || (await store.loadProfile());
       const cloudPath = 'avatars/me-' + store.newId() + '.jpg';
       const saved = await images.save(tempPath, cloudPath);
+      uploadedOk = true;
       const patch = { momoAvatar: saved };
       const updated = await store.saveProfile(patch, true);
+      if (this._unloaded) return;
       this._profile = updated || Object.assign({}, profile, patch);
       if (getApp() && getApp().globalData) getApp().globalData.profile = this._profile;
       wx.hideLoading();
@@ -418,7 +442,7 @@ Page({
     } catch (error) {
       wx.hideLoading();
       console.error('[mine] 头像上传失败', error);
-      wx.showToast({ title: images.errorTitle(error), icon: 'none' });
+      wx.showToast({ title: uploadedOk ? '保存失败' : images.errorTitle(error), icon: 'none' });
     }
   },
 
@@ -510,18 +534,26 @@ Page({
   },
 
   async updateStatus(opt) {
+    if (this._savingStatus) return;
+    this._savingStatus = true;
     const clearing = !opt;
     try {
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
       const latest = await store.saveMyStatus(opt, this.data.statusDraftNote);
+      if (this._unloaded) return;
       this._profile = latest;
       if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+      const myStatus = this.buildStatusRow(latest, this._courses || [], 'momo');
       motion.closeSheet(this, 'editingStatus', {
-        myStatus: this.buildStatusRow(latest, this._courses || [], 'momo'),
+        myStatus: myStatus,
+        conceptMomoState: this.conceptStateOf(myStatus),
       });
       if (clearing) wx.showToast({ title: '已清除', icon: 'none' });
     } catch (error) {
       console.error('[mine] 更新状态失败', error);
       wx.showToast({ title: clearing ? '清除失败' : '保存失败', icon: 'none' });
+    } finally {
+      this._savingStatus = false;
     }
   },
 
@@ -543,30 +575,41 @@ Page({
   ...scheduleEditor.methods,
 
   async saveSchedule() {
+    if (this._savingSchedule) return;
     const who = this.data.editingSchedule;
-    if (!who) return;
+    if (who !== 'momo') return;
 
     const check = scheduleEditor.extractAndValidate(this.data.scheduleRows);
     if (!check.ok) {
       return wx.showToast({ title: check.message, icon: 'none' });
     }
 
+    this._savingSchedule = true;
     wx.showLoading({ title: '保存中', mask: true });
     try {
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
       const profile = this._profile || (await store.loadProfile());
-      const patch = who === 'ta'
-        ? { scheduleTa: check.schedule }
-        : { scheduleMomo: check.schedule, termStartMomo: this.data.termStartDate || '' };
+      const patch = { scheduleMomo: check.schedule, termStartMomo: this.data.termStartDate || '' };
       const saved = await store.saveProfile(patch, true);
-      this._profile = saved || Object.assign({}, profile, patch);
-      if (getApp() && getApp().globalData) getApp().globalData.profile = this._profile;
+      if (this._unloaded) return;
+      const latest = saved || Object.assign({}, profile, patch);
+      this._profile = latest;
+      if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
+      const myStatus = this.buildStatusRow(latest, this._courses || [], 'momo');
       wx.hideLoading();
-      motion.closeSheet(this, 'editingSchedule', { editingSchedule: '' });
-      this.refresh();
+      motion.closeSheet(this, 'editingSchedule', {
+        editingSchedule: '',
+        momoMeta: this.metaOf(latest.scheduleMomo),
+        conceptMomoMeta: this.conceptMetaOf(latest.scheduleMomo),
+        myStatus: myStatus,
+        conceptMomoState: this.conceptStateOf(myStatus),
+      });
     } catch (error) {
       wx.hideLoading();
       console.error('[mine] 保存作息失败', error);
       wx.showToast({ title: '保存失败', icon: 'none' });
+    } finally {
+      this._savingSchedule = false;
     }
   },
 

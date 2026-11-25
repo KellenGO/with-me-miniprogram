@@ -28,7 +28,7 @@
     </block>
 
     <block wx:if="{{photoUrl}}">
-      <view wx:if="{{mode === 'compact'}}" class="lc-photo" catchtap="onPhotoTap" aria-label="查看大图">
+      <view wx:if="{{mode === 'compact'}}" class="lc-photo" aria-label="配图">
         <image class="lc-photo__img" src="{{photoUrl}}" mode="aspectFill" lazy-load />
       </view>
       <view wx:else class="lc-photo" catchtap="onPhotoTap" aria-label="查看大图">

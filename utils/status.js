@@ -75,19 +75,17 @@ const STATUS_GROUPS = [
 
 /** 拍平成一张表，方便按 kind 查。 */
 const STATUS_OPTIONS = [];
+const STATUS_MAP = Object.create(null);
 STATUS_GROUPS.forEach(function (g) {
   g.items.forEach(function (it) {
     STATUS_OPTIONS.push(it);
+    STATUS_MAP[it.kind] = it;
   });
 });
 
 /** 按 kind 取状态定义。 */
 function findStatus(kind) {
-  return (
-    STATUS_OPTIONS.filter(function (o) {
-      return o.kind === kind;
-    })[0] || null
-  );
+  return (kind && Object.prototype.hasOwnProperty.call(STATUS_MAP, kind)) ? STATUS_MAP[kind] : null;
 }
 
 /**
@@ -152,8 +150,8 @@ function remaining(st, now) {
  *
  * @param {any} st
  */
-function remainingText(st) {
-  const ms = remaining(st);
+function remainingText(st, now) {
+  const ms = remaining(st, now);
   if (ms === 0) return '';
   const hours = Math.floor(ms / 3600000);
   if (hours >= 1) return '还剩 ' + hours + ' 小时';
@@ -331,7 +329,7 @@ function resolveManualStatus(st, now) {
     text: baseText,
     note: note,
     isIdle: false,
-    remain: remainingText(st),
+    remain: remainingText(st, now),
   };
 }
 

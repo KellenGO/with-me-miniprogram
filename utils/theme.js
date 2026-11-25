@@ -301,9 +301,15 @@ function resolveSkin(key, legacyCloud) {
   return isValidSkin(key) ? key : local || DEFAULT_SKIN;
 }
 
+const THEME_STYLE_CACHE = Object.create(null);
+
 function buildThemeStyle(themeKey) {
-  const s = getTheme(resolveTheme(themeKey));
-  return [
+  const resolved = resolveTheme(themeKey);
+  if (Object.prototype.hasOwnProperty.call(THEME_STYLE_CACHE, resolved)) {
+    return THEME_STYLE_CACHE[resolved];
+  }
+  const s = getTheme(resolved);
+  const style = [
     '--bg:' + s.bg,
     '--bg-dot:' + s.bgDot,
     '--surface:' + s.surface,
@@ -344,6 +350,8 @@ function buildThemeStyle(themeKey) {
     '--pink-soft:' + PINK_SEMANTIC.pinkSoft,
     '--pink-line:' + PINK_SEMANTIC.pinkLine,
   ].join(';') + ';';
+  THEME_STYLE_CACHE[resolved] = style;
+  return style;
 }
 
 function applyFromProfile(profile) {

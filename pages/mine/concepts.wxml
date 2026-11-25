@@ -42,6 +42,7 @@
         </view>
       </view>
       <view class="profile-quick">
+        <view class="screen-link" bindtap="openProfileSheet" aria-label="编辑资料">编辑资料</view>
         <view class="screen-link" bindtap="goStatusHistory" aria-label="状态记录">状态记录</view>
         <view class="screen-link" bindtap="goMessage" aria-label="留言">留言</view>
       </view>
@@ -50,7 +51,9 @@
     <!-- ============ 在一起的第一天 ============ -->
     <view class="detail-block">
       <text class="detail-block__title">在一起的第一天</text>
-      <view class="detail-block__text">{{startDateText || '未设置'}} · {{daysTogether}} 天</view>
+      <picker mode="date" value="{{draftStartDate}}" end="{{today}}" bindchange="onStartDateChange">
+        <view class="detail-block__text">{{startDateText || '未设置'}} · {{daysTogether}} 天</view>
+      </picker>
     </view>
 
     <!-- ============ 作息 ============ -->

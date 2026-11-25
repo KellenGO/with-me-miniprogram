@@ -28,7 +28,7 @@
       <view
         wx:for="{{g.items}}"
         wx:for-item="it"
-        wx:key="at"
+        wx:key="rowKey"
         class="history-row"
       >
         <text class="history-row__time">{{it.timeText}}</text>

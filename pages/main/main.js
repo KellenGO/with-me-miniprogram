@@ -51,17 +51,27 @@ Page({
   onReady: function () {
     // 首页首帧之后静默预挂载其余标签页，保证左右滑动时零白屏闪烁
     const self = this;
-    setTimeout(function () {
+    this._premountTimer = setTimeout(function () {
+      self._premountTimer = null;
+      if (self._unloaded) return;
       self.setData({ mounted: [true, true, true, true, true] });
     }, 120);
   },
 
   onShow: function () {
     if (this._shownOnce) {
-      this.syncSessionAndTheme(true);
+      this.syncSessionAndTheme();
       this.refreshTab(this.data.activeTab);
     }
     this._shownOnce = true;
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
+    if (this._premountTimer) {
+      clearTimeout(this._premountTimer);
+      this._premountTimer = null;
+    }
   },
 
   readWinWidth() {
@@ -80,9 +90,10 @@ Page({
     return 375;
   },
 
-  async syncSessionAndTheme(forceRefreshOther) {
+  async syncSessionAndTheme() {
     try {
       const session = await store.ensureSession();
+      if (this._unloaded) return;
       if (store.shouldShowPairGate()) {
         wx.reLaunch({ url: '/pages/pair/pair' });
         return;
@@ -92,18 +103,13 @@ Page({
         app.globalData.cloudReady = Boolean(session && session.cloudReady);
       }
       const profile = await store.loadProfile();
+      if (this._unloaded) return;
       if (app && app.globalData) {
         app.globalData.profile = profile;
       }
       this.applyAppearance(profile);
-      if (forceRefreshOther) {
-        for (let i = 0; i < TABS.length; i += 1) {
-          if (i !== this.data.activeTab && this.data.mounted[i]) {
-            this.refreshTab(i);
-          }
-        }
-      }
     } catch (error) {
+      if (this._unloaded) return;
       if (error && error.code === 'NOT_PAIRED') {
         wx.reLaunch({ url: '/pages/pair/pair' });
       }
@@ -152,10 +158,18 @@ Page({
     if (isNaN(index) || index < 0 || index > 4) return;
     this.ensureMounted(index);
     const prev = this.data.activeTab;
-    this.setData({
-      activeTab: index,
-      swiperCurrent: index,
-    });
+    if (this.data.swiperCurrent === index && prev !== index) {
+      this.setData({ activeTab: index, swiperCurrent: prev }, () => {
+        if (!this._unloaded && this.data.activeTab === index) {
+          this.setData({ swiperCurrent: index });
+        }
+      });
+    } else {
+      this.setData({
+        activeTab: index,
+        swiperCurrent: index,
+      });
+    }
     this.updateTitle(index);
     if (prev !== index) {
       this.refreshTab(index);

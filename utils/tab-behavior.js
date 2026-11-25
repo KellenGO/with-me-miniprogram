@@ -25,6 +25,12 @@ module.exports = Behavior({
     kbScrollTarget: '',
   },
 
+  lifetimes: {
+    detached: function () {
+      keyboard.cleanup(this);
+    },
+  },
+
   pageLifetimes: {
     hide: function () {
       keyboard.reset(this);
@@ -62,7 +68,10 @@ module.exports = Behavior({
     onPullRefresh: function () {
       const self = this;
       this.setData({ refreshing: true });
-      Promise.resolve(typeof this.refresh === 'function' ? this.refresh() : null)
+      Promise.resolve()
+        .then(function () {
+          return typeof self.refresh === 'function' ? self.refresh() : null;
+        })
         .catch(function () {})
         .then(function () {
           self.setData({ refreshing: false });

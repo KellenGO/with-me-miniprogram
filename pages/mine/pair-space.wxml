@@ -13,7 +13,7 @@
         <text class="pair-row__label">匹配码</text>
         <text class="pair-row__code">{{inviteCode}}</text>
       </view>
-      <button wx:if="{{!partnerJoined}}" size="mini" class="pair-action pair-action--icon press-icon"
+      <button size="mini" class="pair-action pair-action--icon press-icon"
         bindtap="refreshInviteCode" disabled="{{pairBusy}}" aria-label="更换匹配码">
         <image class="pair-action__ic" src="/images/ic/restore-{{myTint}}.png" mode="aspectFit" />
       </button>

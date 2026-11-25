@@ -26,7 +26,6 @@ Page({
     partnerJoined: false,
     inviteCode: '',
     joinCode: '',
-    hasIncomingCode: false,
     canGoBack: false,
     themeStyle: theme.buildThemeStyle('oat'),
     skinKey: theme.DEFAULT_SKIN,
@@ -36,6 +35,7 @@ Page({
   },
 
   onLoad: function (options) {
+    this._sessionSeq = 0;
     const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
     const t0 = theme.applyFromProfile(null);
     const patch = {
@@ -47,11 +47,16 @@ Page({
       pairArt: conceptArtOf(t0.skinKey),
     };
     const raw = (options && (options.inviteCode || options.code)) || '';
-    const code = decodeURIComponent(String(raw)).trim().toUpperCase();
+    let decoded = String(raw);
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch (e) {
+      /* 非法百分号编码时保留原始字符串 */
+    }
+    const code = decoded.trim().toUpperCase();
     if (code) {
       this._incomingCode = code;
       patch.joinCode = code;
-      patch.hasIncomingCode = true;
     }
     this.setData(patch);
     theme.syncNavBar(t0.myTheme);
@@ -68,11 +73,18 @@ Page({
 
   onHide: function () {
     this._visible = false;
+    this._sessionSeq = (this._sessionSeq || 0) + 1;
     this.stopPairPoll();
   },
 
   onUnload: function () {
     this._visible = false;
+    this._unloaded = true;
+    this._sessionSeq = (this._sessionSeq || 0) + 1;
+    if (this._redirectTimer) {
+      clearTimeout(this._redirectTimer);
+      this._redirectTimer = null;
+    }
     this.stopPairPoll();
   },
 
@@ -95,7 +107,7 @@ Page({
         return;
       }
       self._polling = true;
-      self.initSession(true).finally(function () {
+      self.initSession(true, true).finally(function () {
         self._polling = false;
       });
     }, PAIR_POLL_MS);
@@ -116,9 +128,12 @@ Page({
     }
   },
 
-  async initSession(force) {
+  async initSession(force, fromPoll) {
+    const seq = (this._sessionSeq || 0) + 1;
+    this._sessionSeq = seq;
     try {
       const session = await store.ensureSession(Boolean(force));
+      if (this._unloaded || seq !== this._sessionSeq || (fromPoll && !this._visible)) return;
       const app = getApp();
       if (app && app.globalData) {
         app.globalData.cloudReady = session.cloudReady;
@@ -153,12 +168,16 @@ Page({
       });
       this.syncPairPoll();
     } catch (error) {
+      if (this._unloaded || seq !== this._sessionSeq) return;
+      if (fromPoll && this.data.cloudReady && this.data.paired && !this.data.partnerJoined) {
+        return;
+      }
       this.stopPairPoll();
       console.error('[pair] 会话检查失败', error);
       this.setData({
         loading: false,
         cloudReady: false,
-        cloudError: '连接失败',
+        cloudError: (error && error.message) || '连接失败',
       });
     }
   },
@@ -170,6 +189,7 @@ Page({
 
   async createSpace() {
     if (this.data.busy) return;
+    this._sessionSeq = (this._sessionSeq || 0) + 1;
     this.setData({ busy: true });
     wx.showLoading({ title: '创建中', mask: true });
     try {
@@ -199,6 +219,7 @@ Page({
     if (!code) {
       return wx.showToast({ title: '请输入匹配码', icon: 'none' });
     }
+    this._sessionSeq = (this._sessionSeq || 0) + 1;
     this.setData({ busy: true });
     let loadingShown = false;
     try {
@@ -228,9 +249,11 @@ Page({
       wx.hideLoading();
       loadingShown = false;
       this.stopPairPoll();
-      this.setData({ busy: false });
       wx.showToast({ title: '配对成功', icon: 'success' });
-      setTimeout(function () {
+      const self = this;
+      this._redirectTimer = setTimeout(function () {
+        self._redirectTimer = null;
+        if (self._unloaded) return;
         wx.reLaunch({ url: '/pages/main/main' });
       }, 350);
     } catch (error) {
@@ -248,6 +271,7 @@ Page({
 
   async regenerateCode() {
     if (this.data.busy || this.data.partnerJoined) return;
+    this._sessionSeq = (this._sessionSeq || 0) + 1;
     this.setData({ busy: true });
     try {
       const nextCode = await store.regenerateCode();
@@ -260,6 +284,7 @@ Page({
   },
 
   enterHome: function () {
+    this._sessionSeq = (this._sessionSeq || 0) + 1;
     this.stopPairPoll();
     const coupleId = store.getCoupleId();
     if (coupleId) store.markSpaceEntered(coupleId);
@@ -269,6 +294,7 @@ Page({
   async leaveSpace() {
     const coupleId = store.getCoupleId();
     if (this.data.busy || !coupleId) return;
+    this._sessionSeq = (this._sessionSeq || 0) + 1;
     this.setData({ busy: true });
     try {
       if (!await confirmLeaveSpace({ partnerJoined: this.data.partnerJoined })) return;
@@ -298,6 +324,7 @@ Page({
   },
 
   enterLocal: function () {
+    this._sessionSeq = (this._sessionSeq || 0) + 1;
     this.stopPairPoll();
     store.setLocalBypass(true);
     wx.reLaunch({ url: '/pages/main/main' });

@@ -18,7 +18,7 @@
   <include src="./footprint-tabs.wxml" />
   <view wx:if="{{footprintView}}"><include src="./footprint-route.wxml" /></view>
   <block wx:else>
-  <view class="band">
+  <view class="band" wx:if="{{!loading && groups.length > 0}}">
     <text class="band__title">{{monthTitle}}</text>
     <view class="person-switch">
       <view class="person-switch__item {{monthIndex >= groups.length - 1 ? 'is-off' : ''}}" bindtap="prevMonth" aria-label="上个月">

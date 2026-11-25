@@ -54,42 +54,58 @@ Component({
       this.refresh();
     },
     detached: function () {
+      this._detached = true;
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
+      this.cleanupSessionBgUploads('');
       motion.clearTimers(this);
     },
   },
 
   methods: {
+    trackSessionBgUpload: function (fileID) {
+      if (!fileID) return;
+      if (!this._sessionBgUploads) this._sessionBgUploads = [];
+      if (this._sessionBgUploads.indexOf(fileID) < 0) {
+        this._sessionBgUploads.push(fileID);
+      }
+    },
+
+    cleanupSessionBgUploads: function (keepFileID) {
+      const list = this._sessionBgUploads || [];
+      this._sessionBgUploads = [];
+      const orig = this._origBgImage || '';
+      list.forEach(function (fileID) {
+        if (fileID && fileID !== keepFileID && fileID !== orig) {
+          images.remove(fileID).catch(function () {});
+        }
+      });
+    },
+
     async refresh() {
+      const seq = (this._refreshSeq || 0) + 1;
+      this._refreshSeq = seq;
       try {
         const raw = await store.fetchAll('milestone');
+        if (this._detached || seq !== this._refreshSeq) return;
         const mediaUrls = await store.getMediaUrls(raw.map(function (m) {
           return m && m.bgImage;
         }));
+        if (this._detached || seq !== this._refreshSeq) return;
         const now = new Date();
+        const today = time.formatDate(now);
 
-        const all = raw
-          .map(function (m) {
-            const bgImageSrc = images.display(m.bgImage, mediaUrls);
-            const info = time.dayInfo(m, now);
-            if (!info) {
-              return Object.assign({}, m, {
-                bgImageSrc: bgImageSrc,
-                info: null,
-                dateText: String(m.date || ''),
-                sortKey: Number.MAX_SAFE_INTEGER,
-              });
-            }
-            return Object.assign({}, m, {
-              bgImageSrc: bgImageSrc,
-              info: info,
-              dateText: info.dateText,
-              weekdayText: info.weekdayText,
-              sortKey: info.isToday ? -1 : info.days,
-            });
-          })
-          .filter(function (m) {
-            return m.info !== null;
-          });
+        const all = [];
+        for (let i = 0; i < raw.length; i += 1) {
+          const m = raw[i];
+          const info = time.dayInfo(m, now);
+          if (!info) continue;
+          all.push(Object.assign({}, m, {
+            bgImageSrc: images.display(m.bgImage, mediaUrls),
+            info: info,
+            dateText: info.dateText,
+            weekdayText: info.weekdayText,
+          }));
+        }
 
         all.sort(function (a, b) {
           const pinDiff = (Number(b.pinnedAt) || 0) - (Number(a.pinnedAt) || 0);
@@ -103,16 +119,16 @@ Component({
           return ai.days - bi.days;
         });
 
-        this.setData({ loading: false, all: all });
-        this.applyTab(this.data.tab, all);
+        this.applyTab(this.data.tab, all, { loading: false, today: today });
       } catch (error) {
+        if (this._detached || seq !== this._refreshSeq) return;
         console.error('[calendar] 加载失败', error);
         this.setData({ loading: false });
         wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });
       }
     },
 
-    applyTab(tab, source) {
+    applyTab(tab, source, extraPatch) {
       const all = source || this.data.all;
       const list =
         tab === TAB_ALL
@@ -125,7 +141,7 @@ Component({
         return m.info.dir === 'forward';
       }).length;
 
-      this.setData({
+      const patch = Object.assign({
         tab: tab,
         list: list,
         counts: {
@@ -133,7 +149,9 @@ Component({
           backward: all.length - forward,
           forward: forward,
         },
-      });
+      }, extraPatch || {});
+      if (source) patch.all = all;
+      this.setData(patch);
     },
 
     switchTab: function (e) {
@@ -176,6 +194,8 @@ Component({
 
     openAdd: function () {
       this._dirTouched = false;
+      this._origBgImage = '';
+      this._sessionBgUploads = [];
       this.syncTabBar(true);
       const date = this.data.today;
       motion.openSheet(this, 'editing', {
@@ -204,6 +224,8 @@ Component({
         : (item.info ? item.info.dir : (item.dir || 'backward'));
       const date = item.date || this.data.today;
       this._dirTouched = true;
+      this._origBgImage = item.bgImage || '';
+      this._sessionBgUploads = [];
       this.syncTabBar(true);
       motion.openSheet(this, 'editing', {
         formId: item._id,
@@ -215,13 +237,15 @@ Component({
         formDir: dir,
         formNote: item.note || '',
         formBgImage: item.bgImage || '',
-        formBgPreview: item.bgImageSrc || item.bgImage || '',
+        formBgPreview: item.bgImageSrc || '',
         bgUploading: false,
         previewInfo: this.buildPreview(item.title || '', date, repeat, dir),
       });
     },
 
     closeForm: function () {
+      this.cleanupSessionBgUploads('');
+      this._origBgImage = '';
       this.syncTabBar(false);
       motion.closeSheet(this, 'editing');
     },
@@ -273,6 +297,7 @@ Component({
     chooseBgImage: async function () {
       if (this.data.bgUploading) return;
       this.setData({ bgUploading: true });
+      let loadingShown = false;
       try {
         const res = await wx.chooseMedia({
           count: 1,
@@ -283,21 +308,36 @@ Component({
         if (!file) return;
 
         wx.showLoading({ title: '上传中', mask: true });
+        loadingShown = true;
         const ext = this.extOf(file.tempFilePath);
         const cloudPath = 'milestone/' + Date.now() + '-' + store.newId() + ext;
         const fileID = await images.save(file.tempFilePath, cloudPath);
-        wx.hideLoading();
+        if (this._detached) {
+          images.remove(fileID).catch(function () {});
+          return;
+        }
+        if (loadingShown) {
+          wx.hideLoading();
+          loadingShown = false;
+        }
+        const prevDraft = this.data.formBgImage;
+        if (prevDraft && prevDraft !== fileID && prevDraft !== this._origBgImage) {
+          images.remove(prevDraft).catch(function () {});
+        }
+        this.trackSessionBgUpload(fileID);
         this.setData({
           formBgImage: fileID,
           formBgPreview: fileID.indexOf('cloud://') === 0 ? file.tempFilePath : fileID,
         });
       } catch (error) {
-        wx.hideLoading();
+        if (loadingShown) wx.hideLoading();
         if (error && error.errMsg && error.errMsg.indexOf('cancel') >= 0) return;
         console.error('[calendar] 背景图上传失败', error);
         wx.showToast({ title: images.errorTitle(error), icon: 'none' });
       } finally {
-        this.setData({ bgUploading: false });
+        if (!this._detached) {
+          this.setData({ bgUploading: false });
+        }
       }
     },
 
@@ -307,6 +347,7 @@ Component({
     },
 
     async save() {
+      if (this._saving) return;
       if (this.data.bgUploading) {
         return wx.showToast({ title: '图片处理中', icon: 'none' });
       }
@@ -339,6 +380,7 @@ Component({
         bgImage: this.data.formBgImage || '',
       };
 
+      this._saving = true;
       wx.showLoading({ title: '保存中', mask: true });
       try {
         if (this.data.formId) {
@@ -346,6 +388,13 @@ Component({
         } else {
           await store.addItem('milestone', payload);
         }
+        const savedBg = payload.bgImage;
+        const origBg = this._origBgImage || '';
+        this.cleanupSessionBgUploads(savedBg);
+        if (this.data.formId && origBg && origBg !== savedBg) {
+          images.remove(origBg).catch(function () {});
+        }
+        this._origBgImage = '';
         wx.hideLoading();
         this.syncTabBar(false);
         motion.closeSheet(this, 'editing');
@@ -354,10 +403,13 @@ Component({
         wx.hideLoading();
         console.error('[calendar] 保存失败', error);
         wx.showToast({ title: '保存失败', icon: 'none' });
+      } finally {
+        this._saving = false;
       }
     },
 
     removeById: function (e) {
+      if (this._saving || this._removing) return;
       const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
       let item = null;
       if (ds.index !== undefined) {
@@ -375,16 +427,26 @@ Component({
         confirmText: '删除',
         confirmColor: '#c25e7e',
         success: async function (res) {
-          if (!res.confirm) return;
+          if (!res.confirm || self._removing) return;
+          self._removing = true;
+          wx.showLoading({ title: '删除中', mask: true });
           try {
             await store.removeItem('milestone', item._id);
+            wx.hideLoading();
+            if (self.data.editing && self.data.formId === item._id) {
+              self.cleanupSessionBgUploads('');
+              self._origBgImage = '';
+              self.syncTabBar(false);
+              motion.closeSheet(self, 'editing');
+            }
             if (item.bgImage) images.remove(item.bgImage).catch(function () {});
-            self.syncTabBar(false);
-            motion.closeSheet(self, 'editing');
             self.refresh();
           } catch (error) {
+            wx.hideLoading();
             console.error('[calendar] 删除失败', error);
             wx.showToast({ title: '删除失败', icon: 'none' });
+          } finally {
+            self._removing = false;
           }
         },
       });

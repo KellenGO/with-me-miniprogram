@@ -246,7 +246,6 @@ Page({
       return attachSrc(item);
     });
     const t = theme.applyFromProfile(profile);
-    theme.syncNavBar(t.myTheme);
 
     const momoName = profile.momoName || '我';
     const taName = profile.taName || 'Ta';
@@ -261,6 +260,7 @@ Page({
       taAvatar: resolve(profile.taAvatar),
       momoInitial: momoName.slice(0, 1) || '我',
       taInitial: taName.slice(0, 1) || 'T',
+      myTheme: t.myTheme,
       themeStyle: t.themeStyle,
       skinKey: t.skinKey,
       myTint: t.myTint,
@@ -296,24 +296,27 @@ Page({
   },
 
   async refresh() {
+    const seq = (this._refreshSeq || 0) + 1;
+    this._refreshSeq = seq;
+    this._agreeSeq = (this._agreeSeq || 0) + 1;
+    this._cancelAgreeMotion();
     try {
       const snap = await this.fetchViewData();
-      if (this._unloaded) return;
+      if (this._unloaded || seq !== this._refreshSeq) return;
+      theme.syncNavBar(snap.myTheme);
       this.setData(this._buildViewPatch(snap, {
+        agreeingId: '',
+        agreeMorphId: '',
+        justAgreedId: '',
         flipPhase: '',
         agreeSlidingId: '',
       }));
     } catch (error) {
+      if (this._unloaded || seq !== this._refreshSeq) return;
       console.error('[promise] 加载失败', error);
-      const msg = String((error && (error.errMsg || error.message)) || '');
-      const code = error && error.code;
-      const errorText =
-        code === 'INVALID_COLLECTION' || code === 'UNKNOWN_ACTION' || /collection.*not exist|-502005/i.test(msg)
-          ? '请先在云端创建 promise 集合并部署云函数'
-          : '加载失败，下拉重试';
       this.setData({
         loading: false,
-        errorText: errorText,
+        errorText: errorTextOf(error, '加载失败，下拉重试'),
       });
     }
   },
@@ -432,21 +435,31 @@ Page({
     const mode = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.mode) ||
       (this.data.fulfilling ? 'fulfill' : 'edit');
     this.setData({ photoUploading: true });
+    let loadingShown = false;
     try {
       const res = await wx.chooseMedia({
         count: 1,
         mediaType: ['image'],
         sizeType: ['compressed'],
       });
+      if (this._unloaded) return;
       const file = res && res.tempFiles && res.tempFiles[0];
       if (!file) return;
 
       wx.showLoading({ title: '上传中', mask: true });
+      loadingShown = true;
       const ext = this.extOf(file.tempFilePath);
       const cloudPath = 'promise/' + Date.now() + '-' + store.newId() + ext;
       const fileID = await images.save(file.tempFilePath, cloudPath);
-      wx.hideLoading();
+      if (loadingShown) {
+        wx.hideLoading();
+        loadingShown = false;
+      }
       this.trackSessionPhoto(fileID);
+      if (this._unloaded) {
+        this.cleanupUnusedSessionPhotos('');
+        return;
+      }
       const preview = fileID.indexOf('cloud://') === 0 ? file.tempFilePath : fileID;
       if (mode === 'fulfill') {
         this.setData({
@@ -460,12 +473,13 @@ Page({
         });
       }
     } catch (error) {
-      wx.hideLoading();
+      if (loadingShown) wx.hideLoading();
+      if (this._unloaded) return;
       if (error && error.errMsg && error.errMsg.indexOf('cancel') >= 0) return;
       console.error('[promise] 照片上传失败', error);
       wx.showToast({ title: images.errorTitle(error), icon: 'none' });
     } finally {
-      this.setData({ photoUploading: false });
+      if (!this._unloaded) this.setData({ photoUploading: false });
     }
   },
 
@@ -520,9 +534,11 @@ Page({
         images.remove(res.retiredPhoto).catch(function () {});
       }
       wx.hideLoading();
+      const nextTab = isEdit ? this.data.tab : 'pending';
       this.setData({
         saving: false,
-        tab: isEdit ? this.data.tab : 'pending',
+        tab: nextTab,
+        list: nextTab === 'done' ? this.data.doneList : this.data.pendingList,
       });
       motion.closeSheet(this, 'editing');
       await this.refresh();
@@ -648,6 +664,8 @@ Page({
     this._agreeingId = id;
     const seq = (this._agreeSeq || 0) + 1;
     this._agreeSeq = seq;
+    const refreshSeqBefore = this._refreshSeq || 0;
+    let serverAgreed = false;
     motion.cancelTimer(this, 'justAgreed');
 
     try {
@@ -660,7 +678,7 @@ Page({
         flipPhase: '',
       });
       await Promise.all([
-        store.mutatePromise('agree', id),
+        store.mutatePromise('agree', id).then(function () { serverAgreed = true; }),
         this._waitAgreeBeat('agreeTapBeat', 180),
       ]);
       if (this._unloaded || this._agreeSeq !== seq) return;
@@ -778,6 +796,9 @@ Page({
       wx.showToast({ title: errorTextOf(error, '操作失败'), icon: 'none' });
     } finally {
       if (this._agreeingId === id) this._agreeingId = '';
+      if (serverAgreed && !this._unloaded && this._agreeSeq !== seq && (this._refreshSeq || 0) === refreshSeqBefore) {
+        this.refresh();
+      }
     }
   },
 
@@ -919,7 +940,7 @@ Page({
 
   reopenPromise: function () {
     const id = this.data.formId;
-    if (!id || !this.data.formDone || this.data.saving) return;
+    if (!id || !this.data.formDone || this.data.saving || this._agreeingId) return;
     const self = this;
     wx.showModal({
       title: '恢复待兑现？',
@@ -927,7 +948,8 @@ Page({
       confirmText: '恢复',
       confirmColor: '#8c6249',
       success: async function (res) {
-        if (!res.confirm) return;
+        if (!res.confirm || self._unloaded || self.data.saving) return;
+        self.setData({ saving: true });
         wx.showLoading({ title: '处理中', mask: true });
         try {
           const out = await store.mutatePromise('reopen', id);
@@ -936,13 +958,17 @@ Page({
             images.remove(out.retiredPhoto).catch(function () {});
           }
           wx.hideLoading();
-          self.setData({ tab: 'pending' });
-          motion.closeSheet(self, 'editing');
+          if (self._unloaded) return;
+          self.setData({ tab: 'pending', list: self.data.pendingList });
+          if (self.data.editing) motion.closeSheet(self, 'editing');
           await self.refresh();
         } catch (error) {
           wx.hideLoading();
+          if (self._unloaded) return;
           console.error('[promise] 恢复失败', error);
           wx.showToast({ title: errorTextOf(error, '操作失败'), icon: 'none' });
+        } finally {
+          if (!self._unloaded) self.setData({ saving: false });
         }
       },
     });
@@ -951,7 +977,7 @@ Page({
   removeById: function (e) {
     const ds = (e && e.currentTarget && e.currentTarget.dataset) || {};
     const id = ds.id || this.data.formId;
-    if (!id) return;
+    if (!id || this.data.saving || this._agreeingId) return;
     const item = this.findById(id) || { _id: id, title: this.data.formTitle || '约定' };
     const self = this;
     wx.showModal({
@@ -959,18 +985,26 @@ Page({
       confirmText: '删除',
       confirmColor: '#c25e7e',
       success: async function (res) {
-        if (!res.confirm) return;
+        if (!res.confirm || self._unloaded || self.data.saving) return;
+        self.setData({ saving: true });
+        wx.showLoading({ title: '删除中', mask: true });
         try {
           const out = await store.mutatePromise('delete', id);
           self.cleanupUnusedSessionPhotos('');
           if (out && out.retiredPhoto) {
             images.remove(out.retiredPhoto).catch(function () {});
           }
-          motion.closeSheet(self, 'editing');
+          wx.hideLoading();
+          if (self._unloaded) return;
+          if (self.data.editing) motion.closeSheet(self, 'editing');
           await self.refresh();
         } catch (error) {
+          wx.hideLoading();
+          if (self._unloaded) return;
           console.error('[promise] 删除失败', error);
           wx.showToast({ title: errorTextOf(error, '删除失败'), icon: 'none' });
+        } finally {
+          if (!self._unloaded) self.setData({ saving: false });
         }
       },
     });

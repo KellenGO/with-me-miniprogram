@@ -68,10 +68,13 @@ Component({
 
   lifetimes: {
     attached: function () {
+      this._detached = false;
+      this._refreshSeq = 0;
       this.setData({ today: time.formatDate(new Date()) });
       this.refresh();
     },
     detached: function () {
+      this._detached = true;
       if (this._readerOpenCancel) {
         this._readerOpenCancel();
         this._readerOpenCancel = null;
@@ -121,11 +124,14 @@ Component({
     },
 
     async refresh() {
+      const seq = (this._refreshSeq || 0) + 1;
+      this._refreshSeq = seq;
       try {
         const results = await Promise.all([
           store.fetchAll('timeline'),
           store.loadProfile(),
         ]);
+        if (this._detached || seq !== this._refreshSeq) return;
         const raw = results[0];
         const profile = results[1];
 
@@ -138,22 +144,13 @@ Component({
           });
         });
         const mediaUrls = await store.getMediaUrls(mediaIds);
+        if (this._detached || seq !== this._refreshSeq) return;
         const resolve = function (src) {
           return images.display(src, mediaUrls);
         };
 
         const momoName = profile.momoName || '我';
         const taName = profile.taName || 'Ta';
-        this.setData({
-          momoName: momoName,
-          taName: taName,
-          momoInitial: momoName.slice(0, 1),
-          taInitial: taName.slice(0, 1),
-          momoAvatar: resolve(profile.momoAvatar),
-          taAvatar: resolve(profile.taAvatar),
-          startDate: profile.startDate || '',
-        });
-
         const list = visible.map((item) => this.decorate(item, profile, mediaUrls));
         const pinned = list.filter(function (item) { return Boolean(item.pinnedAt); })
           .sort(function (a, b) { return b.pinnedAt - a.pinnedAt; });
@@ -187,8 +184,15 @@ Component({
           if (spans && group.items.every((item) => spans[item._id])) wallSpans[group.key] = spans;
         });
 
-        this.setData({
+        const patch = {
           loading: false,
+          momoName: momoName,
+          taName: taName,
+          momoInitial: momoName.slice(0, 1),
+          taInitial: taName.slice(0, 1),
+          momoAvatar: resolve(profile.momoAvatar),
+          taAvatar: resolve(profile.taAvatar),
+          startDate: profile.startDate || '',
           list: list,
           footprints: list.filter(item => item.kind === 'footprint').sort(timeline.newestFirst)
             .map(({ _id, place, date, dateDot, coverPhoto, photoCount, moodEmoji, pinnedAt, hasMomoNote, hasTaNote }) => ({
@@ -199,14 +203,16 @@ Component({
           wallSpans: wallSpans,
           monthIndex: monthIndex,
           monthTitle: groups.length > 0 ? groups[monthIndex].title : '',
-        });
+        };
 
+        let closeAfterSetData = false;
+        let readerNavArgs = null;
         if (this.data.readerOpen && this.data.readerItem) {
           const updated = list.find((entry) => entry._id === this.data.readerItem._id);
           if (updated) {
             const state = this.buildReaderState(updated);
             const baseBg = this.data.conceptLayout ? '' : 'background:' + state.readerDeskBg + ';';
-            this.setData({
+            Object.assign(patch, {
               readerItem: state.readerItem,
               readerTemplateId: state.readerTemplateId,
               readerFontId: state.readerFontId,
@@ -216,13 +222,20 @@ Component({
               readerIsDarkDesk: state.readerIsDarkDesk,
               readerIsMine: state.readerIsMine,
               readerShellStyle: this.data.readerExpanded
-                ? baseBg + 'transform:translate3d(0,0,0) scale(1);clip-path:inset(0px 0px 0px 0px round 0px);opacity:1;'
+                ? baseBg + 'transform:translate3d(0,0,0) scale(1);border-radius:0px;opacity:1;'
                 : this.data.readerShellStyle,
             });
-            this.syncReaderNav(state.readerTpl, true);
+            readerNavArgs = [state.readerTpl, true, state.readerItem.isFootprint];
           } else {
-            this.closeReader();
+            closeAfterSetData = true;
           }
+        }
+
+        this.setData(patch);
+        if (readerNavArgs) {
+          this.syncReaderNav(readerNavArgs[0], readerNavArgs[1], readerNavArgs[2]);
+        } else if (closeAfterSetData) {
+          this.closeReader();
         }
 
         const self = this;
@@ -233,31 +246,40 @@ Component({
             if (item.footprintFonts.momo) usedFonts.push(item.footprintFonts.momo);
             if (item.footprintFonts.ta) usedFonts.push(item.footprintFonts.ta);
           }
+          if (Array.isArray(item.dualNotes)) {
+            item.dualNotes.forEach(function (note) {
+              if (note && note.fontId) usedFonts.push(note.fontId);
+            });
+          }
         });
-        fonts.preloadFonts(usedFonts).then(function (statuses) {
+        const uniqueFonts = Array.from(new Set(usedFonts.filter(Boolean)));
+        const hasPendingFonts = uniqueFonts.some(function (id) {
+          return fonts.getFontStatus(id) !== 'loaded';
+        });
+        if (!hasPendingFonts) return;
+        fonts.preloadFonts(uniqueFonts).then(function (statuses) {
+          if (self._detached || seq !== self._refreshSeq) return;
           const loaded = (statuses || []).some(function (s) { return s && s.status === 'loaded'; });
           if (!loaded) return;
-          const patch = { fontVersion: self.data.fontVersion + 1 };
+          const fontPatch = { fontVersion: self.data.fontVersion + 1 };
           self.data.displayGroups.forEach(function (group, groupIndex) {
             group.items.forEach(function (item, itemIndex) {
               const fontCss = fonts.getFontFamilyCss(item.fontId);
               if (fontCss !== item.fontCss) {
-                patch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].fontCss'] = fontCss;
+                fontPatch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].fontCss'] = fontCss;
               }
-              if (item.isFootprint) {
-                const fpFontId = (item.footprintFonts && (
-                  (item.hasMomoNote ? item.footprintFonts.momo : '') || item.footprintFonts.ta || item.footprintFonts.momo
-                )) || '';
-                const nextFpFontCss = fpFontId ? fonts.getFontFamilyCss(fpFontId) : '';
+              if (item.isFootprint && item.footprintFontId) {
+                const nextFpFontCss = fonts.getFontFamilyCss(item.footprintFontId);
                 if (nextFpFontCss !== item.footprintFontCss) {
-                  patch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].footprintFontCss'] = nextFpFontCss;
+                  fontPatch['displayGroups[' + groupIndex + '].items[' + itemIndex + '].footprintFontCss'] = nextFpFontCss;
                 }
               }
             });
           });
-          self.setData(patch);
+          self.setData(fontPatch);
         }).catch(function () {});
       } catch (error) {
+        if (this._detached || seq !== this._refreshSeq) return;
         console.error('[timeline] 加载失败', error);
         this.setData({ loading: false });
         wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });
@@ -317,6 +339,7 @@ Component({
         dateDot: String(item.date || '').replace(/-/g, '.'),
         photoCount: recordPhotos.length,
         fontId: myFpFontId,
+        footprintFontId: fpFontId,
         dualNotes: dualNotes,
         compactJournal: compactJournal,
         footprintFontCss: fpFontId ? fonts.getFontFamilyCss(fpFontId) : '',
@@ -584,10 +607,13 @@ Component({
               readerExpanded: true,
               readerShellStyle: baseBg + 'transform:translate3d(0,0,0) scale(1);border-radius:0px;opacity:1;',
             });
-            const fontIds = state.readerItem.isFootprint
+            const fontIds = (state.readerItem.isFootprint
               ? Array.from(new Set([state.readerFontId].concat((state.readerItem.dualNotes || []).map(function (n) { return n.fontId; }))))
-              : [state.readerFontId];
-            if (typeof fonts.preloadFonts === 'function') {
+              : [state.readerFontId]).filter(Boolean);
+            const hasPendingFonts = fontIds.some(function (id) {
+              return fonts.getFontStatus(id) !== 'loaded';
+            });
+            if (hasPendingFonts && typeof fonts.preloadFonts === 'function') {
               motion.scheduleTimer(this, 'readerFont', () => {
                 if (seq !== this._readerSeq || !this.data.readerOpen) return;
                 fonts.preloadFonts(fontIds).then((statuses) => {
@@ -597,7 +623,7 @@ Component({
                   }
                 }).catch(function () {});
               }, 540);
-            } else if (typeof fonts.ensureFontLoaded === 'function') {
+            } else if (hasPendingFonts && typeof fonts.ensureFontLoaded === 'function') {
               motion.scheduleTimer(this, 'readerFont', () => {
                 if (seq !== this._readerSeq || !this.data.readerOpen) return;
                 fonts.ensureFontLoaded(state.readerFontId).then((res) => {
@@ -687,7 +713,7 @@ Component({
         photoUrls: (item.photos || []).map(function (photo) { return photo.url; }),
         date: item.date || this.data.today,
         startDate: this.data.startDate,
-        whoName: item.whoName || this.data.whoName,
+        whoName: item.whoName || this.data.momoName,
         moodText: item.moodText || item.mood || '',
         journal: this.data.readerJournal,
       };
@@ -696,6 +722,7 @@ Component({
         readerCanvasHeight: posterCanvas.measurePosterHeight(opts),
       });
       wx.showLoading({ title: '生成图片', mask: true });
+      let loadingShown = true;
       try {
         const fontIds = isFootprint
           ? Array.from(new Set([opts.fontId].concat((opts.dualNotes || []).map(function (n) { return n.fontId; })))).filter(Boolean)
@@ -703,10 +730,11 @@ Component({
         await fonts.preloadFonts(fontIds);
         const path = await posterCanvas.exportPosterTempFile(this, '#tlLetterCanvas', opts);
         wx.hideLoading();
+        loadingShown = false;
         const res = await posterCanvas.saveTempFileToAlbum(path);
         if (res && res.saved) this.toast('已保存到相册');
       } catch (error) {
-        wx.hideLoading();
+        if (loadingShown) wx.hideLoading();
         console.error('[timeline] 导出失败', error);
         const errors = {
           POSTER_PHOTO_LOAD_FAILED: '有照片加载失败，请重试',
@@ -777,10 +805,11 @@ Component({
         return this.toast('只能删除自己的记录');
       }
 
+      const snippet = String(item.text || item.title || '');
       const self = this;
       wx.showModal({
         title: '删除记录？',
-        content: item.text.slice(0, 20) + (item.text.length > 20 ? '…' : ''),
+        content: snippet.slice(0, 20) + (snippet.length > 20 ? '…' : ''),
         confirmText: '删除',
         confirmColor: '#c25e7e',
         success: async function (res) {

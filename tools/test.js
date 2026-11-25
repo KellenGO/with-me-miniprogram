@@ -1660,6 +1660,93 @@ ok('store.mutatePromise 本地模式支持完整生命周期与伴侣一句互�
 });
 
 // ======================================================================
+console.log('\n【日常维护回归测试】');
+// ======================================================================
+
+ok('超过 10 年的重复生日在当天仍显示「就是 今天」', function () {
+  const info = time.dayInfo({ date: '2000-05-20', repeat: true, dir: 'backward' }, new Date(2026, 4, 20, 10, 0, 0));
+  eq(info.isToday, true);
+  eq(info.dirText, '就是');
+  eq(info.mainText, '今天');
+  eq(info.unit, '');
+});
+
+ok('作息编辑器支持接近午夜边界而不回退冲突', function () {
+  const scheduleEditor = require('../utils/schedule-editor.js');
+  const savedWx = global.wx;
+  let toastTitle = '';
+  global.wx = Object.assign({}, savedWx, {
+    showToast: function (o) { toastTitle = o && o.title; },
+  });
+  try {
+    const ctx = {
+      data: scheduleEditor.buildEditorState([{ start: 23 * 60 + 30, end: 23 * 60 + 45 }], '2026-09-01'),
+      setData: function (patch) { Object.assign(this.data, patch); },
+    };
+    scheduleEditor.methods.addPeriodRow.call(ctx);
+    eq(ctx.data.scheduleRows.length, 2);
+    eq(ctx.data.scheduleRows[1].start, 23 * 60 + 55);
+    eq(ctx.data.scheduleRows[1].end, 23 * 60 + 59);
+    scheduleEditor.methods.addPeriodRow.call(ctx);
+    eq(ctx.data.scheduleRows.length, 2);
+    eq(toastTitle, '时间已到当天末尾');
+    scheduleEditor.methods.onPeriodStart.call(ctx, { currentTarget: { dataset: { i: 0 } }, detail: { value: '23:59' } });
+    eq(ctx.data.scheduleRows[0].start, 23 * 60 + 54);
+    eq(ctx.data.scheduleRows[0].end, 23 * 60 + 59);
+  } finally {
+    global.wx = savedWx;
+  }
+});
+
+ok('periods 校验与生成器在非法/极端输入下保持健壮', function () {
+  eq(periods.hhmm(-10), '00:00');
+  eq(periods.normalize([{ start: null, end: '' }], 'momo').length, periods.SCHEDULE_MOMO.length);
+  const v = periods.validateSchedule([{ start: 100, end: 150 }, { start: 140, end: 190 }]);
+  eq(v.ok, false);
+  eq(v.index, 1);
+  eq(v.message, '第 2 节与上一节重叠');
+  const gen = periods.generateSchedule({ morningCount: 0, afternoonCount: 0, eveningCount: 0, morningStart: '23:55', lessonMinutes: 45 });
+  assert(gen.length > 0 && gen[0].end <= 24 * 60 - 1);
+  const inferred = periods.inferBuilderDefaults([{ start: 8 * 60, end: 8 * 60 + 45 }]);
+  eq(inferred.morningCount, 1);
+});
+
+ok('status.resolveManualStatus 使用传入 now 计算剩余小时', function () {
+  const statusUtil = require('../utils/status.js');
+  const baseNow = 1700000000000;
+  const st = { kind: 'study', text: '自习', at: baseNow, expireAt: baseNow + 5 * 3600 * 1000 };
+  const resolved = statusUtil.resolveManualStatus(st, baseNow + 3600 * 1000);
+  eq(resolved.remain, '还剩 4 小时');
+});
+
+ok('schedule-import 跳过前置方括号噪声并标记 end < start', function () {
+  const importer = require('../utils/schedule-import.js');
+  const parsed = importer.extractJsonPayload('[1] {"courses":[{"name":"高数","day":1,"start":1,"end":2}]}');
+  assert(parsed && Array.isArray(parsed.courses));
+  eq(parsed.courses[0].name, '高数');
+  const checked = importer.annotateDrafts([{ name: '误', day: 1, start: 4, end: 2, weeks: [1], checked: true }], [], 11, 'replace');
+  eq(checked.issueCount, 1);
+  eq(checked.items[0].errorText, '节次无效');
+  eq(checked.canImport, false);
+});
+
+ok('course-colors 不因 constructor 等原型属性名冲突报错', function () {
+  const cc = require('../utils/course-colors.js');
+  const map = cc.buildColorMap([{ name: 'constructor' }, { name: 'toString' }]);
+  assert(map.constructor && map.constructor.key);
+  assert(map.tostring && map.tostring.key);
+});
+
+ok('timeline.isVisible 省略 now 默认当前时间，timeline-photos.coverSize 防御非法比例', function () {
+  const tl = require('../utils/timeline.js');
+  const photosUtil = require('../utils/timeline-photos.js');
+  eq(tl.isVisible({ who: 'ta', visibility: 'both', visibleAt: Date.now() + 60000 }), false);
+  eq(tl.isVisible({ who: 'ta', visibility: 'both', visibleAt: Date.now() - 1000 }), true);
+  deepEq(photosUtil.coverSize(0), { width: 100, height: 100 });
+  deepEq(photosUtil.fromRecord(null), []);
+});
+
+// ======================================================================
 
 runAsyncCases().then(function () {
   console.log('\n' + '='.repeat(50));

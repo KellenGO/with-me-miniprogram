@@ -28,7 +28,8 @@ Page({
   },
 
   onLoad: function (query) {
-    const t0 = theme.applyFromProfile(null);
+    const prof = (getApp() && getApp().globalData && getApp().globalData.profile) || null;
+    const t0 = theme.applyFromProfile(prof);
     const id = query && query.id ? decodeURIComponent(query.id) : '';
     const name = query && query.name ? decodeURIComponent(query.name) : '';
     this.setData({
@@ -49,7 +50,13 @@ Page({
       this._previewingPhoto = false;
       return;
     }
+    if (this._choosingMedia) return;
     if (!this.data.loading) this.refresh();
+  },
+
+  onUnload: function () {
+    this._unloaded = true;
+    this._refreshSeq = (this._refreshSeq || 0) + 1;
   },
 
   onPullDownRefresh: function () {
@@ -59,6 +66,8 @@ Page({
   },
 
   async refresh() {
+    const seq = (this._refreshSeq || 0) + 1;
+    this._refreshSeq = seq;
     try {
       const prof = (getApp() && getApp().globalData && getApp().globalData.profile) || null;
       const t = theme.applyFromProfile(prof);
@@ -68,6 +77,7 @@ Page({
         store.fetchAll('photo'),
         albumId === UNFILED ? store.fetchAll('album') : [],
       ]);
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const albumIds = new Set(albums.map(function (album) { return album._id; }));
 
       const list = photos
@@ -82,6 +92,7 @@ Page({
           return (b._createdAt || 0) - (a._createdAt || 0);
         });
       const urls = await store.getAlbumPhotoUrls(list.map(function (p) { return p.fileID; }));
+      if (this._unloaded || seq !== this._refreshSeq) return;
       const displayList = list.map(function (p) {
         return Object.assign({}, p, {
           dateText: p.date ? time.monthDayText(p.date) : '',
@@ -101,6 +112,7 @@ Page({
         conceptLayout: theme.hasConceptLayout(t.skinKey),
       });
     } catch (error) {
+      if (this._unloaded || seq !== this._refreshSeq) return;
       if (error && error.code === 'NOT_PAIRED') {
         wx.reLaunch({ url: '/pages/pair/pair' });
         return;
@@ -142,7 +154,8 @@ Page({
   },
 
   choose: function () {
-    if (this.data.uploading) return;
+    if (this.data.uploading || this._choosingMedia) return;
+    this._choosingMedia = true;
     const self = this;
     wx.chooseMedia({
       count: this.maxPickCount(),
@@ -156,6 +169,9 @@ Page({
         if (error && /cancel/i.test(error.errMsg || '')) return;
         console.error('[album-detail] 选图失败', error);
         wx.showToast({ title: '图片选择失败', icon: 'none' });
+      },
+      complete: function () {
+        self._choosingMedia = false;
       },
     });
   },
@@ -190,7 +206,7 @@ Page({
         });
         done += 1;
       } catch (error) {
-        if (fileID && fileID.indexOf('cloud://') !== 0) {
+        if (fileID) {
           await images.remove(fileID).catch(function (cleanupError) {
             console.warn('[album-detail] 清理图片失败', cleanupError);
           });
@@ -311,11 +327,15 @@ Page({
         wx.showLoading({ title: '删除中', mask: true });
         try {
           await store.removeItem('photo', item._id);
+          let cleanupFailed = false;
           await images.remove(item.fileID).catch(function (error) {
+            cleanupFailed = true;
             console.warn('[album-detail] 清理原图失败', error);
-            wx.showToast({ title: '照片已移除，原图清理失败', icon: 'none' });
           });
           wx.hideLoading();
+          if (cleanupFailed) {
+            wx.showToast({ title: '照片已移除，原图清理失败', icon: 'none' });
+          }
           self.refresh();
         } catch (error) {
           wx.hideLoading();

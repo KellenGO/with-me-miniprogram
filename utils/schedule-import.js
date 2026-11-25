@@ -51,7 +51,16 @@ function parseDayIndex(raw) {
   return Object.prototype.hasOwnProperty.call(DAY_NAME_MAP, text) ? DAY_NAME_MAP[text] : -1;
 }
 
+function isScheduleJsonCandidate(parsed) {
+  if (!parsed || typeof parsed !== 'object') return false;
+  if (!Array.isArray(parsed)) return Array.isArray(parsed.courses);
+  return parsed.some(function (item) {
+    return item && typeof item === 'object' && !Array.isArray(item);
+  });
+}
+
 function findBalancedJson(text) {
+  var firstFallback = null;
   for (var i = 0; i < text.length; i += 1) {
     var ch = text[i];
     if (ch !== '{' && ch !== '[') continue;
@@ -83,7 +92,10 @@ function findBalancedJson(text) {
           if (stack.length === 0) {
             var slice = text.slice(i, j + 1);
             try {
-              return JSON.parse(slice);
+              var parsed = JSON.parse(slice);
+              if (isScheduleJsonCandidate(parsed)) return parsed;
+              if (firstFallback === null) firstFallback = parsed;
+              break;
             } catch (e) {
               break;
             }
@@ -94,7 +106,7 @@ function findBalancedJson(text) {
       }
     }
   }
-  return null;
+  return firstFallback;
 }
 
 /**
@@ -265,8 +277,8 @@ function annotateDrafts(drafts, existingCourses, mode, maxPeriods) {
 
     selectedCount += 1;
     var errorText = '';
-    if (item.start < 1 || item.end > limit) {
-      errorText = '超出 ' + limit + ' 节';
+    if (item.start < 1 || item.end < item.start || item.end > limit) {
+      errorText = item.end < item.start ? '节次无效' : '超出 ' + limit + ' 节';
     } else {
       for (var j = 0; j < list.length; j += 1) {
         if (j === idx) continue;

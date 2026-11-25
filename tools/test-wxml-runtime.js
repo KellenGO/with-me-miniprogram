@@ -73,7 +73,7 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
   }
   const photo = '/images/journal/book-nap-kitten.png';
   const [first, ...rest] = calendarFixture.data.list;
-  const withPhoto = render('tab-calendar', calendarFixture, { list: [{ ...first, bgImage: photo, pinnedAt: 1 }, ...rest] });
+  const withPhoto = render('tab-calendar', calendarFixture, { list: [{ ...first, bgImage: photo, bgImageSrc: photo, pinnedAt: 1 }, ...rest] });
   for (const content of ['concept-event--photo', 'concept-event__scrim', 'pin-line-white.png', photo]) {
     assert.ok(withPhoto.includes(content), skin + ' 的置顶照片卡缺少 ' + content);
   }

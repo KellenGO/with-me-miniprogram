@@ -867,8 +867,20 @@ function walkAst(node, fn) {
 
 function evalJsExpr(expr, scope) {
   try {
+    const target = scope && typeof scope === 'object' ? scope : {};
+    const sandbox = new Proxy(target, {
+      has: function (obj, prop) {
+        if (prop === Symbol.unscopables) return false;
+        return (prop in obj) || typeof globalThis[prop] === 'undefined';
+      },
+      get: function (obj, prop) {
+        if (prop === Symbol.unscopables) return undefined;
+        if (prop in obj) return obj[prop];
+        return globalThis[prop];
+      },
+    });
     const fn = new Function('scope', 'with (scope) { return (' + expr + '); }');
-    return fn(scope);
+    return fn(sandbox);
   } catch (e) {
     return undefined;
   }
@@ -1232,8 +1244,17 @@ function calculatePackageSize(rootDir) {
 
   if (cfRoot) ignoredFolders.add(cfRoot);
 
+  const appPath = path.join(pkgRoot, 'app.json');
+  const appCfg = fs.existsSync(appPath) ? JSON.parse(fs.readFileSync(appPath, 'utf8')) : {};
+  const subRoots = (appCfg.subpackages || [])
+    .map(function (s) { return String((s && s.root) || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''); })
+    .filter(Boolean);
+
   const files = [];
+  const subpackages = Object.create(null);
+  subRoots.forEach(function (r) { subpackages[r] = 0; });
   let totalBytes = 0;
+  let allPackagesBytes = 0;
   let configBytes = 0;
 
   function walk(dir) {
@@ -1259,8 +1280,14 @@ function calculatePackageSize(rootDir) {
         });
         if (matchedGlob) continue;
         const size = fs.statSync(full).size;
-        totalBytes += size;
-        files.push({ rel, full, size });
+        allPackagesBytes += size;
+        const sub = subRoots.find(function (r) { return rel === r || rel.startsWith(r + '/'); });
+        if (sub) {
+          subpackages[sub] += size;
+        } else {
+          totalBytes += size;
+        }
+        files.push({ rel, full, size, package: sub || 'main' });
       }
     }
   }
@@ -1272,6 +1299,8 @@ function calculatePackageSize(rootDir) {
     totalBytes,
     totalKB: Number((totalBytes / 1024).toFixed(2)),
     includingConfigBytes: totalBytes + configBytes,
+    subpackages,
+    allPackagesBytes,
     limitBytes: PACKAGE_LIMIT_BYTES,
     files,
   };
@@ -2630,6 +2659,10 @@ test('T1-F11-05', 1, 'F11', function () {
   const pkg = calculatePackageSize(ROOT);
   assert(pkg.totalBytes < PACKAGE_LIMIT_BYTES, 'Main package ' + pkg.totalBytes + ' B exceeds 2048 KB (' + PACKAGE_LIMIT_BYTES + ' B)');
   assert(pkg.includingConfigBytes < PACKAGE_LIMIT_BYTES, 'Main package including config ' + pkg.includingConfigBytes + ' B exceeds limit');
+  Object.keys(pkg.subpackages || {}).forEach(function (root) {
+    assert(pkg.subpackages[root] < PACKAGE_LIMIT_BYTES, 'Subpackage ' + root + ' (' + pkg.subpackages[root] + ' B) exceeds 2048 KB');
+  });
+  assert(pkg.allPackagesBytes < 20 * 1024 * 1024, 'Total packages ' + pkg.allPackagesBytes + ' B exceeds 20 MB');
 });
 
 // ============================================================================

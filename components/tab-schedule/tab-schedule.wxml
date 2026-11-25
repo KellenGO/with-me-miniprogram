@@ -21,7 +21,7 @@
           <image class="phead__ic" src="/images/ic/tab-schedule-{{myTint}}.png" mode="aspectFit" />
         </view>
         <text class="phead__title">课表</text>
-        <view wx:if="{{viewWho === 'momo'}}" class="phead__tools">
+        <view wx:if="{{!loading && viewWho === 'momo'}}" class="phead__tools">
           <view class="phead__action phead__action--quiet press-icon" bindtap="openImport" aria-label="导入课表">
             <image class="phead__ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
           </view>
@@ -89,23 +89,23 @@
                 class="sched__day {{index === todayDay && highlightToday ? 'sched__day--today' : ''}}">{{item}}</view>
             </view>
 
-            <block wx:for="{{grid}}" wx:for-item="row" wx:for-index="pi" wx:key="pi">
-              <view class="sched__row {{rows[pi].gapBefore ? 'sched__row--gap' : ''}}">
+            <block wx:for="{{rows}}" wx:for-item="rowMeta" wx:for-index="pi" wx:key="index">
+              <view class="sched__row {{rowMeta.gapBefore ? 'sched__row--gap' : ''}}">
                 <view class="sched__gutter {{pi + 1 === nowIndex ? 'sched__gutter--now' : ''}}">
                   <text class="sched__no">{{pi + 1}}</text>
-                  <text class="sched__time">{{rows[pi].startTime || rows[pi].timeText}}</text>
-                  <text wx:if="{{rows[pi].endTime}}" class="sched__time">{{rows[pi].endTime}}</text>
+                  <text class="sched__time">{{rowMeta.startTime || rowMeta.timeText}}</text>
+                  <text wx:if="{{rowMeta.endTime}}" class="sched__time">{{rowMeta.endTime}}</text>
                 </view>
 
-                <view wx:for="{{row}}" wx:for-item="cell" wx:for-index="di" wx:key="di"
-                  class="sched__cell {{cell ? 'has' : ''}} {{cell && cell.isStart ? 'is-start' : ''}} {{cell && cell.isEnd ? 'is-end' : ''}} {{di === todayDay && highlightToday ? 'is-today' : ''}}"
+                <view wx:for="{{week}}" wx:for-item="dayLabel" wx:for-index="di" wx:key="*this"
+                  class="sched__cell {{grid[pi][di] ? 'has' : ''}} {{grid[pi][di] && grid[pi][di].isStart ? 'is-start' : ''}} {{grid[pi][di] && grid[pi][di].isEnd ? 'is-end' : ''}} {{di === todayDay && highlightToday ? 'is-today' : ''}}"
                   data-day="{{di}}" data-period="{{pi}}" bindtap="openEdit">
-                  <view wx:if="{{cell && cell.showText}}"
-                    class="sched__block {{cell.span > 1 ? 'sched__block--multi' : ''}} {{cell.span >= 3 ? 'sched__block--tall' : ''}} {{cell.isNow ? 'sched__block--now' : ''}}"
-                    style="height: {{cell.blockHeight || 100}}rpx; {{cell.blockStyle || ''}}">
-                    <view wx:if="{{cell.isNow}}" class="sched__now-dot" style="{{cell.dotStyle || ''}}"></view>
-                    <text class="sched__name" style="{{cell.nameStyle || ''}}">{{cell.name}}</text>
-                    <text wx:if="{{cell.room}}" class="sched__room" style="{{cell.roomStyle || ''}}">{{cell.room}}</text>
+                  <view wx:if="{{grid[pi][di] && grid[pi][di].showText}}"
+                    class="sched__block {{grid[pi][di].span > 1 ? 'sched__block--multi' : ''}} {{grid[pi][di].span >= 3 ? 'sched__block--tall' : ''}} {{grid[pi][di].isNow ? 'sched__block--now' : ''}}"
+                    style="height: {{grid[pi][di].blockHeight || 100}}rpx; {{grid[pi][di].blockStyle || ''}}">
+                    <view wx:if="{{grid[pi][di].isNow}}" class="sched__now-dot" style="{{grid[pi][di].dotStyle || ''}}"></view>
+                    <text class="sched__name" style="{{grid[pi][di].nameStyle || ''}}">{{grid[pi][di].name}}</text>
+                    <text wx:if="{{grid[pi][di].room}}" class="sched__room" style="{{grid[pi][di].roomStyle || ''}}">{{grid[pi][di].room}}</text>
                   </view>
                 </view>
               </view>

@@ -157,7 +157,7 @@ function buildLetterViewModel(item, profile, fontCssFn) {
   const p = profile || {};
   const templateId = resolveTemplateId(it.templateId);
   const tpl = TEMPLATE_MAP[templateId];
-  const fontId = it.fontId || tpl.defaultFont;
+  const fontId = require('./fonts.js').resolveFontId(it.fontId, templateId);
   return {
     templateId: templateId,
     templateName: tpl.name,

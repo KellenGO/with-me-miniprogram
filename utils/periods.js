@@ -99,9 +99,15 @@ function normalize(raw, who) {
   var out = [];
   for (var i = 0; i < raw.length; i += 1) {
     var p = raw[i] || {};
+    if (p.start === null || p.start === '' || p.end === null || p.end === '') {
+      return defaultSchedule(who);
+    }
     var start = Number(p.start);
     var end = Number(p.end);
-    if (!isFinite(start) || !isFinite(end) || end <= start) return defaultSchedule(who);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > 24 * 60 - 1 || end <= start) {
+      return defaultSchedule(who);
+    }
+    if (i > 0 && start < out[i - 1].end) return defaultSchedule(who);
     out.push({ start: start, end: end });
   }
   return out;
@@ -109,7 +115,7 @@ function normalize(raw, who) {
 
 /** 分钟数 -> HH:MM。 */
 function hhmm(minutes) {
-  var m = Math.round(Number(minutes) || 0);
+  var m = Math.max(0, Math.round(Number(minutes) || 0));
   var h = Math.floor(m / 60);
   var mm = m % 60;
   return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
@@ -397,7 +403,7 @@ function generateSchedule(opts) {
   var o = opts || {};
   var lesson = clampInt(o.lessonMinutes, 15, 180, 45);
   var shortGap = clampInt(o.breakMinutes, 0, 60, SHORT_BREAK);
-  var bigGap = clampInt(o.bigBreakMinutes, shortGap, 60, LONG_BREAK);
+  var bigGap = clampInt(o.bigBreakMinutes, shortGap, 60, Math.max(shortGap, LONG_BREAK));
 
   var mCount = clampInt(o.morningCount, 0, 8, 4);
   var aCount = clampInt(o.afternoonCount, 0, 8, 4);
@@ -453,6 +459,10 @@ function generateSchedule(opts) {
     }
     out.push({ start: s, end: e });
   }
+  if (out.length === 0) {
+    var endCap = 24 * 60 - 1;
+    out.push({ start: endCap - Math.min(lesson, 15), end: endCap });
+  }
   return out;
 }
 
@@ -470,9 +480,14 @@ function inferBuilderDefaults(schedule) {
   }
   var first = list[0];
   var lesson = first ? clampInt(first.end - first.start, 15, 180, 45) : 45;
-  var shortGap = list.length >= 2 && list[1].start - list[0].end >= 0
-    ? clampInt(list[1].start - list[0].end, 0, 60, 10)
-    : 10;
+  var shortGap = 10;
+  for (var g = 0; g < list.length - 1; g += 1) {
+    var gap = list[g + 1].start - list[g].end;
+    if (gap >= 0 && gap < 60) {
+      shortGap = clampInt(gap, 0, 60, 10);
+      break;
+    }
+  }
   var bigGap = list.length >= 3 && list[2].start - list[1].end > shortGap && list[2].start - list[1].end < 60
     ? clampInt(list[2].start - list[1].end, shortGap, 60, 20)
     : Math.max(shortGap, 20);
@@ -497,10 +512,13 @@ function validateSchedule(schedule) {
   }
   for (var i = 0; i < schedule.length; i += 1) {
     var p = schedule[i] || {};
-    if (!isFinite(p.start) || !isFinite(p.end) || p.end <= p.start) {
+    var invalidType = p.start === null || p.start === '' || p.end === null || p.end === '';
+    var start = Number(p.start);
+    var end = Number(p.end);
+    if (invalidType || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > 24 * 60 - 1 || end <= start) {
       return { ok: false, index: i, message: '第 ' + (i + 1) + ' 节时间无效' };
     }
-    if (i > 0 && p.start < schedule[i - 1].end) {
+    if (i > 0 && start < Number(schedule[i - 1].end)) {
       return { ok: false, index: i, message: '第 ' + (i + 1) + ' 节与上一节重叠' };
     }
   }

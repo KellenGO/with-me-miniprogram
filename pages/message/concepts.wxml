@@ -61,6 +61,7 @@
       placeholder="留言"
       maxlength="200"
       adjust-position="{{false}}"
+      hold-keyboard="{{true}}"
       confirm-type="send"
       bindinput="onInput"
       bindconfirm="send"

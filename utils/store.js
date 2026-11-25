@@ -185,10 +185,21 @@ function cloneCloudData(value) {
 function applySession(res) {
   const coupleId = (res && res.coupleId) || '';
   const role = (res && res.role) || '';
-  if (_session.coupleId !== coupleId || _session.role !== role) pendingCreates.clear();
-  if (_session.coupleId !== coupleId || _session.role !== role ||
-      _session.inviteCode !== ((res && res.inviteCode) || '') ||
-      _session.partnerJoined !== Boolean(res && res.partnerJoined)) resetCloudReads();
+  const spaceChanged = _session.coupleId !== coupleId || _session.role !== role;
+  const metaChanged =
+    _session.inviteCode !== ((res && res.inviteCode) || '') ||
+    _session.partnerJoined !== Boolean(res && res.partnerJoined);
+  if (spaceChanged) {
+    pendingCreates.clear();
+    resetCloudReads();
+  } else if (metaChanged) {
+    mediaUrlCache.clear();
+    inFlightReads.forEach(function (read, key) {
+      if (key === PROFILE_READ) return;
+      read.invalidated = true;
+      inFlightReads.delete(key);
+    });
+  }
   _session = {
     paired: Boolean(res && res.paired),
     partnerJoined: Boolean(res && res.partnerJoined),
@@ -1440,8 +1451,8 @@ async function parseScheduleImage(filePath, maxPeriods) {
       maxPeriods: Number(maxPeriods) || 0,
     });
   } catch (error) {
-    // handleParseSchedule 内部会在 finally 清理合法 fileID；仅当请求未进入云函数或旧版云函数不支持时由客户端兜底清理
-    if (!error || !error.code || error.code === 'UNKNOWN_ACTION') {
+    // handleParseSchedule 内部会在 finally 清理合法 fileID；仅当请求未进入云函数、传输失败或旧版云函数不支持时由客户端兜底清理
+    if (!error || !error.code || error.code === 'UNKNOWN_ACTION' || error.code === 'CLOUD_TRANSPORT') {
       await deleteCloudFiles([uploaded.fileID]).catch(function (cleanErr) {
         if (cleanErr && cleanErr.code === 'UNKNOWN_ACTION' && wx.cloud && typeof wx.cloud.deleteFile === 'function') {
           return wx.cloud.deleteFile({ fileList: [uploaded.fileID] }).catch(function () {});

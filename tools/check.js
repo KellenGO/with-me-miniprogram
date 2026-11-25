@@ -213,7 +213,14 @@ allDynamic.forEach(expandDynamic);
 
 // ---------- app.json ----------
 const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
-app.pages.forEach(function (p) {
+const registeredPages = (app.pages || []).slice();
+(app.subpackages || []).forEach(function (pkg) {
+  const root = String((pkg && pkg.root) || '').replace(/\/+$/, '');
+  (pkg && Array.isArray(pkg.pages) ? pkg.pages : []).forEach(function (p) {
+    registeredPages.push(root ? root + '/' + p : p);
+  });
+});
+registeredPages.forEach(function (p) {
   ['js', 'json', 'wxml', 'wxss'].forEach(function (ext) {
     if (!fs.existsSync(p + '.' + ext)) {
       fail('app.json 注册了 ' + p + '，但没有 ' + p + '.' + ext);

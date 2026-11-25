@@ -20,6 +20,7 @@ var getSt = function (ownerInstance) {
   if (typeof st.settled === 'undefined') {
     st.settled = 0;
     st.mode = 'idle';
+    st.moved = false;
     st.width = 375;
     st.tapSeq = -1;
   }
@@ -54,6 +55,7 @@ var onTouchStart = function (e, ownerInstance) {
     if (cur !== null) st.settled = clamp(cur, 0, MAX_TAB);
   }
   st.mode = 'touch';
+  st.moved = false;
 };
 
 var onTransition = function (e, ownerInstance) {
@@ -62,6 +64,7 @@ var onTransition = function (e, ownerInstance) {
   var detail = e && e.detail ? e.detail : null;
   var dx = detail ? toNum(detail.dx) : null;
   if (dx === null) dx = 0;
+  if (Math.abs(dx) > 0.5) st.moved = true;
   var width = st.width || 375;
   var pos = st.settled + dx / width;
   setLens(ownerInstance, pos, false);
@@ -70,7 +73,7 @@ var onTransition = function (e, ownerInstance) {
 var onTouchEnd = function (e, ownerInstance) {
   var st = getSt(ownerInstance);
   if (st.mode === 'touch') {
-    st.mode = 'settling';
+    st.mode = st.moved ? 'settling' : 'idle';
   }
 };
 
@@ -82,6 +85,7 @@ var onAnimationFinish = function (e, ownerInstance) {
   cur = clamp(cur, 0, MAX_TAB);
   st.settled = cur;
   st.mode = 'idle';
+  st.moved = false;
   setLens(ownerInstance, cur, false);
   ownerInstance.callMethod('onSwiperSettled', { current: cur });
 };
@@ -94,7 +98,11 @@ var onTapTab = function (e, ownerInstance) {
   if (target === null) return;
   target = clamp(target, 0, MAX_TAB);
   var cur = toNum(ds.current);
-  if (target === cur && st.mode === 'idle') {
+  if (target === cur && st.mode !== 'touch') {
+    st.mode = 'idle';
+    st.settled = cur;
+    st.moved = false;
+    setLens(ownerInstance, cur, false);
     ownerInstance.callMethod('onTapActiveTab', { index: target });
     return;
   }
@@ -112,9 +120,24 @@ var onProgrammaticSwitch = function (newVal, oldVal, ownerInstance) {
   var target = toNum(newVal.index);
   if (target === null) target = 0;
   target = clamp(target, 0, MAX_TAB);
+  if (target === st.settled && st.mode === 'idle') {
+    setLens(ownerInstance, target, false);
+    return;
+  }
   st.mode = 'tap';
   st.settled = target;
   setLens(ownerInstance, target, true);
+};
+
+var onActiveTabSync = function (newVal, oldVal, ownerInstance) {
+  var st = getSt(ownerInstance);
+  var target = toNum(newVal);
+  if (target === null) return;
+  target = clamp(target, 0, MAX_TAB);
+  if (st.mode === 'idle') {
+    st.settled = target;
+    setLens(ownerInstance, target, false);
+  }
 };
 
 module.exports = {
@@ -123,5 +146,6 @@ module.exports = {
   onTouchEnd: onTouchEnd,
   onAnimationFinish: onAnimationFinish,
   onTapTab: onTapTab,
-  onProgrammaticSwitch: onProgrammaticSwitch
+  onProgrammaticSwitch: onProgrammaticSwitch,
+  onActiveTabSync: onActiveTabSync
 };

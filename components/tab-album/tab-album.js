@@ -38,6 +38,8 @@ Component({
       this.refresh();
     },
     detached: function () {
+      this._detached = true;
+      this._refreshSeq = (this._refreshSeq || 0) + 1;
       motion.clearTimers(this);
     },
   },
@@ -55,13 +57,20 @@ Component({
 
   methods: {
     async refresh() {
+      const seq = (this._refreshSeq || 0) + 1;
+      this._refreshSeq = seq;
       try {
         const results = await Promise.all([
           store.fetchAll('album'),
           store.fetchAll('photo'),
         ]);
+        if (this._detached || seq !== this._refreshSeq) return;
         const rawAlbums = results[0];
         const photos = results[1];
+        this._maxOrder = rawAlbums.reduce(function (max, album) {
+          const order = Number(album && album.order);
+          return Number.isFinite(order) ? Math.max(max, order) : max;
+        }, -1);
 
         const albumIds = new Set(rawAlbums.map(function (album) { return album._id; }));
         const byAlbum = Object.create(null);
@@ -105,9 +114,9 @@ Component({
           a.preview.forEach(function (id) { coverIds.push(id); });
         });
         const urls = await store.getAlbumPhotoUrls(coverIds);
+        if (this._detached || seq !== this._refreshSeq) return;
         albums.forEach(function (a) {
-          a.preview = a.preview.map(function (id) { return images.display(id, urls); });
-          a.cover = a.preview[0] || '';
+          a.preview = a.preview.map(function (id) { return images.display(id, urls); }).filter(Boolean);
         });
 
         const unfiled = byAlbum[UNFILED] || [];
@@ -119,6 +128,7 @@ Component({
           totalPhotos: photos.length,
         });
       } catch (error) {
+        if (this._detached || seq !== this._refreshSeq) return;
         console.error('[album] 加载失败', error);
         this.setData({ loading: false });
         wx.showToast({ title: '加载失败，下拉重试', icon: 'none' });
@@ -170,17 +180,20 @@ Component({
     },
 
     async saveName() {
+      if (this._savingName) return;
       const name = String(this.data.nameValue || '').trim();
       if (name === '') return this.toast('请输入相册名称');
 
+      this._savingName = true;
       wx.showLoading({ title: '保存中', mask: true });
       try {
         if (this.data.nameMode === 'rename') {
           await store.updateItem('album', this.data.renameId, { name: name });
         } else {
+          const nextOrder = typeof this._maxOrder === 'number' ? this._maxOrder + 1 : this.data.albums.length;
           await store.addItem('album', {
             name: name,
-            order: this.data.albums.length,
+            order: nextOrder,
           });
         }
         wx.hideLoading();
@@ -191,6 +204,8 @@ Component({
         wx.hideLoading();
         console.error('[album] 保存相册失败', error);
         this.toast('保存失败');
+      } finally {
+        this._savingName = false;
       }
     },
 
@@ -218,8 +233,10 @@ Component({
             const inside = photos.filter(function (p) {
               return p.albumId === id;
             });
-            for (let i = 0; i < inside.length; i += 1) {
-              await store.updateItem('photo', inside[i]._id, { albumId: '' });
+            for (let i = 0; i < inside.length; i += 5) {
+              await Promise.all(inside.slice(i, i + 5).map(function (p) {
+                return store.updateItem('photo', p._id, { albumId: '' });
+              }));
             }
             await store.removeItem('album', id);
             wx.hideLoading();

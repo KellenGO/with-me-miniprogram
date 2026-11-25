@@ -126,17 +126,72 @@ function firstTempUrl(res) {
   return item && item.tempFileURL ? item.tempFileURL : '';
 }
 
-function resolveViaCloudFn(fileID) {
+function resolveViaCloudFnBatch(fileIDs) {
+  if (!Array.isArray(fileIDs) || fileIDs.length === 0) return Promise.resolve({});
   if (!wx.cloud || typeof wx.cloud.callFunction !== 'function') {
     return Promise.reject(new Error('字体链接获取失败'));
   }
-  return wx.cloud.callFunction({
-    name: 'coupleSync',
-    data: { action: 'getFontUrls', fileList: [fileID] },
-  }).then(function (res) {
-    const url = firstTempUrl(res && res.result);
+  const map = Object.create(null);
+  const chunks = [];
+  for (let i = 0; i < fileIDs.length; i += 16) {
+    chunks.push(fileIDs.slice(i, i + 16));
+  }
+  return Promise.all(chunks.map(function (chunk) {
+    return wx.cloud.callFunction({
+      name: 'coupleSync',
+      data: { action: 'getFontUrls', fileList: chunk },
+    }).then(function (res) {
+      const list = (res && res.result && res.result.fileList) || [];
+      list.forEach(function (item, idx) {
+        const id = (item && item.fileID) || (list.length === chunk.length ? chunk[idx] : '');
+        if (item && id && item.tempFileURL) {
+          map[id] = item.tempFileURL;
+        }
+      });
+    });
+  })).then(function () {
+    return map;
+  });
+}
+
+function resolveViaCloudFn(fileID) {
+  return resolveViaCloudFnBatch([fileID]).then(function (map) {
+    const url = map[fileID] || '';
     if (!url) throw new Error('字体链接获取失败');
     return url;
+  });
+}
+
+function resolveBatchUrls(fileIDs) {
+  const unique = Array.from(new Set((fileIDs || []).filter(function (id) {
+    return typeof id === 'string' && id.indexOf('cloud://') === 0;
+  })));
+  if (unique.length === 0 || !wx.cloud) return Promise.resolve(Object.create(null));
+
+  const out = Object.create(null);
+  const direct = typeof wx.cloud.getTempFileURL === 'function'
+    ? Promise.resolve().then(function () {
+        return wx.cloud.getTempFileURL({ fileList: unique });
+      }).then(function (res) {
+        const list = (res && res.fileList) || [];
+        list.forEach(function (item, idx) {
+          const id = (item && item.fileID) || (list.length === unique.length ? unique[idx] : '');
+          if (item && id && item.tempFileURL) {
+            out[id] = item.tempFileURL;
+          }
+        });
+      }).catch(function () {})
+    : Promise.resolve();
+
+  return direct.then(function () {
+    const missing = unique.filter(function (id) { return !out[id]; });
+    if (missing.length === 0) return out;
+    return resolveViaCloudFnBatch(missing).then(function (fallback) {
+      Object.keys(fallback).forEach(function (k) { out[k] = fallback[k]; });
+      return out;
+    }).catch(function () {
+      return out;
+    });
   });
 }
 
@@ -146,7 +201,9 @@ function resolveUrl(font) {
   if (!wx.cloud) return Promise.reject(new Error('云开发不可用'));
 
   const direct = typeof wx.cloud.getTempFileURL === 'function'
-    ? wx.cloud.getTempFileURL({ fileList: [font.fileID] }).then(function (res) {
+    ? Promise.resolve().then(function () {
+        return wx.cloud.getTempFileURL({ fileList: [font.fileID] });
+      }).then(function (res) {
         const url = firstTempUrl(res);
         if (!url) throw new Error('字体链接获取失败');
         return url;
@@ -158,7 +215,7 @@ function resolveUrl(font) {
   });
 }
 
-function ensureFontLoaded(fontId) {
+function ensureFontLoadedWithUrl(fontId, resolvedUrl) {
   const font = getFont(fontId);
   if (!hasSource(font)) return Promise.resolve({ ok: true, status: 'fallback' });
   if (_status[font.id] === 'loaded') return Promise.resolve({ ok: true, status: 'loaded' });
@@ -168,8 +225,12 @@ function ensureFontLoaded(fontId) {
   }
 
   _status[font.id] = 'loading';
-  const pending = resolveUrl(font)
+  const urlPromise = resolvedUrl ? Promise.resolve(resolvedUrl) : resolveUrl(font);
+  const pending = urlPromise
     .then(function (url) {
+      if (typeof wx === 'undefined' || typeof wx.loadFontFace !== 'function') {
+        throw new Error('loadFontFace 不可用');
+      }
       return new Promise(function (resolve, reject) {
         wx.loadFontFace({
           family: font.family,
@@ -200,6 +261,10 @@ function ensureFontLoaded(fontId) {
   return pending;
 }
 
+function ensureFontLoaded(fontId) {
+  return ensureFontLoadedWithUrl(fontId, '');
+}
+
 function preloadFonts(fontIds) {
   const seen = Object.create(null);
   const list = (Array.isArray(fontIds) ? fontIds : []).filter(function (id) {
@@ -207,7 +272,24 @@ function preloadFonts(fontIds) {
     seen[id] = true;
     return true;
   });
-  return Promise.all(list.map(ensureFontLoaded));
+  const toResolve = [];
+  list.forEach(function (id) {
+    const f = getFont(id);
+    if (!hasSource(f) || _status[f.id] === 'loaded' || _pending[f.id]) return;
+    if (!f.url && f.fileID.indexOf('cloud://') === 0) {
+      toResolve.push(f.fileID);
+    }
+  });
+  if (toResolve.length <= 1) {
+    return Promise.all(list.map(ensureFontLoaded));
+  }
+  return resolveBatchUrls(toResolve).then(function (urlMap) {
+    return Promise.all(list.map(function (id) {
+      const f = getFont(id);
+      const url = f && f.fileID ? urlMap[f.fileID] || '' : '';
+      return ensureFontLoadedWithUrl(id, url);
+    }));
+  });
 }
 
 function resetFontCache() {

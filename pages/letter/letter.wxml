@@ -187,7 +187,7 @@
         <view wx:if="{{previewing}}" class="top-pill top-pill--icon press {{exporting ? 'is-busy' : ''}}" bindtap="exportPoster" aria-label="保存图片">
           <image class="top-pill__ic" src="/images/ic/download-ink.png" mode="aspectFit" />
         </view>
-        <button class="top-save press" bindtap="submit">保存</button>
+        <button class="top-save press" bindtap="submit" disabled="{{saving}}">保存</button>
       </view>
     </view>
 
@@ -399,7 +399,7 @@
           <view wx:for="{{fontList}}" wx:key="id" class="font-chip press {{fontId === item.id ? 'is-on' : ''}}"
             data-id="{{item.id}}" bindtap="pickFont">
             <view class="font-chip__main">
-              <text class="font-chip__sample" style="font-family:{{item.cssFallback}};">{{item.sampleText || 'Aa'}}</text>
+              <text class="font-chip__sample" style="font-family:{{fontCssMap[item.id] || item.cssFallback}};">{{item.sampleText || 'Aa'}}</text>
               <view class="font-chip__meta">
                 <text class="font-chip__name">{{item.name}}</text>
                 <text class="font-chip__script">{{item.script === 'en' ? 'EN' : item.script === 'both' ? '双语' : '中'}}</text>

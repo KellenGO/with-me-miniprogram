@@ -102,9 +102,19 @@ function toView(value, presetColor) {
       clear: space.size > 0 && space.paperId === 'clear' };
   }
   const innerRatio = (100 - journal.left.size - journal.right.size) / 100;
-  const stickerBottom = journal.layers.reduce((height, layer) => Math.max(height, layer.y + geometry(layer).maxY), 0);
-  const presetHeight = Math.max(0, stickerBottom - journal.head.size - journal.tail.size);
   const underText = {};
+  let stickerBottom = 0;
+  const layers = journal.layers.map((layer) => {
+    const sticker = stickers.getSticker(layer.stickerId);
+    if (layer.underText) underText[layer.key] = true;
+    const frame = geometry(layer);
+    stickerBottom = Math.max(stickerBottom, layer.y + frame.maxY);
+    const [left, top, width, height] = frame.bounds;
+    return { ...layer, src: sticker.src, name: sticker.name, opacity: layer.underText ? UNDER_TEXT_OPACITY : 1,
+      frame, cropStyle: 'left:' + (-left / width * 100) + '%;top:' + (-top / height * 100) + '%;width:' +
+        (frame.imageWidth / width * 100) + '%;height:' + (frame.imageHeight / height * 100) + '%;' };
+  });
+  const presetHeight = Math.max(0, stickerBottom - journal.head.size - journal.tail.size);
   return {
     ...journal,
     ...spaces,
@@ -117,15 +127,7 @@ function toView(value, presetColor) {
     footerHeight: FOOTER_HEIGHT / innerRatio,
     boardHeight: Math.max(MIN_BOARD_HEIGHT, presetHeight - FOOTER_HEIGHT) / innerRatio,
     textTop: journal.textOffset / innerRatio + TEXT_PADDING,
-    layers: journal.layers.map((layer) => {
-      const sticker = stickers.getSticker(layer.stickerId);
-      if (layer.underText) underText[layer.key] = true;
-      const frame = geometry(layer);
-      const [left, top, width, height] = frame.bounds;
-      return { ...layer, src: sticker.src, name: sticker.name, opacity: layer.underText ? UNDER_TEXT_OPACITY : 1,
-        frame, cropStyle: 'left:' + (-left / width * 100) + '%;top:' + (-top / height * 100) + '%;width:' +
-          (frame.imageWidth / width * 100) + '%;height:' + (frame.imageHeight / height * 100) + '%;' };
-    }),
+    layers,
   };
 }
 

@@ -1,6 +1,6 @@
 <view class="tabbar-wrap {{conceptLayout ? 'concept-nav' : ''}} {{tabBarHidden ? 'is-hidden' : ''}}">
   <view class="tabbar">
-    <view wx:if="{{!conceptLayout}}" class="tabbar__lens" style="transform: translate3d({{activeTab * 100}}%, 0, 0);"></view>
+    <view wx:if="{{!conceptLayout}}" class="tabbar__lens" activetab="{{activeTab}}" change:activetab="{{tabAnim.onActiveTabSync}}"></view>
     <view
       wx:for="{{tabs}}"
       wx:key="key"

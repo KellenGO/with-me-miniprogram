@@ -190,9 +190,11 @@ function dayInfo(item, now) {
   if (repeat && backward && passed > 3650) {
     out.dir = 'forward';
     out.days = forwardDays;
-    out.dirText = '还有';
-    out.mainText = String(forwardDays);
-    out.unit = '天';
+    if (!isToday) {
+      out.dirText = '还有';
+      out.mainText = String(forwardDays);
+      out.unit = '天';
+    }
     out.subText = '';
     return out;
   }
