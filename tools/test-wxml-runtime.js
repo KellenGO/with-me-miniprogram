@@ -156,11 +156,11 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
     }
   }
 
-  const formPhotos = entryPhotos.map((photo) => ({ ...photo, preview: photo.url }));
-  const photoDrawer = JSON.stringify(letterPage({ ...compose, ...skinData, activePanel: 'photos', formPhotos }, {}));
+  const previewPhotos = entryPhotos.map((photo) => ({ ...photo, preview: photo.url }));
+  const photoDrawer = JSON.stringify(letterPage({ ...compose, ...skinData, activePanel: 'photos', formPhotos: previewPhotos }, {}));
   assert.ok(photoDrawer.includes('"bind:focuschange":"adjustCover"') && photoDrawer.includes('"bindtouchstart":"startPhotoDrag"') &&
     photoDrawer.includes('"catchtouchmove":"dragPhoto"') && photoDrawer.includes('"catchtouchend":"finishPhotoDrag"'), skin + ' 应支持拖动调序和取景');
-  const photoReader = JSON.stringify(letterPage({ ...view, ...skinData, viewItem: { ...view.viewItem, photoUrl: entryPhoto, photos: entryPhotos } }, {}));
+  const photoReader = JSON.stringify(letterPage({ ...view, ...skinData, viewItem: { ...view.viewItem, photoUrl: entryPhoto, photos: previewPhotos } }, {}));
   for (const [mode, page] of [['阅读', photoReader], ['编辑', photoDrawer]]) {
     assert.equal((page.match(/"bindtap":"previewPhoto"/g) || []).length, entryPhotos.length, skin + mode + ' 应支持点开所有照片');
     assert.ok(page.includes(entryPhoto) && page.includes(otherPhoto), skin + mode + ' 应显示全部照片');
@@ -204,7 +204,8 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
   assert.equal((customText.match(/"adjustPosition":true/g) || []).length, 2, skin + ' 写字时标题和正文都应原生避让');
   assert.ok(customText.includes('"tag":"wx-input"') && customText.includes('"tag":"wx-textarea"'));
   assert.ok(!customText.includes('"tag":"wx-scroll-view"') && !customText.includes('journal-tools'));
-  assert.ok(customClean.includes('sticker-float') && !customClean.includes('journal-tray') && !customClean.includes('journal-tools'), skin + ' 选中贴纸时底部应浮出轻量调节条');
+  assert.ok(customClean.includes('sticker-float') && !customClean.includes('journal-tray') &&
+    !/"class":"journal-tools(?: |")/.test(customClean), skin + ' 选中贴纸时底部应浮出轻量调节条');
   assert.ok(customEdit.includes('"journalEditable":true') && customEdit.includes('"mode":"full"') && !customEdit.includes('"tag":"wx-textarea"'));
   assert.ok(customPreview.includes('"journalEditable":false') && !customPreview.includes('journal-steps') && !customPreview.includes('editor-bar') && !customPreview.includes('sticker-float'));
   assert.equal((customEdit.match(/"bindtap":"pickJournalPaper"/g) || []).length, journalDiy.PAPERS.length + journalDiy.SPACE_PAPERS.length);

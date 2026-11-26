@@ -658,6 +658,9 @@ async function runMessage() {
 
   msg.onLoad();
   await tick();
+  check('留言页首次可见时才加载', msg.data.loading, true);
+  msg.onShow();
+  await tick();
   check('空留言能加载', msg.data.loading, false);
   check('初始没有消息', msg.data.list.length, 0);
 
@@ -677,7 +680,8 @@ async function runMessage() {
   check('自己的气泡在右边', msg.data.list[0].side, 'right');
   check('自己的消息标记为 mine', msg.data.list[0].mine, true);
 
-  await store2.addItem('message', { from: 'ta', text: '在上课', at: Date.now() });
+  const receivedAt = saved.message[0].at + 1;
+  await store2.addItem('message', { from: 'ta', text: '在上课', at: receivedAt });
   msg._lastAt = 0;
   await msg.refresh();
   await tick();
@@ -720,16 +724,35 @@ async function runMessage() {
     beforeCount - 1
   );
 
-  msg.onShow();
-  await tick();
   const old = msg.data.list[0];
-  const newAt = Date.now() + 1000;
+  const newAt = receivedAt + 1;
   await store2.removeItem('message', old._id);
   await store2.addItem('message', { from: 'ta', text: '下课了', at: newAt });
   await msg.refresh(true);
   check('轮询能更新数量相同的新留言', msg.data.list[0].text, '下课了');
-  check('刷新成功后按已收到的留言更新时间标记已读', wx.getStorageSync('message_seen_at'), newAt);
-  msg.onHide();
+  check('刷新成功后按已收到的留言更新时间标记已读', store2.getMessageSeenAt(), newAt);
+
+  const fetchAll = store2.fetchAll;
+  const routes = [];
+  wx.reLaunch = ({ url }) => routes.push(url);
+  const notPaired = Object.assign(new Error('未配对'), { code: 'NOT_PAIRED' });
+  let rejectFetch;
+  try {
+    store2.fetchAll = () => new Promise((resolve, reject) => { rejectFetch = reject; });
+    const outdated = msg.refresh(true);
+    msg.onHide();
+    rejectFetch(notPaired);
+    await outdated;
+    check('离开留言页后忽略过期请求的未配对结果', routes, []);
+
+    store2.fetchAll = () => Promise.reject(notPaired);
+    msg.onShow();
+    await tick();
+    check('当前留言页收到未配对结果仍回到配对引导', routes, ['/pages/pair/pair']);
+  } finally {
+    store2.fetchAll = fetchAll;
+    msg.onHide();
+  }
 }
 
 
@@ -862,7 +885,7 @@ async function runHomeStatus() {
     { text: '自己的留言', from: 'momo', at: 25, _createdAt: 1 },
   ];
   global.wx.setStorageSync('couple_local_state', saved);
-  global.wx.setStorageSync('message_seen_at', 20);
+  require('../utils/store.js').setMessageSeenAt(20);
   await home.refresh();
   check('首页按留言时间取最新，同时间显示靠后的留言', home.data.lastMessage.text, '最新留言');
   check('首页未读兼容旧发送方字段，只统计对方新留言', home.data.unreadCount, 1);
@@ -937,14 +960,30 @@ async function runSchedule() {
   saved.course = [
     { _id: 'first', name: '跨午休课程', who: 'momo', day: '1', start: '4', end: '6', _createdAt: 2 },
     { _id: 'second', name: '旧的重叠课程', who: 'momo', day: 1, start: 5, end: 7, _createdAt: 1 },
+    { _id: 'middle', name: '中间一节', who: 'momo', day: 2, start: 5, end: 5, _createdAt: 2 },
+    { _id: 'split', name: '中间重叠的旧课程', who: 'momo', day: 2, start: 4, end: 6, _createdAt: 1 },
   ];
   global.wx.setStorageSync('couple_local_state', saved);
   await sched.refresh();
   const oldRows = sched.data.grid.slice(3, 7).map((row) => row[1]);
-  check('旧课程支持字符串节次，重叠格优先使用列表中第一门课', oldRows.map((cell) => cell._id), [
+  check('旧课程支持字符串节次，重叠格优先使用列表中第一门课', oldRows.map((cell) => cell && cell._id), [
     'first', 'first', 'first', 'second',
   ]);
   check('跨午休连排的起始格保留间隔高度', oldRows[0].blockHeight, 326);
+  const remaining = oldRows[3] || {};
+  const conceptTail = sched.data.conceptRows[6].cells.find((cell) => cell.key === 1) || {};
+  check('旧课程未重叠的节次在两种布局都显示为单节', [
+    remaining.showText, remaining.blockHeight, conceptTail.name, conceptTail.span,
+  ], [true, 100, '旧的重叠课程', 1]);
+  check('旧课程中间遇到冲突时，两侧空位分别显示', sched.data.grid.slice(3, 6).map((row) => {
+    const cell = row[2];
+    return cell && [cell._id, cell.span, cell.showText];
+  }), [['split', 1, true], ['middle', 1, true], ['split', 1, true]]);
+  sched.openEdit(ev({ day: 1, period: 6 }));
+  check('点击未重叠节次仍能编辑原课程的完整节次', [
+    sched.data.formId, sched.data.formStartIndex, sched.data.formEndIndex,
+  ], ['second', 4, 6]);
+  sched.closeForm();
 }
 
 async function runMainShell() {

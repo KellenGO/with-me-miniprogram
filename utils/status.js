@@ -278,10 +278,6 @@ function resolveAutoStatus(autoCfg, courses, who, schedule, now, week) {
   const date = now || new Date();
   const mins = date.getHours() * 60 + date.getMinutes();
 
-  const userCourses = (courses || []).filter(function (c) {
-    return c.who === who;
-  });
-
   if (cfg.classEnabled) {
     const course = periods.courseNow(courses, who, schedule, date, week);
     if (course) {
@@ -311,9 +307,9 @@ function resolveAutoStatus(autoCfg, courses, who, schedule, now, week) {
     }
   }
 
-  if (cfg.classEnabled && userCourses.length === 0) {
+  if (cfg.classEnabled) {
     const state = periods.periodState(schedule, date);
-    if (state.state === 'class') {
+    if (state.state === 'class' && !(courses || []).some(function (c) { return c.who === who; })) {
       return {
         kind: 'class',
         icon: 'school',

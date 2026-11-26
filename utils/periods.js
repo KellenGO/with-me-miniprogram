@@ -225,7 +225,7 @@ function courseNow(courses, who, schedule, now, week) {
   if (index === 0) return undefined;
   // JS 的 getDay：0 是周日。这里统一成 0 是周一。
   var day = (date.getDay() + 6) % 7;
-  return (courses || []).filter(function (c) {
+  return (courses || []).find(function (c) {
     return (
       c.who === who &&
       Number(c.day) === day &&
@@ -233,7 +233,7 @@ function courseNow(courses, who, schedule, now, week) {
       index <= Number(c.end || c.start) &&
       courseWeeks.isCourseInWeek(c, week)
     );
-  })[0];
+  });
 }
 
 /**

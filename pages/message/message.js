@@ -56,13 +56,11 @@ Page({
     });
     theme.syncNavBar(t0.myTheme);
     this._lastNavTheme = t0.myTheme;
-    this.refresh();
   },
 
   onShow: function () {
     this._visible = true;
-    if (this._shownOnce) this.refresh();
-    this._shownOnce = true;
+    this.refresh();
     this.startPolling();
   },
 
@@ -174,12 +172,13 @@ Page({
         }
       }
     } catch (error) {
+      if (seq !== this._refreshSeq) return;
       if (error && error.code === 'NOT_PAIRED') {
         this.stopPolling();
         wx.reLaunch({ url: '/pages/pair/pair' });
         return;
       }
-      if (!silent && seq === this._refreshSeq) {
+      if (!silent) {
         console.error('[message] 加载失败', error);
         this.setData({ loading: false });
         wx.showToast({ title: '加载失败', icon: 'none' });

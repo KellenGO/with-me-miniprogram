@@ -53,13 +53,8 @@ function buildConceptRows(grid) {
       cells: (row || []).map(function (cell, dayIndex) {
         if (rowIndex < coveredUntil[dayIndex]) return null;
 
-        let span = 1;
+        const span = cell ? cell.span : 1;
         if (cell) {
-          for (let i = rowIndex + 1; i < cell.end; i += 1) {
-            const next = grid[i][dayIndex];
-            if (!next || next._id !== cell._id) break;
-            span += 1;
-          }
           coveredUntil[dayIndex] = rowIndex + span;
         }
 
@@ -378,21 +373,7 @@ Component({
         const start = Math.max(1, Math.floor(Number(course.start) || 1));
         const end = Math.min(rows.length, Math.floor(Number(course.end || course.start) || start));
         if (start > end) continue;
-        let hasCollision = false;
-        for (let p = start; p <= end; p += 1) {
-          if (grid[p - 1][day]) {
-            hasCollision = true;
-            break;
-          }
-        }
-        if (hasCollision) continue;
 
-        const span = end - start + 1;
-        let blockHeight = span * CELL_HEIGHT + (span - 1) * 4;
-        for (let i = start; i < end; i += 1) {
-          if (rows[i].gapBefore) blockHeight += 18;
-        }
-        const isNow = day === todayDay && nowIndex >= start && nowIndex <= end;
         const palette = courseColors.resolveCourseColor(course, colorMap);
         const cell = {
           _id: course._id,
@@ -404,23 +385,42 @@ Component({
           end: end,
           weeks: courseWeeks.normalizeWeeks(course.weeks),
           color: course.color || '',
-          isNow: isNow,
-          span: span,
-          blockStyle: courseColors.blockStyleOf(palette, isNow),
           nameStyle: 'color: ' + palette.text + ';',
           roomStyle: 'color: ' + palette.roomText + ';',
           dotStyle: 'background: rgba(' + palette.rgb + ', 0.94);',
         };
 
-        for (let period = start; period <= end; period += 1) {
-          const isStart = period === start;
-          grid[period - 1][day] = {
+        // 旧课有重叠时，按连续空格排版，点击仍编辑原来的课程节次。
+        let first = start;
+        while (first <= end) {
+          if (grid[first - 1][day]) {
+            first += 1;
+            continue;
+          }
+          let last = first;
+          let gapHeight = 0;
+          while (last < end && !grid[last][day]) {
+            if (rows[last].gapBefore) gapHeight += 18;
+            last += 1;
+          }
+          const span = last - first + 1;
+          const isNow = day === todayDay && nowIndex >= first && nowIndex <= last;
+          const block = {
             ...cell,
-            isStart: isStart,
-            isEnd: period === end,
-            showText: isStart,
-            blockHeight: blockHeight,
+            isNow: isNow,
+            span: span,
+            blockStyle: courseColors.blockStyleOf(palette, isNow),
+            blockHeight: span * CELL_HEIGHT + (span - 1) * 4 + gapHeight,
           };
+          for (let period = first; period <= last; period += 1) {
+            grid[period - 1][day] = {
+              ...block,
+              isStart: period === first,
+              isEnd: period === last,
+              showText: period === first,
+            };
+          }
+          first = last + 1;
         }
       }
       return grid;

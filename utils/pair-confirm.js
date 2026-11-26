@@ -34,7 +34,7 @@ async function confirmLeaveSpace(options) {
     confirmColor: '#944D53',
   });
   if (!confirmation.confirm) return false;
-  if (String(confirmation.content || '').trim() === PHRASE) return true;
+  if (confirmation.content === PHRASE) return true;
   wx.showToast({ title: '请输入完整确认语', icon: 'none' });
   return false;
 }
