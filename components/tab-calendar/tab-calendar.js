@@ -139,20 +139,22 @@ Component({
               return m.info.dir === tab;
             });
 
-      const forward = all.filter(function (m) {
-        return m.info.dir === 'forward';
-      }).length;
-
       const patch = Object.assign({
         tab: tab,
         list: list,
-        counts: {
+      }, extraPatch || {});
+      if (source) {
+        let forward = 0;
+        for (const item of all) {
+          if (item.info.dir === 'forward') forward += 1;
+        }
+        patch.all = all;
+        patch.counts = {
           all: all.length,
           backward: all.length - forward,
           forward: forward,
-        },
-      }, extraPatch || {});
-      if (source) patch.all = all;
+        };
+      }
       this.setData(patch);
     },
 

@@ -351,11 +351,11 @@
                   <view wx:if="{{item.note}}" class="stauto-item__note">{{item.note}}</view>
                 </view>
                 <view class="spring-switch {{item.enabled ? 'is-on' : ''}}"
-                  data-index="{{index}}" bindtap="toggleAutoRule"
+                  data-id="{{item.id}}" bindtap="toggleAutoRule"
                   aria-role="switch" aria-label="启用规则" aria-checked="{{item.enabled}}">
                   <view class="spring-switch__thumb"></view>
                 </view>
-                <view class="stauto-item__del press-icon" data-index="{{index}}" bindtap="removeAutoRule" aria-label="删除">
+                <view class="stauto-item__del press-icon" data-id="{{item.id}}" bindtap="removeAutoRule" aria-label="删除">
                   <image class="stauto-item__del-ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
                 </view>
               </view>

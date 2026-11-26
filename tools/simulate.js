@@ -877,6 +877,50 @@ async function runHomeStatus() {
   check('无自动规则时清除状态后不显示状态', home.data.myStatusHas, false);
   check('无自动规则时清除状态后 kind 恢复 idle', home.data.myStatusKind, 'idle');
 
+  const store = require('../utils/store.js');
+  const saveProfile = store.saveProfile;
+  let signalSave;
+  const saveStarted = new Promise((resolve) => { signalSave = resolve; });
+  let releaseSave;
+  store.saveProfile = async function (patch, partial) {
+    if (patch.statusAutoMomo && !releaseSave) {
+      await new Promise((resolve) => {
+        releaseSave = resolve;
+        signalSave();
+      });
+    }
+    return saveProfile(patch, partial);
+  };
+  try {
+    home.onRuleStartChange(ev({}, { value: '07:30' }));
+    home.onRuleEndChange(ev({}, { value: '08:30' }));
+    const adding = home.addAutoRule();
+    await saveStarted;
+    const duplicate = home.addAutoRule();
+    const toggling = home.toggleAutoClass();
+    releaseSave();
+    await Promise.all([adding, duplicate, toggling]);
+    const config = (await store.loadProfile()).statusAutoMomo;
+    check('连点新增并切换上课开关，两项修改都保留且规则只添加一次', [
+      config.classEnabled, config.rules.length,
+    ], [true, 1]);
+
+    home.onRuleStartChange(ev({}, { value: '09:30' }));
+    home.onRuleEndChange(ev({}, { value: '10:30' }));
+    await home.addAutoRule();
+    const [first, second] = home.data.autoRules;
+    await Promise.all([
+      home.removeAutoRule(ev({ id: first.id })),
+      home.toggleAutoRule(ev({ id: second.id })),
+    ]);
+    const remaining = (await store.loadProfile()).statusAutoMomo.rules;
+    check('删除前一条时，排队的开关仍修改原本点击的规则', remaining.map((rule) => [
+      rule.id, rule.enabled,
+    ]), [[second.id, false]]);
+  } finally {
+    store.saveProfile = saveProfile;
+  }
+
   saved = global.wx.getStorageSync('couple_local_state');
   saved.message = [
     { text: '同一时间的前一条', from: 'momo', at: 30, _createdAt: 4 },
@@ -885,7 +929,7 @@ async function runHomeStatus() {
     { text: '自己的留言', from: 'momo', at: 25, _createdAt: 1 },
   ];
   global.wx.setStorageSync('couple_local_state', saved);
-  require('../utils/store.js').setMessageSeenAt(20);
+  store.setMessageSeenAt(20);
   await home.refresh();
   check('首页按留言时间取最新，同时间显示靠后的留言', home.data.lastMessage.text, '最新留言');
   check('首页未读兼容旧发送方字段，只统计对方新留言', home.data.unreadCount, 1);

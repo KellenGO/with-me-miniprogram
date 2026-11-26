@@ -492,18 +492,17 @@ Component({
       }
     },
 
-    async saveAutoConfig(nextCfg) {
-      if (this._savingAuto) {
-        this._queuedAutoCfg = nextCfg;
-        return false;
-      }
-      this._savingAuto = true;
-      let ok = false;
-      try {
-        let pending = nextCfg;
-        while (pending) {
-          this._queuedAutoCfg = null;
-          const clean = status.normalizeAutoConfig(pending);
+    saveAutoConfig(update) {
+      const pending = this._autoConfigSave || Promise.resolve();
+      this._autoConfigSave = pending.then(async () => {
+        if (this._detached) return false;
+        try {
+          const next = update({
+            classEnabled: this.data.autoClassEnabled,
+            rules: this.data.autoRules,
+          });
+          if (!next) return false;
+          const clean = status.normalizeAutoConfig(next);
           this._refreshSeq = (this._refreshSeq || 0) + 1;
           const saved = await store.saveProfile({ statusAutoMomo: clean }, true);
           if (this._detached) return false;
@@ -525,46 +524,36 @@ Component({
           if (typeof this.triggerEvent === 'function') {
             this.triggerEvent('profilechange', { source: 'home', profile: latest });
           }
-          ok = true;
-          pending = this._queuedAutoCfg;
+          return true;
+        } catch (error) {
+          console.error('[home] 保存自动状态失败', error);
+          if (!this._detached) wx.showToast({ title: '保存失败', icon: 'none' });
+          return false;
         }
-        return ok;
-      } catch (error) {
-        this._queuedAutoCfg = null;
-        console.error('[home] 保存自动状态失败', error);
-        wx.showToast({ title: '保存失败', icon: 'none' });
-        return false;
-      } finally {
-        this._savingAuto = false;
-      }
+      });
+      return this._autoConfigSave;
     },
 
     toggleAutoClass: function () {
-      this.saveAutoConfig({
-        classEnabled: !this.data.autoClassEnabled,
-        rules: this.data.autoRules,
-      });
+      return this.saveAutoConfig(({ classEnabled, rules }) => ({ classEnabled: !classEnabled, rules }));
     },
 
     toggleAutoRule: function (e) {
-      const idx = Number(e.currentTarget.dataset.index);
-      const rules = (this.data.autoRules || []).slice();
-      if (!rules[idx]) return;
-      rules[idx] = Object.assign({}, rules[idx], { enabled: !rules[idx].enabled });
-      this.saveAutoConfig({
-        classEnabled: this.data.autoClassEnabled,
-        rules: rules,
+      const id = e.currentTarget.dataset.id;
+      return this.saveAutoConfig(({ classEnabled, rules }) => {
+        const idx = rules.findIndex((rule) => rule.id === id);
+        if (idx < 0) return null;
+        const nextRules = rules.slice();
+        nextRules[idx] = Object.assign({}, rules[idx], { enabled: !rules[idx].enabled });
+        return { classEnabled, rules: nextRules };
       });
     },
 
     removeAutoRule: function (e) {
-      const idx = Number(e.currentTarget.dataset.index);
-      const rules = (this.data.autoRules || []).filter(function (_, i) {
-        return i !== idx;
-      });
-      this.saveAutoConfig({
-        classEnabled: this.data.autoClassEnabled,
-        rules: rules,
+      const id = e.currentTarget.dataset.id;
+      return this.saveAutoConfig(({ classEnabled, rules }) => {
+        const nextRules = rules.filter((rule) => rule.id !== id);
+        return nextRules.length < rules.length ? { classEnabled, rules: nextRules } : null;
       });
     },
 
@@ -627,6 +616,7 @@ Component({
     },
 
     async addAutoRule() {
+      if (this._addingAutoRule) return;
       const start = this.data.ruleStart;
       const end = this.data.ruleEnd;
       if (!start || !end || start === end) {
@@ -644,8 +634,7 @@ Component({
         opt = status.findStatus(this.data.ruleKind) || status.findStatus('sleep');
       }
       if (!opt) return;
-      const rules = (this.data.autoRules || []).slice();
-      rules.push({
+      const rule = {
         id: 'rule_' + store.newId(),
         start: start,
         end: end,
@@ -654,13 +643,15 @@ Component({
         text: opt.text,
         note: String(this.data.ruleNote || '').trim(),
         enabled: true,
-      });
-      const ok = await this.saveAutoConfig({
-        classEnabled: this.data.autoClassEnabled,
-        rules: rules,
-      });
-      if (ok && !this._detached) {
-        this.setData({ ruleNote: '', ruleCustomText: '', rulePickingKind: false });
+      };
+      this._addingAutoRule = true;
+      try {
+        const ok = await this.saveAutoConfig(({ classEnabled, rules }) => ({ classEnabled, rules: rules.concat(rule) }));
+        if (ok && !this._detached) {
+          this.setData({ ruleNote: '', ruleCustomText: '', rulePickingKind: false });
+        }
+      } finally {
+        this._addingAutoRule = false;
       }
     },
   },
