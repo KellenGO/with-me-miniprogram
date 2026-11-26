@@ -78,6 +78,7 @@ Page({
     viewMode: 'list',
     filterType: 'all',
     activeFolderId: '',
+    ledgerAnimClass: '',
 
     monthKey: ledgerUtil.currentMonthKey(),
     currentMonthKey: ledgerUtil.currentMonthKey(),
@@ -301,7 +302,7 @@ Page({
     }
   },
 
-  applyView: function (overrides) {
+  applyView: function (overrides, animDir) {
     const patch = overrides && typeof overrides === 'object' ? overrides : {};
     const viewWho = patch.viewWho !== undefined ? patch.viewWho : this.data.viewWho;
     const monthKey = patch.monthKey !== undefined ? patch.monthKey : this.data.monthKey;
@@ -310,8 +311,7 @@ Page({
     const now = new Date();
     const curMonth = ledgerUtil.currentMonthKey(now);
     const view = ledgerUtil.buildMonthView(this._rawDocs || [], viewWho, monthKey, filterType, activeFolderId, now);
-
-    this.setData(Object.assign({}, patch, {
+    const nextData = Object.assign({}, patch, {
       monthKey: view.summary.monthKey,
       currentMonthKey: curMonth,
       monthLabel: view.summary.monthLabel,
@@ -324,14 +324,19 @@ Page({
       dayGroups: view.dayGroups,
       hasEntries: view.dayGroups.length > 0,
       hasFolders: view.folders.length > 0,
-    }));
+    });
+    if (animDir) {
+      nextData.ledgerAnimClass = motion.triggerSwitchAnim(this, 'ledgerAnimClass', animDir);
+    }
+
+    this.setData(nextData);
   },
 
   switchWho: function (e) {
     const who = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.who;
     if (who !== 'momo' && who !== 'ta') return;
     if (who === this.data.viewWho) return;
-    this.applyView({ viewWho: who, activeFolderId: '' });
+    this.applyView({ viewWho: who, activeFolderId: '' }, who === 'ta' ? 'next' : 'prev');
   },
 
   switchViewMode: function (e) {
@@ -340,7 +345,7 @@ Page({
     if (mode === this.data.viewMode && !this.data.activeFolderId) return;
     const patch = { viewMode: mode, activeFolderId: '' };
     if (mode === 'folders') patch.filterType = 'all';
-    this.applyView(patch);
+    this.applyView(patch, mode === 'folders' ? 'next' : 'prev');
   },
 
   switchFilterType: function (e) {
@@ -352,35 +357,38 @@ Page({
     if (nextType !== 'all' && this.data.viewMode === 'folders' && !this.data.activeFolderId) {
       patch.viewMode = 'list';
     }
-    this.applyView(patch);
+    this.applyView(patch, 'fade');
   },
 
   prevMonth: function () {
-    this.applyView({ monthKey: ledgerUtil.shiftMonth(this.data.monthKey, -1) });
+    this.applyView({ monthKey: ledgerUtil.shiftMonth(this.data.monthKey, -1) }, 'prev');
   },
 
   nextMonth: function () {
-    this.applyView({ monthKey: ledgerUtil.shiftMonth(this.data.monthKey, 1) });
+    this.applyView({ monthKey: ledgerUtil.shiftMonth(this.data.monthKey, 1) }, 'next');
   },
 
   onMonthPick: function (e) {
     const val = String((e && e.detail && e.detail.value) || '').trim().slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(val)) return;
-    this.applyView({ monthKey: val });
+    if (val === this.data.monthKey) return;
+    this.applyView({ monthKey: val }, val > this.data.monthKey ? 'next' : 'prev');
   },
 
   backToCurrentMonth: function () {
-    this.applyView({ monthKey: ledgerUtil.currentMonthKey() });
+    const cur = ledgerUtil.currentMonthKey();
+    if (cur === this.data.monthKey) return;
+    this.applyView({ monthKey: cur }, cur > this.data.monthKey ? 'next' : 'prev');
   },
 
   openFolder: function (e) {
     const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
     if (!id) return;
-    this.applyView({ viewMode: 'folders', activeFolderId: id });
+    this.applyView({ viewMode: 'folders', activeFolderId: id }, 'next');
   },
 
   closeFolder: function () {
-    this.applyView({ activeFolderId: '', filterType: 'all' });
+    this.applyView({ activeFolderId: '', filterType: 'all' }, 'prev');
   },
 
   findEntryById: function (id) {

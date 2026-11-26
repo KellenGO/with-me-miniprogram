@@ -23,10 +23,10 @@
       </view>
 
       <include src="./footprint-tabs.wxml" />
-      <view wx:if="{{footprintView}}"><include src="./footprint-route.wxml" /></view>
+      <view wx:if="{{footprintView}}" class="{{viewAnimClass}}"><include src="./footprint-route.wxml" /></view>
       <view wx:elif="{{loading}}" class="loading">加载中…</view>
 
-      <block wx:else>
+      <view wx:else class="{{viewAnimClass}}">
         <!-- ============ 月份切换 ============ -->
         <view wx:if="{{groups.length > 0}}" class="months">
           <view class="months__pill">
@@ -128,7 +128,7 @@
           <text>暂无记录</text>
           <button class="btn btn--small" bindtap="openCompose">新增记录</button>
         </view>
-      </block>
+      </view>
     </view>
   </scroll-view>
 

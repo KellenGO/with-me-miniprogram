@@ -5,6 +5,7 @@ const tabBehavior = require('../../utils/tab-behavior.js');
 const motion = require('../../utils/motion.js');
 
 const TAB_ALL = 'all';
+const TAB_ORDER = { all: 0, backward: 1, forward: 2 };
 
 Component({
   behaviors: [tabBehavior],
@@ -22,6 +23,7 @@ Component({
     ],
     counts: { all: 0, backward: 0, forward: 0 },
     filtersOpen: false,
+    listAnimClass: '',
 
     editing: false,
     editingMounted: false,
@@ -157,7 +159,12 @@ Component({
     switchTab: function (e) {
       const tab = e.currentTarget.dataset.tab;
       if (tab === this.data.tab) return;
-      this.applyTab(tab);
+      const curOrd = TAB_ORDER[this.data.tab] !== undefined ? TAB_ORDER[this.data.tab] : 0;
+      const nextOrd = TAB_ORDER[tab] !== undefined ? TAB_ORDER[tab] : 0;
+      const dir = nextOrd >= curOrd ? 'next' : 'prev';
+      this.applyTab(tab, null, {
+        listAnimClass: motion.triggerSwitchAnim(this, 'listAnimClass', dir),
+      });
     },
 
     toggleFilters: function () {

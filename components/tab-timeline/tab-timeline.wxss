@@ -76,6 +76,7 @@
   font-variant-numeric: tabular-nums;
   background: var(--primary-soft);
   color: var(--primary-deep);
+  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
 }
 
 .trip-tab--active .trip-tab__count {
@@ -728,7 +729,11 @@
 .letter-skinned .tl-reader__stage { padding-bottom: 32rpx; }
 .tl-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8rpx; margin-bottom: 20rpx; }
 .tl-gallery--four, .tl-gallery--mosaic { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.tl-gallery__tile { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--skin-control, 12rpx); background: var(--surface-soft); }
+.tl-gallery__tile {
+  position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--skin-control, 12rpx); background: var(--surface-soft);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+.tl-gallery__tile:active { transform: scale(0.97); opacity: 0.88; }
 .tl-gallery--mosaic .tl-gallery__tile:first-child { grid-column: span 2; grid-row: span 2; }
 .tl-gallery__image { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tl-reader__dock {
@@ -747,5 +752,6 @@
 .tl-dock-btn__ic { width: 30rpx; height: 30rpx; }
 @media (prefers-reduced-motion: reduce) {
   .wall-stage--prev-a, .wall-stage--prev-b, .wall-stage--next-a, .wall-stage--next-b { animation: none !important; }
-  .wall-item__paper, .tl-reader-backdrop, .tl-reader-shell, .tl-reader__chrome { transition: none !important; }
+  .wall-item__paper, .tl-reader-backdrop, .tl-reader-shell, .tl-reader__chrome,
+  .trip-tabs__thumb, .trip-tab, .trip-tab__count, .trip-card, .tl-gallery__tile { transition: none !important; }
 }

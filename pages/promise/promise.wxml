@@ -46,7 +46,7 @@
   </view>
 
   <block wx:elif="{{tab === 'pending'}}">
-    <view wx:if="{{list.length > 0}}" class="prom-list">
+    <view wx:if="{{list.length > 0}}" class="prom-list {{tabAnimClass}}">
       <view
         wx:for="{{list}}"
         wx:key="_id"
@@ -107,7 +107,7 @@
   </block>
 
   <block wx:else>
-    <view wx:if="{{list.length > 0}}" class="done-list">
+    <view wx:if="{{list.length > 0}}" class="done-list {{tabAnimClass}}">
       <view
         wx:for="{{list}}"
         wx:key="_id"

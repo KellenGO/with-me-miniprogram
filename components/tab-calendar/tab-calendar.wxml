@@ -40,7 +40,7 @@
       <!-- ============ 列表 ============ -->
       <view wx:if="{{loading}}" class="loading">加载中…</view>
 
-      <view wx:elif="{{list.length > 0}}" class="day-list">
+      <view wx:elif="{{list.length > 0}}" class="day-list {{listAnimClass}}">
         <view wx:for="{{list}}" wx:key="_id"
           class="day day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}} {{item.bgImageSrc ? 'day--has-bg' : ''}} {{item.pinnedAt ? 'day--pinned' : ''}}"
           data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById" hover-class="none">
@@ -82,7 +82,7 @@
         </view>
       </view>
 
-      <view wx:elif="{{counts.all > 0}}" class="empty">
+      <view wx:elif="{{counts.all > 0}}" class="empty {{listAnimClass}}">
         <image class="empty__pet" src="/images/journal/ribbon-dog.png" mode="aspectFit" />
         <text>暂无此类日子</text>
       </view>

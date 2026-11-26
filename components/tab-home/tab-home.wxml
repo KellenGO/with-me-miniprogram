@@ -339,7 +339,7 @@
             </view>
 
             <view wx:if="{{autoRules.length > 0}}" class="stauto-list">
-              <view wx:for="{{autoRules}}" wx:key="id" class="stauto-item">
+              <view wx:for="{{autoRules}}" wx:key="id" class="stauto-item {{item.enabled ? '' : 'is-off'}}">
                 <view class="stauto-item__badge">
                   <image class="stauto-item__ic" src="/images/st/{{item.icon}}-{{myTint}}.png" mode="aspectFit" />
                 </view>
@@ -373,7 +373,7 @@
                 <view class="stauto-kind press" bindtap="toggleRuleKindPicker" aria-label="选择状态">
                   <image class="stauto-kind__ic" src="/images/st/{{ruleIcon}}-{{myTint}}.png" mode="aspectFit" />
                   <text class="stauto-kind__name">{{ruleLabel}}</text>
-                  <image class="stauto-kind__chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+                  <image class="stauto-kind__chev {{rulePickingKind ? 'is-open' : ''}}" src="/images/ic/chevron-ink.png" mode="aspectFit" />
                 </view>
               </view>
 

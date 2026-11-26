@@ -70,7 +70,9 @@
   overflow: hidden;
   border-radius: var(--skin-control, 12rpx);
   background: var(--surface-soft);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
+.letter-gallery__tile:active { transform: scale(0.97); opacity: 0.88; }
 
 .letter-gallery--mosaic .letter-gallery__tile:first-child { grid-column: span 2; grid-row: span 2; }
 .letter-gallery__image { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -274,6 +276,12 @@ page button.dock-btn--danger:not([size='mini']) {
   font-size: 24rpx;
   font-weight: 600;
   box-shadow: 0 3rpx 12rpx var(--shadow);
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .top-pill.is-on {
@@ -601,6 +609,18 @@ page button.journal-history[disabled] { opacity: .38; }
   background: var(--surface);
   border: 2rpx solid var(--line-strong);
   box-shadow: 0 8rpx 24rpx var(--shadow-deep);
+  animation: letter-float-in 220ms var(--ease-out) both;
+}
+
+@keyframes letter-float-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, 14rpx, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
 }
 
 .journal-tools__button {
@@ -618,6 +638,11 @@ page button.journal-history[disabled] { opacity: .38; }
   font-size: 22rpx;
   white-space: nowrap;
   border-radius: 999rpx;
+  transition:
+    background-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 .journal-tools__layer.is-on { color: var(--primary-deep); background: var(--primary-soft); }
 .journal-tools__rotate { transform: scaleX(-1); }
@@ -680,6 +705,10 @@ page .letter-page--dark button.top-save:not([size='mini']) {
   display: flex;
   align-items: center;
   justify-content: center;
+  transition:
+    background-color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .tool-btn.is-on {
@@ -726,6 +755,7 @@ page .letter-page--dark button.top-save:not([size='mini']) {
   border: 2rpx solid var(--line-strong);
   border-radius: var(--skin-control, 12rpx);
   background: var(--surface-soft);
+  transition: border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .record-photo.is-on { border-color: var(--primary-deep); box-shadow: 0 0 0 1rpx var(--primary-deep); }
 .record-photo.is-dragging { z-index: 2; opacity: .9; box-shadow: 0 6rpx 14rpx var(--shadow-deep); }
@@ -798,6 +828,12 @@ page .letter-page--dark button.top-save:not([size='mini']) {
   color: var(--primary-deep);
   font-size: 24rpx;
   font-weight: 650;
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .tpl-btn.is-on {
@@ -909,6 +945,7 @@ page .letter-page--dark button.top-save:not([size='mini']) {
   border: 3rpx solid var(--line);
   border-radius: var(--skin-control, 12rpx);
   overflow: hidden;
+  transition: border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
 .journal-paper.is-on .journal-paper__swatch { border-color: var(--primary-deep); }
@@ -968,6 +1005,7 @@ page .letter-page--dark button.top-save:not([size='mini']) {
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: fx-pop-in 200ms var(--ease-out) both;
 }
 
 .tpl-thumb__check {
@@ -1268,6 +1306,13 @@ page .letter-page--dark button.top-save:not([size='mini']) {
 
 @media (prefers-reduced-motion: reduce) {
   .letter-page,
+  .letter-gallery__tile,
+  .top-pill,
+  .journal-tools__layer,
+  .tool-btn,
+  .record-photo,
+  .tpl-btn,
+  .journal-paper__swatch,
   .journal-paper-viewport,
   .journal-paper-track,
   .custom-paper-tray,
@@ -1281,5 +1326,9 @@ page .letter-page--dark button.top-save:not([size='mini']) {
   .font-chip,
   .moods__item {
     transition: none !important;
+  }
+  .sticker-float,
+  .tpl-thumb__badge {
+    animation: none !important;
   }
 }

@@ -50,7 +50,7 @@
     </view>
   </view>
 
-  <view class="timetable" aria-label="本周课程">
+  <view class="timetable {{schedAnimClass}}" aria-label="本周课程">
     <view class="timetable__corner">节次</view>
     <view wx:for="{{week}}" wx:key="*this" class="timetable__day {{index === week.length - 1 ? 'timetable__edge-right' : ''}}">{{item}}</view>
 

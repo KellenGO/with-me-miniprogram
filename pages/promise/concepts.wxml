@@ -33,7 +33,7 @@
   </view>
 
   <block wx:elif="{{tab === 'pending'}}">
-    <view wx:if="{{list.length > 0}}" class="promise-cards promise-cards--pending">
+    <view wx:if="{{list.length > 0}}" class="promise-cards promise-cards--pending {{tabAnimClass}}">
       <view
         wx:for="{{list}}"
         wx:key="_id"
@@ -93,7 +93,7 @@
   </block>
 
   <block wx:else>
-    <view wx:if="{{list.length > 0}}" class="promise-cards promise-cards--done">
+    <view wx:if="{{list.length > 0}}" class="promise-cards promise-cards--done {{tabAnimClass}}">
       <view
         wx:for="{{list}}"
         wx:key="_id"

@@ -81,7 +81,7 @@
         </view>
 
         <!-- ============ 课表网格 ============ -->
-        <view class="sched-wrap">
+        <view class="sched-wrap {{schedAnimClass}}">
           <view class="sched {{viewWho === 'ta' ? 'sched--ta' : ''}}">
             <view class="sched__row sched__row--head">
               <view class="sched__gutter"></view>

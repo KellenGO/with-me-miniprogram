@@ -16,8 +16,8 @@
   </view>
 
   <include src="./footprint-tabs.wxml" />
-  <view wx:if="{{footprintView}}"><include src="./footprint-route.wxml" /></view>
-  <block wx:else>
+  <view wx:if="{{footprintView}}" class="{{viewAnimClass}}"><include src="./footprint-route.wxml" /></view>
+  <view wx:else class="{{viewAnimClass}}">
   <view class="band" wx:if="{{!loading && groups.length > 0}}">
     <text class="band__title">{{monthTitle}}</text>
     <view class="person-switch">
@@ -33,32 +33,34 @@
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
   <block wx:elif="{{displayGroups.length > 0}}">
-    <view wx:for="{{displayGroups}}" wx:for-item="g" wx:key="key">
-      <view wx:if="{{g.isPinned || (groups[monthIndex] && g.key === groups[monthIndex].key)}}">
-        <view class="{{skinKey === 'village' ? 'village-records' : skinKey === 'press' ? 'press-records' : skinKey === 'comic' ? 'comic-records' : 'fridge-records'}}">
-          <view
-            wx:for="{{g.items}}"
-            wx:for-item="item"
-            wx:for-index="idx"
-            wx:key="_id"
-            id="tl-card-{{item._id}}"
-            class="entry entry--hit entry--tone-{{item.cardTone}} {{readerExpanded && readerHeroId === item._id ? 'is-hero-hidden' : ''}} {{item.stickerSrc ? 'entry--with-sticker' : ''}} {{item.stickerSide === 'left' ? 'entry--sticker-left' : ''}} {{item.coverPhoto ? 'entry--with-photo' : ''}}"
-            data-id="{{item._id}}"
-            bindtap="openEntry"
-            bindlongpress="removeById"
-          >
-            <view class="entry__copy">
-              <view wx:if="{{item.isFootprint}}" class="entry__title entry__title--loc">
-                <image class="entry__loc-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
-                <text>{{item.place || item.title}}</text>
+    <view class="{{monthAnimClass}}">
+      <view wx:for="{{displayGroups}}" wx:for-item="g" wx:key="key">
+        <view wx:if="{{g.isPinned || (groups[monthIndex] && g.key === groups[monthIndex].key)}}">
+          <view class="{{skinKey === 'village' ? 'village-records' : skinKey === 'press' ? 'press-records' : skinKey === 'comic' ? 'comic-records' : 'fridge-records'}}">
+            <view
+              wx:for="{{g.items}}"
+              wx:for-item="item"
+              wx:for-index="idx"
+              wx:key="_id"
+              id="tl-card-{{item._id}}"
+              class="entry entry--hit entry--tone-{{item.cardTone}} {{readerExpanded && readerHeroId === item._id ? 'is-hero-hidden' : ''}} {{item.stickerSrc ? 'entry--with-sticker' : ''}} {{item.stickerSide === 'left' ? 'entry--sticker-left' : ''}} {{item.coverPhoto ? 'entry--with-photo' : ''}}"
+              data-id="{{item._id}}"
+              bindtap="openEntry"
+              bindlongpress="removeById"
+            >
+              <view class="entry__copy">
+                <view wx:if="{{item.isFootprint}}" class="entry__title entry__title--loc">
+                  <image class="entry__loc-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
+                  <text>{{item.place || item.title}}</text>
+                </view>
+                <text wx:else class="entry__title" style="font-family: {{item.fontCss}};">{{item.title || (item.previewText || item.text)}}</text>
+                <view wx:if="{{item.isFootprint ? item.previewText : item.title}}" class="entry__text" style="font-family: {{item.isFootprint ? item.footprintFontCss : item.fontCss}};">{{item.previewText || item.text}}</view>
+                <text class="entry__meta">{{item.dateFormatted || item.dateHuman || item.date}} · {{item.isFootprint ? ('足迹' + (item.moodEmoji ? ' ' + item.moodEmoji : '')) : item.whoName}}</text>
               </view>
-              <text wx:else class="entry__title" style="font-family: {{item.fontCss}};">{{item.title || (item.previewText || item.text)}}</text>
-              <view wx:if="{{item.isFootprint ? item.previewText : item.title}}" class="entry__text" style="font-family: {{item.isFootprint ? item.footprintFontCss : item.fontCss}};">{{item.previewText || item.text}}</view>
-              <text class="entry__meta">{{item.dateFormatted || item.dateHuman || item.date}} · {{item.isFootprint ? ('足迹' + (item.moodEmoji ? ' ' + item.moodEmoji : '')) : item.whoName}}</text>
+              <image wx:if="{{item.stickerSrc && (skinKey !== 'press' || idx === 0 || item.stickerId)}}" class="entry__art"
+                src="{{item.stickerSrc}}" mode="aspectFit" />
+              <cover-photo wx:if="{{item.coverPhoto}}" class="entry__photo" src="{{item.coverPhoto.url}}" x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" aria-label="记录照片" />
             </view>
-            <image wx:if="{{item.stickerSrc && (skinKey !== 'press' || idx === 0 || item.stickerId)}}" class="entry__art"
-              src="{{item.stickerSrc}}" mode="aspectFit" />
-            <cover-photo wx:if="{{item.coverPhoto}}" class="entry__photo" src="{{item.coverPhoto.url}}" x="{{item.coverPhoto.x}}" y="{{item.coverPhoto.y}}" aria-label="记录照片" />
           </view>
         </view>
       </view>
@@ -70,5 +72,5 @@
     <text class="ext-empty__text">暂无记录</text>
     <view class="screen-action" bindtap="openCompose">新增记录</view>
   </view>
-  </block>
+  </view>
 </view>

@@ -1787,6 +1787,48 @@ ok('timeline.isVisible 省略 now 默认当前时间，timeline-photos.coverSize
 });
 
 // ======================================================================
+console.log('\n【动效：切换动画交替与清理】');
+// ======================================================================
+
+const motionUtil = require('../utils/motion.js');
+
+ok('triggerSwitchAnim 连续同向交替返回 a/b 类名且不同字段独立计数', function () {
+  const inst = { data: { schedAnimClass: '', listAnimClass: '' }, setData: function (p) { Object.assign(this.data, p); } };
+  const c1 = motionUtil.triggerSwitchAnim(inst, 'schedAnimClass', 'next', 80);
+  const c2 = motionUtil.triggerSwitchAnim(inst, 'schedAnimClass', 'next', 80);
+  const c3 = motionUtil.triggerSwitchAnim(inst, 'listAnimClass', 'prev', 80);
+  eq(c1, 'fx-switch--next-a');
+  eq(c2, 'fx-switch--next-b');
+  eq(c3, 'fx-switch--prev-a');
+  motionUtil.clearTimers(inst);
+});
+
+asyncCases.push({
+  name: 'triggerSwitchAnim 超时自动清除且 clearTimers 取消未到期定时器',
+  fn: async function () {
+    const inst = {
+      data: { animA: '', animB: '' },
+      setData: function (p) { Object.assign(this.data, p); },
+    };
+    const clsA = motionUtil.triggerSwitchAnim(inst, 'animA', 'next', 20);
+    inst.data.animA = clsA;
+    // 在到期前被覆盖为新类名时，到期不清理新类名
+    const clsA2 = motionUtil.triggerSwitchAnim(inst, 'animA', 'prev', 40);
+    inst.data.animA = clsA2;
+    await new Promise(function (r) { setTimeout(r, 25); });
+    eq(inst.data.animA, clsA2);
+    await new Promise(function (r) { setTimeout(r, 30); });
+    eq(inst.data.animA, '');
+
+    const clsB = motionUtil.triggerSwitchAnim(inst, 'animB', 'fade', 25);
+    inst.data.animB = clsB;
+    motionUtil.clearTimers(inst);
+    await new Promise(function (r) { setTimeout(r, 40); });
+    eq(inst.data.animB, clsB);
+  },
+});
+
+// ======================================================================
 
 runAsyncCases().then(function () {
   console.log('\n' + '='.repeat(50));

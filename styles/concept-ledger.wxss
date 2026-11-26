@@ -36,6 +36,12 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.concept-monthbar__nav:active {
+  transform: scale(0.94);
+  opacity: 0.78;
 }
 
 .concept-monthbar__ic {
@@ -58,6 +64,12 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.concept-monthbar__back:active {
+  transform: scale(0.96);
+  opacity: 0.82;
 }
 
 .ledger-concept--ta .person-switch__item--on {
@@ -84,7 +96,14 @@
   min-width: 0;
   padding: 12rpx 8rpx;
   border-radius: var(--skin-control);
-  transition: background-color 180ms ease, opacity 180ms ease;
+  transition:
+    background-color 180ms var(--ease-out),
+    opacity 180ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.c-ledger-sum__col:active {
+  transform: scale(0.97);
 }
 
 .c-ledger-sum__col + .c-ledger-sum__col {
@@ -157,6 +176,12 @@
   color: var(--deep);
   box-sizing: border-box;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.c-ledger-add-cat:active {
+  transform: scale(0.96);
+  opacity: 0.82;
 }
 
 .c-ledger-add-cat__ic {
@@ -235,6 +260,12 @@
   border: 2.3rpx solid var(--line-local);
   border-radius: var(--skin-control);
   background: var(--paper);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.c-folder-card:active {
+  transform: scale(0.985);
+  opacity: 0.88;
 }
 
 .c-folder-card__row {
@@ -286,6 +317,12 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.c-folder-card__edit:active {
+  transform: scale(0.94);
+  opacity: 0.8;
 }
 
 .c-folder-card__edit-ic {
@@ -304,6 +341,7 @@
 .c-folder-card__fill {
   height: 100%;
   border-radius: 999rpx;
+  transition: width 360ms var(--ease-out);
 }
 
 /* ---------- 分类夹面包屑 ---------- */
@@ -328,6 +366,12 @@
   color: var(--ink-local);
   box-sizing: border-box;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.c-folder-crumb__back:active {
+  transform: scale(0.96);
+  opacity: 0.82;
 }
 
 .c-folder-crumb__back-ic {
@@ -363,6 +407,12 @@
   justify-content: center;
   box-sizing: border-box;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.c-folder-crumb__btn:active {
+  transform: scale(0.94);
+  opacity: 0.8;
 }
 
 .c-folder-crumb__ic {
@@ -423,6 +473,12 @@
   gap: 14rpx;
   padding: 16rpx 20rpx;
   border-bottom: 2rpx dashed var(--line-local);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.c-entry-row:active {
+  transform: scale(0.985);
+  opacity: 0.86;
 }
 
 .c-entry-row:last-child {
@@ -538,3 +594,19 @@
 }
 .concept-phone.fridge .c-folder-card { transform: rotate(-0.8deg); }
 .concept-phone.fridge .c-folder-card:nth-child(even) { transform: rotate(0.8deg); background: #f7e2e5; }
+.concept-phone.fridge .c-folder-card:active { transform: rotate(0) scale(0.985); opacity: 0.9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .concept-monthbar__nav,
+  .concept-monthbar__back,
+  .c-ledger-sum__col,
+  .c-ledger-add-cat,
+  .c-folder-card,
+  .c-folder-card__edit,
+  .c-folder-card__fill,
+  .c-folder-crumb__back,
+  .c-folder-crumb__btn,
+  .c-entry-row {
+    transition: none !important;
+  }
+}

@@ -48,6 +48,7 @@ Component({
     conceptTitle: CONCEPT_TITLES.village,
 
     monthAnimClass: '',
+    viewAnimClass: '',
     readerOpen: false,
     readerMounted: false,
     readerExpanded: false,
@@ -409,7 +410,9 @@ Component({
 
     switchView(e) {
       const footprintView = e.currentTarget.dataset.view === 'footprints';
-      this.setData({ footprintView }, () => {
+      if (footprintView === this.data.footprintView) return;
+      const viewAnimClass = motion.triggerSwitchAnim(this, 'viewAnimClass', footprintView ? 'next' : 'prev');
+      this.setData({ footprintView, viewAnimClass }, () => {
         this.scrollToTop();
         if (!footprintView) this.layoutWall();
       });

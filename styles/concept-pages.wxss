@@ -32,6 +32,16 @@
   background: var(--paper); color: var(--ink-local); padding: 9.4rpx 18.8rpx;
   font-size: 28.1rpx; font-weight: 650; line-height: 1.2;
   display: inline-flex; align-items: center; justify-content: center;
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.screen-action:active, .screen-back:active, .screen-link:active, .screen-submit:active {
+  transform: scale(0.96);
+  opacity: 0.82;
 }
 .screen-action, .screen-submit { color: var(--paper); background: var(--deep); border-color: var(--deep); white-space: nowrap; }
 .screen-action__ic { width: 35.2rpx; height: 35.2rpx; object-fit: contain; }
@@ -67,6 +77,8 @@
 }
 .concept-phone.fridge .screen-action,
 .concept-phone.fridge .screen-submit { box-shadow: 2.3rpx 4.7rpx 4.7rpx #243a2e45; transform: rotate(2deg); }
+.concept-phone.fridge .screen-action:active,
+.concept-phone.fridge .screen-submit:active { transform: rotate(2deg) scale(0.96); opacity: 0.82; }
 
 /* 小标题行：左标题 + 右切换/操作 */
 .band {
@@ -83,6 +95,7 @@
   position: relative; text-align: left; color: inherit; font: inherit; background: none;
   margin: 0; border: 0; padding: 0; min-width: 0; width: 100%;
 }
+.entry--hit, .album-tile--hit, .photo-tile--hit { transition: opacity var(--dur-fast) var(--ease-out); }
 .entry--hit:active, .album-tile--hit:active, .photo-tile--hit:active { opacity: .8; }
 .entry__title, .album-tile__name { display: block; font-size: 32.8rpx; font-weight: 750; margin-bottom: 7rpx; }
 .entry__text { margin: 7rpx 0 11.7rpx; font-size: 28.1rpx; line-height: 1.52; overflow-wrap: anywhere; }
@@ -203,7 +216,14 @@
   padding: 7rpx 21.1rpx; min-height: 63.3rpx; border: 2.3rpx solid var(--line-local);
   border-radius: 11.7rpx; background: var(--paper); color: var(--ink-local);
   font-size: 25.8rpx; display: inline-flex; align-items: center; justify-content: center;
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
+.person-switch__item:active { transform: scale(0.96); opacity: 0.82; }
 .person-switch__item--on { color: var(--paper); background: var(--deep); border-color: var(--deep); font-weight: 750; }
 
 .timetable { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 4.7rpx; font-size: 23.4rpx; text-align: center; }
@@ -389,3 +409,16 @@
 .ext-empty { display: flex; flex-direction: column; align-items: center; gap: 18.8rpx; padding: 75rpx 0 60rpx; }
 .ext-empty__pet { width: 220rpx; height: 200rpx; object-fit: contain; }
 .ext-empty__text { font-size: 28.1rpx; color: var(--deep); }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-action,
+  .screen-back,
+  .screen-link,
+  .screen-submit,
+  .entry--hit,
+  .album-tile--hit,
+  .photo-tile--hit,
+  .person-switch__item {
+    transition: none !important;
+  }
+}

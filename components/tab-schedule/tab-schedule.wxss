@@ -143,6 +143,7 @@
   justify-content: center;
   border-radius: 12rpx;
   padding: 4rpx 2rpx;
+  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
 }
 
 .sched__gutter--now {
@@ -182,6 +183,7 @@
   font-weight: 700;
   padding: 8rpx 0;
   border-radius: 12rpx;
+  transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out);
 }
 
 .sched__day--today {
@@ -206,6 +208,11 @@
   border-radius: 8rpx;
   background: var(--surface-soft);
   border: 1rpx solid var(--line);
+  transition: background-color 200ms var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.sched__cell:not(.has):active {
+  opacity: 0.72;
 }
 
 .sched__cell.is-today:not(.has) {
@@ -246,6 +253,12 @@
   justify-content: center;
   padding: 6rpx 5rpx;
   overflow: hidden;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.sched__block:active {
+  transform: scale(0.95);
+  opacity: 0.85;
 }
 
 .sched__block--multi {
@@ -350,6 +363,15 @@
   gap: 16rpx;
   padding: 24rpx 26rpx;
   border-bottom: 1.5rpx dashed var(--line);
+  transition:
+    background-color 220ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.tc:active {
+  transform: scale(0.985);
+  opacity: 0.85;
 }
 
 .tc:last-child {
@@ -469,6 +491,7 @@
   background: var(--surface-soft);
   border: 1.5rpx solid var(--line);
   border-radius: 14rpx;
+  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out);
 }
 
 .ptable__item--now {
@@ -581,14 +604,37 @@
 }
 
 .imp-mode {
-  display: inline-flex;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
   padding: 4rpx;
   background: var(--surface-soft);
   border: 1.5rpx solid var(--line-strong);
   border-radius: 999rpx;
 }
 
+.imp-mode__thumb {
+  position: absolute;
+  left: 4rpx;
+  top: 4rpx;
+  bottom: 4rpx;
+  width: calc(50% - 4rpx);
+  border-radius: 999rpx;
+  background: var(--primary);
+  transform: translate3d(0, 0, 0);
+  transition: transform 260ms var(--ease-out);
+  will-change: transform;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.imp-mode--append .imp-mode__thumb {
+  transform: translate3d(100%, 0, 0);
+}
+
 .imp-mode__item {
+  position: relative;
+  z-index: 1;
   min-width: 96rpx;
   height: 54rpx;
   padding: 0 22rpx;
@@ -599,12 +645,20 @@
   font-size: 24rpx;
   font-weight: 650;
   color: var(--ink-mid);
-  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
+  transition: color 200ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.imp-mode__item:active {
+  opacity: 0.76;
 }
 
 .imp-mode__item.is-on {
-  background: var(--primary);
+  background: transparent;
   color: #fff;
+}
+
+.imp-view-pane {
+  animation: fx-switch-fade-a 180ms var(--ease-out) both;
 }
 
 .imp-stats {
@@ -643,6 +697,10 @@
   border: 1.5rpx solid var(--line-strong);
   border-radius: 20rpx;
   box-shadow: 0 3rpx 0 var(--paper-shadow);
+  transition:
+    opacity 220ms var(--ease-out),
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out);
 }
 
 .imp-item:last-child {
@@ -669,6 +727,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out);
 }
 
 .imp-check.is-on {
@@ -679,6 +738,7 @@
 .imp-check__ic {
   width: 24rpx;
   height: 24rpx;
+  animation: fx-pop-in 180ms var(--ease-out) both;
 }
 
 .imp-body {
@@ -842,6 +902,7 @@
   font-size: 20rpx;
   font-weight: 650;
   color: var(--ink-mid);
+  transition: background-color 220ms var(--ease-out), border-color 220ms var(--ease-out), color 220ms var(--ease-out);
 }
 
 .weekbar__tag.is-now {
@@ -865,6 +926,12 @@
   font-weight: 650;
   color: var(--primary-deep);
   flex-shrink: 0;
+  transition:
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    color 220ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .weekbar--ta .weekbar__back {
@@ -909,6 +976,12 @@
   font-size: 24rpx;
   font-weight: 650;
   color: var(--ink-mid);
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .weeks-chip.is-on {
@@ -923,6 +996,7 @@
   border-radius: 18rpx;
   background: var(--surface-soft);
   border: 1.5rpx solid var(--line-strong);
+  animation: fx-reveal-down 220ms var(--ease-out) both;
 }
 
 .weeks-quick {
@@ -959,10 +1033,40 @@
   font-weight: 650;
   color: var(--ink-mid);
   font-variant-numeric: tabular-nums;
+  transition:
+    background-color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    color 180ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .weeks-cell.is-on {
   background: var(--primary);
   border-color: var(--primary-deep);
   color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sched__gutter,
+  .sched__day,
+  .sched__cell,
+  .sched__block,
+  .tc,
+  .ptable__item,
+  .weekbar__tag,
+  .weekbar__back,
+  .weeks-chip,
+  .weeks-cell,
+  .imp-mode__thumb,
+  .imp-mode__item,
+  .imp-item,
+  .imp-check {
+    transition: none !important;
+  }
+  .weeks-panel,
+  .imp-view-pane,
+  .imp-check__ic {
+    animation: none !important;
+  }
 }

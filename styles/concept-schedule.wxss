@@ -67,7 +67,8 @@
   vertical-align: middle; line-height: 1.12;
 }
 .timetable__name { font-size: 23.4rpx; line-height: 1.15; overflow-wrap: anywhere; }
-.timetable__cell--hit:active { opacity: .8; }
+.timetable__cell--hit { transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+.timetable__cell--hit:active { transform: scale(0.95); opacity: .8; }
 .timetable__cell--now { outline: 4.7rpx solid var(--accent); outline-offset: -4.7rpx; }
 
 /* ---------------------------------------------------------------
@@ -75,7 +76,11 @@
    --------------------------------------------------------------- */
 .schedule-view .current-classes { margin-top: 28.1rpx; }
 .schedule-view .current-classes__title { font-size: 32.8rpx; font-weight: 700; }
-.schedule-view .current-classes__row { font-size: 28.1rpx; padding: 16.4rpx 2.3rpx; }
+.schedule-view .current-classes__row {
+  font-size: 28.1rpx; padding: 16.4rpx 2.3rpx;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+.schedule-view .current-classes__row:active { transform: scale(0.985); opacity: 0.78; }
 .current-classes__empty { padding: 16.4rpx 2.3rpx; font-size: 28.1rpx; color: var(--deep); }
 
 /* ---------------------------------------------------------------
@@ -180,6 +185,12 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.concept-weekbar__nav:not(.is-disabled):active {
+  transform: scale(0.92);
+  opacity: 0.76;
 }
 
 .concept-weekbar__nav.is-disabled { opacity: 0.32; }
@@ -214,6 +225,12 @@
   font-size: 22rpx;
   font-weight: 650;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.concept-weekbar__back:active {
+  transform: scale(0.95);
+  opacity: 0.82;
 }
 
 .concept-phone.village .concept-weekbar { border-radius: 26rpx; }
@@ -224,3 +241,12 @@
   box-shadow: 3.5rpx 3.5rpx 0 var(--line-local);
 }
 .concept-phone.fridge .concept-weekbar { border-radius: 12rpx; }
+
+@media (prefers-reduced-motion: reduce) {
+  .timetable__cell--hit,
+  .schedule-view .current-classes__row,
+  .concept-weekbar__nav,
+  .concept-weekbar__back {
+    transition: none !important;
+  }
+}

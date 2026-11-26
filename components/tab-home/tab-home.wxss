@@ -713,6 +713,11 @@
   border-radius: 18rpx;
   background: var(--surface-soft);
   border: 1.5rpx solid var(--line-strong);
+  transition: opacity 220ms var(--ease-out);
+}
+
+.stauto-item.is-off {
+  opacity: 0.54;
 }
 
 .stauto-item__badge {
@@ -855,6 +860,11 @@
   height: 18rpx;
   opacity: 0.45;
   flex-shrink: 0;
+  transition: transform 220ms var(--ease-out);
+}
+
+.stauto-kind__chev.is-open {
+  transform: rotate(90deg);
 }
 
 .stauto-picker {
@@ -936,6 +946,7 @@
   display: flex;
   flex-direction: column;
   gap: 12rpx;
+  animation: fx-reveal-down 200ms var(--ease-out) both;
 }
 
 .stauto-custom__icons {
@@ -952,6 +963,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition:
+    background-color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.stauto-custom__icon:active {
+  transform: scale(0.94);
 }
 
 .stauto-custom__icon.is-on {
@@ -975,11 +994,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sheet-mode-pane,
-  .stauto-picker {
+  .stauto-picker,
+  .stauto-custom {
     animation: none !important;
   }
   .sheet__pill,
-  .stauto-chip {
+  .stauto-item,
+  .stauto-kind__chev,
+  .stauto-chip,
+  .stauto-custom__icon {
     transition: none !important;
   }
 }

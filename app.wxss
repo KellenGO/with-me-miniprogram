@@ -424,6 +424,7 @@ page button.btn--block:not([size='mini']) {
   border-radius: 18rpx;
   font-size: var(--t-body);
   color: var(--ink);
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
 }
 
 .textarea {
@@ -436,6 +437,7 @@ page button.btn--block:not([size='mini']) {
   font-size: var(--t-body);
   line-height: 1.65;
   color: var(--ink);
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
 }
 
 .picker-value {
@@ -473,6 +475,12 @@ page button.btn--block:not([size='mini']) {
   gap: 16rpx;
   min-height: 88rpx;
   padding: 18rpx 22rpx;
+  transition: background-color 160ms var(--ease-out);
+}
+
+.opt-row:active,
+.pin-option:active {
+  background-color: var(--surface-soft);
 }
 
 .opt-row + .opt-row {
@@ -932,6 +940,7 @@ page button.btn--block:not([size='mini']) {
   min-height: 88rpx;
   padding: 18rpx 22rpx;
   position: relative;
+  transition: background-color 160ms var(--ease-out);
 }
 
 .pin-option__ic {
@@ -1132,6 +1141,12 @@ page button.btn--block:not([size='mini']) {
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
+}
+
+.sched-stepper__btn:active {
+  transform: scale(0.9);
+  opacity: 0.78;
 }
 
 .sched-stepper__val {
@@ -1423,6 +1438,7 @@ page button.btn--block:not([size='mini']) {
   margin-top: 14rpx;
   padding-top: 14rpx;
   border-top: 1.5rpx dashed var(--line);
+  animation: fx-reveal-down 220ms var(--ease-out) both;
 }
 
 .stcustom__icon {
@@ -1478,17 +1494,44 @@ page button.btn--block:not([size='mini']) {
   }
 }
 
+/* ---------- 全局切换/展开/弹出动效 ---------- */
+.fx-switch--prev-a { animation: fx-switch-prev-a 240ms var(--ease-out) both; }
+.fx-switch--prev-b { animation: fx-switch-prev-b 240ms var(--ease-out) both; }
+.fx-switch--next-a { animation: fx-switch-next-a 240ms var(--ease-out) both; }
+.fx-switch--next-b { animation: fx-switch-next-b 240ms var(--ease-out) both; }
+.fx-switch--fade-a { animation: fx-switch-fade-a 200ms var(--ease-out) both; }
+.fx-switch--fade-b { animation: fx-switch-fade-b 200ms var(--ease-out) both; }
+.fx-reveal-down { animation: fx-reveal-down 220ms var(--ease-out) both; }
+.fx-pop-in { animation: fx-pop-in 200ms var(--ease-out) both; }
+
+@keyframes fx-switch-prev-a { from { opacity: 0.45; transform: translate3d(-18rpx, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes fx-switch-prev-b { from { opacity: 0.45; transform: translate3d(-18rpx, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes fx-switch-next-a { from { opacity: 0.45; transform: translate3d(18rpx, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes fx-switch-next-b { from { opacity: 0.45; transform: translate3d(18rpx, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes fx-switch-fade-a { from { opacity: 0.52; } to { opacity: 1; } }
+@keyframes fx-switch-fade-b { from { opacity: 0.52; } to { opacity: 1; } }
+@keyframes fx-reveal-down { from { opacity: 0; transform: translate3d(0, -10rpx, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes fx-pop-in { from { opacity: 0; transform: scale(0.72); } to { opacity: 1; transform: scale(1); } }
+
 @media (prefers-reduced-motion: reduce) {
   .press,
   .press-soft,
   .press-icon,
   .btn,
   .fab,
+  .input,
+  .textarea,
+  .opt-row,
+  .pin-option,
+  .sched-stepper__btn,
   .spring-switch,
   .spring-switch::before,
   .spring-switch__thumb,
   .stgrid__item,
   .stgrid__ic,
+  .stcustom,
+  .stcustom__icon,
+  .stcustom__icons,
   .sheet__av,
   .sheet,
   .sheet--motion,
@@ -1500,7 +1543,15 @@ page button.btn--block:not([size='mini']) {
   .sched-builder__grid,
   .tabbar-wrap,
   .seg__thumb,
-  .tabs__thumb {
+  .tabs__thumb,
+  .fx-switch--prev-a,
+  .fx-switch--prev-b,
+  .fx-switch--next-a,
+  .fx-switch--next-b,
+  .fx-switch--fade-a,
+  .fx-switch--fade-b,
+  .fx-reveal-down,
+  .fx-pop-in {
     animation: none !important;
     transition: none !important;
   }

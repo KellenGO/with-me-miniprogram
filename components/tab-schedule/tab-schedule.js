@@ -97,6 +97,7 @@ Component({
     nowIndex: 0,
     stateText: '',
     todayCourses: [],
+    schedAnimClass: '',
 
     // 周次切换
     showWeekBar: false,
@@ -341,28 +342,41 @@ Component({
     switchWho: function (e) {
       const who = e.currentTarget.dataset.who;
       if (who === this.data.viewWho) return;
-      this.applyWho(who, null);
+      const dir = who === 'ta' ? 'next' : 'prev';
+      this.applyWho(who, null, {
+        schedAnimClass: motion.triggerSwitchAnim(this, 'schedAnimClass', dir),
+      });
     },
 
     prevWeek: function () {
       if (this.data.viewWeek <= 1) return;
-      this.applyWho(this.data.viewWho, this.data.viewWeek - 1);
+      this.applyWho(this.data.viewWho, this.data.viewWeek - 1, {
+        schedAnimClass: motion.triggerSwitchAnim(this, 'schedAnimClass', 'prev'),
+      });
     },
 
     nextWeek: function () {
       if (this.data.viewWeek >= this.data.maxWeek) return;
-      this.applyWho(this.data.viewWho, this.data.viewWeek + 1);
+      this.applyWho(this.data.viewWho, this.data.viewWeek + 1, {
+        schedAnimClass: motion.triggerSwitchAnim(this, 'schedAnimClass', 'next'),
+      });
     },
 
     onWeekPick: function (e) {
       const next = Number(e.detail.value) + 1;
       if (!Number.isInteger(next) || next === this.data.viewWeek) return;
-      this.applyWho(this.data.viewWho, next);
+      const dir = next > this.data.viewWeek ? 'next' : 'prev';
+      this.applyWho(this.data.viewWho, next, {
+        schedAnimClass: motion.triggerSwitchAnim(this, 'schedAnimClass', dir),
+      });
     },
 
     backToCurrentWeek: function () {
       if (!this.data.currentWeek || this.data.viewWeek === this.data.currentWeek) return;
-      this.applyWho(this.data.viewWho, this.data.currentWeek);
+      const dir = this.data.currentWeek > this.data.viewWeek ? 'next' : 'prev';
+      this.applyWho(this.data.viewWho, this.data.currentWeek, {
+        schedAnimClass: motion.triggerSwitchAnim(this, 'schedAnimClass', dir),
+      });
     },
 
     buildGrid(courses, rows, nowIndex, todayDay, colorMap) {

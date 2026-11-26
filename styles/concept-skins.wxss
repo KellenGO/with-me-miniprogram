@@ -102,6 +102,7 @@
 .concept-home, .concept-date-page { font-size: 35.2rpx; }
 .concept-screen-note { font-size: 28.1rpx; line-height: 1.55; }
 .concept-bold, .concept-strong { font-weight: 700; }
+.concept-hit { transition: opacity var(--dur-fast) var(--ease-out); }
 .concept-hit:active { opacity: .8; }
 .concept-avatar {
   display: flex; align-items: center; justify-content: center; overflow: hidden;
@@ -122,7 +123,16 @@
 .concept-date-header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8rpx; margin-bottom: 17rpx; }
 .concept-date-page .concept-date-header .concept-h3 { flex: 1; min-width: 0; margin: 0; }
 .concept-date-actions { display: flex; gap: 9rpx; flex-shrink: 0; }
-.concept-date-action { display: flex; width: 58rpx; height: 58rpx; align-items: center; justify-content: center; border: 2rpx solid var(--line-strong); border-radius: var(--skin-control); background: var(--surface); }
+.concept-date-action {
+  display: flex; width: 58rpx; height: 58rpx; align-items: center; justify-content: center;
+  border: 2rpx solid var(--line-strong); border-radius: var(--skin-control); background: var(--surface);
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.concept-date-action:active { transform: scale(0.94); opacity: 0.82; }
 .concept-date-action:last-child { background: var(--primary-deep); border-color: var(--primary-deep); }
 .concept-date-action.is-filtered { border-color: var(--primary); background: var(--primary-soft); }
 .concept-date-action__icon { width: 30rpx; height: 30rpx; }
@@ -150,8 +160,22 @@
   .concept-filters {
     animation: none !important;
   }
+  .concept-hit,
+  .concept-date-action,
+  .concept-filter {
+    transition: none !important;
+  }
 }
-.concept-filter { padding: 8rpx 15rpx; border: 2rpx solid var(--line); border-radius: var(--skin-control); background: var(--surface); font-size: 23rpx; }
+.concept-filter {
+  padding: 8rpx 15rpx; border: 2rpx solid var(--line); border-radius: var(--skin-control); background: var(--surface); font-size: 23rpx;
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.concept-filter:active { transform: scale(0.96); opacity: 0.82; }
 .concept-filter.is-on { background: var(--primary-deep); border-color: var(--primary-deep); color: #fff; }
 .concept-event { position: relative; min-width: 0; }
 .concept-event__text { min-width: 0; }

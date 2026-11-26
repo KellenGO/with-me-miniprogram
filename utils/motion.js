@@ -74,8 +74,31 @@ function closeSheet(inst, key, extraData, duration, unmountExtra) {
     }
   }, dur);
 }
+function triggerSwitchAnim(inst, field, dir, duration) {
+  if (!inst || !field) return '';
+  var d = dir === 'prev' || dir === 'next' ? dir : 'fade';
+  if (!inst._switchAnimAlt) inst._switchAnimAlt = Object.create(null);
+  var alt = inst._switchAnimAlt[field] ? 'b' : 'a';
+  inst._switchAnimAlt[field] = !inst._switchAnimAlt[field];
+  var cls = 'fx-switch--' + d + '-' + alt;
+  var wait = typeof duration === 'number' ? duration : 260;
+  var timerName = 'sw_' + field;
+  scheduleTimer(inst, timerName, function () {
+    if (inst && inst.data && inst.data[field] === cls && typeof inst.setData === 'function') {
+      var patch = {};
+      patch[field] = '';
+      inst.setData(patch);
+    }
+  }, wait);
+  var entry = inst._motionTimers && inst._motionTimers[timerName];
+  if (entry && entry.rawTimer && typeof entry.rawTimer.unref === 'function') {
+    entry.rawTimer.unref();
+  }
+  return cls;
+}
 function clearTimers(inst) {
   keyboard.cleanup(inst);
+  inst._switchAnimAlt = null;
   if (!inst || !inst._motionTimers) return;
   Object.keys(inst._motionTimers).forEach(function (k) {
     var e = inst._motionTimers[k];
@@ -98,4 +121,4 @@ function computeHeroTransform(rect, winWidth, winHeight, radiusPx) {
   var clipPath = 'inset(0px 0px ' + bottomClip + 'px 0px round ' + radius + 'px)';
   return { valid: true, scale: scale, tx: tx, ty: ty, bottomClip: bottomClip, radius: radius, transform: transform, clipPath: clipPath, style: 'transform:' + transform + ';clip-path:' + clipPath + ';' };
 }
-module.exports = { nextFrame: nextFrame, scheduleTimer: scheduleTimer, cancelTimer: cancelTimer, openSheet: openSheet, closeSheet: closeSheet, clearTimers: clearTimers, computeHeroTransform: computeHeroTransform };
+module.exports = { nextFrame: nextFrame, scheduleTimer: scheduleTimer, cancelTimer: cancelTimer, openSheet: openSheet, closeSheet: closeSheet, clearTimers: clearTimers, computeHeroTransform: computeHeroTransform, triggerSwitchAnim: triggerSwitchAnim };

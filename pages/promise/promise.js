@@ -42,6 +42,7 @@ Page({
     errorText: '',
 
     tab: 'pending',
+    tabAnimClass: '',
     tabs: [
       { key: 'pending', text: '待兑现' },
       { key: 'done', text: '已兑现' },
@@ -305,6 +306,7 @@ Page({
       if (this._unloaded || seq !== this._refreshSeq) return;
       theme.syncNavBar(snap.myTheme);
       this.setData(this._buildViewPatch(snap, {
+        tabAnimClass: '',
         agreeingId: '',
         agreeMorphId: '',
         justAgreedId: '',
@@ -332,8 +334,10 @@ Page({
     const pendingList = (this.data.pendingList || []).map(function (item) {
       return item && item.flipY ? Object.assign({}, item, { flipY: 0 }) : item;
     });
+    const tabAnimClass = motion.triggerSwitchAnim(this, 'tabAnimClass', next === 'done' ? 'next' : 'prev');
     this.setData({
       tab: next,
+      tabAnimClass: tabAnimClass,
       pendingList: pendingList,
       list: next === 'done' ? this.data.doneList : pendingList,
       justFulfilledId: '',

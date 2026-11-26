@@ -1,13 +1,14 @@
-<block wx:if="{{importEditIndex < 0}}">
+<view wx:if="{{importEditIndex < 0}}" class="imp-view-pane">
   <view class="imp-bar">
-    <view class="imp-mode" role="tablist">
+    <view class="imp-mode {{importMode === 'append' ? 'imp-mode--append' : ''}}" role="tablist">
+      <view class="imp-mode__thumb" aria-hidden="true"></view>
       <view
-        class="imp-mode__item press {{importMode === 'replace' ? 'is-on' : ''}}"
+        class="imp-mode__item {{importMode === 'replace' ? 'is-on' : ''}}"
         data-mode="replace"
         bindtap="setImportMode"
       >替换</view>
       <view
-        class="imp-mode__item press {{importMode === 'append' ? 'is-on' : ''}}"
+        class="imp-mode__item {{importMode === 'append' ? 'is-on' : ''}}"
         data-mode="append"
         bindtap="setImportMode"
       >追加</view>
@@ -70,9 +71,9 @@
       <text>重选</text>
     </button>
   </view>
-</block>
+</view>
 
-<block wx:else>
+<view wx:else class="imp-view-pane">
   <scroll-view class="sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
     <view id="kb-import-name" class="field">
       <view class="field__label">课程名称</view>
@@ -143,4 +144,4 @@
     <button class="btn grow" bindtap="saveImportEdit">完成</button>
     <button class="btn btn--ghost" bindtap="cancelImportEdit">取消</button>
   </view>
-</block>
+</view>

@@ -100,6 +100,12 @@
   height: 92rpx;
   flex: 0 0 92rpx;
   flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.av-box:active {
+  transform: scale(0.95);
+  opacity: 0.85;
 }
 
 .av-circle {
@@ -256,6 +262,11 @@ page button.av-hit:not([size='mini']) {
   padding: 14rpx 18rpx;
   border-radius: 18rpx;
   border: 1.5rpx solid var(--line-strong);
+  transition:
+    background-color 240ms var(--ease-out),
+    border-color 240ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 
 .person-status--me {
@@ -414,11 +425,17 @@ page button.theme-color.is-on:not([size='mini']) {
   height: 56rpx;
   border: 2.5rpx solid;
   border-radius: 50%;
+  transition: transform 200ms var(--ease-out);
+}
+
+.theme-color.is-on .theme-color__swatch {
+  transform: scale(1.06);
 }
 
 .theme-color__check {
   width: 26rpx;
   height: 26rpx;
+  animation: fx-pop-in 200ms var(--ease-out) both;
 }
 
 .appearance-card__skins {
@@ -529,6 +546,7 @@ page button.skin-card.is-on:not([size='mini']) {
   background: var(--primary-deep);
   border: 2rpx solid var(--surface);
   border-radius: 50%;
+  animation: fx-pop-in 200ms var(--ease-out) both;
 }
 
 .skin-card__name {
@@ -790,4 +808,19 @@ page button.skin-card.is-on:not([size='mini']) {
 
 .pair-space button.pair-action[disabled] {
   opacity: .55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-box,
+  .person-status,
+  .gender-pill,
+  .theme-color,
+  .theme-color__swatch,
+  .skin-card {
+    transition: none !important;
+  }
+  .theme-color__check,
+  .skin-card__check {
+    animation: none !important;
+  }
 }

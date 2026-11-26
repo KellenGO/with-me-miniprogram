@@ -18,7 +18,7 @@
   </view>
 
   <view wx:if="{{loading}}" class="loading">加载中…</view>
-  <view wx:elif="{{list.length}}" class="{{skinKey === 'village' ? 'village-path' : skinKey === 'press' ? 'edition-list' : skinKey === 'comic' ? 'comic-dates-list' : 'fridge-date-list'}}">
+  <view wx:elif="{{list.length}}" class="{{skinKey === 'village' ? 'village-path' : skinKey === 'press' ? 'edition-list' : skinKey === 'comic' ? 'comic-dates-list' : 'fridge-date-list'}} {{listAnimClass}}">
     <view wx:for="{{list}}" wx:key="_id"
       class="concept-event concept-hit {{skinKey === 'village' ? 'village-stop' : skinKey === 'press' ? (index === 0 ? 'edition-feature' : 'concept-li') : skinKey === 'comic' ? 'comic-panel comic-date' : 'fridge-date'}} {{item.bgImageSrc ? 'concept-event--photo' : ''}} {{item.pinnedAt ? 'concept-event--pinned' : ''}}"
       data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById">

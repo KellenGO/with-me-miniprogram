@@ -511,6 +511,12 @@
   border-radius: 16rpx;
   border: 2rpx solid var(--line-strong);
   background: var(--surface-soft);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.done-card__photo:active {
+  transform: scale(0.985);
+  opacity: 0.9;
 }
 
 .done-card__date-tag {
@@ -662,6 +668,12 @@
   overflow: hidden;
   border: 2rpx solid var(--line-strong);
   background: var(--surface-soft);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.prom-photo-box:active {
+  transform: scale(0.985);
+  opacity: 0.9;
 }
 
 .prom-photo-box__img {
@@ -1347,6 +1359,8 @@ page button.fulfill-btn:not([size='mini']):active {
   .done-card--just-done .done-card__stamp,
   .fulfill-wrap,
   .fulfill-card,
+  .done-card__photo,
+  .prom-photo-box,
   .fulfill-celebrate,
   .fulfill-stamp-ring,
   .fulfill-stamp-seal,
