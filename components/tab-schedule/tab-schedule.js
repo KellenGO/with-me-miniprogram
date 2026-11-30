@@ -23,10 +23,6 @@ const CONCEPT_META = {
 
 function buildWeeksFields(prefix, rawWeeks, open) {
   const weeks = courseWeeks.normalizeWeeks(rawWeeks);
-  const chipTotal = Math.min(
-    courseWeeks.MAX_WEEKS,
-    Math.max(courseWeeks.DEFAULT_TOTAL_WEEKS, weeks.length ? weeks[weeks.length - 1] : 0)
-  );
   const preset = courseWeeks.detectPreset(weeks, courseWeeks.DEFAULT_TOTAL_WEEKS);
   const isOpen = open !== undefined ? Boolean(open) : false;
   const out = {};
@@ -36,7 +32,7 @@ function buildWeeksFields(prefix, rawWeeks, open) {
   out[prefix + 'WeeksOpen'] = isOpen;
   out[prefix === 'form' ? 'formWeekChips' : 'importWeekChips'] = courseWeeks.buildWeekGrid(
     weeks,
-    chipTotal
+    courseWeeks.MAX_WEEKS
   );
   return out;
 }
@@ -205,8 +201,7 @@ Component({
         this._profile = profile;
         this._courses = courses;
 
-        const keepWeek = this._hasAppliedWeek ? this.data.viewWeek : null;
-        this.applyWho(this.data.viewWho, keepWeek, {
+        this.applyWho(this.data.viewWho, this._selectedWeek, {
           loading: false,
           momoName: profile.momoName || '我',
           taName: profile.taName || 'Ta',
@@ -250,20 +245,17 @@ Component({
         return c.who === who;
       });
       const info = courseWeeks.weekInfo(termStart, now);
-      const hasScoped = courseWeeks.hasAnyWeekScoped(mine);
-      const showWeekBar = info.configured || hasScoped;
-      const maxWeek = Math.min(
-        courseWeeks.MAX_WEEKS,
-        Math.max(
-          courseWeeks.maxWeekOfCourses(mine),
-          info.week > 0 ? Math.min(courseWeeks.MAX_WEEKS, info.week) : courseWeeks.DEFAULT_TOTAL_WEEKS
-        )
-      );
+      const showWeekBar = info.configured || courseWeeks.hasAnyWeekScoped(mine);
+      const maxWeek = showWeekBar
+        ? Math.min(courseWeeks.MAX_WEEKS, Math.max(courseWeeks.maxWeekOfCourses(mine), info.week))
+        : courseWeeks.DEFAULT_TOTAL_WEEKS;
+      const defaultWeek = Math.min(maxWeek, info.displayWeek);
       const rawWeek = Number(preferredWeek);
       const viewWeek =
-        Number.isInteger(rawWeek) && rawWeek >= 1 && rawWeek <= maxWeek
+        showWeekBar && Number.isInteger(rawWeek) && rawWeek >= 1 && rawWeek <= maxWeek
           ? rawWeek
-          : Math.min(maxWeek, Math.max(1, info.displayWeek));
+          : defaultWeek;
+      this._selectedWeek = viewWeek === defaultWeek ? null : viewWeek;
       const isCurrentWeek =
         info.configured && info.status === 'active' && viewWeek === info.week;
       const weekStatusLabel = !info.configured
@@ -281,8 +273,6 @@ Component({
           ? '第 ' + w + ' 周（本周）'
           : '第 ' + w + ' 周';
       });
-      this._hasAppliedWeek = true;
-
       const colorMap = courseColors.buildColorMap(mine);
       const courseById = {};
       mine.forEach(function (c) {
@@ -570,10 +560,7 @@ Component({
       const idx = cur.indexOf(num);
       if (idx >= 0) cur.splice(idx, 1);
       else cur.push(num);
-      const chips = this.data[target + 'WeekChips'] || [];
-      const total = chips.length || courseWeeks.DEFAULT_TOTAL_WEEKS;
-      const norm = courseWeeks.normalizeWeeks(cur);
-      const next = norm.length === total && norm[0] === 1 && norm[norm.length - 1] === total ? [] : norm;
+      const next = cur.length === courseWeeks.MAX_WEEKS ? [] : cur;
       this.setData(buildWeeksFields(target, next, true));
     },
 
@@ -699,7 +686,7 @@ Component({
         wx.hideLoading();
         this.syncTabBar(false);
         motion.closeSheet(this, 'editingSchedule');
-        this._hasAppliedWeek = false;
+        this._selectedWeek = null;
         this.refresh();
         if (typeof this.triggerEvent === 'function') {
           this.triggerEvent('profilechange', { source: 'schedule', profile: latest });
@@ -828,19 +815,24 @@ Component({
     },
 
     async pickAndRecognizeSchedule(isRepick) {
-      if (this.data.loading || this.data.viewWho !== 'momo' || this._pickingImport) return;
+      const isImportActive = () => !this._detached && this.data.active &&
+        this.data.viewWho === 'momo' && (!isRepick || this.data.importing);
+      if (this.data.loading || this._pickingImport || !isImportActive()) return;
       this._pickingImport = true;
-      let loadingShown = false;
       try {
         const file = await this.chooseScheduleImage();
-        if (!file || !file.tempFilePath) return;
+        if (!file || !file.tempFilePath || !isImportActive()) return;
 
+        let res;
         wx.showLoading({ title: '识别中', mask: true });
-        loadingShown = true;
-        const uploadPath = await this.prepareUploadImage(file);
-        const res = await store.parseScheduleImage(uploadPath, this.data.schedule.length || 0);
-        wx.hideLoading();
-        loadingShown = false;
+        try {
+          const uploadPath = await this.prepareUploadImage(file);
+          if (!isImportActive()) return;
+          res = await store.parseScheduleImage(uploadPath, this.data.schedule.length || 0);
+        } finally {
+          wx.hideLoading();
+        }
+        if (!isImportActive()) return;
 
         const parsed = scheduleImport.normalizeParsedResult(res);
         if (parsed.courses.length === 0) {
@@ -854,14 +846,14 @@ Component({
 
         const mode = isRepick ? this.data.importMode : 'replace';
         const state = this.buildImportState(parsed.courses, mode);
-        if (isRepick && this.data.importing) {
+        if (isRepick) {
           this.setData(Object.assign(state, { importEditIndex: -1 }));
         } else {
           this.syncTabBar(true);
           motion.openSheet(this, 'importing', Object.assign(state, { importEditIndex: -1 }));
         }
       } catch (error) {
-        if (loadingShown) wx.hideLoading();
+        if (!isImportActive()) return;
         console.error('[schedule] 截图识别失败', error);
         wx.showModal({
           title: '识别失败',

@@ -1770,6 +1770,23 @@ ok('schedule-import 跳过前置方括号噪声并标记 end < start', function 
   eq(checked.canImport, false);
 });
 
+ok('schedule-import 清理课程名末尾 @ 并在 room 为空时拆分 @ 教室', function () {
+  const importer = require('../utils/schedule-import.js');
+  const parsed = importer.normalizeParsedResult({
+    courses: [
+      { name: '毛泽东思想和中国特色社会主义理论体系概论@', room: '', day: 0, start: 3, end: 4 },
+      { name: '教育心理学@睿智楼302', room: '', day: 4, start: 1, end: 2 },
+      { name: '@', room: '', day: 1, start: 1, end: 2 },
+    ],
+  });
+  eq(parsed.courses.length, 2);
+  eq(parsed.courses[0].name, '毛泽东思想和中国特色社会主义理论体系概论');
+  eq(parsed.courses[0].name.length, 20);
+  eq(parsed.courses[0].room, '');
+  eq(parsed.courses[1].name, '教育心理学');
+  eq(parsed.courses[1].room, '睿智楼302');
+});
+
 ok('course-colors 不因 constructor 等原型属性名冲突报错', function () {
   const cc = require('../utils/course-colors.js');
   const map = cc.buildColorMap([{ name: 'constructor' }, { name: 'toString' }]);

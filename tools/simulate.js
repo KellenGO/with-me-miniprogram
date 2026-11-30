@@ -1028,6 +1028,136 @@ async function runSchedule() {
     sched.data.formId, sched.data.formStartIndex, sched.data.formEndIndex,
   ], ['second', 4, 6]);
   sched.closeForm();
+
+  sched.openAdd();
+  sched.pickWeeksPreset(ev({ target: 'form', preset: 'custom' }));
+  check('新增课程可自选第 21 至 24 周', sched.data.formWeekChips.slice(20).map((chip) => chip.num), [21, 22, 23, 24]);
+  for (let num = 1; num <= 20; num += 1) {
+    sched.toggleWeekChip(ev({ target: 'form', num }));
+  }
+  check('只选第 1 至 20 周时不扩展为每周', sched.data.formWeeks, Array.from({ length: 20 }, (_, i) => i + 1));
+  for (let num = 21; num <= 24; num += 1) {
+    sched.toggleWeekChip(ev({ target: 'form', num }));
+  }
+  check('全选 24 周后仍可设为每周', [sched.data.formWeeks, sched.data.formWeeksPreset], [[], 'all']);
+  sched.closeForm();
+
+  sched.setData({ importDrafts: [{ name: '导入课程', day: 0, start: 1, end: 1, weeks: [24] }] });
+  sched.editImportItem(ev({ index: 0 }));
+  sched.pickWeeksPreset(ev({ target: 'importForm', preset: 'custom' }));
+  sched.toggleWeekChip(ev({ target: 'importForm', num: 24 }));
+  check('导入课程取消第 24 周后仍可重新选中', sched.data.importWeekChips[23], { num: 24, on: false });
+  sched.toggleWeekChip(ev({ target: 'importForm', num: 24 }));
+  sched.saveImportEdit();
+  check('导入课程可重新保存第 24 周', sched.data.importDrafts[0].weeks, [24]);
+
+  const ActualDate = global.Date;
+  let now = new ActualDate(2026, 8, 14, 8);
+  global.Date = class extends ActualDate {
+    constructor(...args) {
+      super(...(args.length ? args : [now.getTime()]));
+    }
+    static now() {
+      return now.getTime();
+    }
+  };
+  try {
+    saved.profile.termStartMomo = '2026-09-07';
+    saved.course = [
+      { _id: 'week2', name: '第二周课程', who: 'momo', day: 0, start: 1, end: 1, weeks: [2] },
+      { _id: 'week3', name: '第三周课程', who: 'momo', day: 0, start: 1, end: 1, weeks: [3] },
+    ];
+    wx.setStorageSync('couple_local_state', saved);
+    await sched.refresh();
+    check('已打开的课表补填开学日期后显示对应教学周', [
+      sched.data.viewWeek, sched.data.grid[0][0] && sched.data.grid[0][0]._id,
+    ], [2, 'week2']);
+
+    now = new ActualDate(2026, 8, 21, 8);
+    await sched.refresh();
+    check('跨周刷新会更新本周和显示的课程', [
+      sched.data.viewWeek, sched.data.grid[0][0] && sched.data.grid[0][0]._id,
+    ], [3, 'week3']);
+
+    sched.onWeekPick(ev({}, { value: 1 }));
+    now = new ActualDate(2026, 8, 28, 8);
+    await sched.refresh();
+    check('主动浏览其他教学周时跨周刷新保留所选周次', [
+      sched.data.viewWeek, sched.data.currentWeek, sched.data.isCurrentWeek,
+    ], [2, 4, false]);
+
+    sched.backToCurrentWeek();
+    now = new ActualDate(2026, 9, 5, 8);
+    await sched.refresh();
+    check('点击本周后恢复自动跟随', [sched.data.viewWeek, sched.data.currentWeek], [5, 5]);
+  } finally {
+    global.Date = ActualDate;
+  }
+}
+
+async function runScheduleImportLifecycle() {
+  console.log('\n【课表截图识别：离开后忽略迟到结果】');
+  const sched = instantiate(captured);
+  const store = require('../utils/store.js');
+  const parseScheduleImage = store.parseScheduleImage;
+  const previousWx = global.wx;
+  const modals = [];
+  let loading = 0;
+  global.wx = {
+    ...previousWx,
+    showLoading() { loading += 1; },
+    hideLoading() { loading -= 1; },
+    showModal(options) { modals.push(options.title); },
+  };
+  sched.setData({ loading: false, active: true, schedule: store.DEFAULT_PROFILE.scheduleMomo });
+  sched.chooseScheduleImage = async () => ({ tempFilePath: 'local-test.jpg', size: 100 });
+
+  async function deferRecognition(isRepick) {
+    const started = new Promise((signal) => {
+      store.parseScheduleImage = () => new Promise((resolve, reject) => signal({ resolve, reject }));
+    });
+    const task = sched.pickAndRecognizeSchedule(isRepick);
+    const result = await Promise.race([started, task.then(() => null)]);
+    if (!result) throw new Error('截图识别未启动');
+    return { ...result, task };
+  }
+
+  try {
+    store.parseScheduleImage = async () => ({ courses: [{ name: '当前课程', day: 0, start: 1, end: 1 }] });
+    await sched.pickAndRecognizeSchedule(false);
+    check('识别成功时预览照常打开', [sched.data.importing, sched.data.importDrafts[0]?.name], [true, '当前课程']);
+
+    const repick = await deferRecognition(true);
+    sched.closeImport();
+    repick.resolve({ courses: [{ name: '迟到的结果', day: 0, start: 1, end: 1 }] });
+    await repick.task;
+    check('关闭导入预览后，迟到的识别结果不会重开弹层', [
+      sched.data.importing, sched.data.importDrafts[0]?.name, loading,
+    ], [false, '当前课程', 0]);
+
+    const prepareUploadImage = sched.prepareUploadImage;
+    let finishPreparing;
+    sched.prepareUploadImage = () => new Promise((resolve) => { finishPreparing = resolve; });
+    let requests = 0;
+    store.parseScheduleImage = async () => { requests += 1; return { courses: [] }; };
+    const preparing = sched.pickAndRecognizeSchedule(false);
+    await tick();
+    sched.setData({ active: false });
+    finishPreparing('local-test.jpg');
+    await preparing;
+    check('图片准备期间切走课表时跳过上传', [requests, modals, loading], [0, [], 0]);
+    sched.setData({ active: true });
+    sched.prepareUploadImage = prepareUploadImage;
+
+    const initial = await deferRecognition(false);
+    capturedComp.lifetimes.detached.call(sched);
+    initial.reject(new Error('模拟识别失败'));
+    await initial.task;
+    check('离开课表后，迟到的失败不会弹窗且加载提示会关闭', [modals, loading], [[], 0]);
+  } finally {
+    store.parseScheduleImage = parseScheduleImage;
+    global.wx = previousWx;
+  }
 }
 
 async function runMainShell() {
@@ -1142,6 +1272,7 @@ async function runMainShell() {
   await runTimeline();
   await runMessage();
   await runSchedule();
+  await runScheduleImportLifecycle();
   await runMainShell();
 
   // ==================================================================

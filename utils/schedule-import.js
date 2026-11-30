@@ -152,14 +152,21 @@ function normalizeCourseItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
 
   var nameRaw = raw.name !== undefined ? raw.name : raw.courseName !== undefined ? raw.courseName : raw.title;
-  var name = cleanText(nameRaw, 20);
+  var roomRaw = raw.room !== undefined ? raw.room : raw.location !== undefined ? raw.location : raw.classroom;
+  var rawName = cleanText(nameRaw, 0);
+  var rawRoom = cleanText(roomRaw, 0).replace(/^[@＠]+/, '').replace(/[@＠]+$/, '').trim();
+  if (!rawRoom) {
+    var atIdx = rawName.search(/[@＠]/);
+    if (atIdx >= 0) {
+      rawRoom = rawName.slice(atIdx + 1).replace(/^[@＠]+/, '').replace(/[@＠]+$/, '').trim();
+      rawName = rawName.slice(0, atIdx).trim();
+    }
+  }
+  rawName = rawName.replace(/[@＠]+$/, '').trim();
+  var name = cleanText(rawName, 20);
   if (!name) return null;
 
-  var roomRaw = raw.room !== undefined ? raw.room : raw.location !== undefined ? raw.location : raw.classroom;
-  var room = cleanText(
-    cleanText(roomRaw, 0).replace(/^[@＠]+/, ''),
-    20
-  );
+  var room = cleanText(rawRoom, 20);
 
   var day = parseDayIndex(raw.day !== undefined ? raw.day : raw.weekday);
   if (day < 0) return null;

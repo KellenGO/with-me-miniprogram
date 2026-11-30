@@ -1589,6 +1589,143 @@ async function main() {
     }
   });
 
+  await check('defaultVisionRequest 关闭 deepseek-flash 思考模式、自动降级并处理流式与异常响应', async function () {
+    const http = require('http');
+    const prevKey = process.env.DEEPSEEK_API_KEY;
+    const prevBase = process.env.DEEPSEEK_BASE_URL;
+    const prevModel = process.env.DEEPSEEK_MODEL;
+    let handler = null;
+    const requests = [];
+
+    const server = http.createServer(function (req, res) {
+      const chunks = [];
+      req.on('data', function (c) { chunks.push(c); });
+      req.on('end', function () {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        requests.push(body);
+        handler(body, res);
+      });
+    });
+
+    await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
+    const port = server.address().port;
+
+    try {
+      coupleSync._setVisionRequester(null);
+      process.env.DEEPSEEK_API_KEY = 'local-vision-key';
+      process.env.DEEPSEEK_BASE_URL = 'http://127.0.0.1:' + port;
+      clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+      await clientA.store.ensureSession();
+
+      // 1) deepseek-flash 默认禁用思考且 max_tokens >= 16384、image detail=high，同时清洗课程名末尾 @
+      process.env.DEEPSEEK_MODEL = 'deepseek-flash';
+      handler = function (body, res) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          choices: [{
+            finish_reason: 'stop',
+            message: {
+              content: [{
+                type: 'output_text',
+                text: {
+                  value: JSON.stringify({
+                    courses: [
+                      { name: '毛泽东思想和中国特色社会主义理论体系概论@', room: '', day: 0, start: 3, end: 4 },
+                      { name: '人工智能基础', room: '', day: 6, start: 1, end: 2 },
+                    ],
+                  }),
+                },
+              }],
+            },
+          }],
+        }));
+      };
+      const r1 = await clientA.store.parseScheduleImage('tmp/wakeup.png', 10);
+      assert.strictEqual(r1.ok, true);
+      assert.strictEqual(requests[0].max_tokens, 16384);
+      assert.deepStrictEqual(requests[0].thinking, { type: 'disabled' });
+      assert.strictEqual(requests[0].messages[1].content[1].image_url.detail, 'high');
+      assert.strictEqual(r1.courses[0].name, '毛泽东思想和中国特色社会主义理论体系概论');
+      assert.strictEqual(r1.courses[0].room, '');
+      assert.strictEqual(r1.courses[1].day, 6);
+
+      // 2) 代理拒绝 thinking 参数时自动去掉并重试，返回 SSE 流也能正确拼装
+      requests.length = 0;
+      handler = function (body, res) {
+        if (body.thinking) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: { message: "Unsupported parameter: 'thinking'" } }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.write('data: {"choices":[{"delta":{"content":"{\\"courses\\":[{\\"name\\":\\"大学语文\\","}}]}\n\n');
+        res.write('data: {"choices":[{"delta":{"content":"\\"room\\":\\"睿智楼509\\",\\"day\\":1,\\"start\\":3,\\"end\\":4}]}"}}]}\n\n');
+        res.end('data: [DONE]\n\n');
+      };
+      const r2 = await clientA.store.parseScheduleImage('tmp/sse.png', 10);
+      assert.strictEqual(requests.length, 2);
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(requests[1], 'thinking'), false);
+      assert.strictEqual(r2.courses.length, 1);
+      assert.strictEqual(r2.courses[0].name, '大学语文');
+
+      // 3) 第三方思考模型因 length 截断返回空 content 时自动提高 max_tokens 重试；仍截断给出明确提示
+      requests.length = 0;
+      process.env.DEEPSEEK_MODEL = 'gemini-2.5-flash';
+      handler = function (body, res) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        if (body.max_tokens < 32768) {
+          res.end(JSON.stringify({
+            choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'thinking...' } }],
+          }));
+          return;
+        }
+        res.end(JSON.stringify({
+          choices: [{ finish_reason: 'stop', message: { content: '{"courses":[{"name":"教育心理学","room":"睿智楼302","day":4,"start":1,"end":2}]}' } }],
+        }));
+      };
+      const r3 = await clientA.store.parseScheduleImage('tmp/trunc.png', 10);
+      assert.strictEqual(requests.length, 2);
+      assert.strictEqual(requests[1].max_tokens, 32768);
+      assert.strictEqual(r3.courses[0].name, '教育心理学');
+
+      // 持续 length 截断不再报「返回内容为空」
+      handler = function (body, res) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '   ' } }] }));
+      };
+      await assert.rejects(
+        clientA.store.parseScheduleImage('tmp/still-trunc.png', 10),
+        function (err) {
+          assert.strictEqual(err.code, 'PARSE_FAILED');
+          assert.ok(/思考内容过长/.test(err.message));
+          return true;
+        }
+      );
+
+      // 4) HTTP 200 内嵌 error 对象时直接透传真实原因
+      handler = function (body, res) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'insufficient balance', type: 'quota' } }));
+      };
+      await assert.rejects(
+        clientA.store.parseScheduleImage('tmp/quota200.png', 10),
+        function (err) {
+          assert.strictEqual(err.code, 'AI_QUOTA_ERROR');
+          return true;
+        }
+      );
+    } finally {
+      server.close();
+      coupleSync._setVisionRequester(null);
+      if (prevKey === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = prevKey;
+      if (prevBase === undefined) delete process.env.DEEPSEEK_BASE_URL;
+      else process.env.DEEPSEEK_BASE_URL = prevBase;
+      if (prevModel === undefined) delete process.env.DEEPSEEK_MODEL;
+      else process.env.DEEPSEEK_MODEL = prevModel;
+    }
+  });
+
   await check('importCourses 批量替换与追加严格隔离伴侣课表并拦截冲突', async function () {
     // B 先导入自己的课程
     clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);

@@ -1774,11 +1774,11 @@ const SCHEDULE_SYSTEM_PROMPT = [
   '你是大学课表截图识别助手。请仔细查看课表网格（表头星期列与左侧节次行），识别图片中所有课程并返回严格 JSON。',
   '要求：',
   '1. 仅输出 JSON 对象，格式为 {"courses":[{"name":"课程名","room":"教室","day":0,"start":1,"end":2,"weeks":"","note":""}]}，不要输出任何额外解释或 markdown。',
-  '2. day 固定为整数：0=周一, 1=周二, 2=周三, 3=周四, 4=周五, 5=周六, 6=周日（无论截图第一列是周日还是周一，都按此映射）。',
-  '3. start 和 end 为从 1 开始的闭区间节次整数（1..18）；若某节课跨多行格子，请准确写出起止节次（如第3-4节则 start:3, end:4）。',
-  '4. weeks 填写课程上课周次，如 "1-8周"、"1-16周(单)"、"单周"、"双周"、"3,6,9周"；若每周都有或截图未标注周次，留空 ""。',
+  '2. day 固定为整数：0=周一, 1=周二, 2=周三, 3=周四, 4=周五, 5=周六, 6=周日。请严格对照表头每一列的星期定位（即使周六或中间某天完全没课，也不要把周日的课左移）。',
+  '3. start 和 end 为从 1 开始的闭区间节次整数（1..18）；请严格对齐左侧节次编号，跨多行格子写出准确起止节次（如第3-4节则 start:3, end:4）。',
+  '4. weeks 填写课程上课周次，如 "1-8周"、"1-16周(单)"、"单周"、"双周"、"3,6,9周"；若每周都有或截图未标注周次，留空 ""（不要把截图顶部的当前周次如“第14周”填进课程 weeks）。',
   '5. 同一格子若包含多门不同周次或不同课程（如 1-8周 / 9-16周 / 单双周），请拆成多条记录并分别填写各自的 weeks。',
-  '6. room 只保留教学楼与教室编号（去掉 @ 符号和老师姓名），没有教室时留空 ""；note 可留空 ""。',
+  '6. room 只保留教学楼与教室编号（去掉 @ 符号和老师姓名），没有教室或仅见末尾 @ 时留空 ""；name 不要保留末尾 @ 符号；忽略“切回本周”等界面按钮文字；note 可留空 ""。',
 ].join('\n');
 
 function dedupSortScheduleWeeks(arr) {
@@ -2024,11 +2024,21 @@ function sanitizeImportedCourse(raw, options) {
   const strict = Boolean(options && options.strict);
 
   const nameRaw = raw.name !== undefined ? raw.name : raw.courseName !== undefined ? raw.courseName : raw.title;
-  const name = cleanScheduleText(nameRaw, 20);
+  const roomRaw = raw.room !== undefined ? raw.room : raw.location !== undefined ? raw.location : raw.classroom;
+  let cleanName = cleanScheduleText(nameRaw, 0);
+  let cleanRoom = cleanScheduleText(roomRaw, 0).replace(/^[@＠]+/, '').replace(/[@＠]+$/, '').trim();
+  if (!cleanRoom) {
+    const atIdx = cleanName.search(/[@＠]/);
+    if (atIdx >= 0) {
+      cleanRoom = cleanName.slice(atIdx + 1).replace(/^[@＠]+/, '').replace(/[@＠]+$/, '').trim();
+      cleanName = cleanName.slice(0, atIdx).trim();
+    }
+  }
+  cleanName = cleanName.replace(/[@＠]+$/, '').trim();
+  const name = cleanScheduleText(cleanName, 20);
   if (!name) return null;
 
-  const roomRaw = raw.room !== undefined ? raw.room : raw.location !== undefined ? raw.location : raw.classroom;
-  const room = cleanScheduleText(cleanScheduleText(roomRaw, 0).replace(/^[@＠]+/, ''), 20);
+  const room = cleanScheduleText(cleanRoom, 20);
 
   const day = parseScheduleDayIndex(raw.day !== undefined ? raw.day : raw.weekday);
   if (day < 0) return null;
@@ -2085,48 +2095,204 @@ function createVisionError(code, message) {
   return err;
 }
 
+function extractTextParts(value) {
+  if (typeof value === 'string') return value;
+  if (!Array.isArray(value)) return '';
+  return value
+    .map(function (part) {
+      if (typeof part === 'string') return part;
+      if (!part || typeof part !== 'object') return '';
+      if (typeof part.text === 'string') return part.text;
+      if (part.text && typeof part.text.value === 'string') return part.text.value;
+      if (typeof part.content === 'string') return part.content;
+      return '';
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
 function extractMessageContent(payload) {
-  const choice = payload && Array.isArray(payload.choices) && payload.choices[0];
+  if (!payload || typeof payload !== 'object') return '';
+  const choice = Array.isArray(payload.choices) && payload.choices[0];
   const msg = choice && choice.message;
-  const content = msg && msg.content;
-  if (typeof content === 'string') return content;
-  if (Array.isArray(content)) {
-    return content
-      .map(function (part) {
-        return part && typeof part.text === 'string' ? part.text : '';
+  if (msg) {
+    const msgText = extractTextParts(msg.content).trim();
+    if (msgText) return msgText;
+  }
+  if (choice && typeof choice.text === 'string' && choice.text.trim()) {
+    return choice.text.trim();
+  }
+  if (typeof payload.output_text === 'string' && payload.output_text.trim()) {
+    return payload.output_text.trim();
+  }
+  if (Array.isArray(payload.output)) {
+    const outText = payload.output
+      .map(function (item) {
+        if (!item || typeof item !== 'object') return '';
+        return extractTextParts(item.content) || (typeof item.text === 'string' ? item.text : '');
       })
-      .join('\n');
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+    if (outText) return outText;
+  }
+  const cand = Array.isArray(payload.candidates) && payload.candidates[0];
+  if (cand && cand.content) {
+    const candText = extractTextParts(cand.content.parts).trim();
+    if (candText) return candText;
+  }
+  const topText = extractTextParts(payload.content).trim();
+  return topText;
+}
+
+function parseVisionSseText(text) {
+  if (typeof text !== 'string' || !/^data:\s*/m.test(text)) return null;
+  const lines = text.split(/\r?\n/);
+  const contentParts = [];
+  const refusalParts = [];
+  let finishReason = '';
+  let sawChunk = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line.startsWith('data:')) continue;
+    const raw = line.slice(5).trim();
+    if (!raw || raw === '[DONE]') continue;
+    let chunk;
+    try {
+      chunk = JSON.parse(raw);
+    } catch (e) {
+      continue;
+    }
+    sawChunk = true;
+    if (chunk && chunk.error) return { error: chunk.error };
+    const ch = chunk && Array.isArray(chunk.choices) && chunk.choices[0];
+    if (!ch) continue;
+    if (ch.finish_reason) finishReason = String(ch.finish_reason);
+    const delta = ch.delta || ch.message || {};
+    const piece = extractTextParts(delta.content) || (typeof delta.text === 'string' ? delta.text : '');
+    if (piece) contentParts.push(piece);
+    if (typeof delta.refusal === 'string' && delta.refusal) refusalParts.push(delta.refusal);
+  }
+  if (!sawChunk) return null;
+  return {
+    choices: [
+      {
+        finish_reason: finishReason,
+        message: {
+          content: contentParts.join(''),
+          refusal: refusalParts.join(''),
+        },
+      },
+    ],
+  };
+}
+
+function hasVisionPayloadContainer(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  return Boolean(
+    Array.isArray(payload.choices) ||
+    Array.isArray(payload.output) ||
+    typeof payload.output_text === 'string' ||
+    Array.isArray(payload.candidates) ||
+    Array.isArray(payload.content)
+  );
+}
+
+function sanitizeVisionSnippet(raw) {
+  return String(raw || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 240);
+}
+
+function extractVisionRemoteError(parsed, rawText, status) {
+  if (parsed && typeof parsed === 'object') {
+    if (parsed.error) {
+      if (typeof parsed.error === 'string') return sanitizeVisionSnippet(parsed.error);
+      const errField = parsed.error.message || parsed.error.msg || parsed.error.type || parsed.error.code;
+      if (errField) return sanitizeVisionSnippet(errField);
+    }
+    if (status >= 400 || !hasVisionPayloadContainer(parsed)) {
+      const msgField = parsed.msg || parsed.message;
+      if (msgField) return sanitizeVisionSnippet(msgField);
+    }
+  }
+  if (status >= 400 || !parsed) {
+    return sanitizeVisionSnippet(rawText);
   }
   return '';
 }
 
-function defaultVisionRequest(options) {
+function classifyVisionRemoteError(status, remoteMsg) {
+  if (status === 401 || /invalid.*api.?key|incorrect.*api.?key|unauthorized/i.test(remoteMsg)) {
+    return createVisionError('AI_AUTH_ERROR', 'API Key 无效，请检查 DEEPSEEK_API_KEY');
+  }
+  if (status === 402 || /insufficient.*balance|quota|credit/i.test(remoteMsg)) {
+    return createVisionError('AI_QUOTA_ERROR', 'DeepSeek 账户余额不足');
+  }
+  if (status === 429 || /rate.?limit|too many requests/i.test(remoteMsg)) {
+    return createVisionError('AI_RATE_LIMIT', '请求过于频繁，请稍后再试');
+  }
+  if ((status === 400 || status === 0) && /image|vision|multimodal|model/i.test(remoteMsg)) {
+    return createVisionError('AI_MODEL_ERROR', '当前模型不支持识图，请确认 DEEPSEEK_MODEL 为 deepseek-flash');
+  }
+  return createVisionError(
+    'AI_ERROR',
+    remoteMsg
+      ? '识图请求失败：' + remoteMsg
+      : status >= 200 && status < 300
+        ? '识图服务返回异常格式，请检查接口配置'
+        : '识图服务返回异常（' + status + '）'
+  );
+}
+
+function buildVisionRequestConfig(options, flags) {
   const baseUrl = String((options && options.baseUrl) || 'https://api.deepseek.com').trim().replace(/\/+$/, '');
   const endpointStr = /\/chat\/completions$/i.test(baseUrl) ? baseUrl : baseUrl + '/chat/completions';
-  const endpoint = new URL(endpointStr);
-  const transport = endpoint.protocol === 'http:' ? http : https;
   const model = String((options && options.model) || 'deepseek-flash').trim() || 'deepseek-flash';
   const maxPeriods = Number(options && options.maxPeriods);
   const hint = Number.isInteger(maxPeriods) && maxPeriods > 0 && maxPeriods <= 18
     ? '（当前课表作息共有 ' + maxPeriods + ' 节，请核对起止节次范围）'
     : '';
 
-  const reqBody = JSON.stringify({
+  const isDeepSeek = /^deepseek/i.test(model) || /deepseek\.com/i.test(baseUrl);
+  const supportsLargeOutput = /^deepseek-(?:flash|v4|reasoner)|gemini|thinking|reasoner|r1/i.test(model);
+  const maxTokens = (flags && flags.maxTokens) || (supportsLargeOutput ? 16384 : 8192);
+  const imageUrl = flags && flags.omitDetail
+    ? { url: options.dataUrl }
+    : { url: options.dataUrl, detail: 'high' };
+
+  const body = {
     model: model,
     temperature: 0.1,
-    max_tokens: 4096,
+    max_tokens: maxTokens,
     messages: [
       { role: 'system', content: SCHEDULE_SYSTEM_PROMPT },
       {
         role: 'user',
         content: [
           { type: 'text', text: '请识别这张课表截图中的所有课程' + hint + '，按要求输出 JSON。' },
-          { type: 'image_url', image_url: { url: options.dataUrl } },
+          { type: 'image_url', image_url: imageUrl },
         ],
       },
     ],
-  });
+  };
 
+  // deepseek-flash 默认开启高强度思考并与 content 共用 max_tokens，关闭思考避免耗尽预算返回空正文
+  if (isDeepSeek && !/reasoner|r1/i.test(model) && !(flags && flags.omitThinking)) {
+    body.thinking = { type: 'disabled' };
+  }
+
+  return {
+    endpoint: new URL(endpointStr),
+    maxTokens: maxTokens,
+    reqBody: JSON.stringify(body),
+  };
+}
+
+function postVisionJson(endpoint, apiKey, reqBody, timeoutMs) {
+  const transport = endpoint.protocol === 'http:' ? http : https;
   return new Promise(function (resolve, reject) {
     let settled = false;
     function finish(err, val) {
@@ -2145,7 +2311,7 @@ function defaultVisionRequest(options) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + options.apiKey,
+          'Authorization': 'Bearer ' + apiKey,
           'Content-Length': Buffer.byteLength(reqBody),
         },
       },
@@ -2164,45 +2330,15 @@ function defaultVisionRequest(options) {
           finish(createVisionError('AI_NETWORK_ERROR', '识图响应读取失败：' + String((err && err.message) || '网络异常')));
         });
         res.on('end', function () {
-          const text = Buffer.concat(chunks).toString('utf8');
-          let parsed = null;
-          try {
-            parsed = JSON.parse(text);
-          } catch (e) {
-            parsed = null;
-          }
-          const status = res.statusCode || 0;
-          if (status === 401) {
-            return finish(createVisionError('AI_AUTH_ERROR', 'API Key 无效，请检查 DEEPSEEK_API_KEY'));
-          }
-          if (status === 402) {
-            return finish(createVisionError('AI_QUOTA_ERROR', 'DeepSeek 账户余额不足'));
-          }
-          if (status === 429) {
-            return finish(createVisionError('AI_RATE_LIMIT', '请求过于频繁，请稍后再试'));
-          }
-          const remoteMsg = String(
-            (parsed && parsed.error && (parsed.error.message || parsed.error.type)) ||
-            (parsed && parsed.message) ||
-            text ||
-            ''
-          ).slice(0, 240);
-          if (status === 400 && /image|vision|multimodal|model/i.test(remoteMsg)) {
-            return finish(createVisionError('AI_MODEL_ERROR', '当前模型不支持识图，请确认 DEEPSEEK_MODEL 为 deepseek-flash'));
-          }
-          if (status < 200 || status >= 300) {
-            return finish(createVisionError('AI_ERROR', remoteMsg ? '识图请求失败：' + remoteMsg : '识图服务返回异常（' + status + '）'));
-          }
-          const content = extractMessageContent(parsed);
-          if (!content) {
-            return finish(createVisionError('PARSE_FAILED', '识图返回内容为空，请重试'));
-          }
-          finish(null, content);
+          finish(null, {
+            status: res.statusCode || 0,
+            text: Buffer.concat(chunks).toString('utf8'),
+          });
         });
       }
     );
 
-    req.setTimeout(VISION_TIMEOUT_MS, function () {
+    req.setTimeout(timeoutMs, function () {
       req.destroy(createVisionError('AI_TIMEOUT', '识图超时，请重试'));
     });
 
@@ -2216,6 +2352,91 @@ function defaultVisionRequest(options) {
     req.write(reqBody);
     req.end();
   });
+}
+
+async function defaultVisionRequest(options) {
+  const deadline = Date.now() + VISION_TIMEOUT_MS;
+  const flags = { omitThinking: false, omitDetail: false, maxTokens: 0 };
+  let retriedTruncation = false;
+  let retriedMaxTokens = false;
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw createVisionError('AI_TIMEOUT', '识图超时，请重试');
+    }
+
+    const cfg = buildVisionRequestConfig(options, flags);
+    const res = await postVisionJson(cfg.endpoint, options.apiKey, cfg.reqBody, Math.max(1000, remainingMs));
+    const status = res.status;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(res.text);
+    } catch (e) {
+      parsed = parseVisionSseText(res.text);
+    }
+
+    const remoteMsg = extractVisionRemoteError(parsed, res.text, status);
+    if (status === 400 && remoteMsg && deadline - Date.now() >= 2000) {
+      if (!flags.omitThinking && /\bthinking\b|extra_body|reasoning_effort/i.test(remoteMsg)) {
+        flags.omitThinking = true;
+        continue;
+      }
+      if (!flags.omitDetail && /\bdetail\b/i.test(remoteMsg)) {
+        flags.omitDetail = true;
+        continue;
+      }
+      if (!retriedMaxTokens && !retriedTruncation && cfg.maxTokens > 4096 && /\bmax_tokens\b|\bmax_output_tokens\b/i.test(remoteMsg)) {
+        flags.maxTokens = 4096;
+        retriedMaxTokens = true;
+        continue;
+      }
+    }
+
+    if (status === 401 || status === 402 || status === 429 || status < 200 || status >= 300) {
+      throw classifyVisionRemoteError(status, remoteMsg);
+    }
+    if (!parsed) {
+      throw createVisionError(
+        'AI_ERROR',
+        remoteMsg ? '识图服务返回非 JSON 响应：' + remoteMsg : '识图服务返回异常格式，请检查接口地址'
+      );
+    }
+    if (parsed.error || (!hasVisionPayloadContainer(parsed) && remoteMsg)) {
+      throw classifyVisionRemoteError(0, remoteMsg);
+    }
+
+    const content = extractMessageContent(parsed);
+    if (content) return content;
+
+    const choice = Array.isArray(parsed.choices) && parsed.choices[0];
+    const msg = choice && choice.message;
+    const finishReason = String(
+      (choice && choice.finish_reason) ||
+      (Array.isArray(parsed.candidates) && parsed.candidates[0] && parsed.candidates[0].finishReason) ||
+      (parsed.incomplete_details && parsed.incomplete_details.reason) ||
+      ''
+    ).toLowerCase();
+    const refusal = sanitizeVisionSnippet(msg && msg.refusal);
+
+    if (refusal) {
+      throw createVisionError('AI_ERROR', '识图未返回课表：' + refusal);
+    }
+    if (finishReason === 'content_filter' || finishReason === 'safety') {
+      throw createVisionError('AI_ERROR', '识图内容被安全策略拦截，请更换截图重试');
+    }
+    if (finishReason === 'length' || finishReason === 'max_output_tokens') {
+      if (!retriedTruncation && deadline - Date.now() >= 5000) {
+        flags.maxTokens = Math.max(cfg.maxTokens * 2, 32768);
+        retriedTruncation = true;
+        continue;
+      }
+      throw createVisionError('PARSE_FAILED', '识图思考内容过长导致输出为空，请重试');
+    }
+    throw createVisionError('PARSE_FAILED', '识图返回内容为空，请重试');
+  }
+
+  throw createVisionError('PARSE_FAILED', '识图返回内容为空，请重试');
 }
 
 let visionRequester = defaultVisionRequest;
