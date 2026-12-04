@@ -314,6 +314,63 @@
   word-break: break-all;
 }
 
+.app-skin .duo__card.duo__card--has-bg {
+  position: relative;
+  overflow: hidden;
+  border-width: 2rpx;
+  border-color: transparent;
+}
+
+.duo__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.duo__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(28, 22, 18, 0.34) 0%, rgba(28, 22, 18, 0.64) 100%);
+}
+
+.duo__card--has-bg .duo__head,
+.duo__card--has-bg .duo__state,
+.duo__card--has-bg .duo__note-slot,
+.duo__card--has-bg .duo__foot {
+  position: relative;
+  z-index: 2;
+}
+
+.duo__card--has-bg .duo__head {
+  border-bottom-color: rgba(255, 255, 255, 0.28);
+}
+
+.duo__card--has-bg .duo__name,
+.duo__card--has-bg .duo__text {
+  color: #fff;
+}
+
+.duo__card--has-bg .duo__note {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.duo__card--has-bg .duo__ttl {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.duo__card--has-bg .duo__ic-wrap {
+  background: rgba(255, 253, 247, 0.9);
+  border-color: rgba(255, 255, 255, 0.78);
+}
+
+.duo__card--has-bg .duo__chev {
+  filter: brightness(0) invert(1);
+  opacity: 0.78;
+}
+
 /* ---------- 留言 / 约定 / 记账入口（便签条） ---------- */
 .msgcard,
 .promcard,

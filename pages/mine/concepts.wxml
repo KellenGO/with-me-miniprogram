@@ -20,7 +20,9 @@
     <view class="detail-block">
       <text class="detail-block__title">我们俩</text>
       <view class="profile-people">
-        <view class="profile-person" data-who="momo" bindtap="openStatusSheet" aria-label="{{momoName}}，{{myStatus.text}}，编辑状态">
+        <view class="profile-person {{myStatus.hasStatus && myStatus.bgImageSrc ? 'profile-person--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="{{momoName}}，{{myStatus.text}}，编辑状态">
+          <image wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="profile-person__bg" src="{{myStatus.bgImageSrc}}" mode="aspectFill" />
+          <view wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="profile-person__scrim"></view>
           <view class="concept-avatar">
             <image wx:if="{{momoAvatar}}" class="concept-avatar__photo" src="{{momoAvatar}}" mode="aspectFill" />
             <text wx:else>{{momoName[0]}}</text>
@@ -30,7 +32,9 @@
             <text class="profile-person__state">{{conceptMomoState}}</text>
           </view>
         </view>
-        <view class="profile-person profile-person--ta" aria-label="{{taName}}，{{taStatus.text}}">
+        <view class="profile-person profile-person--ta {{taStatus.hasStatus && taStatus.bgImageSrc ? 'profile-person--has-bg' : ''}}" bindtap="previewTaStatusBg" aria-label="{{taStatus.hasStatus && taStatus.bgImageSrc ? '查看' + taName + '的状态背景图片' : taName + '，' + taStatus.text}}">
+          <image wx:if="{{taStatus.hasStatus && taStatus.bgImageSrc}}" class="profile-person__bg" src="{{taStatus.bgImageSrc}}" mode="aspectFill" />
+          <view wx:if="{{taStatus.hasStatus && taStatus.bgImageSrc}}" class="profile-person__scrim"></view>
           <view class="concept-avatar concept-avatar--ta">
             <image wx:if="{{taAvatar}}" class="concept-avatar__photo" src="{{taAvatar}}" mode="aspectFill" />
             <text wx:else>{{taName[0]}}</text>

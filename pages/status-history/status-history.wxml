@@ -28,7 +28,14 @@
 
           <view class="hrow__dot hrow__dot--{{it.who}}"></view>
 
-          <view class="hrow__body">
+          <view
+            class="hrow__body press-soft {{it.bgImage ? 'hrow__body--has-bg' : ''}}"
+            data-key="{{it.rowKey}}"
+            bindtap="openDetail"
+            aria-label="查看{{it.whoName}}的状态：{{it.text}}"
+          >
+            <image wx:if="{{it.bgImage}}" class="hrow__bg" src="{{it.bgImage}}" mode="aspectFill" />
+            <view wx:if="{{it.bgImage}}" class="hrow__scrim"></view>
             <view class="hrow__icon-wrap hrow__icon-wrap--{{it.who}}">
               <image class="hrow__ic" src="/images/st/{{it.icon}}-{{it.who === 'ta' ? taTint : myTint}}.png" mode="aspectFit" />
             </view>
@@ -52,5 +59,59 @@
   <view wx:else class="empty">
     <image class="empty__pet" src="/images/journal/steamy-coffee.png" mode="aspectFit" />
     <text>暂无状态记录</text>
+  </view>
+</view>
+
+<view wx:if="{{detailSheetMounted && detailItem}}" class="app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+  <view
+    class="mask mask--motion {{detailSheetVisible || (detailSheet && !detailSheetMounted) ? 'is-open' : ''}}"
+    bindtap="closeDetail"
+    catchtouchmove="noop"
+  ></view>
+  <view
+    class="sheet sheet--motion sheet--status-flow is-edit sheet--status-view {{detailItem.bgImage ? 'has-bg' : ''}} {{detailSheetVisible || (detailSheet && !detailSheetMounted) ? 'is-open' : ''}}"
+    catchtap="noop"
+  >
+    <image wx:if="{{detailItem.bgImage}}" class="stedit-bg" src="{{detailItem.bgImage}}" mode="aspectFill" />
+    <view wx:if="{{detailItem.bgImage}}" class="stedit-scrim" bindtap="previewDetailBg"></view>
+    <view wx:else class="stedit-backdrop {{detailItem.who === 'ta' ? 'stview-backdrop--ta' : ''}}"></view>
+
+    <view class="sheet__drag">
+      <view class="sheet__grab"></view>
+      <view class="sheet__head">
+        <view class="stedit-hbtn press-icon" bindtap="closeDetail" aria-label="关闭">
+          <image class="stedit-hbtn__ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+        </view>
+        <view wx:if="{{detailItem.bgImage}}" class="stedit-hright">
+          <view class="stedit-hbtn press-icon" bindtap="previewDetailBg" aria-label="查看原图">
+            <image class="stedit-hbtn__ic" src="/images/ic/eye-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="stedit stview {{detailItem.bgImage ? 'stedit--has-bg' : ''}}">
+      <view class="stedit__top">
+        <view class="stedit__capsule stview__capsule">
+          <image class="stedit__capsule-ic" src="/images/st/{{detailItem.icon}}-{{detailItem.who === 'ta' ? taTint : myTint}}.png" mode="aspectFit" />
+          <text class="stedit__capsule-text">{{detailItem.text}}</text>
+        </view>
+      </view>
+
+      <view class="stview__body" bindtap="{{detailItem.bgImage ? 'previewDetailBg' : 'noop'}}">
+        <text wx:if="{{detailItem.note}}" class="stview__note">{{detailItem.note}}</text>
+      </view>
+
+      <view class="stview__foot">
+        <view class="stview__who">
+          <view class="avatar avatar--{{detailItem.who}} stview__av">
+            <image wx:if="{{detailItem.whoAvatar}}" class="avatar__img" src="{{detailItem.whoAvatar}}" mode="aspectFill" />
+            <text wx:else>{{detailItem.initial}}</text>
+          </view>
+          <text class="stview__name">{{detailItem.whoName}}</text>
+        </view>
+        <text class="stview__time">{{detailItem.dateTimeText}}</text>
+      </view>
+    </view>
   </view>
 </view>

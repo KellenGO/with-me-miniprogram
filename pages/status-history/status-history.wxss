@@ -158,3 +158,133 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.hrow__body--has-bg {
+  position: relative;
+  overflow: hidden;
+  min-height: 176rpx;
+  align-items: flex-end;
+  padding: 20rpx;
+  border-color: transparent;
+}
+
+.hrow__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.hrow__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(28, 22, 18, 0.14) 0%, rgba(28, 22, 18, 0.68) 100%);
+}
+
+.hrow__body--has-bg .hrow__icon-wrap,
+.hrow__body--has-bg .hrow__main,
+.hrow__body--has-bg .hrow__pill {
+  position: relative;
+  z-index: 2;
+}
+
+.hrow__body--has-bg .hrow__icon-wrap,
+.hrow__body--has-bg .hrow__pill {
+  background: rgba(255, 253, 247, 0.9);
+}
+
+.hrow__body--has-bg .hrow__text {
+  color: #fff;
+}
+
+.hrow__body--has-bg .hrow__note {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* 历史状态详情弹层 */
+.sheet--status-view {
+  height: 76vh;
+  max-height: 76vh;
+}
+
+.stview-backdrop--ta {
+  background:
+    radial-gradient(circle at 82% 16%, rgba(var(--ta-rgb), 0.22) 0%, transparent 52%),
+    radial-gradient(circle at 18% 82%, rgba(var(--ta-rgb), 0.14) 0%, transparent 56%),
+    linear-gradient(168deg, var(--ta-soft) 0%, var(--surface) 62%, var(--surface-soft) 100%);
+}
+
+.stview__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 24rpx 36rpx 24rpx;
+  overflow-y: auto;
+}
+
+.stview__note {
+  font-size: 38rpx;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.stedit--has-bg .stview__note {
+  color: #fff;
+  text-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.32);
+}
+
+.stview__foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 18rpx 34rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.stview__who {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.stview__av {
+  width: 44rpx;
+  height: 44rpx;
+  font-size: 20rpx;
+  flex-shrink: 0;
+}
+
+.stview__name {
+  font-size: 26rpx;
+  font-weight: 650;
+  color: var(--ink-mid);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stedit--has-bg .stview__name {
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.28);
+}
+
+.stview__time {
+  font-size: 24rpx;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.stedit--has-bg .stview__time {
+  color: rgba(255, 255, 255, 0.84);
+  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.28);
+}

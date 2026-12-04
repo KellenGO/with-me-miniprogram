@@ -374,6 +374,7 @@ function mergeStatusHistory(existingList, incomingList, role) {
     if (needTranslate && entry.who === 'ta') return;
     const who = needTranslate ? toStorageWho('momo', role) : entry.who === 'ta' ? 'ta' : 'momo';
     const normalized = Object.assign({}, entry, { who: who });
+    if (normalized.bgImage === '') delete normalized.bgImage;
     const key = who + ':' + Number(entry.at);
     map[key] = normalized;
   };
@@ -561,6 +562,7 @@ async function handleSaveProfile(openid, event, retries = 2) {
   const myPrefix = isA ? 'momo' : 'ta';
   const myCap = isA ? 'Momo' : 'Ta';
   const patch = { _updatedAt: Date.now() };
+  const previousStatusBg = mediaReferences('status', doc).filter(Boolean);
 
   if (incoming.momoName !== undefined) {
     const cleanName = String(incoming.momoName || '').trim().slice(0, 12);
@@ -594,6 +596,11 @@ async function handleSaveProfile(openid, event, retries = 2) {
     patch[myPrefix + 'Skin'] = 'stickers';
   }
   if (incoming.statusMomo !== undefined) {
+    if (incoming.statusMomo && typeof incoming.statusMomo === 'object' && incoming.statusMomo.bgImage !== undefined) {
+      if (!validMediaReference(incoming.statusMomo.bgImage, 'status', doc._id, previousStatusBg)) {
+        return errRes('INVALID_ARGS', '状态背景图路径无效');
+      }
+    }
     patch['status' + myCap] = incoming.statusMomo;
   }
   if (incoming.statusAutoMomo !== undefined) {
@@ -616,6 +623,14 @@ async function handleSaveProfile(openid, event, retries = 2) {
     if (d) patch.startDate = d;
   }
   if (Array.isArray(incoming.statusHistory)) {
+    for (let i = 0; i < incoming.statusHistory.length; i += 1) {
+      const entry = incoming.statusHistory[i];
+      if (entry && typeof entry === 'object' && entry.bgImage !== undefined) {
+        if (!validMediaReference(entry.bgImage, 'status', doc._id, previousStatusBg)) {
+          return errRes('INVALID_ARGS', '状态背景图路径无效');
+        }
+      }
+    }
     patch.statusHistory = mergeStatusHistory(doc.statusHistory, incoming.statusHistory, role);
   }
 
@@ -1597,7 +1612,7 @@ async function handleDeleteFiles(openid, event) {
     if (!rel || rel.indexOf(prefix) !== 0) return false;
     const sub = rel.slice(prefix.length);
     return (
-      /^(?:avatars|milestone|timeline|album|schedule-import|promise)\/[a-z0-9._-]+$/i.test(sub) ||
+      /^(?:avatars|milestone|timeline|album|schedule-import|promise|status)\/[a-z0-9._-]+$/i.test(sub) ||
       /^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(sub)
     );
   });
@@ -1629,12 +1644,17 @@ function mediaCollection(fileID, coupleId) {
   if (/^milestone\/[a-z0-9._-]+$/i.test(relative)) return 'milestone';
   if (/^couple-photos\/\d{4}-\d{2}-\d{2}\/[a-z0-9._-]+$/i.test(relative)) return 'photo';
   if (scoped && /^promise\/[a-z0-9._-]+$/i.test(relative)) return 'promise';
+  if (scoped && /^status\/[a-z0-9._-]+$/i.test(relative)) return 'status';
   return '';
 }
 
 function mediaReferences(collection, item) {
   switch (collection) {
     case 'couple': return [item.momoAvatar, item.taAvatar];
+    case 'status': return [
+      item && item.statusMomo && item.statusMomo.bgImage,
+      item && item.statusTa && item.statusTa.bgImage,
+    ].concat((Array.isArray(item && item.statusHistory) ? item.statusHistory : []).map(entry => entry && entry.bgImage));
     case 'timeline': return [item.photoUrl].concat((Array.isArray(item.photos) ? item.photos : []).map(photo => photo && photo.url));
     case 'milestone': return [item.bgImage];
     case 'photo': return [item.fileID];
@@ -1692,6 +1712,11 @@ async function referencedMedia(found, ids, openid) {
   await Promise.all(Array.from(groups, async function ([collection, wanted]) {
     if (collection === 'couple') {
       mediaReferences(collection, found.doc).forEach(id => { if (wanted.has(id)) visible.add(id); });
+      return;
+    }
+    if (collection === 'status') {
+      const coupleDoc = await openRecord(COUPLE_COL, found.doc);
+      mediaReferences('status', coupleDoc).forEach(id => { if (wanted.has(id)) visible.add(id); });
       return;
     }
     const matches = _.in(Array.from(wanted));
@@ -2406,9 +2431,6 @@ async function defaultVisionRequest(options) {
       throw classifyVisionRemoteError(0, remoteMsg);
     }
 
-    const content = extractMessageContent(parsed);
-    if (content) return content;
-
     const choice = Array.isArray(parsed.choices) && parsed.choices[0];
     const msg = choice && choice.message;
     const finishReason = String(
@@ -2425,14 +2447,18 @@ async function defaultVisionRequest(options) {
     if (finishReason === 'content_filter' || finishReason === 'safety') {
       throw createVisionError('AI_ERROR', '识图内容被安全策略拦截，请更换截图重试');
     }
+    const content = extractMessageContent(parsed);
     if (finishReason === 'length' || finishReason === 'max_output_tokens') {
-      if (!retriedTruncation && deadline - Date.now() >= 5000) {
+      if (!retriedTruncation && !retriedMaxTokens && deadline - Date.now() >= 5000) {
         flags.maxTokens = Math.max(cfg.maxTokens * 2, 32768);
         retriedTruncation = true;
         continue;
       }
-      throw createVisionError('PARSE_FAILED', '识图思考内容过长导致输出为空，请重试');
+      throw createVisionError('PARSE_FAILED', content
+        ? '课表识别结果未完整返回，请裁剪截图后重试'
+        : '识图思考内容过长导致输出为空，请重试');
     }
+    if (content) return content;
     throw createVisionError('PARSE_FAILED', '识图返回内容为空，请重试');
   }
 

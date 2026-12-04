@@ -470,6 +470,99 @@
 .fridge-player:nth-child(2) { background: #f2d9dd; border-color: #b99a9c; transform: rotate(-4deg); }
 .fridge-player .concept-bold { display: block; }
 .fridge-player .concept-avatar { flex-basis: 53.9rpx; width: 53.9rpx; height: 53.9rpx; font-size: 23.4rpx; }
+
+/* 状态背景图片（四套概念皮肤通用叠加层） */
+.concept-status--has-bg {
+  position: relative;
+  overflow: hidden;
+}
+
+.concept-status-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.concept-status-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(160deg, rgba(28, 22, 18, 0.44), rgba(28, 22, 18, 0.62));
+}
+
+.concept-status--has-bg .concept-avatar,
+.concept-status--has-bg .concept-player-text,
+.concept-status--has-bg .concept-small,
+.concept-status--has-bg .concept-bold,
+.concept-status--has-bg .concept-status-line,
+.concept-status--has-bg .comic-speech,
+.comic-player.concept-status--has-bg .concept-image {
+  position: relative;
+  z-index: 2;
+}
+
+.concept-status-line {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  min-width: 0;
+}
+
+.concept-status-line__ic {
+  display: block;
+  flex: none;
+  width: 26rpx;
+  height: 26rpx;
+}
+
+.concept-status-line__text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dispatch .concept-status-line {
+  gap: 8rpx;
+}
+
+.dispatch .concept-status-line__ic {
+  width: 34rpx;
+  height: 34rpx;
+}
+
+.comic-speech .concept-status-line__text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.field-status.concept-status--has-bg .concept-status-line__ic,
+.dispatch.concept-status--has-bg .concept-status-line__ic,
+.fridge-player.concept-status--has-bg .concept-status-line__ic {
+  filter: brightness(0) invert(1);
+}
+
+.comic-player.concept-status--has-bg .concept-image {
+  position: absolute;
+}
+
+.field-status.concept-status--has-bg,
+.dispatch.concept-status--has-bg,
+.fridge-player.concept-status--has-bg {
+  color: #fff;
+}
+
+.field-status.concept-status--has-bg .concept-strong,
+.fridge-player.concept-status--has-bg .concept-bold,
+.dispatch.concept-status--has-bg .concept-bold {
+  color: #fff;
+}
+
+.dispatch.concept-status--has-bg .concept-small {
+  color: rgba(255, 255, 255, 0.86);
+}
 .fridge-note {
   position: relative; padding: 21.1rpx 25.8rpx; margin: 0 7rpx 23.4rpx;
   background: repeating-linear-gradient(#fffdf0 0 46.9rpx, #e5dfcb 46.9rpx 49.2rpx);

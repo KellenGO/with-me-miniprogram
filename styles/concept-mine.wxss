@@ -60,6 +60,43 @@
   overflow-wrap: anywhere;
 }
 
+.profile-person--has-bg {
+  position: relative;
+  overflow: hidden;
+  padding: 14rpx 16rpx;
+  border-radius: 16rpx;
+}
+
+.concept-phone.press-paper .profile-person--has-bg {
+  border-radius: 0;
+}
+
+.profile-person__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.profile-person__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(120deg, rgba(28, 22, 18, 0.56), rgba(28, 22, 18, 0.36));
+}
+
+.profile-person--has-bg .concept-avatar,
+.profile-person--has-bg .profile-person__body {
+  position: relative;
+  z-index: 2;
+}
+
+.profile-person--has-bg .profile-person__name,
+.profile-person--has-bg .profile-person__state {
+  color: #fff;
+}
+
 /* 名字行用头像 65.6rpx 对齐参考稿 28px 圆 */
 .mine-view .concept-avatar { flex-basis: 65.6rpx; width: 65.6rpx; height: 65.6rpx; }
 

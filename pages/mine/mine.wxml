@@ -81,8 +81,10 @@
           </view>
         </view>
 
-        <view class="person-status person-status--me {{myStatus.hasStatus ? '' : 'is-idle'}} press"
+        <view class="person-status person-status--me {{myStatus.hasStatus ? '' : 'is-idle'}} {{myStatus.hasStatus && myStatus.bgImageSrc ? 'person-status--has-bg' : ''}} press"
           data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="设置我的状态">
+          <image wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="person-status__bg" src="{{myStatus.bgImageSrc}}" mode="aspectFill" />
+          <view wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="person-status__scrim"></view>
           <view class="person-status__ic-wrap person-status__ic-wrap--me">
             <image class="person-status__ic" src="/images/st/{{myStatus.icon}}-{{myTint}}.png" mode="aspectFit" />
           </view>
@@ -119,7 +121,10 @@
           </view>
         </view>
 
-        <view class="person-status person-status--ta {{taStatus.hasStatus ? '' : 'is-idle'}}">
+        <view class="person-status person-status--ta {{taStatus.hasStatus ? '' : 'is-idle'}} {{taStatus.hasStatus && taStatus.bgImageSrc ? 'person-status--has-bg press-soft' : ''}}"
+          bindtap="previewTaStatusBg" hover-class="none" aria-label="{{taStatus.hasStatus && taStatus.bgImageSrc ? '查看' + taName + '的状态背景图片' : ''}}">
+          <image wx:if="{{taStatus.hasStatus && taStatus.bgImageSrc}}" class="person-status__bg" src="{{taStatus.bgImageSrc}}" mode="aspectFill" />
+          <view wx:if="{{taStatus.hasStatus && taStatus.bgImageSrc}}" class="person-status__scrim"></view>
           <view class="person-status__ic-wrap person-status__ic-wrap--ta">
             <image class="person-status__ic" src="/images/st/{{taStatus.icon}}-{{taTint}}.png" mode="aspectFit" />
           </view>

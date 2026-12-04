@@ -14,12 +14,17 @@ const store = require('../../utils/store.js');
 const images = require('../../utils/images.js');
 const time = require('../../utils/time.js');
 const theme = require('../../utils/theme.js');
+const motion = require('../../utils/motion.js');
 
 Page({
   data: {
     loading: true,
     /** 按天分组：[{ key, title, items: [] }] */
     groups: [],
+    detailSheet: false,
+    detailSheetMounted: false,
+    detailSheetVisible: false,
+    detailItem: null,
     themeStyle: theme.buildThemeStyle('oat'),
     skinKey: theme.DEFAULT_SKIN,
     myTint: 'oat',
@@ -48,7 +53,10 @@ Page({
   onUnload: function () {
     this._unloaded = true;
     this._refreshSeq = (this._refreshSeq || 0) + 1;
+    motion.clearTimers(this);
   },
+
+  noop: function () {},
 
   onPullDownRefresh: function () {
     this.refresh().then(function () {
@@ -66,20 +74,54 @@ Page({
     wx.reLaunch({ url: '/pages/main/main' });
   },
 
+  openDetail: function (e) {
+    const key = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.key;
+    const item = key && this._itemsByKey ? this._itemsByKey[key] : null;
+    if (!item) return;
+    motion.openSheet(this, 'detailSheet', { detailItem: item });
+  },
+
+  closeDetail: function () {
+    motion.closeSheet(this, 'detailSheet');
+  },
+
+  previewDetailBg: function () {
+    const src = this.data.detailItem && this.data.detailItem.bgImage;
+    if (!src) return;
+    const urls = [];
+    (this.data.groups || []).forEach(function (g) {
+      (g.items || []).forEach(function (it) {
+        if (it && it.bgImage && urls.indexOf(it.bgImage) < 0) {
+          urls.push(it.bgImage);
+        }
+      });
+    });
+    wx.previewImage({
+      current: src,
+      urls: urls.length ? urls : [src],
+    });
+  },
+
   async refresh() {
     const seq = (this._refreshSeq || 0) + 1;
     this._refreshSeq = seq;
     try {
       const profile = await store.loadProfile();
       if (this._unloaded || seq !== this._refreshSeq) return;
-      const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
+      const raw = profile.statusHistory || [];
+      const mediaIds = [profile.momoAvatar, profile.taAvatar].concat(
+        raw.map(function (item) { return item && item.bgImage; })
+      );
+      const mediaUrls = await store.getMediaUrls(mediaIds);
       if (this._unloaded || seq !== this._refreshSeq) return;
       const resolve = function (src) {
         return images.display(src, mediaUrls);
       };
-      const raw = profile.statusHistory || [];
 
       // 新的在前
+      const now = new Date();
+      const nowYear = now.getFullYear();
+      const itemsByKey = Object.create(null);
       const list = raw
         .slice()
         .sort(function (a, b) {
@@ -89,7 +131,10 @@ Page({
           const atNum = Number(item.at) || 0;
           const d = new Date(atNum);
           const who = item.who === 'ta' ? 'ta' : 'momo';
-          return {
+          const dayKey = time.formatDate(d);
+          const timeText = time.minutesToHHMM(d.getHours() * 60 + d.getMinutes());
+          const datePrefix = d.getFullYear() === nowYear ? time.monthDayText(dayKey) : time.fullDateText(d);
+          const row = {
             rowKey: who + '_' + atNum + '_' + idx,
             at: atNum,
             who: who,
@@ -99,13 +144,17 @@ Page({
             icon: item.icon || 'sun',
             text: item.text || '',
             note: item.note || '',
-            timeText: time.minutesToHHMM(d.getHours() * 60 + d.getMinutes()),
-            dayKey: time.formatDate(d),
+            bgImage: resolve(item.bgImage || ''),
+            timeText: timeText,
+            dateTimeText: (datePrefix ? datePrefix + ' ' : '') + timeText,
+            dayKey: dayKey,
           };
+          itemsByKey[row.rowKey] = row;
+          return row;
         });
 
       // 按天分组
-      const now = new Date();
+      this._itemsByKey = itemsByKey;
       const groups = [];
       const index = {};
       list.forEach(function (item) {
@@ -125,7 +174,7 @@ Page({
 
       const t = theme.applyFromProfile(profile);
       theme.syncNavBar(t.myTheme);
-      this.setData({
+      const patch = {
         loading: false,
         groups: groups,
         themeStyle: t.themeStyle,
@@ -133,7 +182,12 @@ Page({
         myTint: t.myTint,
         taTint: t.taTint,
         conceptLayout: theme.hasConceptLayout(t.skinKey),
-      });
+      };
+      if (this.data.detailSheet && this.data.detailItem) {
+        const refreshed = itemsByKey[this.data.detailItem.rowKey];
+        if (refreshed) patch.detailItem = refreshed;
+      }
+      this.setData(patch);
     } catch (error) {
       if (this._unloaded || seq !== this._refreshSeq) return;
       if (error && error.code === 'NOT_PAIRED') {

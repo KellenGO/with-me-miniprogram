@@ -1688,6 +1688,44 @@ async function main() {
       assert.strictEqual(requests[1].max_tokens, 32768);
       assert.strictEqual(r3.courses[0].name, '教育心理学');
 
+      // 截断响应可能已经包含合法 JSON，仍须取得完整结果才允许预览。
+      requests.length = 0;
+      const firstCourse = { name: '大学英语', day: 0, start: 1, end: 2 };
+      const secondCourse = { name: '高等数学', day: 1, start: 1, end: 2 };
+      handler = function (body, res) {
+        const complete = body.max_tokens >= 32768;
+        res.end(JSON.stringify({
+          choices: [{
+            finish_reason: complete ? 'stop' : 'length',
+            message: { content: JSON.stringify({ courses: complete ? [firstCourse, secondCourse] : [firstCourse] }) },
+          }],
+        }));
+      };
+      const retried = await clientA.store.parseScheduleImage('tmp/partial.png', 10);
+      assert.strictEqual(requests.length, 2);
+      assert.deepStrictEqual(retried.courses.map((course) => course.name), ['大学英语', '高等数学']);
+
+      // 接口已经拒绝过更大的输出上限时，返回明确错误并跳过无效重试。
+      requests.length = 0;
+      handler = function (body, res) {
+        if (body.max_tokens > 4096) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: { message: 'max_tokens exceeds the limit' } }));
+          return;
+        }
+        res.end(JSON.stringify({
+          choices: [{
+            finish_reason: 'length',
+            message: { content: JSON.stringify({ courses: [firstCourse] }) },
+          }],
+        }));
+      };
+      await assert.rejects(
+        clientA.store.parseScheduleImage('tmp/capped.png', 10),
+        { code: 'PARSE_FAILED', message: /课表识别结果未完整返回/ }
+      );
+      assert.deepStrictEqual(requests.map((body) => body.max_tokens), [16384, 4096]);
+
       // 持续 length 截断不再报「返回内容为空」
       handler = function (body, res) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -2146,6 +2184,75 @@ async function main() {
     await clientA.store.mutateLedger('deleteEntry', ePub.item._id);
     const aFinal = await clientA.store.fetchAll('ledger');
     assert.strictEqual(aFinal.some(function (x) { return x._id === ePub.item._id; }), false);
+  });
+
+  await check('状态背景图片：加密落库、双方换链、留存记录、防伪造与弃用清理', async function () {
+    clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+    await clientA.store.ensureSession();
+
+    const bg1 = await clientA.images.save('tmp/st-bg1.jpg', 'status/1-bg1.jpg');
+    const bg2 = await clientA.images.save('tmp/st-bg2.jpg', 'status/2-bg2.jpg');
+    const orphanBg = await clientA.images.save('tmp/st-orphan.jpg', 'status/3-orphan.jpg');
+    const avatarA = await clientA.images.save('tmp/st-av.jpg', 'avatars/me-st.jpg');
+
+    const clock = Date.now;
+    let now = clock() + 50000;
+    Date.now = () => now++;
+    try {
+      await clientA.store.saveMyStatus({ kind: 'happy' }, '晴天', bg1);
+      assert.strictEqual((await clientA.store.getMediaUrls([bg1])).get(bg1) !== undefined, true);
+
+      // 伴侣 B 可在 statusTa 与 statusHistory 中看到背景图，且可签名换链
+      clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+      await clientB.store.ensureSession();
+      const profB1 = await clientB.store.loadProfile();
+      assert.strictEqual(profB1.statusTa.bgImage, bg1);
+      assert.ok(profB1.statusHistory.some((h) => h.who === 'ta' && h.bgImage === bg1));
+      assert.strictEqual((await clientB.store.getMediaUrls([bg1])).get(bg1) !== undefined, true);
+
+      // 跨情侣 C 无法签出 A 的状态背景图，也不能植入自己的状态或历史中
+      clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
+      await clientC.store.ensureSession();
+      assert.strictEqual((await clientC.store.getMediaUrls([bg1])).size, 0);
+      await assert.rejects(
+        clientC.store.saveProfile({ statusMomo: { kind: 'happy', text: '偷图', icon: 'sun', at: now, bgImage: bg1 } }, true),
+        /状态背景图路径无效/
+      );
+      await assert.rejects(
+        clientC.store.saveProfile({ statusHistory: [{ who: 'momo', kind: 'happy', text: '偷图', icon: 'sun', at: now, bgImage: bg1 }] }, true),
+        /状态背景图路径无效/
+      );
+
+      // 非 status/ 路径（如头像路径）也不能被植入 statusMomo / statusHistory
+      clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+      await clientA.store.ensureSession();
+      await assert.rejects(
+        clientA.store.saveProfile({ statusMomo: { kind: 'happy', text: '越权', icon: 'sun', at: now, bgImage: avatarA } }, true),
+        /状态背景图路径无效/
+      );
+
+      // 更换状态及清除状态后，旧背景图仍保留在 statusHistory 中并可继续换链、受删除保护
+      await clientA.store.saveMyStatus({ kind: 'music', text: '听歌' }, '', bg2);
+      const cleared = await clientA.store.saveMyStatus(null);
+      assert.strictEqual(cleared.statusMomo.kind, 'idle');
+      assert.ok(cleared.statusHistory.some((h) => h.bgImage === bg1));
+      assert.ok(cleared.statusHistory.some((h) => h.bgImage === bg2));
+
+      clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+      await clientB.store.ensureSession();
+      assert.strictEqual((await clientB.store.getMediaUrls([bg1, bg2])).size, 2);
+
+      // 已进入记录的 bg1 受删除保护；未保存的 orphanBg 可被清理
+      clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+      await clientA.store.ensureSession();
+      cloudEnv.deletedFiles.length = 0;
+      await clientA.images.remove(bg1);
+      await clientA.images.remove(orphanBg);
+      assert.strictEqual(cloudEnv.deletedFiles.includes(bg1), false);
+      assert.strictEqual(cloudEnv.deletedFiles.includes(orphanBg), true);
+    } finally {
+      Date.now = clock;
+    }
   });
 
   console.log('\n通过 ' + passed + ' 项配对与防串台测试');

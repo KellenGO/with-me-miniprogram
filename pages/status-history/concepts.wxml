@@ -29,10 +29,23 @@
         wx:for="{{g.items}}"
         wx:for-item="it"
         wx:key="rowKey"
-        class="history-row"
+        class="history-row press-soft {{it.bgImage ? 'history-row--has-bg' : ''}}"
+        data-key="{{it.rowKey}}"
+        bindtap="openDetail"
+        aria-label="查看{{it.whoName}}的状态：{{it.text}}"
       >
+        <view wx:if="{{it.bgImage}}" class="history-row__media">
+          <image class="history-row__bg" src="{{it.bgImage}}" mode="aspectFill" />
+          <view class="history-row__scrim"></view>
+        </view>
         <text class="history-row__time">{{it.timeText}}</text>
-        <text class="history-row__state">{{it.text}}</text>
+        <view class="history-row__mid">
+          <view class="history-row__title">
+            <image class="history-row__ic" src="/images/st/{{it.icon}}-{{it.who === 'ta' ? taTint : myTint}}.png" mode="aspectFit" />
+            <text class="history-row__state">{{it.text}}</text>
+          </view>
+          <text wx:if="{{it.note}}" class="history-row__note">{{it.note}}</text>
+        </view>
         <text class="history-row__who">{{it.whoName}}</text>
       </view>
     </view>

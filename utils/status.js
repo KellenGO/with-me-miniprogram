@@ -89,6 +89,15 @@ STATUS_GROUPS.forEach(function (g) {
   });
 });
 
+const PICKER_GROUPS = STATUS_GROUPS
+  .map(function (g) {
+    return {
+      title: g.title,
+      items: g.items.filter(function (it) { return it.kind !== 'idle'; }),
+    };
+  })
+  .filter(function (g) { return g.items.length > 0; });
+
 /** 按 kind 取状态定义。 */
 function findStatus(kind) {
   return (kind && Object.prototype.hasOwnProperty.call(STATUS_MAP, kind)) ? STATUS_MAP[kind] : null;
@@ -97,6 +106,50 @@ function findStatus(kind) {
 /** 图标名是否在状态图标库中。 */
 function isValidIcon(icon) {
   return Boolean(icon && Object.prototype.hasOwnProperty.call(ICON_MAP, icon));
+}
+
+/**
+ * 从状态历史里提取最近使用过的状态（按最新时间倒序去重）。
+ *
+ * @param {Array} history
+ * @param {number} [max]
+ * @param {'momo'|'ta'} [who]
+ * @returns {Array<{key:string,kind:string,text:string,icon:string}>}
+ */
+function recentStatuses(history, max, who) {
+  const list = Array.isArray(history) ? history : [];
+  const limit = Number(max) > 0 ? Math.floor(Number(max)) : 6;
+  const wantTa = who === 'ta';
+  const indexed = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const entry = list[i];
+    if (!entry || typeof entry !== 'object') continue;
+    const isTa = entry.who === 'ta';
+    if (wantTa !== isTa) continue;
+    if (!entry.kind || entry.kind === 'idle') continue;
+    const text = String(entry.text || '').trim();
+    if (!text) continue;
+    indexed.push({ entry: entry, idx: i });
+  }
+  indexed.sort(function (a, b) {
+    const diff = (Number(b.entry.at) || 0) - (Number(a.entry.at) || 0);
+    return diff !== 0 ? diff : (b.idx - a.idx);
+  });
+
+  const out = [];
+  const seen = Object.create(null);
+  for (let i = 0; i < indexed.length; i += 1) {
+    const e = indexed[i].entry;
+    const def = findStatus(e.kind) || {};
+    const icon = isValidIcon(e.icon) ? e.icon : (def.icon || 'sun');
+    const text = String(e.text).trim();
+    const key = e.kind + '|' + text + '|' + icon;
+    if (Object.prototype.hasOwnProperty.call(seen, key)) continue;
+    seen[key] = true;
+    out.push({ key: key, kind: e.kind, text: text, icon: icon });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 /**
@@ -114,13 +167,14 @@ const HISTORY_MAX = 60;
 /**
  * 造一条新状态。
  *
- * @param {{kind:string,text?:string,icon?:string,note?:string}} opt
- * @returns {{kind:string,text:string,note?:string,icon:string,at:number,expireAt:number}}
+ * @param {{kind:string,text?:string,icon?:string,note?:string,bgImage?:string}} opt
+ * @returns {{kind:string,text:string,note?:string,bgImage?:string,icon:string,at:number,expireAt:number}}
  */
 function makeStatus(opt) {
   const def = findStatus(opt.kind) || {};
   const at = Date.now();
   const note = opt.note !== undefined ? String(opt.note).trim() : '';
+  const bgImage = typeof opt.bgImage === 'string' ? opt.bgImage.trim() : '';
   const text = opt.text !== undefined && String(opt.text).trim() !== ''
     ? String(opt.text).trim()
     : (def.text || '');
@@ -134,6 +188,7 @@ function makeStatus(opt) {
     expireAt: at + TTL_MS,
   };
   if (note) out.note = note;
+  if (bgImage) out.bgImage = bgImage;
   return out;
 }
 
@@ -183,7 +238,7 @@ const courseWeeks = require('./course-weeks.js');
  * 不修改原数组，返回新数组 —— 调用方直接拿去存。
  *
  * @param {Array} history
- * @param {{who:string, kind:string, text:string, icon:string, at:number}} entry
+ * @param {{who:string, kind:string, text:string, icon:string, at:number, note?:string, bgImage?:string}} entry
  */
 function pushHistory(history, entry) {
   const list = Array.isArray(history) ? history.slice() : [];
@@ -195,6 +250,7 @@ function pushHistory(history, entry) {
     at: entry.at || Date.now(),
   };
   if (entry.note) row.note = String(entry.note).trim();
+  if (typeof entry.bgImage === 'string' && entry.bgImage.trim()) row.bgImage = entry.bgImage.trim();
   list.push(row);
   // 只留最近的
   return list.slice(-HISTORY_MAX);
@@ -331,18 +387,20 @@ function resolveAutoStatus(autoCfg, courses, who, schedule, now, week) {
  */
 function resolveManualStatus(st, now) {
   if (!isAlive(st, now)) {
-    return { kind: 'idle', icon: 'sun', text: '没设状态', note: '', isIdle: true, remain: '' };
+    return { kind: 'idle', icon: 'sun', text: '没设状态', note: '', bgImage: '', isIdle: true, remain: '' };
   }
   const opt = findStatus(st.kind);
   const icon = st.icon || (opt ? opt.icon : 'sun');
   const baseText = opt ? opt.text : (st.text || '');
   const legacyCustom = !st.note && opt && st.text && st.text !== opt.text ? st.text : '';
   const note = st.note || legacyCustom || '';
+  const bgImage = typeof st.bgImage === 'string' ? st.bgImage.trim() : '';
   return {
     kind: st.kind || 'idle',
     icon: icon,
     text: baseText,
     note: note,
+    bgImage: bgImage,
     isIdle: false,
     remain: remainingText(st, now),
   };
@@ -368,6 +426,7 @@ function resolvePersonStatus(profile, courses, who, now) {
   let icon = st.icon;
   let text = st.text;
   let note = st.note;
+  let bgImage = st.bgImage || '';
   let remain = st.remain || '';
   let autoTag = '';
 
@@ -380,6 +439,7 @@ function resolvePersonStatus(profile, courses, who, now) {
       icon = auto.icon;
       text = auto.text;
       note = auto.note || '';
+      bgImage = '';
       autoTag = auto.source === 'class' ? '课表' : (auto.rangeText || '自动');
     }
   }
@@ -391,6 +451,7 @@ function resolvePersonStatus(profile, courses, who, now) {
     icon: icon,
     text: text,
     note: note,
+    bgImage: bgImage,
     remain: remain,
     autoTag: autoTag,
   };
@@ -401,19 +462,23 @@ function resolvePersonStatus(profile, courses, who, now) {
  *
  * @param {any} profile
  * @param {'momo'|'ta'} who
- * @param {{kind:string,text?:string,icon?:string}} opt
+ * @param {{kind:string,text?:string,icon?:string,bgImage?:string}} opt
  * @param {string} [note]
+ * @param {string} [bgImage]
  */
-function applyManualStatus(profile, who, opt, note) {
+function applyManualStatus(profile, who, opt, note, bgImage) {
   const p = profile || {};
   const targetWho = who === 'ta' ? 'ta' : 'momo';
   const key = targetWho === 'ta' ? 'statusTa' : 'statusMomo';
   const cleanNote = String(note || '').trim();
+  const rawBg = bgImage !== undefined ? bgImage : (opt && opt.bgImage);
+  const cleanBg = typeof rawBg === 'string' ? rawBg.trim() : '';
   const next = makeStatus({
     kind: opt.kind,
     text: opt.text,
     icon: opt.icon,
     note: cleanNote,
+    bgImage: cleanBg,
   });
   p[key] = next;
   p.statusHistory = pushHistory(p.statusHistory, {
@@ -421,6 +486,7 @@ function applyManualStatus(profile, who, opt, note) {
     kind: next.kind,
     text: next.text,
     note: next.note || '',
+    bgImage: next.bgImage || '',
     icon: next.icon,
     at: next.at,
   });
@@ -442,10 +508,12 @@ function clearManualStatus(profile, who) {
 
 module.exports = {
   STATUS_GROUPS: STATUS_GROUPS,
+  PICKER_GROUPS: PICKER_GROUPS,
   STATUS_OPTIONS: STATUS_OPTIONS,
   STATUS_ICONS: STATUS_ICONS,
   findStatus: findStatus,
   isValidIcon: isValidIcon,
+  recentStatuses: recentStatuses,
   TTL_MS: TTL_MS,
   HISTORY_MAX: HISTORY_MAX,
   makeStatus: makeStatus,

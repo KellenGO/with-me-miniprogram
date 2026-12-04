@@ -74,3 +74,86 @@
 
 /* 加载态居中即可（.loading 自带 120rpx 内距） */
 .history-view .loading { padding: 120rpx 0; }
+
+/* 状态背景图片与图标备注 */
+.history-view .history-row__mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+  position: relative;
+  z-index: 2;
+}
+
+.history-view .history-row__title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  max-width: 100%;
+}
+
+.history-view .history-row__ic {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+}
+
+.history-view .history-row--has-bg .history-row__ic {
+  filter: brightness(0) invert(1);
+}
+
+.history-view .history-row__note {
+  max-width: 100%;
+  font-size: 23rpx;
+  color: var(--ink-soft);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.history-view .history-row--has-bg .history-row__note {
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.3);
+}
+
+.history-view .history-row--has-bg {
+  min-height: 152rpx;
+  align-items: flex-end;
+}
+
+.history-view .history-row__media {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.history-view .history-row__bg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.history-view .history-row__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(28, 22, 18, 0.14) 0%, rgba(28, 22, 18, 0.68) 100%);
+}
+
+.history-view .history-row--has-bg .history-row__time,
+.history-view .history-row--has-bg .history-row__state,
+.history-view .history-row--has-bg .history-row__who {
+  position: relative;
+  z-index: 2;
+  color: #fff;
+  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.3);
+}
+
+.concept-phone.fridge .history-view .history-row--has-bg::before {
+  z-index: 3;
+}

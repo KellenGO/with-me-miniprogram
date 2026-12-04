@@ -644,9 +644,9 @@ async function saveProfile(profile, partial, historyEntry) {
   return partial ? null : normalizeProfile(payload);
 }
 
-async function saveMyStatus(option, note) {
+async function saveMyStatus(option, note, bgImage) {
   const draft = {};
-  if (option) status.applyManualStatus(draft, 'momo', option, note);
+  if (option) status.applyManualStatus(draft, 'momo', option, note, bgImage);
   else status.clearManualStatus(draft, 'momo');
   const entry = draft.statusHistory && draft.statusHistory[0];
   const saved = await saveProfile({ statusMomo: draft.statusMomo }, true, entry);

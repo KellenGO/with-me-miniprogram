@@ -882,6 +882,61 @@ ok('自定义状态支持自选 icon、名称与自动规则', function () {
   eq(autoRes.note, '美式');
 });
 
+ok('状态背景图片：随状态保存并在记录中留存，过期/自动/清除后当前状态不带背景图', function () {
+  const bg = 'cloud://env/couples/c1/status/bg1.jpg';
+  const prof = { statusAutoMomo: { classEnabled: false, rules: [{ start: '00:00', end: '23:59', kind: 'sleep', enabled: true }] } };
+  const applied = statusMod.applyManualStatus(prof, 'momo', { kind: 'happy' }, '开心', ' ' + bg + ' ');
+  eq(applied.next.bgImage, bg);
+  eq(prof.statusMomo.bgImage, bg);
+  eq(prof.statusHistory.length, 1);
+  eq(prof.statusHistory[0].bgImage, bg);
+
+  const alive = statusMod.resolveManualStatus(prof.statusMomo, prof.statusMomo.at + 3600 * 1000);
+  eq(alive.bgImage, bg);
+
+  const expired = statusMod.resolveManualStatus(prof.statusMomo, prof.statusMomo.at + 25 * 3600 * 1000);
+  eq(expired.isIdle, true);
+  eq(expired.bgImage, '');
+
+  const personAlive = statusMod.resolvePersonStatus(prof, [], 'momo', new Date(prof.statusMomo.at + 3600 * 1000));
+  eq(personAlive.bgImage, bg);
+
+  const personExpiredAuto = statusMod.resolvePersonStatus(prof, [], 'momo', new Date(prof.statusMomo.at + 25 * 3600 * 1000));
+  eq(personExpiredAuto.hasStatus, true);
+  eq(personExpiredAuto.isManual, false);
+  eq(personExpiredAuto.bgImage, '');
+
+  statusMod.clearManualStatus(prof, 'momo');
+  eq(prof.statusMomo.bgImage, undefined);
+  eq(prof.statusHistory[0].bgImage, bg, '清除当前状态不影响历史记录里的背景图');
+});
+
+ok('PICKER_GROUPS 排除 idle，recentStatuses 按人过滤并去重倒序', function () {
+  const hasIdleInPicker = statusMod.PICKER_GROUPS.some(function (g) {
+    return g.items.some(function (it) { return it.kind === 'idle'; });
+  });
+  eq(hasIdleInPicker, false);
+  eq(statusMod.findStatus('idle').kind, 'idle');
+
+  const history = [
+    { who: 'momo', kind: 'idle', text: '空闲', icon: 'sun', at: 100 },
+    { who: 'momo', kind: 'study', text: '学习', icon: 'book', at: 200 },
+    { who: 'ta', kind: 'coffee', text: '喝点东西', icon: 'coffee', at: 300 },
+    { who: 'momo', kind: 'custom', text: ' ', icon: 'sparkles', at: 350 },
+    { who: 'momo', kind: 'music', text: '听歌', icon: 'music', at: 400 },
+    { who: 'momo', kind: 'study', text: '学习', icon: 'book', at: 500 },
+    { who: 'momo', kind: 'custom', text: '自习室', icon: 'bad-icon', at: 500 },
+  ];
+  const momoRecents = statusMod.recentStatuses(history, 2, 'momo');
+  eq(momoRecents.length, 2);
+  eq(momoRecents[0].text, '自习室', '同时间戳靠后的在最前');
+  eq(momoRecents[0].icon, 'sun', '非法图标回退默认');
+  eq(momoRecents[1].text, '学习', '重复项保留最新一条');
+  const taRecents = statusMod.recentStatuses(history, 6, 'ta');
+  eq(taRecents.length, 1);
+  eq(taRecents[0].kind, 'coffee');
+});
+
 
 // ======================================================================
 console.log('\n【波纹：跟手定位】');

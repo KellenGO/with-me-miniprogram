@@ -55,13 +55,29 @@
     <image class="field-pets" src="/images/journal/umbrella-pets.png" mode="aspectFit" />
     <image class="field-flower" src="/images/journal/flower-kitten.png" mode="widthFix" />
     <view class="field-statuses">
-      <view class="field-status concept-hit" data-who="momo" bindtap="openStatusSheet" aria-label="{{momoName}}，{{myStatusText || '未设置'}}，编辑状态">
+      <view class="field-status concept-hit {{myStatusHas && myStatusBg ? 'concept-status--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="{{momoName}}，{{myStatusText || '未设置'}}，编辑状态">
+        <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" />
+        <view wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-scrim"></view>
         <template is="concept-avatar" data="{{name: momoName, avatar: momoAvatar}}" />
-        <view class="concept-player-text"><text class="concept-strong">{{momoName}}</text><text>{{myStatusText || '未设置'}}</text></view>
+        <view class="concept-player-text">
+          <text class="concept-strong">{{momoName}}</text>
+          <view class="concept-status-line">
+            <image wx:if="{{myStatusHas}}" class="concept-status-line__ic" src="/images/st/{{myStatusIcon}}-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+            <text class="concept-status-line__text">{{myStatusText || '未设置'}}</text>
+          </view>
+        </view>
       </view>
-      <view class="field-status concept-hit" bindtap="goMine" aria-label="{{taName}}，{{taStatusText || '未设置'}}，查看资料">
+      <view class="field-status concept-hit {{taStatusHas && taStatusBg ? 'concept-status--has-bg' : ''}}" bindtap="{{taStatusHas && taStatusBg ? 'previewTaStatusBg' : 'goMine'}}" aria-label="{{taName}}，{{taStatusText || '未设置'}}，{{taStatusHas && taStatusBg ? '查看背景图片' : '查看资料'}}">
+        <image wx:if="{{taStatusHas && taStatusBg}}" class="concept-status-bg" src="{{taStatusBg}}" mode="aspectFill" />
+        <view wx:if="{{taStatusHas && taStatusBg}}" class="concept-status-scrim"></view>
         <template is="concept-avatar" data="{{name: taName, avatar: taAvatar, isTa: true}}" />
-        <view class="concept-player-text"><text class="concept-strong">{{taName}}</text><text>{{taStatusText || '未设置'}}</text></view>
+        <view class="concept-player-text">
+          <text class="concept-strong">{{taName}}</text>
+          <view class="concept-status-line">
+            <image wx:if="{{taStatusHas}}" class="concept-status-line__ic" src="/images/st/{{taStatusIcon}}-{{taTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+            <text class="concept-status-line__text">{{taStatusText || '未设置'}}</text>
+          </view>
+        </view>
       </view>
     </view>
   </view>
@@ -98,11 +114,23 @@
     <text>{{momoName + ' & ' + taName}}</text>
   </view>
   <view class="dispatches">
-    <view class="dispatch concept-hit" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
-      <text class="concept-small">{{momoName}}</text><text class="concept-bold">{{myStatusText || '未设置'}}</text>
+    <view class="dispatch concept-hit {{myStatusHas && myStatusBg ? 'concept-status--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
+      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" />
+      <view wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-scrim"></view>
+      <text class="concept-small">{{momoName}}</text>
+      <view class="concept-status-line">
+        <image wx:if="{{myStatusHas}}" class="concept-status-line__ic" src="/images/st/{{myStatusIcon}}-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+        <text class="concept-status-line__text concept-bold">{{myStatusText || '未设置'}}</text>
+      </view>
     </view>
-    <view class="dispatch concept-hit" bindtap="goMine" aria-label="查看{{taName}}的资料">
-      <text class="concept-small">{{taName}}</text><text class="concept-bold">{{taStatusText || '未设置'}}</text>
+    <view class="dispatch concept-hit {{taStatusHas && taStatusBg ? 'concept-status--has-bg' : ''}}" bindtap="{{taStatusHas && taStatusBg ? 'previewTaStatusBg' : 'goMine'}}" aria-label="{{taStatusHas && taStatusBg ? '查看' + taName + '的状态背景图片' : '查看' + taName + '的资料'}}">
+      <image wx:if="{{taStatusHas && taStatusBg}}" class="concept-status-bg" src="{{taStatusBg}}" mode="aspectFill" />
+      <view wx:if="{{taStatusHas && taStatusBg}}" class="concept-status-scrim"></view>
+      <text class="concept-small">{{taName}}</text>
+      <view class="concept-status-line">
+        <image wx:if="{{taStatusHas}}" class="concept-status-line__ic" src="/images/st/{{taStatusIcon}}-{{taTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+        <text class="concept-status-line__text concept-bold">{{taStatusText || '未设置'}}</text>
+      </view>
     </view>
   </view>
   <view class="dispatch-note concept-screen-note concept-hit" bindtap="goMessage">
@@ -135,12 +163,28 @@
     <image class="concept-image" src="/images/journal/back-to-back.png" mode="aspectFit" />
   </view>
   <view class="comic-players">
-    <view class="comic-panel comic-player concept-hit" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
-      <view class="comic-speech"><text class="concept-bold">{{momoName}}</text><text>{{myStatusText || '未设置'}}</text></view>
+    <view class="comic-panel comic-player concept-hit {{myStatusHas && myStatusBg ? 'concept-status--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
+      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" />
+      <view wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-scrim"></view>
+      <view class="comic-speech">
+        <text class="concept-bold">{{momoName}}</text>
+        <view class="concept-status-line">
+          <image wx:if="{{myStatusHas}}" class="concept-status-line__ic" src="/images/st/{{myStatusIcon}}-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+          <text class="concept-status-line__text">{{myStatusText || '未设置'}}</text>
+        </view>
+      </view>
       <image class="concept-image" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
     </view>
-    <view class="comic-panel comic-player comic-player--ta concept-hit" bindtap="goMine" aria-label="查看{{taName}}的资料">
-      <view class="comic-speech"><text class="concept-bold">{{taName}}</text><text>{{taStatusText || '未设置'}}</text></view>
+    <view class="comic-panel comic-player comic-player--ta concept-hit {{taStatusHas && taStatusBg ? 'concept-status--has-bg' : ''}}" bindtap="{{taStatusHas && taStatusBg ? 'previewTaStatusBg' : 'goMine'}}" aria-label="{{taStatusHas && taStatusBg ? '查看' + taName + '的状态背景图片' : '查看' + taName + '的资料'}}">
+      <image wx:if="{{taStatusHas && taStatusBg}}" class="concept-status-bg" src="{{taStatusBg}}" mode="aspectFill" />
+      <view wx:if="{{taStatusHas && taStatusBg}}" class="concept-status-scrim"></view>
+      <view class="comic-speech">
+        <text class="concept-bold">{{taName}}</text>
+        <view class="concept-status-line">
+          <image wx:if="{{taStatusHas}}" class="concept-status-line__ic" src="/images/st/{{taStatusIcon}}-{{taTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+          <text class="concept-status-line__text">{{taStatusText || '未设置'}}</text>
+        </view>
+      </view>
       <image class="concept-image" src="/images/journal/flower-kitten.png" mode="aspectFit" />
     </view>
   </view>
@@ -167,13 +211,29 @@
     <image class="fridge-pet" src="/images/journal/envelope-kitten.png" mode="aspectFit" />
   </view>
   <view class="fridge-player-magnets">
-    <view class="fridge-player concept-hit" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
+    <view class="fridge-player concept-hit {{myStatusHas && myStatusBg ? 'concept-status--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
+      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" />
+      <view wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-scrim"></view>
       <template is="concept-avatar" data="{{name: momoName, avatar: momoAvatar}}" />
-      <view class="concept-player-text"><text class="concept-bold">{{momoName}}</text><text>{{myStatusText || '未设置'}}</text></view>
+      <view class="concept-player-text">
+        <text class="concept-bold">{{momoName}}</text>
+        <view class="concept-status-line">
+          <image wx:if="{{myStatusHas}}" class="concept-status-line__ic" src="/images/st/{{myStatusIcon}}-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+          <text class="concept-status-line__text">{{myStatusText || '未设置'}}</text>
+        </view>
+      </view>
     </view>
-    <view class="fridge-player concept-hit" bindtap="goMine" aria-label="查看{{taName}}的资料">
+    <view class="fridge-player concept-hit {{taStatusHas && taStatusBg ? 'concept-status--has-bg' : ''}}" bindtap="{{taStatusHas && taStatusBg ? 'previewTaStatusBg' : 'goMine'}}" aria-label="{{taStatusHas && taStatusBg ? '查看' + taName + '的状态背景图片' : '查看' + taName + '的资料'}}">
+      <image wx:if="{{taStatusHas && taStatusBg}}" class="concept-status-bg" src="{{taStatusBg}}" mode="aspectFill" />
+      <view wx:if="{{taStatusHas && taStatusBg}}" class="concept-status-scrim"></view>
       <template is="concept-avatar" data="{{name: taName, avatar: taAvatar, isTa: true}}" />
-      <view class="concept-player-text"><text class="concept-bold">{{taName}}</text><text>{{taStatusText || '未设置'}}</text></view>
+      <view class="concept-player-text">
+        <text class="concept-bold">{{taName}}</text>
+        <view class="concept-status-line">
+          <image wx:if="{{taStatusHas}}" class="concept-status-line__ic" src="/images/st/{{taStatusIcon}}-{{taTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+          <text class="concept-status-line__text">{{taStatusText || '未设置'}}</text>
+        </view>
+      </view>
     </view>
   </view>
   <view class="fridge-note concept-screen-note concept-hit" bindtap="goMessage">

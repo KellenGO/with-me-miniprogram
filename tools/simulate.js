@@ -935,6 +935,74 @@ async function runHomeStatus() {
   check('首页未读兼容旧发送方字段，只统计对方新留言', home.data.unreadCount, 1);
 }
 
+async function runStatusBgLifecycle() {
+  console.log('\n【状态背景：取消、重开与上传回调】');
+  const images = require('../utils/images.js');
+  const previousWx = global.wx;
+  const saveImage = images.save;
+  const removeImage = images.remove;
+  try {
+    for (const [label, pagePath] of [
+      ['首页', '../components/tab-home/tab-home.js'],
+      ['我的', '../pages/mine/mine.js'],
+    ]) {
+      delete require.cache[require.resolve(pagePath)];
+      require(pagePath);
+      const editor = instantiate(captured);
+      let loading = 0;
+      const uploads = [];
+      const removed = [];
+      global.wx = {
+        ...previousWx,
+        chooseMedia: async () => ({ tempFiles: [{ tempFilePath: 'local-test.jpg' }] }),
+        showLoading() { loading += 1; },
+        hideLoading() { loading -= 1; },
+      };
+      images.save = () => new Promise((resolve) => { uploads.push(resolve); });
+      images.remove = async (fileId) => { removed.push(fileId); };
+      const openEditor = () => {
+        editor.openStatusSheet(ev({ who: 'momo' }));
+        editor.selectStatus(ev({ kind: 'study' }));
+      };
+
+      openEditor();
+      const oldUpload = editor.chooseStatusBg();
+      await tick();
+      editor.closeStatusSheet();
+      openEditor();
+      const newUpload = editor.chooseStatusBg();
+      await tick();
+      uploads[0]('saved://old.jpg');
+      await oldUpload;
+      check(label + '重开时旧背景会清理且新上传状态不受影响', [
+        editor.data.statusDraftBg, editor.data.statusBgUploading, removed, loading,
+      ], ['', true, ['saved://old.jpg'], 1]);
+      uploads[1]('saved://new.jpg');
+      await newUpload;
+      check(label + '新背景上传完成后可预览且加载提示关闭', [
+        editor.data.statusDraftBgPreview, editor.data.statusBgUploading, loading,
+      ], ['saved://new.jpg', false, 0]);
+      editor.closeStatusSheet();
+
+      let finishPicking;
+      wx.chooseMedia = () => new Promise((resolve) => { finishPicking = resolve; });
+      let saveCalls = 0;
+      images.save = async () => { saveCalls += 1; return 'saved://discarded.jpg'; };
+      openEditor();
+      const picking = editor.chooseStatusBg();
+      editor.closeStatusSheet();
+      finishPicking({ tempFiles: [{ tempFilePath: 'local-test.jpg' }] });
+      await picking;
+      check(label + '关闭编辑后收到选图结果时跳过保存', [saveCalls, loading], [0, 0]);
+      require('../utils/motion.js').clearTimers(editor);
+    }
+  } finally {
+    images.save = saveImage;
+    images.remove = removeImage;
+    global.wx = previousWx;
+  }
+}
+
 async function runSchedule() {
   console.log('\n【课表页：连排多节合并展示与自定义作息】');
   global.wx.setStorageSync('couple_local_state', null);
@@ -1269,6 +1337,7 @@ async function runMainShell() {
 
   await checkPairConfirmation(mine2);
   await runHomeStatus();
+  await runStatusBgLifecycle();
   await runTimeline();
   await runMessage();
   await runSchedule();

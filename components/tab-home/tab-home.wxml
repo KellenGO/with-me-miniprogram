@@ -67,7 +67,9 @@
 
         <!-- ============ 两个人此刻：双人便签状态卡 ============ -->
         <view class="duo">
-          <view class="duo__card duo__card--me press-soft" data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{momoName}}状态">
+          <view class="duo__card duo__card--me {{myStatusHas && myStatusBg ? 'duo__card--has-bg' : ''}} press-soft" data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{momoName}}状态">
+            <image wx:if="{{myStatusHas && myStatusBg}}" class="duo__bg" src="{{myStatusBg}}" mode="aspectFill" />
+            <view wx:if="{{myStatusHas && myStatusBg}}" class="duo__scrim"></view>
             <view class="duo__head">
               <view class="avatar avatar--momo duo__av">
                 <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
@@ -99,7 +101,9 @@
             </view>
           </view>
 
-          <view class="duo__card duo__card--ta">
+          <view class="duo__card duo__card--ta {{taStatusHas && taStatusBg ? 'duo__card--has-bg press-soft' : ''}}" bindtap="previewTaStatusBg" hover-class="none" aria-label="{{taStatusHas && taStatusBg ? '查看' + taName + '的状态背景图片' : ''}}">
+            <image wx:if="{{taStatusHas && taStatusBg}}" class="duo__bg" src="{{taStatusBg}}" mode="aspectFill" />
+            <view wx:if="{{taStatusHas && taStatusBg}}" class="duo__scrim"></view>
             <view class="duo__head">
               <view class="avatar avatar--ta duo__av">
                 <image wx:if="{{taAvatar}}" class="avatar__img" src="{{taAvatar}}" mode="aspectFill" />
@@ -221,9 +225,15 @@
     <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
       <view class="mask mask--motion mask--status {{statusSheetVisible || (statusSheet && !statusSheetMounted) ? 'is-open' : ''}}" bindtap="closeStatusSheet" catchtouchmove="noop"></view>
       <view
-        class="sheet sheet--motion sheet--status {{statusSheetVisible || (statusSheet && !statusSheetMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+        class="sheet sheet--motion sheet--status sheet--status-flow {{statusMode === 'manual' && statusStep === 'edit' ? 'is-edit' : ''}} {{statusMode === 'manual' && statusStep === 'edit' && statusDraftBgPreview ? 'has-bg' : ''}} {{statusSheetVisible || (statusSheet && !statusSheetMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
         style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
       >
+        <block wx:if="{{statusMode === 'manual' && statusStep === 'edit'}}">
+          <image wx:if="{{statusDraftBgPreview}}" class="stedit-bg" src="{{statusDraftBgPreview}}" mode="aspectFill" />
+          <view wx:if="{{statusDraftBgPreview}}" class="stedit-scrim"></view>
+          <view wx:else class="stedit-backdrop"></view>
+        </block>
+
         <view
           class="sheet__drag"
           data-sheet=".sheet--status"
@@ -237,7 +247,25 @@
           bindtouchcancel="{{sheetDrag.onEnd}}"
         >
           <view class="sheet__grab"></view>
-          <view class="sheet__head">
+          <view wx:if="{{statusMode === 'manual' && statusStep === 'edit'}}" class="sheet__head">
+            <view wx:if="{{statusEditSource === 'pick'}}" class="stedit-hbtn press-icon" bindtap="backToStatusPick" aria-label="返回">
+              <image class="stedit-hbtn__ic" src="/images/ic/chevron-left-ink.png" mode="aspectFit" />
+            </view>
+            <view wx:else class="stedit-hbtn press-icon" bindtap="closeStatusSheet" aria-label="关闭">
+              <image class="stedit-hbtn__ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            </view>
+            <view class="stedit-hright">
+              <view wx:if="{{myStatusKind !== 'idle'}}" class="stedit-end press" bindtap="clearStatus" aria-label="结束状态">
+                <image class="stedit-end__ic" src="/images/ic/eraser-{{myTint}}.png" mode="aspectFit" />
+                <text>结束</text>
+              </view>
+              <view wx:if="{{statusEditSource === 'pick'}}" class="stedit-hbtn press-icon" bindtap="closeStatusSheet" aria-label="关闭">
+                <image class="stedit-hbtn__ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+              </view>
+            </view>
+          </view>
+
+          <view wx:else class="sheet__head">
             <view class="avatar avatar--momo sheet__av">
               <image wx:if="{{momoAvatar}}" class="avatar__img" src="{{momoAvatar}}" mode="aspectFill" />
               <text wx:else>{{momoName[0]}}</text>
@@ -259,70 +287,93 @@
           </view>
         </view>
 
-        <view wx:if="{{statusMode === 'manual'}}" class="sheet-mode-pane">
-          <view class="stcompose">
-            <view class="stcompose__tag">
-              <image class="stcompose__ic" src="/images/st/{{statusDraftIcon}}-{{myTint}}.png" mode="aspectFit" />
-              <text class="stcompose__label">{{statusDraftLabel}}</text>
-            </view>
-            <input class="stcompose__input" value="{{statusNote}}" maxlength="24"
-              placeholder="备注" adjust-position="{{false}}" confirm-type="done"
-              bindinput="onStatusNoteInput" bindconfirm="saveStatus"
-              bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
-            <view wx:if="{{statusNote}}" class="stcompose__clear press-icon" bindtap="clearStatusNote" aria-label="清空">
-              <image class="stcompose__clear-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
-            </view>
-          </view>
-
-          <scroll-view class="stscroll sheet__scroll sheet__scroll--compose" scroll-y>
-            <view class="stgroup">
-              <view class="stgroup__title">
-                <view class="stgroup__dot"></view>
-                <text>自定义</text>
+        <view wx:if="{{statusMode === 'manual' && statusStep === 'pick'}}" class="sheet-mode-pane">
+          <scroll-view class="stpick-scroll" scroll-y>
+            <view class="stpick-custom {{statusCustomOpen ? 'is-open' : ''}}">
+              <view class="stpick-custom__bar press-soft" bindtap="toggleCustomCard" aria-label="自定义">
+                <view class="stpick-custom__badge">
+                  <image class="stpick-custom__ic" src="/images/st/{{statusCustomIcon}}-{{myTint}}.png" mode="aspectFit" />
+                </view>
+                <text class="stpick-custom__title">自定义</text>
+                <image class="stpick-custom__chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
               </view>
-              <view class="stcustom {{statusDraftKind === 'custom' ? 'is-on' : ''}}">
-                <view class="stcustom__head" bindtap="selectCustomStatus">
-                  <view class="stcustom__badge">
-                    <image class="stcustom__ic" src="/images/st/{{statusCustomIcon}}-{{myTint}}.png" mode="aspectFit" />
-                  </view>
-                  <input wx:if="{{statusDraftKind === 'custom'}}" class="stcustom__input" value="{{statusCustomText}}"
-                    maxlength="12" placeholder="名称" adjust-position="{{false}}" confirm-type="done"
-                    bindinput="onCustomTextInput" bindconfirm="saveStatus"
+
+              <view wx:if="{{statusCustomOpen}}" class="stpick-custom__body">
+                <view class="stpick-custom__row">
+                  <input class="stpick-custom__input" value="{{statusCustomText}}" maxlength="12"
+                    placeholder="名称" adjust-position="{{false}}" confirm-type="next"
+                    bindinput="onCustomNameInput" bindconfirm="confirmCustomStatus"
                     bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
-                  <text wx:else class="stcustom__placeholder">{{statusCustomText || '自定义'}}</text>
+                  <button class="btn stpick-custom__next" bindtap="confirmCustomStatus">下一步</button>
                 </view>
-                <view wx:if="{{statusDraftKind === 'custom'}}" class="stcustom__icons">
+                <view class="stpick-custom__icons">
                   <view wx:for="{{statusIcons}}" wx:key="*this"
-                    class="stcustom__icon {{statusCustomIcon === item ? 'is-on' : ''}}"
-                    data-icon="{{item}}" bindtap="selectCustomIcon" aria-label="{{item}}">
-                    <image class="stcustom__icon-img" src="/images/st/{{item}}-{{myTint}}.png" mode="aspectFit" />
+                    class="sticons__item {{statusCustomIcon === item ? 'is-on' : ''}}"
+                    data-icon="{{item}}" bindtap="selectCustomCardIcon" aria-label="{{item}}">
+                    <image class="sticons__img" src="/images/st/{{item}}-{{myTint}}.png" mode="aspectFit" />
                   </view>
                 </view>
               </view>
             </view>
 
-            <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stgroup">
-              <view class="stgroup__title">
-                <view class="stgroup__dot"></view>
-                <text>{{grp.title}}</text>
-              </view>
-              <view class="stgrid">
+            <view wx:if="{{recentStatuses.length > 0}}" class="strecent">
+              <text class="strecent__label">最近</text>
+              <scroll-view class="strecent__scroll" scroll-x show-scrollbar="{{false}}">
+                <view class="strecent__row">
+                  <view wx:for="{{recentStatuses}}" wx:key="key"
+                    class="strecent__chip {{statusDraftKind === item.kind && statusDraftLabel === item.text ? 'is-on' : ''}}"
+                    data-idx="{{index}}" bindtap="selectRecentStatus">
+                    <image class="strecent__ic" src="/images/st/{{item.icon}}-{{myTint}}.png" mode="aspectFit" />
+                    <text>{{item.text}}</text>
+                  </view>
+                </view>
+              </scroll-view>
+            </view>
+
+            <view wx:for="{{statusGroups}}" wx:for-item="grp" wx:key="title" class="stpanel">
+              <view class="stpanel__title">{{grp.title}}</view>
+              <view class="stpanel__grid">
                 <view wx:for="{{grp.items}}" wx:for-item="it" wx:key="kind"
-                  class="stgrid__item {{statusDraftKind === it.kind ? 'is-on' : ''}}"
+                  class="stpanel__item {{statusDraftKind === it.kind ? 'is-on' : ''}}"
                   data-kind="{{it.kind}}" bindtap="selectStatus">
-                  <image class="stgrid__ic" src="/images/st/{{it.icon}}-{{myTint}}.png" mode="aspectFit" />
-                  <text class="stgrid__text">{{it.text}}</text>
+                  <view class="stpanel__ic-wrap">
+                    <image class="stpanel__ic" src="/images/st/{{it.icon}}-{{myTint}}.png" mode="aspectFit" />
+                  </view>
+                  <text class="stpanel__text">{{it.text}}</text>
                 </view>
               </view>
             </view>
           </scroll-view>
+        </view>
 
-          <view class="sheet__foot btn-row">
-            <button class="btn grow" bindtap="saveStatus">保存</button>
-            <button wx:if="{{myStatusKind !== 'idle'}}" class="btn btn--ghost" bindtap="clearStatus" aria-label="清除状态">
-              <image class="btn__ic" src="/images/ic/eraser-{{myTint}}.png" mode="aspectFit" />
-              <text>清除</text>
-            </button>
+        <view wx:elif="{{statusMode === 'manual' && statusStep === 'edit'}}" class="stedit {{statusDraftBgPreview ? 'stedit--has-bg' : ''}}">
+          <view class="stedit__top">
+            <view class="stedit__capsule press-soft" bindtap="backToStatusPick" aria-label="更换状态">
+              <image class="stedit__capsule-ic" src="/images/st/{{statusDraftIcon}}-{{myTint}}.png" mode="aspectFit" />
+              <text class="stedit__capsule-text">{{statusDraftLabel || '自定义'}}</text>
+              <image class="stedit__capsule-chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+            </view>
+          </view>
+
+          <view class="stedit__body">
+            <textarea class="stedit__textarea" value="{{statusNote}}" maxlength="24" auto-height
+              placeholder="备注" placeholder-style="{{statusDraftBgPreview ? 'color: rgba(255, 255, 255, 0.72);' : ''}}"
+              adjust-position="{{false}}" confirm-type="done"
+              bindinput="onStatusNoteInput" bindconfirm="saveStatus"
+              bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
+          </view>
+
+          <view class="stedit__foot">
+            <view class="stedit__tools">
+              <view class="stedit__tool press" bindtap="chooseStatusBg" aria-label="{{statusDraftBgPreview ? '更换背景图片' : '添加背景图片'}}">
+                <image class="stedit__tool-ic" src="/images/ic/photo-plus-{{myTint}}.png" mode="aspectFit" />
+                <text>背景</text>
+              </view>
+              <view wx:if="{{statusDraftBgPreview}}" class="stedit__tool stedit__tool--icon press-icon" bindtap="clearStatusBg" aria-label="移除背景图片">
+                <image class="stedit__tool-ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+              </view>
+            </view>
+            <button class="btn stedit__save" bindtap="saveStatus">保存</button>
           </view>
         </view>
 

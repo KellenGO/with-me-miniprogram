@@ -31,6 +31,8 @@ Component({
     myStatusIcon: 'sun',
     myStatusText: '',
     myStatusNote: '',
+    myStatusBgRaw: '',
+    myStatusBg: '',
     myStatusRemain: '',
     myStatusAutoTag: '',
 
@@ -39,6 +41,7 @@ Component({
     taStatusIcon: 'sun',
     taStatusText: '',
     taStatusNote: '',
+    taStatusBg: '',
     taStatusRemain: '',
     taStatusAutoTag: '',
 
@@ -46,12 +49,19 @@ Component({
     statusSheetMounted: false,
     statusSheetVisible: false,
     statusMode: 'manual',
-    statusDraftKind: 'idle',
-    statusDraftIcon: 'sun',
-    statusDraftLabel: '空闲',
+    statusStep: 'pick',
+    statusEditSource: 'pick',
+    statusCustomOpen: false,
     statusCustomIcon: 'sparkles',
     statusCustomText: '',
+    statusDraftKind: 'idle',
+    statusDraftIcon: 'sparkles',
+    statusDraftLabel: '',
     statusNote: '',
+    statusDraftBg: '',
+    statusDraftBgPreview: '',
+    statusBgUploading: false,
+    recentStatuses: [],
 
     autoClassEnabled: false,
     autoRules: [],
@@ -91,7 +101,7 @@ Component({
       countText: '',
       summaryText: '',
     },
-    statusGroups: status.STATUS_GROUPS,
+    statusGroups: status.PICKER_GROUPS,
     statusIcons: status.STATUS_ICONS,
   },
 
@@ -102,6 +112,7 @@ Component({
     detached: function () {
       this._detached = true;
       this._refreshSeq = (this._refreshSeq || 0) + 1;
+      this.cleanupUnsavedStatusBg();
       motion.clearTimers(this);
     },
   },
@@ -146,6 +157,8 @@ Component({
         const mediaIds = [
           profile.momoAvatar,
           profile.taAvatar,
+          profile.statusMomo && profile.statusMomo.bgImage,
+          profile.statusTa && profile.statusTa.bgImage,
           nextMilestone && nextMilestone.bgImage,
         ];
         const mediaUrls = typeof store.getMediaUrls === 'function'
@@ -186,8 +199,8 @@ Component({
       this._courses = Array.isArray(courses) ? courses : [];
       this._loadedOnce = true;
 
-      const momo = this.buildPerson(profile, this._courses, 'momo', now);
-      const ta = this.buildPerson(profile, this._courses, 'ta', now);
+      const momo = this.buildPerson(profile, this._courses, 'momo', now, resolve);
+      const ta = this.buildPerson(profile, this._courses, 'ta', now, resolve);
       const autoMomo = status.normalizeAutoConfig(profile.statusAutoMomo);
       const rawNext = precomputedNext !== undefined ? precomputedNext : this.findNext(milestones, now);
       const nextMilestone = rawNext && rawNext.bgImage
@@ -211,6 +224,8 @@ Component({
         myStatusIcon: momo.statusIcon,
         myStatusText: momo.text,
         myStatusNote: momo.note,
+        myStatusBgRaw: momo.bgImageRaw,
+        myStatusBg: momo.bgImage,
         myStatusRemain: momo.remain,
         myStatusAutoTag: momo.autoTag,
         taStatusHas: ta.hasStatus,
@@ -218,10 +233,12 @@ Component({
         taStatusIcon: ta.statusIcon,
         taStatusText: ta.text,
         taStatusNote: ta.note,
+        taStatusBg: ta.bgImage,
         taStatusRemain: ta.remain,
         taStatusAutoTag: ta.autoTag,
         autoClassEnabled: autoMomo.classEnabled,
         autoRules: this.decorAutoRules(autoMomo.rules),
+        recentStatuses: status.recentStatuses(profile.statusHistory, 6, 'momo'),
         ...this.summarizeMessages(messages, profile),
         nextMilestone: nextMilestone,
         promiseSummary: promiseUtil.summarizeForHome(promises),
@@ -239,8 +256,9 @@ Component({
       });
     },
 
-    buildPerson(profile, courses, who, now) {
+    buildPerson(profile, courses, who, now, resolve) {
       const resolved = status.resolvePersonStatus(profile, courses, who, now);
+      const bgImageRaw = resolved.bgImage || '';
 
       return {
         bio: String((who === 'ta' ? profile.taBio : profile.momoBio) || '').trim(),
@@ -249,6 +267,8 @@ Component({
         statusIcon: resolved.icon,
         text: resolved.text,
         note: resolved.note,
+        bgImageRaw: bgImageRaw,
+        bgImage: bgImageRaw && resolve ? resolve(bgImageRaw) : '',
         remain: resolved.remain,
         autoTag: resolved.autoTag,
       };
@@ -348,21 +368,33 @@ Component({
     openSheetFor() {
       const curKind = this.data.myStatusKind;
       const curNote = this.data.myStatusNote;
+      const curBgRaw = curKind && curKind !== 'idle' ? (this.data.myStatusBgRaw || '') : '';
+      const curBgPreview = curBgRaw ? (this.data.myStatusBg || '') : '';
+      const isIdle = !curKind || curKind === 'idle';
       const isCustom = curKind === 'custom';
-      const opt = isCustom ? null : (status.findStatus(curKind) || status.findStatus('idle'));
+      const opt = (isIdle || isCustom) ? null : (status.findStatus(curKind) || status.findStatus('idle'));
       const customIcon = isCustom && status.isValidIcon(this.data.myStatusIcon) ? this.data.myStatusIcon : 'sparkles';
       const customText = isCustom ? String(this.data.myStatusText || '').trim() : '';
       const prof = (getApp().globalData && getApp().globalData.profile) || {};
       const autoMomo = status.normalizeAutoConfig(prof.statusAutoMomo);
+      this._origStatusBg = curBgRaw;
+      this._sessionStatusBgUploads = [];
       this.syncTabBar(true);
       motion.openSheet(this, 'statusSheet', {
         statusMode: 'manual',
-        statusDraftKind: isCustom ? 'custom' : (opt ? opt.kind : 'idle'),
-        statusDraftIcon: isCustom ? customIcon : (opt ? opt.icon : 'sun'),
-        statusDraftLabel: isCustom ? (customText || '自定义') : (opt ? opt.text : '空闲'),
-        statusCustomIcon: customIcon,
-        statusCustomText: customText,
-        statusNote: curKind && curKind !== 'idle' ? (curNote || '') : '',
+        statusStep: isIdle ? 'pick' : 'edit',
+        statusEditSource: isIdle ? 'pick' : 'home',
+        statusCustomOpen: false,
+        statusCustomIcon: 'sparkles',
+        statusCustomText: '',
+        statusDraftKind: isIdle ? 'idle' : (isCustom ? 'custom' : (opt ? opt.kind : 'idle')),
+        statusDraftIcon: isIdle ? 'sparkles' : (isCustom ? customIcon : (opt ? opt.icon : 'sparkles')),
+        statusDraftLabel: isIdle ? '' : (isCustom ? customText : (opt ? opt.text : '')),
+        statusNote: !isIdle ? (curNote || '') : '',
+        statusDraftBg: curBgRaw,
+        statusDraftBgPreview: curBgPreview,
+        statusBgUploading: false,
+        recentStatuses: status.recentStatuses(prof.statusHistory, 6, 'momo'),
         autoClassEnabled: autoMomo.classEnabled,
         autoRules: this.decorAutoRules(autoMomo.rules),
         rulePickingKind: false,
@@ -376,61 +408,207 @@ Component({
     },
 
     closeStatusSheet: function () {
+      this.cleanupUnsavedStatusBg();
+      this._origStatusBg = '';
       this.syncTabBar(false);
-      motion.closeSheet(this, 'statusSheet', { rulePickingKind: false });
+      motion.closeSheet(this, 'statusSheet', {
+        rulePickingKind: false,
+        statusCustomOpen: false,
+        statusBgUploading: false,
+      });
     },
 
     toggleAutoMode: function () {
       keyboard.reset(this, true);
-      this.setData({
-        statusMode: this.data.statusMode === 'auto' ? 'manual' : 'auto',
+      const nextMode = this.data.statusMode === 'auto' ? 'manual' : 'auto';
+      const patch = {
+        statusMode: nextMode,
+        statusCustomOpen: false,
         rulePickingKind: false,
-      });
+      };
+      if (nextMode === 'manual') {
+        patch.statusStep = 'pick';
+      }
+      this.setData(patch);
     },
 
     goStatusHistory: function () {
+      this.cleanupUnsavedStatusBg();
+      this._origStatusBg = '';
       this.syncTabBar(false);
       motion.closeSheet(this, 'statusSheet');
       wx.navigateTo({ url: '/pages/status-history/status-history' });
     },
 
+    previewTaStatusBg: function () {
+      if (!this.data.taStatusHas || !this.data.taStatusBg) return;
+      wx.previewImage({
+        current: this.data.taStatusBg,
+        urls: [this.data.taStatusBg],
+      });
+    },
+
+    cleanupUnsavedStatusBg: function (keepFileID) {
+      const list = Array.isArray(this._sessionStatusBgUploads) ? this._sessionStatusBgUploads : [];
+      this._sessionStatusBgUploads = [];
+      if (this._statusBgLoading) {
+        this._statusBgLoading = null;
+        wx.hideLoading();
+      }
+      list.forEach(function (fileID) {
+        if (fileID && fileID !== keepFileID) {
+          images.remove(fileID).catch(function () {});
+        }
+      });
+    },
+
+    extOf: function (path) {
+      const m = /\.([a-zA-Z0-9]+)$/.exec(String(path || ''));
+      return m ? '.' + m[1].toLowerCase() : '.jpg';
+    },
+
+    chooseStatusBg: async function () {
+      const uploads = this._sessionStatusBgUploads;
+      const isCurrent = () => !this._detached && this.data.statusSheet &&
+        this._sessionStatusBgUploads === uploads;
+      if (!uploads || !isCurrent() || this.data.statusBgUploading) return;
+      this.setData({ statusBgUploading: true });
+      try {
+        const res = await wx.chooseMedia({
+          count: 1,
+          mediaType: ['image'],
+          sizeType: ['compressed'],
+        });
+        const file = res && res.tempFiles && res.tempFiles[0];
+        if (!file || !file.tempFilePath || !isCurrent()) return;
+
+        const ext = this.extOf(file.tempFilePath);
+        const cloudPath = 'status/' + Date.now() + '-' + store.newId() + ext;
+        let fileID;
+        wx.showLoading({ title: '上传中', mask: true });
+        this._statusBgLoading = uploads;
+        try {
+          fileID = await images.save(file.tempFilePath, cloudPath);
+        } finally {
+          if (this._statusBgLoading === uploads) {
+            this._statusBgLoading = null;
+            wx.hideLoading();
+          }
+        }
+        if (!isCurrent()) {
+          images.remove(fileID).catch(function () {});
+          return;
+        }
+        const prevDraft = this.data.statusDraftBg;
+        const prevIndex = uploads.indexOf(prevDraft);
+        if (prevDraft !== fileID && prevIndex >= 0) {
+          images.remove(prevDraft).catch(function () {});
+          uploads.splice(prevIndex, 1);
+        }
+        if (uploads.indexOf(fileID) < 0) uploads.push(fileID);
+        this.setData({
+          statusDraftBg: fileID,
+          statusDraftBgPreview: fileID.indexOf('cloud://') === 0 ? file.tempFilePath : fileID,
+        });
+      } catch (error) {
+        if (!isCurrent() || (error && /cancel/i.test(error.errMsg || ''))) return;
+        console.error('[home] 状态背景图上传失败', error);
+        wx.showToast({ title: images.errorTitle(error), icon: 'none' });
+      } finally {
+        if (isCurrent()) {
+          this.setData({ statusBgUploading: false });
+        }
+      }
+    },
+
+    clearStatusBg: function () {
+      const curDraft = this.data.statusDraftBg;
+      const uploads = Array.isArray(this._sessionStatusBgUploads) ? this._sessionStatusBgUploads : [];
+      const index = uploads.indexOf(curDraft);
+      if (index >= 0) {
+        images.remove(curDraft).catch(function () {});
+        uploads.splice(index, 1);
+      }
+      this.setData({
+        statusDraftBg: '',
+        statusDraftBgPreview: '',
+      });
+    },
+
+    toggleCustomCard: function () {
+      const nextOpen = !this.data.statusCustomOpen;
+      if (!nextOpen) keyboard.reset(this, true);
+      this.setData({ statusCustomOpen: nextOpen });
+    },
+
+    onCustomNameInput: function (e) {
+      this.setData({ statusCustomText: e.detail.value });
+    },
+
+    selectCustomCardIcon: function (e) {
+      const icon = e.currentTarget.dataset.icon;
+      if (!status.isValidIcon(icon)) return;
+      this.setData({ statusCustomIcon: icon });
+    },
+
+    confirmCustomStatus: function () {
+      const text = String(this.data.statusCustomText || '').trim();
+      if (!text) {
+        wx.showToast({ title: '请输入名称', icon: 'none' });
+        return;
+      }
+      const icon = status.isValidIcon(this.data.statusCustomIcon) ? this.data.statusCustomIcon : 'sparkles';
+      keyboard.reset(this, true);
+      this.setData({
+        statusDraftKind: 'custom',
+        statusDraftIcon: icon,
+        statusDraftLabel: text,
+        statusCustomOpen: false,
+        statusStep: 'edit',
+        statusEditSource: 'pick',
+      });
+    },
+
+    selectRecentStatus: function (e) {
+      const idx = Number(e.currentTarget.dataset.idx);
+      const list = this.data.recentStatuses || [];
+      const item = list[idx];
+      if (!item) return;
+      keyboard.reset(this, true);
+      this.setData({
+        statusDraftKind: item.kind,
+        statusDraftIcon: item.icon,
+        statusDraftLabel: item.text,
+        statusCustomOpen: false,
+        statusStep: 'edit',
+        statusEditSource: 'pick',
+      });
+    },
+
     selectStatus: function (e) {
       const kind = e.currentTarget.dataset.kind;
       const opt = status.findStatus(kind);
-      if (!opt) return;
+      if (!opt || opt.kind === 'idle') return;
+      keyboard.reset(this, true);
       this.setData({
         statusDraftKind: opt.kind,
         statusDraftIcon: opt.icon,
         statusDraftLabel: opt.text,
-        statusNote: opt.kind === 'idle' ? '' : this.data.statusNote,
+        statusCustomOpen: false,
+        statusStep: 'edit',
+        statusEditSource: 'pick',
       });
     },
 
-    selectCustomStatus: function () {
-      const icon = status.isValidIcon(this.data.statusCustomIcon) ? this.data.statusCustomIcon : 'sparkles';
-      const text = String(this.data.statusCustomText || '').trim();
-      this.setData({
-        statusDraftKind: 'custom',
-        statusDraftIcon: icon,
-        statusDraftLabel: text || '自定义',
-      });
-    },
-
-    selectCustomIcon: function (e) {
-      const icon = e.currentTarget.dataset.icon;
-      if (!status.isValidIcon(icon)) return;
-      const patch = { statusCustomIcon: icon };
+    backToStatusPick: function () {
+      keyboard.reset(this, true);
+      const patch = {
+        statusStep: 'pick',
+        statusCustomOpen: false,
+      };
       if (this.data.statusDraftKind === 'custom') {
-        patch.statusDraftIcon = icon;
-      }
-      this.setData(patch);
-    },
-
-    onCustomTextInput: function (e) {
-      const val = e.detail.value;
-      const patch = { statusCustomText: val };
-      if (this.data.statusDraftKind === 'custom') {
-        patch.statusDraftLabel = String(val || '').trim() || '自定义';
+        patch.statusCustomText = this.data.statusDraftLabel || '';
+        patch.statusCustomIcon = status.isValidIcon(this.data.statusDraftIcon) ? this.data.statusDraftIcon : 'sparkles';
       }
       this.setData(patch);
     },
@@ -439,23 +617,26 @@ Component({
       this.setData({ statusNote: e.detail.value });
     },
 
-    clearStatusNote: function () {
-      this.setData({ statusNote: '' });
-    },
-
     saveStatus: function () {
+      if (this.data.statusBgUploading) {
+        wx.showToast({ title: '图片上传中', icon: 'none' });
+        return;
+      }
       if (this.data.statusDraftKind === 'custom') {
-        const text = String(this.data.statusCustomText || '').trim();
+        const text = String(this.data.statusDraftLabel || '').trim();
         if (!text) {
           wx.showToast({ title: '请输入名称', icon: 'none' });
           return;
         }
-        const icon = status.isValidIcon(this.data.statusCustomIcon) ? this.data.statusCustomIcon : 'sparkles';
+        const icon = status.isValidIcon(this.data.statusDraftIcon) ? this.data.statusDraftIcon : 'sparkles';
         return this.updateStatus({ kind: 'custom', text: text, icon: icon });
       }
-      const opt = status.findStatus(this.data.statusDraftKind) || status.findStatus('idle');
-      if (!opt) return;
-      return opt.kind === 'idle' ? this.clearStatus() : this.updateStatus(opt);
+      const opt = status.findStatus(this.data.statusDraftKind);
+      if (!opt || opt.kind === 'idle') {
+        wx.showToast({ title: '请先选择状态', icon: 'none' });
+        return;
+      }
+      return this.updateStatus(opt);
     },
 
     clearStatus() {
@@ -466,27 +647,39 @@ Component({
       if (this._savingStatus) return;
       this._savingStatus = true;
       const clearing = !opt;
+      const draftBg = clearing ? '' : (this.data.statusDraftBg || '');
+      const draftPreview = clearing ? '' : (this.data.statusDraftBgPreview || '');
       try {
         this._refreshSeq = (this._refreshSeq || 0) + 1;
-        const latest = await store.saveMyStatus(opt, this.data.statusNote);
+        const latest = await store.saveMyStatus(opt, this.data.statusNote, draftBg);
         if (this._detached) return;
+        this.cleanupUnsavedStatusBg(draftBg);
+        this._origStatusBg = '';
         if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
         const momo = this.buildPerson(latest, this._courses || [], 'momo', new Date());
+        const nextBg = momo.bgImageRaw
+          ? (draftPreview || (momo.bgImageRaw === this.data.myStatusBgRaw ? this.data.myStatusBg : ''))
+          : '';
         this.syncTabBar(false);
         motion.closeSheet(this, 'statusSheet', {
           rulePickingKind: clearing ? false : this.data.rulePickingKind,
+          statusCustomOpen: false,
+          statusBgUploading: false,
+          recentStatuses: status.recentStatuses(latest.statusHistory, 6, 'momo'),
           myStatusHas: momo.hasStatus,
           myStatusKind: momo.manualKind,
           myStatusIcon: momo.statusIcon,
           myStatusText: momo.text,
           myStatusNote: momo.note,
+          myStatusBgRaw: momo.bgImageRaw,
+          myStatusBg: nextBg,
           myStatusRemain: momo.remain,
           myStatusAutoTag: momo.autoTag,
         });
-        if (clearing) wx.showToast({ title: '已清除', icon: 'none' });
+        if (clearing) wx.showToast({ title: '已结束', icon: 'none' });
       } catch (error) {
         console.error('[home] 更新状态失败', error);
-        wx.showToast({ title: clearing ? '清除失败' : '保存失败', icon: 'none' });
+        wx.showToast({ title: clearing ? '结束失败' : '保存失败', icon: 'none' });
       } finally {
         this._savingStatus = false;
       }
@@ -510,6 +703,9 @@ Component({
           if (this._detached) return false;
           if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
           const momo = this.buildPerson(latest, this._courses || [], 'momo', new Date());
+          const nextMyStatusBg = momo.bgImageRaw && momo.bgImageRaw === this.data.myStatusBgRaw
+            ? this.data.myStatusBg
+            : '';
           this.setData({
             autoClassEnabled: clean.classEnabled,
             autoRules: this.decorAutoRules(clean.rules),
@@ -518,6 +714,8 @@ Component({
             myStatusIcon: momo.statusIcon,
             myStatusText: momo.text,
             myStatusNote: momo.note,
+            myStatusBgRaw: momo.bgImageRaw,
+            myStatusBg: nextMyStatusBg,
             myStatusRemain: momo.remain,
             myStatusAutoTag: momo.autoTag,
           });
