@@ -147,6 +147,7 @@ Page({
   },
 
   async refresh() {
+    if (this.data.statusBgUploading || this._savingStatus) return;
     const seq = (this._refreshSeq || 0) + 1;
     this._refreshSeq = seq;
     try {
@@ -184,6 +185,7 @@ Page({
       const themePatch = this.applyThemeState(profile);
       theme.syncNavBar(themePatch.myTheme);
 
+      this._statusBgRetried = '';
       const myStatus = this.buildStatusRow(profile, courses, 'momo', resolve);
       const taStatus = this.buildStatusRow(profile, courses, 'ta', resolve);
       const patch = Object.assign({
@@ -527,6 +529,7 @@ Page({
     const prof = this._profile || (getApp().globalData && getApp().globalData.profile) || {};
     this._origStatusBg = curBgRaw;
     this._sessionStatusBgUploads = [];
+    this._draftBgRetried = '';
     motion.openSheet(this, 'editingStatus', {
       statusStep: isIdle ? 'pick' : 'edit',
       statusEditSource: isIdle ? 'pick' : 'home',
@@ -587,13 +590,16 @@ Page({
       const file = res && res.tempFiles && res.tempFiles[0];
       if (!file || !file.tempFilePath || !isCurrent()) return;
 
-      const ext = this.extOf(file.tempFilePath);
-      const cloudPath = 'status/' + Date.now() + '-' + store.newId() + ext;
       let fileID;
+      let previewUrl = '';
       wx.showLoading({ title: '上传中', mask: true });
       this._statusBgLoading = uploads;
       try {
-        fileID = await images.save(file.tempFilePath, cloudPath);
+        const uploadPath = await images.prepareUpload(file.tempFilePath);
+        const ext = this.extOf(uploadPath);
+        const cloudPath = 'status/' + Date.now() + '-' + store.newId() + ext;
+        fileID = await images.save(uploadPath, cloudPath);
+        previewUrl = await images.previewUploaded(fileID, uploadPath);
       } finally {
         if (this._statusBgLoading === uploads) {
           this._statusBgLoading = null;
@@ -611,9 +617,10 @@ Page({
         uploads.splice(prevIndex, 1);
       }
       if (uploads.indexOf(fileID) < 0) uploads.push(fileID);
+      this._draftBgRetried = '';
       this.setData({
         statusDraftBg: fileID,
-        statusDraftBgPreview: fileID.indexOf('cloud://') === 0 ? file.tempFilePath : fileID,
+        statusDraftBgPreview: previewUrl,
       });
     } catch (error) {
       if (!isCurrent() || (error && /cancel/i.test(error.errMsg || ''))) return;
@@ -638,6 +645,70 @@ Page({
       statusDraftBg: '',
       statusDraftBgPreview: '',
     });
+  },
+
+  onMyStatusBgError: async function (e) {
+    const raw = (this.data.myStatus && this.data.myStatus.bgImage) || '';
+    const cur = (this.data.myStatus && this.data.myStatus.bgImageSrc) || '';
+    console.error('[mine] 状态背景图加载失败', { raw: raw, src: cur, detail: e && e.detail });
+    if (raw.indexOf('cloud://') === 0 && this._statusBgRetried !== raw) {
+      this._statusBgRetried = raw;
+      if (typeof store.invalidateMediaUrl === 'function') store.invalidateMediaUrl(raw);
+      let fresh = '';
+      try {
+        if (typeof store.getMediaUrls === 'function') {
+          const urls = await store.getMediaUrls([raw]);
+          fresh = images.display(raw, urls) || '';
+        }
+        if (!fresh && typeof images.previewUploaded === 'function') {
+          fresh = await images.previewUploaded(raw, '');
+        }
+      } catch (_) {
+        fresh = '';
+      }
+      if (this._unloaded || !this.data.myStatus || this.data.myStatus.bgImage !== raw) return;
+      if (fresh && fresh !== cur) {
+        this.setData({ 'myStatus.bgImageSrc': fresh });
+      } else if (cur) {
+        this.setData({ 'myStatus.bgImageSrc': '' });
+      }
+      return;
+    }
+    if (!this._unloaded && cur) {
+      this.setData({ 'myStatus.bgImageSrc': '' });
+    }
+  },
+
+  onDraftBgError: async function (e) {
+    const raw = this.data.statusDraftBg || '';
+    const cur = this.data.statusDraftBgPreview || '';
+    console.error('[mine] 状态预览图加载失败', { raw: raw, src: cur, detail: e && e.detail });
+    if (raw.indexOf('cloud://') === 0 && this._draftBgRetried !== raw) {
+      this._draftBgRetried = raw;
+      if (typeof store.invalidateMediaUrl === 'function') store.invalidateMediaUrl(raw);
+      let fresh = '';
+      try {
+        if (typeof store.getMediaUrls === 'function') {
+          const urls = await store.getMediaUrls([raw]);
+          fresh = images.display(raw, urls) || '';
+        }
+        if (!fresh && typeof images.previewUploaded === 'function') {
+          fresh = await images.previewUploaded(raw, '');
+        }
+      } catch (_) {
+        fresh = '';
+      }
+      if (this._unloaded || this.data.statusDraftBg !== raw) return;
+      if (fresh && fresh !== cur) {
+        this.setData({ statusDraftBgPreview: fresh });
+      } else if (cur) {
+        this.setData({ statusDraftBgPreview: '' });
+      }
+      return;
+    }
+    if (!this._unloaded && cur) {
+      this.setData({ statusDraftBgPreview: '' });
+    }
   },
 
   toggleCustomCard: function () {
@@ -788,8 +859,15 @@ Page({
       const prevSrc = this.data.myStatus && this.data.myStatus.bgImageSrc;
       const myStatus = this.buildStatusRow(latest, this._courses || [], 'momo');
       if (myStatus.bgImage) {
-        myStatus.bgImageSrc = draftPreview || (myStatus.bgImage === prevBg ? prevSrc : '');
+        let nextSrc = '';
+        if (myStatus.bgImage.indexOf('cloud://') === 0 && typeof store.getMediaUrls === 'function') {
+          const mediaUrls = await store.getMediaUrls([myStatus.bgImage]);
+          if (this._unloaded) return;
+          nextSrc = images.display(myStatus.bgImage, mediaUrls) || '';
+        }
+        myStatus.bgImageSrc = nextSrc || draftPreview || (myStatus.bgImage === prevBg ? prevSrc : '');
       }
+      this._statusBgRetried = '';
       motion.closeSheet(this, 'editingStatus', {
         statusCustomOpen: false,
         statusBgUploading: false,

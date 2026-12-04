@@ -37,7 +37,7 @@
       style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
     >
       <block wx:if="{{statusStep === 'edit'}}">
-        <image wx:if="{{statusDraftBgPreview}}" class="stedit-bg" src="{{statusDraftBgPreview}}" mode="aspectFill" />
+        <image wx:if="{{statusDraftBgPreview}}" class="stedit-bg" src="{{statusDraftBgPreview}}" mode="aspectFill" binderror="onDraftBgError" />
         <view wx:if="{{statusDraftBgPreview}}" class="stedit-scrim"></view>
         <view wx:else class="stedit-backdrop"></view>
       </block>

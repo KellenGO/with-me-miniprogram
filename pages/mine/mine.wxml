@@ -83,7 +83,7 @@
 
         <view class="person-status person-status--me {{myStatus.hasStatus ? '' : 'is-idle'}} {{myStatus.hasStatus && myStatus.bgImageSrc ? 'person-status--has-bg' : ''}} press"
           data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="设置我的状态">
-          <image wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="person-status__bg" src="{{myStatus.bgImageSrc}}" mode="aspectFill" />
+          <image wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="person-status__bg" src="{{myStatus.bgImageSrc}}" mode="aspectFill" binderror="onMyStatusBgError" />
           <view wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="person-status__scrim"></view>
           <view class="person-status__ic-wrap person-status__ic-wrap--me">
             <image class="person-status__ic" src="/images/st/{{myStatus.icon}}-{{myTint}}.png" mode="aspectFit" />

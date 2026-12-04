@@ -583,6 +583,12 @@ async function getMediaUrls(fileList) {
   return scope === readScope ? urls : new Map();
 }
 
+function invalidateMediaUrl(fileID) {
+  if (typeof fileID === 'string' && fileID) {
+    mediaUrlCache.delete(fileID);
+  }
+}
+
 async function deleteCloudFiles(fileList) {
   if (!Array.isArray(fileList) || fileList.length === 0) return;
   const cloud = await ensureMode();
@@ -1629,6 +1635,7 @@ module.exports = {
   leaveSpace: leaveSpace,
   getAlbumPhotoUrls: getAlbumPhotoUrls,
   getMediaUrls: getMediaUrls,
+  invalidateMediaUrl: invalidateMediaUrl,
   deleteCloudFiles: deleteCloudFiles,
   newId: newId,
   normalizeProfile: normalizeProfile,

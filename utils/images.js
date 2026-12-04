@@ -61,4 +61,48 @@ function errorTitle(error) {
   return '图片保存失败';
 }
 
-module.exports = { save: save, remove: remove, errorTitle: errorTitle, display: display };
+function prepareUpload(filePath) {
+  if (!filePath || typeof wx === 'undefined' || typeof wx.compressImage !== 'function') {
+    return Promise.resolve(filePath || '');
+  }
+  return new Promise(function (resolve) {
+    wx.compressImage({
+      src: filePath,
+      quality: 78,
+      compressedWidth: 1200,
+      success: function (res) {
+        resolve((res && res.tempFilePath) || filePath);
+      },
+      fail: function () {
+        resolve(filePath);
+      },
+    });
+  });
+}
+
+async function previewUploaded(fileID, fallbackPath) {
+  if (typeof fileID !== 'string' || fileID.indexOf('cloud://') !== 0) {
+    return fileID || fallbackPath || '';
+  }
+  if (typeof wx !== 'undefined' && wx.cloud && typeof wx.cloud.getTempFileURL === 'function') {
+    try {
+      const res = await wx.cloud.getTempFileURL({ fileList: [fileID] });
+      const item = res && res.fileList && res.fileList[0];
+      if (item && item.status === 0 && typeof item.tempFileURL === 'string' && /^https:\/\//.test(item.tempFileURL)) {
+        return item.tempFileURL;
+      }
+    } catch (error) {
+      console.warn('[images] 获取刚上传图片预览链接失败', error);
+    }
+  }
+  return fallbackPath || '';
+}
+
+module.exports = {
+  save: save,
+  remove: remove,
+  errorTitle: errorTitle,
+  display: display,
+  prepareUpload: prepareUpload,
+  previewUploaded: previewUploaded,
+};

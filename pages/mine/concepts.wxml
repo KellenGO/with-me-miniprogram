@@ -21,7 +21,7 @@
       <text class="detail-block__title">我们俩</text>
       <view class="profile-people">
         <view class="profile-person {{myStatus.hasStatus && myStatus.bgImageSrc ? 'profile-person--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="{{momoName}}，{{myStatus.text}}，编辑状态">
-          <image wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="profile-person__bg" src="{{myStatus.bgImageSrc}}" mode="aspectFill" />
+          <image wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="profile-person__bg" src="{{myStatus.bgImageSrc}}" mode="aspectFill" binderror="onMyStatusBgError" />
           <view wx:if="{{myStatus.hasStatus && myStatus.bgImageSrc}}" class="profile-person__scrim"></view>
           <view class="concept-avatar">
             <image wx:if="{{momoAvatar}}" class="concept-avatar__photo" src="{{momoAvatar}}" mode="aspectFill" />

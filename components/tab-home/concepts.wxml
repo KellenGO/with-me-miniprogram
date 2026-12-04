@@ -56,7 +56,7 @@
     <image class="field-flower" src="/images/journal/flower-kitten.png" mode="widthFix" />
     <view class="field-statuses">
       <view class="field-status concept-hit {{myStatusHas && myStatusBg ? 'concept-status--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="{{momoName}}，{{myStatusText || '未设置'}}，编辑状态">
-        <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" />
+        <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" binderror="onMyStatusBgError" />
         <view wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-scrim"></view>
         <template is="concept-avatar" data="{{name: momoName, avatar: momoAvatar}}" />
         <view class="concept-player-text">
@@ -115,7 +115,7 @@
   </view>
   <view class="dispatches">
     <view class="dispatch concept-hit {{myStatusHas && myStatusBg ? 'concept-status--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
-      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" />
+      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" binderror="onMyStatusBgError" />
       <view wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-scrim"></view>
       <text class="concept-small">{{momoName}}</text>
       <view class="concept-status-line">
@@ -164,7 +164,7 @@
   </view>
   <view class="comic-players">
     <view class="comic-panel comic-player concept-hit {{myStatusHas && myStatusBg ? 'concept-status--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
-      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" />
+      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" binderror="onMyStatusBgError" />
       <view wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-scrim"></view>
       <view class="comic-speech">
         <text class="concept-bold">{{momoName}}</text>
@@ -212,7 +212,7 @@
   </view>
   <view class="fridge-player-magnets">
     <view class="fridge-player concept-hit {{myStatusHas && myStatusBg ? 'concept-status--has-bg' : ''}}" data-who="momo" bindtap="openStatusSheet" aria-label="编辑{{momoName}}的状态">
-      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" />
+      <image wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-bg" src="{{myStatusBg}}" mode="aspectFill" binderror="onMyStatusBgError" />
       <view wx:if="{{myStatusHas && myStatusBg}}" class="concept-status-scrim"></view>
       <template is="concept-avatar" data="{{name: momoName, avatar: momoAvatar}}" />
       <view class="concept-player-text">

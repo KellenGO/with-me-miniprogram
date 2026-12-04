@@ -68,7 +68,7 @@
         <!-- ============ 两个人此刻：双人便签状态卡 ============ -->
         <view class="duo">
           <view class="duo__card duo__card--me {{myStatusHas && myStatusBg ? 'duo__card--has-bg' : ''}} press-soft" data-who="momo" bindtap="openStatusSheet" hover-class="none" aria-label="切换{{momoName}}状态">
-            <image wx:if="{{myStatusHas && myStatusBg}}" class="duo__bg" src="{{myStatusBg}}" mode="aspectFill" />
+            <image wx:if="{{myStatusHas && myStatusBg}}" class="duo__bg" src="{{myStatusBg}}" mode="aspectFill" binderror="onMyStatusBgError" />
             <view wx:if="{{myStatusHas && myStatusBg}}" class="duo__scrim"></view>
             <view class="duo__head">
               <view class="avatar avatar--momo duo__av">
@@ -229,7 +229,7 @@
         style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
       >
         <block wx:if="{{statusMode === 'manual' && statusStep === 'edit'}}">
-          <image wx:if="{{statusDraftBgPreview}}" class="stedit-bg" src="{{statusDraftBgPreview}}" mode="aspectFill" />
+          <image wx:if="{{statusDraftBgPreview}}" class="stedit-bg" src="{{statusDraftBgPreview}}" mode="aspectFill" binderror="onDraftBgError" />
           <view wx:if="{{statusDraftBgPreview}}" class="stedit-scrim"></view>
           <view wx:else class="stedit-backdrop"></view>
         </block>

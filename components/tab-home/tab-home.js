@@ -119,6 +119,7 @@ Component({
 
   methods: {
     async refresh() {
+      if (this.data.statusBgUploading || this._savingStatus) return;
       const seq = (this._refreshSeq || 0) + 1;
       this._refreshSeq = seq;
       try {
@@ -199,6 +200,7 @@ Component({
       this._courses = Array.isArray(courses) ? courses : [];
       this._loadedOnce = true;
 
+      this._statusBgRetried = '';
       const momo = this.buildPerson(profile, this._courses, 'momo', now, resolve);
       const ta = this.buildPerson(profile, this._courses, 'ta', now, resolve);
       const autoMomo = status.normalizeAutoConfig(profile.statusAutoMomo);
@@ -379,6 +381,7 @@ Component({
       const autoMomo = status.normalizeAutoConfig(prof.statusAutoMomo);
       this._origStatusBg = curBgRaw;
       this._sessionStatusBgUploads = [];
+      this._draftBgRetried = '';
       this.syncTabBar(true);
       motion.openSheet(this, 'statusSheet', {
         statusMode: 'manual',
@@ -482,13 +485,16 @@ Component({
         const file = res && res.tempFiles && res.tempFiles[0];
         if (!file || !file.tempFilePath || !isCurrent()) return;
 
-        const ext = this.extOf(file.tempFilePath);
-        const cloudPath = 'status/' + Date.now() + '-' + store.newId() + ext;
         let fileID;
+        let previewUrl = '';
         wx.showLoading({ title: '上传中', mask: true });
         this._statusBgLoading = uploads;
         try {
-          fileID = await images.save(file.tempFilePath, cloudPath);
+          const uploadPath = await images.prepareUpload(file.tempFilePath);
+          const ext = this.extOf(uploadPath);
+          const cloudPath = 'status/' + Date.now() + '-' + store.newId() + ext;
+          fileID = await images.save(uploadPath, cloudPath);
+          previewUrl = await images.previewUploaded(fileID, uploadPath);
         } finally {
           if (this._statusBgLoading === uploads) {
             this._statusBgLoading = null;
@@ -506,9 +512,10 @@ Component({
           uploads.splice(prevIndex, 1);
         }
         if (uploads.indexOf(fileID) < 0) uploads.push(fileID);
+        this._draftBgRetried = '';
         this.setData({
           statusDraftBg: fileID,
-          statusDraftBgPreview: fileID.indexOf('cloud://') === 0 ? file.tempFilePath : fileID,
+          statusDraftBgPreview: previewUrl,
         });
       } catch (error) {
         if (!isCurrent() || (error && /cancel/i.test(error.errMsg || ''))) return;
@@ -533,6 +540,70 @@ Component({
         statusDraftBg: '',
         statusDraftBgPreview: '',
       });
+    },
+
+    onMyStatusBgError: async function (e) {
+      const raw = this.data.myStatusBgRaw || '';
+      const cur = this.data.myStatusBg || '';
+      console.error('[home] 状态背景图加载失败', { raw: raw, src: cur, detail: e && e.detail });
+      if (raw.indexOf('cloud://') === 0 && this._statusBgRetried !== raw) {
+        this._statusBgRetried = raw;
+        if (typeof store.invalidateMediaUrl === 'function') store.invalidateMediaUrl(raw);
+        let fresh = '';
+        try {
+          if (typeof store.getMediaUrls === 'function') {
+            const urls = await store.getMediaUrls([raw]);
+            fresh = images.display(raw, urls) || '';
+          }
+          if (!fresh && typeof images.previewUploaded === 'function') {
+            fresh = await images.previewUploaded(raw, '');
+          }
+        } catch (_) {
+          fresh = '';
+        }
+        if (this._detached || this.data.myStatusBgRaw !== raw) return;
+        if (fresh && fresh !== cur) {
+          this.setData({ myStatusBg: fresh });
+        } else if (cur) {
+          this.setData({ myStatusBg: '' });
+        }
+        return;
+      }
+      if (!this._detached && cur) {
+        this.setData({ myStatusBg: '' });
+      }
+    },
+
+    onDraftBgError: async function (e) {
+      const raw = this.data.statusDraftBg || '';
+      const cur = this.data.statusDraftBgPreview || '';
+      console.error('[home] 状态预览图加载失败', { raw: raw, src: cur, detail: e && e.detail });
+      if (raw.indexOf('cloud://') === 0 && this._draftBgRetried !== raw) {
+        this._draftBgRetried = raw;
+        if (typeof store.invalidateMediaUrl === 'function') store.invalidateMediaUrl(raw);
+        let fresh = '';
+        try {
+          if (typeof store.getMediaUrls === 'function') {
+            const urls = await store.getMediaUrls([raw]);
+            fresh = images.display(raw, urls) || '';
+          }
+          if (!fresh && typeof images.previewUploaded === 'function') {
+            fresh = await images.previewUploaded(raw, '');
+          }
+        } catch (_) {
+          fresh = '';
+        }
+        if (this._detached || this.data.statusDraftBg !== raw) return;
+        if (fresh && fresh !== cur) {
+          this.setData({ statusDraftBgPreview: fresh });
+        } else if (cur) {
+          this.setData({ statusDraftBgPreview: '' });
+        }
+        return;
+      }
+      if (!this._detached && cur) {
+        this.setData({ statusDraftBgPreview: '' });
+      }
     },
 
     toggleCustomCard: function () {
@@ -677,9 +748,18 @@ Component({
         this._origStatusBg = '';
         if (getApp() && getApp().globalData) getApp().globalData.profile = latest;
         const momo = this.buildPerson(latest, this._courses || [], 'momo', new Date());
-        const nextBg = momo.bgImageRaw
-          ? (draftPreview || (momo.bgImageRaw === this.data.myStatusBgRaw ? this.data.myStatusBg : ''))
-          : '';
+        let nextBg = '';
+        if (momo.bgImageRaw) {
+          if (momo.bgImageRaw.indexOf('cloud://') === 0 && typeof store.getMediaUrls === 'function') {
+            const mediaUrls = await store.getMediaUrls([momo.bgImageRaw]);
+            if (this._detached) return;
+            nextBg = images.display(momo.bgImageRaw, mediaUrls) || '';
+          }
+          if (!nextBg) {
+            nextBg = draftPreview || (momo.bgImageRaw === this.data.myStatusBgRaw ? this.data.myStatusBg : '');
+          }
+        }
+        this._statusBgRetried = '';
         this.syncTabBar(false);
         motion.closeSheet(this, 'statusSheet', {
           rulePickingKind: clearing ? false : this.data.rulePickingKind,
