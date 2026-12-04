@@ -87,6 +87,23 @@
 
       <view wx:if="{{statusStep === 'pick'}}" class="sheet-mode-pane">
         <scroll-view class="stpick-scroll" scroll-y>
+          <view
+            wx:if="{{myStatus.isManual}}"
+            class="stpick-current press-soft"
+            bindtap="resumeCurrentStatus"
+            aria-label="编辑当前状态：{{myStatus.text}}"
+          >
+            <view class="stpick-current__badge">
+              <image class="stpick-current__ic" src="/images/st/{{myStatus.icon}}-{{myTint}}.png" mode="aspectFit" />
+            </view>
+            <view class="stpick-current__main">
+              <text class="stpick-current__name">{{myStatus.text}}</text>
+              <text wx:if="{{myStatus.note}}" class="stpick-current__note">{{myStatus.note}}</text>
+            </view>
+            <image wx:if="{{myStatus.bgImageSrc}}" class="stpick-current__thumb" src="{{myStatus.bgImageSrc}}" mode="aspectFill" />
+            <image class="stpick-current__chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+          </view>
+
           <view class="stpick-custom {{statusCustomOpen ? 'is-open' : ''}}">
             <view class="stpick-custom__bar press-soft" bindtap="toggleCustomCard" aria-label="自定义">
               <view class="stpick-custom__badge">

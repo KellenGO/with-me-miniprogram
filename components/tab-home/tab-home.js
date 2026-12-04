@@ -613,6 +613,26 @@ Component({
       this.setData(patch);
     },
 
+    resumeCurrentStatus: function () {
+      const curKind = this.data.myStatusKind;
+      if (!curKind || curKind === 'idle') return;
+      const isCustom = curKind === 'custom';
+      const opt = isCustom ? null : status.findStatus(curKind);
+      const icon = isCustom
+        ? (status.isValidIcon(this.data.myStatusIcon) ? this.data.myStatusIcon : 'sparkles')
+        : (opt ? opt.icon : 'sparkles');
+      const label = isCustom ? String(this.data.myStatusText || '').trim() : (opt ? opt.text : '');
+      keyboard.reset(this, true);
+      this.setData({
+        statusDraftKind: isCustom ? 'custom' : (opt ? opt.kind : 'idle'),
+        statusDraftIcon: icon,
+        statusDraftLabel: label,
+        statusCustomOpen: false,
+        statusStep: 'edit',
+        statusEditSource: 'pick',
+      });
+    },
+
     onStatusNoteInput: function (e) {
       this.setData({ statusNote: e.detail.value });
     },

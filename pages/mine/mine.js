@@ -718,6 +718,26 @@ Page({
     this.setData(patch);
   },
 
+  resumeCurrentStatus: function () {
+    const cur = this.data.myStatus || {};
+    if (!cur.isManual || !cur.manualKind || cur.manualKind === 'idle') return;
+    const isCustom = cur.manualKind === 'custom';
+    const opt = isCustom ? null : status.findStatus(cur.manualKind);
+    const icon = isCustom
+      ? (status.isValidIcon(cur.icon) ? cur.icon : 'sparkles')
+      : (opt ? opt.icon : 'sparkles');
+    const label = isCustom ? String(cur.text || '').trim() : (opt ? opt.text : '');
+    keyboard.reset(this, true);
+    this.setData({
+      statusDraftKind: isCustom ? 'custom' : (opt ? opt.kind : 'idle'),
+      statusDraftIcon: icon,
+      statusDraftLabel: label,
+      statusCustomOpen: false,
+      statusStep: 'edit',
+      statusEditSource: 'pick',
+    });
+  },
+
   onStatusNoteInput: function (e) {
     this.setData({ statusDraftNote: e.detail.value });
   },
