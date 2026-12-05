@@ -505,7 +505,7 @@ page button.btn--block:not([size='mini']) {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: var(--kb-h, 0px);
+  bottom: 0;
   z-index: 100;
   background: var(--surface);
   border-top: 2rpx solid var(--line-strong);
@@ -518,8 +518,8 @@ page button.btn--block:not([size='mini']) {
 }
 
 .sheet.is-keyboard-open {
-  padding-bottom: 20rpx;
-  max-height: calc(100vh - var(--kb-h, 0px) - 24rpx);
+  padding-bottom: calc(var(--kb-h, 0px) + 20rpx);
+  max-height: calc(100vh - 24rpx);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -566,7 +566,7 @@ page button.btn--block:not([size='mini']) {
   transform: translate3d(0, 100%, 0);
   transition:
     transform var(--dur-sheet-out) var(--ease-in-out),
-    bottom 200ms var(--ease-in-out);
+    padding-bottom 200ms var(--ease-in-out);
   will-change: transform;
 }
 
@@ -574,7 +574,7 @@ page button.btn--block:not([size='mini']) {
   transform: translate3d(0, 0, 0);
   transition:
     transform var(--dur-sheet-in) var(--ease-out),
-    bottom 200ms var(--ease-out);
+    padding-bottom 200ms var(--ease-out);
 }
 
 .sheet__drag {
@@ -1256,14 +1256,14 @@ page button.btn--block:not([size='mini']) {
   color: var(--primary-deep);
 }
 
-.sheet--status-flow.is-keyboard-open {
-  height: calc(100vh - var(--kb-h, 0px) - 24rpx);
-  max-height: calc(100vh - var(--kb-h, 0px) - 24rpx);
-  padding-bottom: 0;
-}
-
 .sheet--status-flow.is-edit {
   padding: 0;
+}
+
+.sheet--status-flow.is-keyboard-open {
+  height: calc(100vh - 24rpx);
+  max-height: calc(100vh - 24rpx);
+  padding-bottom: var(--kb-h, 0px);
 }
 
 .sheet--status-flow .sheet__drag {

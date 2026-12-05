@@ -596,10 +596,11 @@ Page({
       this._statusBgLoading = uploads;
       try {
         const uploadPath = await images.prepareUpload(file.tempFilePath);
+        if (!isCurrent()) return;
         const ext = this.extOf(uploadPath);
         const cloudPath = 'status/' + Date.now() + '-' + store.newId() + ext;
         fileID = await images.save(uploadPath, cloudPath);
-        previewUrl = await images.previewUploaded(fileID, uploadPath);
+        if (isCurrent()) previewUrl = await images.previewUploaded(fileID, uploadPath);
       } finally {
         if (this._statusBgLoading === uploads) {
           this._statusBgLoading = null;

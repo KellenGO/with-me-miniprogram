@@ -368,7 +368,7 @@
         <view id="kb-ledger-note" class="field">
           <view class="field__label">备注</view>
           <textarea class="textarea ledger-textarea" value="{{entryNote}}" maxlength="120" placeholder="选填"
-            adjust-position="{{false}}" data-kb-target="kb-ledger-note"
+            adjust-position="{{false}}" show-confirm-bar="{{false}}" data-kb-target="kb-ledger-note"
             bindinput="onEntryNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         </view>
 

@@ -135,22 +135,6 @@
           </view>
         </view>
 
-        <!-- ============ 留言入口 ============ -->
-        <view class="msgcard {{lastMessage && lastMessage.who === 'ta' ? 'msgcard--ta' : ''}} press-soft" bindtap="goMessage" hover-class="none" aria-label="留言">
-          <view class="msgcard__ic-wrap {{lastMessage && lastMessage.who === 'ta' ? 'msgcard__ic-wrap--ta' : ''}}">
-            <image wx:if="{{lastMessage && lastMessage.who === 'ta'}}" class="msgcard__ic" src="/images/ic/message-{{taTint}}.png" mode="aspectFit" />
-            <image wx:else class="msgcard__ic" src="/images/ic/message-{{myTint}}.png" mode="aspectFit" />
-          </view>
-
-          <view class="msgcard__body">
-            <view class="msgcard__title">{{lastMessage ? lastMessage.whoName : '留言'}}</view>
-            <view class="msgcard__text {{lastMessage ? '' : 'msgcard__text--muted'}}">{{lastMessage ? lastMessage.text : '暂无留言'}}</view>
-          </view>
-
-          <view wx:if="{{unreadCount > 0}}" class="msgcard__dot">{{unreadCount}}</view>
-          <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
-        </view>
-
         <!-- ============ 下一个日子（票根便签） ============ -->
         <view class="card ms {{nextMilestone && nextMilestone.bgImage ? 'ms--has-bg' : ''}} press-soft" bindtap="goCalendar" hover-class="none" aria-label="日子">
           <image wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="ms__bg" src="{{nextMilestone.bgImage}}" mode="aspectFill" />
@@ -179,6 +163,22 @@
             </view>
           </view>
 
+          <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+        </view>
+
+        <!-- ============ 留言入口 ============ -->
+        <view class="msgcard {{lastMessage && lastMessage.who === 'ta' ? 'msgcard--ta' : ''}} press-soft" bindtap="goMessage" hover-class="none" aria-label="留言">
+          <view class="msgcard__ic-wrap {{lastMessage && lastMessage.who === 'ta' ? 'msgcard__ic-wrap--ta' : ''}}">
+            <image wx:if="{{lastMessage && lastMessage.who === 'ta'}}" class="msgcard__ic" src="/images/ic/message-{{taTint}}.png" mode="aspectFit" />
+            <image wx:else class="msgcard__ic" src="/images/ic/message-{{myTint}}.png" mode="aspectFit" />
+          </view>
+
+          <view class="msgcard__body">
+            <view class="msgcard__title">{{lastMessage ? lastMessage.whoName : '留言'}}</view>
+            <view class="msgcard__text {{lastMessage ? '' : 'msgcard__text--muted'}}">{{lastMessage ? lastMessage.text : '暂无留言'}}</view>
+          </view>
+
+          <view wx:if="{{unreadCount > 0}}" class="msgcard__dot">{{unreadCount}}</view>
           <image wx:else class="chev" src="/images/ic/chevron-ink.png" mode="aspectFit" />
         </view>
 
@@ -375,7 +375,7 @@
           <view class="stedit__body">
             <textarea class="stedit__textarea" value="{{statusNote}}" maxlength="24" auto-height
               placeholder="备注" placeholder-style="{{statusDraftBgPreview ? 'color: rgba(255, 255, 255, 0.72);' : ''}}"
-              adjust-position="{{false}}" confirm-type="done"
+              adjust-position="{{false}}" show-confirm-bar="{{false}}" confirm-type="done"
               bindinput="onStatusNoteInput" bindconfirm="saveStatus"
               bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
           </view>

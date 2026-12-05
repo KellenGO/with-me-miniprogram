@@ -117,13 +117,15 @@ Page({
       const mediaUrls = await store.getMediaUrls([profile.momoAvatar, profile.taAvatar]);
       if (seq !== this._refreshSeq) return;
 
+      const now = new Date();
       this._lastAt = 0;
+      this._lastDayKey = '';
       const next = raw
         .slice()
         .sort(function (a, b) {
           return (Number(a.at) || 0) - (Number(b.at) || 0);
         })
-        .map((item) => this.decorate(item, profile, mediaUrls));
+        .map((item) => this.decorate(item, profile, mediaUrls, now));
 
       const previous = this.data.list;
       const changed = next.length !== previous.length || next.some(function (item, index) {
@@ -189,18 +191,27 @@ Page({
   },
 
   /** 补上左右位置、时间分组这些展示用的字段。 */
-  decorate(item, profile, mediaUrls) {
+  decorate(item, profile, mediaUrls, now) {
     const from = item.who === 'ta' || item.from === 'ta' ? 'ta' : 'momo';
     const mine = from === this.data.me;
     const rawAvatar = from === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || '';
     const avatar = images.display(rawAvatar, mediaUrls);
 
-    const at = new Date(Number(item.at) || 0);
-    const prevGap = this._lastAt ? at.getTime() - this._lastAt : Infinity;
-    this._lastAt = at.getTime();
+    const ts = Number(item.at) || 0;
+    let showTime = false;
+    let timeText = '';
+    if (ts > 0) {
+      const at = new Date(ts);
+      const dayKey = time.formatDate(at);
+      const prevGap = this._lastAt ? ts - this._lastAt : Infinity;
+      const dayChanged = Boolean(this._lastDayKey) && dayKey !== this._lastDayKey;
+      this._lastAt = ts;
+      this._lastDayKey = dayKey;
 
-    // 隔了 5 分钟以上才显示时间，像微信那样
-    const showTime = prevGap > 5 * 60 * 1000;
+      // 隔了 5 分钟以上或跨天时显示日期+时间，像微信那样
+      showTime = prevGap > 5 * 60 * 1000 || dayChanged;
+      timeText = time.formatChatTime(at, now);
+    }
 
     return {
       _id: item._id,
@@ -212,7 +223,7 @@ Page({
       avatar: avatar,
       initial: (from === 'ta' ? profile.taName || 'Ta' : profile.momoName || '我').slice(0, 1),
       showTime: showTime,
-      timeText: time.minutesToHHMM(at.getHours() * 60 + at.getMinutes()),
+      timeText: timeText,
     };
   },
 

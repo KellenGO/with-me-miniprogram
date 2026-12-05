@@ -64,6 +64,7 @@ function runtime(cloud) {
         if (typeof cb === 'function') cb();
       };
       instance.triggerEvent = function () {};
+      instance._observers = compConfig.observers || {};
       return instance;
     }
     const instance = Object.assign({}, pageConfig);
@@ -748,6 +749,75 @@ async function main() {
     assert.strictEqual(message.data.scrollTo, 'mm1');
     message.onInputBlur();
     assert.strictEqual(message.data.keyboardHeight, 0);
+  });
+
+  await check('留言页时间戳包含日期，跨天即使间隔不足 5 分钟也显示日期时间', async function () {
+    const r = runtime();
+    const now = new Date();
+    const yesterdayLate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 0).getTime();
+    const todayEarly = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 1, 0).getTime();
+    const todaySameBucket = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 3, 0).getTime();
+    await r.store.addItem('message', { from: 'ta', text: '昨晚最后一句', at: yesterdayLate });
+    await r.store.addItem('message', { from: 'momo', text: '零点过两分', at: todayEarly });
+    await r.store.addItem('message', { from: 'ta', text: '同日两分钟后', at: todaySameBucket });
+
+    const message = r.page('message');
+    await message.refresh();
+    assert.strictEqual(message.data.list.length, 3);
+    assert.strictEqual(message.data.list[0].showTime, true);
+    assert.strictEqual(message.data.list[0].timeText, '昨天 23:59');
+    assert.strictEqual(message.data.list[1].showTime, true);
+    assert.strictEqual(message.data.list[1].timeText, '今天 00:01');
+    assert.strictEqual(message.data.list[2].showTime, false);
+    assert.strictEqual(message.data.list[2].timeText, '今天 00:03');
+  });
+
+  await check('时光页默认跳转到本月，手动翻月在同页刷新保留，重进标签或跨月重置回本月', async function () {
+    const r = runtime();
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth() + 1;
+    const prevDateObj = new Date(curYear, now.getMonth() - 1, 15);
+    const nextDateObj = new Date(curYear, now.getMonth() + 1, 15);
+    const pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    const fmt = function (d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+    const curKey = curYear + '-' + curMonth;
+    const prevKey = prevDateObj.getFullYear() + '-' + (prevDateObj.getMonth() + 1);
+
+    await r.store.addItem('timeline', { date: fmt(prevDateObj), text: '上月记录', who: 'momo' });
+    await r.store.addItem('timeline', { date: fmt(now), text: '本月记录', who: 'momo' });
+    await r.store.addItem('timeline', { date: fmt(nextDateObj), text: '下月计划', who: 'momo' });
+
+    const timeline = r.page('timeline');
+    await timeline.refresh();
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, curKey);
+
+    // 手动切到上个月后，同页普通刷新应保留当前浏览月份
+    const prevIdx = timeline.data.groups.findIndex(function (g) { return g.key === prevKey; });
+    assert.ok(prevIdx >= 0);
+    timeline.jumpMonth(prevIdx);
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, prevKey);
+    await timeline.refresh();
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, prevKey);
+
+    // 切走再切回（active: false -> true），先切回本月再刷新，也保持在本月
+    timeline._observers.active.call(timeline, false);
+    timeline._observers.active.call(timeline, true);
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, curKey);
+    await timeline.refresh();
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, curKey);
+
+    // 通过 enterTab 参数刷新同样重置回本月
+    timeline.jumpMonth(prevIdx);
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, prevKey);
+    await timeline.refresh({ enterTab: true });
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, curKey);
+
+    // 跨自然月（_lastNowMonthKey 为非本月）刷新时自动切回本月
+    timeline.jumpMonth(prevIdx);
+    timeline._lastNowMonthKey = prevKey;
+    await timeline.refresh();
+    assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, curKey);
   });
 
   console.log('\n通过 ' + passed + ' 项');

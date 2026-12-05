@@ -88,6 +88,26 @@ Component({
     skinKey: function (skinKey) {
       this.setData({ conceptTitle: CONCEPT_TITLES[skinKey] || CONCEPT_TITLES.village });
     },
+    active: function (isActive) {
+      if (isActive && !this._wasActive) {
+        this._wasActive = true;
+        this._pendingResetMonth = true;
+        const groups = this.data.groups || [];
+        if (groups.length > 0) {
+          const targetIndex = timeline.defaultMonthIndex(groups, new Date());
+          const targetGroup = groups[targetIndex];
+          if (targetGroup && (targetIndex !== this.data.monthIndex || targetGroup.title !== this.data.monthTitle)) {
+            this.setData({
+              monthIndex: targetIndex,
+              monthTitle: targetGroup.title,
+              monthAnimClass: '',
+            });
+          }
+        }
+      } else if (!isActive) {
+        this._wasActive = false;
+      }
+    },
     'displayGroups, monthIndex, fontVersion, conceptLayout, active': function () {
       if (typeof wx !== 'undefined' && typeof wx.nextTick === 'function') {
         wx.nextTick(() => this.layoutWall());
@@ -124,7 +144,7 @@ Component({
       }).exec();
     },
 
-    async refresh() {
+    async refresh(opts) {
       const seq = (this._refreshSeq || 0) + 1;
       this._refreshSeq = seq;
       try {
@@ -136,7 +156,17 @@ Component({
         const raw = results[0];
         const profile = results[1];
 
-        const nowMs = Date.now();
+        const now = new Date();
+        const nowMs = now.getTime();
+        const today = time.formatDate(now);
+        const nowMonthKey = now.getFullYear() + '-' + (now.getMonth() + 1);
+        const monthRolled = Boolean(this._lastNowMonthKey) && this._lastNowMonthKey !== nowMonthKey;
+        const resetMonth = Boolean(
+          (opts && (opts.resetMonth || opts.enterTab)) ||
+          this._pendingResetMonth ||
+          monthRolled ||
+          !this.data.groups.length
+        );
         const visible = raw.filter((item) => timeline.isVisible(item, nowMs));
         const mediaIds = [profile.momoAvatar, profile.taAvatar];
         visible.forEach(function (item) {
@@ -176,8 +206,10 @@ Component({
           });
 
         const current = this.data.groups[this.data.monthIndex];
-        const currentIndex = current ? groups.findIndex(function (g) { return g.key === current.key; }) : 0;
-        const monthIndex = Math.max(0, currentIndex);
+        const currentIndex = !resetMonth && current
+          ? groups.findIndex(function (g) { return g.key === current.key; })
+          : -1;
+        const monthIndex = currentIndex >= 0 ? currentIndex : timeline.defaultMonthIndex(groups, now);
         const displayGroups = (pinned.length ? [{ key: 'pinned', isPinned: true, items: pinned }] : []).concat(groups);
         const wallSpans = {};
         displayGroups.forEach((group) => {
@@ -187,6 +219,7 @@ Component({
 
         const patch = {
           loading: false,
+          today: today,
           momoName: momoName,
           taName: taName,
           momoInitial: momoName.slice(0, 1),
@@ -232,6 +265,8 @@ Component({
           }
         }
 
+        this._pendingResetMonth = false;
+        this._lastNowMonthKey = nowMonthKey;
         this.setData(patch);
         if (readerNavArgs) {
           this.syncReaderNav(readerNavArgs[0], readerNavArgs[1], readerNavArgs[2]);
@@ -388,6 +423,7 @@ Component({
     jumpMonth(i) {
       const g = this.data.groups[i];
       if (!g) return;
+      this._pendingResetMonth = false;
       const prev = this.data.monthIndex;
       const alt = this._monthAnimAlt ? 'b' : 'a';
       this._monthAnimAlt = !this._monthAnimAlt;

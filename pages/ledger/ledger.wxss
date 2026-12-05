@@ -940,7 +940,8 @@
 }
 
 .ledger-textarea {
-  min-height: 112rpx;
+  min-height: 120rpx;
+  height: 148rpx;
 }
 
 @media (prefers-reduced-motion: reduce) {

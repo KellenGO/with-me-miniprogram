@@ -172,7 +172,7 @@ Page({
     }
     this.updateTitle(index);
     if (prev !== index) {
-      this.refreshTab(index);
+      this.refreshTab(index, { enterTab: true });
     }
   },
 
@@ -202,7 +202,7 @@ Page({
       this.ensureMounted(cur);
       this.setData({ activeTab: cur });
       this.updateTitle(cur);
-      this.refreshTab(cur);
+      this.refreshTab(cur, { enterTab: true });
     }
   },
 
@@ -217,10 +217,10 @@ Page({
     this.updateTitle(cur);
   },
 
-  refreshTab(index) {
+  refreshTab(index, opts) {
     const comp = this.selectComponent('#tab-' + index);
     if (comp && typeof comp.refresh === 'function') {
-      comp.refresh();
+      comp.refresh(opts);
     }
   },
 

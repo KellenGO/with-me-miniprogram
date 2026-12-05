@@ -941,6 +941,7 @@ async function runStatusBgLifecycle() {
   const previousWx = global.wx;
   const saveImage = images.save;
   const removeImage = images.remove;
+  const previewImage = images.previewUploaded;
   try {
     for (const [label, pagePath] of [
       ['首页', '../components/tab-home/tab-home.js'],
@@ -952,6 +953,7 @@ async function runStatusBgLifecycle() {
       let loading = 0;
       const uploads = [];
       const removed = [];
+      const previews = [];
       global.wx = {
         ...previousWx,
         chooseMedia: async () => ({ tempFiles: [{ tempFilePath: 'local-test.jpg' }] }),
@@ -960,6 +962,10 @@ async function runStatusBgLifecycle() {
       };
       images.save = () => new Promise((resolve) => { uploads.push(resolve); });
       images.remove = async (fileId) => { removed.push(fileId); };
+      images.previewUploaded = (fileId, path) => {
+        previews.push(fileId);
+        return previewImage(fileId, path);
+      };
       const openEditor = () => {
         editor.openStatusSheet(ev({ who: 'momo' }));
         editor.selectStatus(ev({ kind: 'study' }));
@@ -975,13 +981,13 @@ async function runStatusBgLifecycle() {
       uploads[0]('saved://old.jpg');
       await oldUpload;
       check(label + '重开时旧背景会清理且新上传状态不受影响', [
-        editor.data.statusDraftBg, editor.data.statusBgUploading, removed, loading,
-      ], ['', true, ['saved://old.jpg'], 1]);
+        editor.data.statusDraftBg, editor.data.statusBgUploading, removed, previews, loading,
+      ], ['', true, ['saved://old.jpg'], [], 1]);
       uploads[1]('saved://new.jpg');
       await newUpload;
       check(label + '新背景上传完成后可预览且加载提示关闭', [
-        editor.data.statusDraftBgPreview, editor.data.statusBgUploading, loading,
-      ], ['saved://new.jpg', false, 0]);
+        editor.data.statusDraftBgPreview, editor.data.statusBgUploading, previews, loading,
+      ], ['saved://new.jpg', false, ['saved://new.jpg'], 0]);
       editor.closeStatusSheet();
 
       let finishPicking;
@@ -994,11 +1000,24 @@ async function runStatusBgLifecycle() {
       finishPicking({ tempFiles: [{ tempFilePath: 'local-test.jpg' }] });
       await picking;
       check(label + '关闭编辑后收到选图结果时跳过保存', [saveCalls, loading], [0, 0]);
+
+      let finishCompressing;
+      wx.chooseMedia = async () => ({ tempFiles: [{ tempFilePath: 'local-test.jpg' }] });
+      wx.compressImage = (options) => { finishCompressing = options.success; };
+      openEditor();
+      const compressing = editor.chooseStatusBg();
+      await tick();
+      editor.closeStatusSheet();
+      const savesBefore = saveCalls;
+      finishCompressing({ tempFilePath: 'local-compressed.jpg' });
+      await compressing;
+      check(label + '关闭编辑后收到压缩结果时跳过保存', [saveCalls - savesBefore, loading], [0, 0]);
       require('../utils/motion.js').clearTimers(editor);
     }
   } finally {
     images.save = saveImage;
     images.remove = removeImage;
+    images.previewUploaded = previewImage;
     global.wx = previousWx;
   }
 }

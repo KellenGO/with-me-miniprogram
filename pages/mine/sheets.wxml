@@ -173,7 +173,7 @@
         <view class="stedit__body">
           <textarea class="stedit__textarea" value="{{statusDraftNote}}" maxlength="24" auto-height
             placeholder="备注" placeholder-style="{{statusDraftBgPreview ? 'color: rgba(255, 255, 255, 0.72);' : ''}}"
-            adjust-position="{{false}}" confirm-type="done"
+            adjust-position="{{false}}" show-confirm-bar="{{false}}" confirm-type="done"
             bindinput="onStatusNoteInput" bindconfirm="saveStatus"
             bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         </view>

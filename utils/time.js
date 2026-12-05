@@ -247,6 +247,22 @@ function relativeDayText(text, now) {
   return monthDayText(text);
 }
 
+/** 留言聊天时间戳：带日期 + HH:MM（今天 / 昨天 / 前天 / M月D日 / YYYY年M月D日）。 */
+function formatChatTime(timestamp, now) {
+  const at = timestamp instanceof Date ? timestamp : new Date(Number(timestamp) || 0);
+  if (isNaN(at.getTime()) || !(at.getTime() > 0)) return '';
+  const ref = now instanceof Date ? now : new Date();
+  const hhmm = minutesToHHMM(at.getHours() * 60 + at.getMinutes());
+  const diff = daysBetween(at, ref);
+  if (diff === 0) return '今天 ' + hhmm;
+  if (diff === 1) return '昨天 ' + hhmm;
+  if (diff === 2) return '前天 ' + hhmm;
+  if (at.getFullYear() === ref.getFullYear()) {
+    return (at.getMonth() + 1) + '月' + at.getDate() + '日 ' + hhmm;
+  }
+  return fullDateText(at) + ' ' + hhmm;
+}
+
 /** 某年某月的第一天。既接受 (year, month0) 也接受 Date。 */
 function monthStart(year, month0) {
   if (year instanceof Date) return new Date(year.getFullYear(), year.getMonth(), 1);
@@ -277,6 +293,7 @@ module.exports = {
   weekdayIndex: weekdayIndex,
   weekdayText: weekdayText,
   relativeDayText: relativeDayText,
+  formatChatTime: formatChatTime,
   monthStart: monthStart,
   monthText: monthText,
   WEEK_SHORT: WEEK_SHORT,

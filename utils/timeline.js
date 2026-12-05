@@ -46,4 +46,31 @@ function cardTone(item, profile) {
   return who === 'ta' ? 'pink' : 'green';
 }
 
-module.exports = { isVisible, newestFirst, cardTone };
+function parseMonthValue(key) {
+  const m = /^(\d{4})-(\d{1,2})$/.exec(String(key || '').trim());
+  if (!m) return -1;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  if (!(month >= 1 && month <= 12)) return -1;
+  return year * 12 + month;
+}
+
+/** 默认定位到本月；本月暂无记录时取不晚于本月的最近月份，否则取首组。 */
+function defaultMonthIndex(groups, now) {
+  if (!Array.isArray(groups) || groups.length === 0) return 0;
+  const d = now instanceof Date ? now : new Date(now === undefined ? Date.now() : now);
+  if (isNaN(d.getTime())) return 0;
+  const targetYear = d.getFullYear();
+  const targetMonth = d.getMonth() + 1;
+  const targetKey = targetYear + '-' + targetMonth;
+  const exact = groups.findIndex(function (g) { return g && g.key === targetKey; });
+  if (exact >= 0) return exact;
+  const targetVal = targetYear * 12 + targetMonth;
+  const nearestPast = groups.findIndex(function (g) {
+    const val = g ? parseMonthValue(g.key) : -1;
+    return val > 0 && val <= targetVal;
+  });
+  return nearestPast >= 0 ? nearestPast : 0;
+}
+
+module.exports = { isVisible, newestFirst, cardTone, defaultMonthIndex };

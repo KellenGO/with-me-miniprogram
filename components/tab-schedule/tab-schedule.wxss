@@ -661,6 +661,14 @@
   animation: fx-switch-fade-a 180ms var(--ease-out) both;
 }
 
+.sheet.is-keyboard-open .imp-view-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .imp-stats {
   display: flex;
   align-items: center;

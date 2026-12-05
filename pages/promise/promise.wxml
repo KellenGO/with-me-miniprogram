@@ -222,7 +222,7 @@
         <view id="kb-prom-note" class="field">
           <view class="field__label">备注</view>
           <textarea class="textarea prom-textarea" value="{{formNote}}" maxlength="120" placeholder="选填"
-            adjust-position="{{false}}" data-kb-target="kb-prom-note"
+            adjust-position="{{false}}" show-confirm-bar="{{false}}" data-kb-target="kb-prom-note"
             bindinput="onNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         </view>
 
@@ -250,7 +250,7 @@
           <view id="kb-prom-mynote" class="field">
             <view class="field__label">我的一句话</view>
             <textarea class="textarea prom-textarea" value="{{formMyNote}}" maxlength="80" placeholder="选填"
-              adjust-position="{{false}}" data-kb-target="kb-prom-mynote"
+              adjust-position="{{false}}" show-confirm-bar="{{false}}" data-kb-target="kb-prom-mynote"
               bindinput="onMyNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
           </view>
 
@@ -353,7 +353,7 @@
             <view class="fulfill-caption__box">
               <view class="fulfill-caption__label">我的一句话</view>
               <textarea class="fulfill-caption__input" value="{{fulfillMyNote}}" maxlength="80" placeholder="选填"
-                adjust-position="{{false}}" data-kb-target="kb-fulfill-caption"
+                adjust-position="{{false}}" show-confirm-bar="{{false}}" data-kb-target="kb-fulfill-caption"
                 bindinput="onMyNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
             </view>
           </view>
@@ -428,7 +428,7 @@
         <view id="kb-prom-quick-note" class="field">
           <view class="field__label">我的一句话</view>
           <textarea class="textarea prom-textarea" value="{{noteDraft}}" maxlength="80" placeholder="选填"
-            adjust-position="{{false}}" data-kb-target="kb-prom-quick-note"
+            adjust-position="{{false}}" show-confirm-bar="{{false}}" data-kb-target="kb-prom-quick-note"
             bindinput="onQuickNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
         </view>
       </scroll-view>

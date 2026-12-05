@@ -205,7 +205,7 @@
           <view id="kb-cal-note" class="field">
             <view class="field__label">备注</view>
             <textarea class="textarea cal-textarea" value="{{formNote}}" maxlength="200" placeholder="选填"
-              adjust-position="{{false}}" data-kb-target="kb-cal-note"
+              adjust-position="{{false}}" show-confirm-bar="{{false}}" data-kb-target="kb-cal-note"
               bindinput="onNoteInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
           </view>
         </scroll-view>

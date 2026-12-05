@@ -654,3 +654,74 @@
 .skin-comic.skin-card__desk .skin-card__paper { border: 2rpx solid var(--comic-edge); background-image: var(--comic-cover), var(--comic-dots); background-size: 100% 100%, 10rpx 10rpx; background-color: var(--primary-soft); border-radius: 2rpx; box-shadow: 3rpx 3rpx 0 var(--comic-edge); }
 .skin-fridge.skin-card__desk { background: var(--skin-paper); }
 .skin-fridge.skin-card__desk .skin-card__paper { transform: rotate(-4deg); box-shadow: var(--skin-shadow); }
+
+/* 概念皮肤首页「最近的日子」背景图展示 */
+.concept-next--has-bg {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+}
+.concept-next__bg,
+.concept-next__scrim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.concept-next__bg {
+  display: block;
+  z-index: 0;
+}
+.concept-next__scrim {
+  z-index: 1;
+  background: linear-gradient(120deg, rgba(37, 30, 25, 0.72), rgba(37, 30, 25, 0.44));
+}
+.concept-next--has-bg .concept-next__main,
+.concept-next--has-bg > .concept-bold,
+.concept-next--has-bg > .concept-unit {
+  position: relative;
+  z-index: 2;
+}
+.concept-next--has-bg .concept-next__main {
+  min-width: 0;
+}
+.concept-next--has-bg .concept-home-heading,
+.concept-next--has-bg .concept-strong,
+.concept-next--has-bg .concept-bold,
+.concept-next--has-bg .concept-unit {
+  color: #fff;
+}
+.concept-next--has-bg .concept-small,
+.concept-next--has-bg .concept-paragraph {
+  color: rgba(255, 255, 255, 0.88);
+}
+.concept-next--has-bg .concept-home-heading__icon {
+  filter: brightness(0) invert(1);
+}
+.village-notes .village-note.concept-next--has-bg {
+  padding: 22rpx 24rpx;
+  margin-bottom: 14rpx;
+  border-radius: 26rpx 36rpx 28rpx 22rpx;
+  background: none;
+}
+.press-story.concept-next--has-bg {
+  padding: 26rpx 24rpx;
+  margin-top: 16rpx;
+  border: 2.3rpx solid #2e2a23;
+}
+.press-story.concept-next--has-bg .concept-unit {
+  color: #fff;
+  border-left-color: rgba(255, 255, 255, 0.42);
+}
+.comic-next.concept-next--has-bg .concept-small,
+.fridge-next.concept-next--has-bg .concept-small {
+  color: rgba(255, 255, 255, 0.88);
+}
+.fridge-next.concept-next--has-bg .concept-bold {
+  color: #fff;
+}

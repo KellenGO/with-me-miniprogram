@@ -553,7 +553,8 @@
 }
 
 .cal-textarea {
-  min-height: 108rpx;
+  min-height: 120rpx;
+  height: 148rpx;
 }
 
 .cal-foot {

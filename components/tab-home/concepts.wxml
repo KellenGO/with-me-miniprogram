@@ -25,7 +25,9 @@
 </template>
 
 <template name="concept-next">
-  <view>
+  <image wx:if="{{item && item.bgImage}}" class="concept-next__bg" src="{{item.bgImage}}" mode="aspectFill" />
+  <view wx:if="{{item && item.bgImage}}" class="concept-next__scrim"></view>
+  <view class="concept-next__main">
     <view class="concept-home-heading">
       <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
       <text class="concept-small">{{item ? item.heading + ' · ' + item.dateText : '日子'}}</text>
@@ -82,15 +84,19 @@
     </view>
   </view>
   <view class="village-notes">
+    <view class="village-note concept-screen-note concept-hit {{nextMilestone && nextMilestone.bgImage ? 'concept-next--has-bg' : ''}}" bindtap="goCalendar" aria-label="打开日子">
+      <image wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="concept-next__bg" src="{{nextMilestone.bgImage}}" mode="aspectFill" />
+      <view wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="concept-next__scrim"></view>
+      <view class="concept-next__main">
+        <view class="concept-home-heading concept-bold">
+          <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
+          <text>{{nextMilestone ? (nextMilestone.isToday ? nextMilestone.heading : nextMilestone.heading + ' · ' + nextMilestone.dirText + ' ' + nextMilestone.mainText + ' ' + nextMilestone.unit) : '日子'}}</text>
+        </view>
+        <text>{{nextMilestone ? nextMilestone.title : '新增日子'}}</text>
+      </view>
+    </view>
     <view class="village-note concept-screen-note concept-hit" bindtap="goMessage">
       <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
-    </view>
-    <view class="village-note concept-screen-note concept-hit" bindtap="goCalendar" aria-label="打开日子">
-      <view class="concept-home-heading concept-bold">
-        <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
-        <text>{{nextMilestone ? (nextMilestone.isToday ? nextMilestone.heading : nextMilestone.heading + ' · ' + nextMilestone.dirText + ' ' + nextMilestone.mainText + ' ' + nextMilestone.unit) : '日子'}}</text>
-      </view>
-      <text>{{nextMilestone ? nextMilestone.title : '新增日子'}}</text>
     </view>
     <view class="village-note concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
       <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
@@ -133,11 +139,10 @@
       </view>
     </view>
   </view>
-  <view class="dispatch-note concept-screen-note concept-hit" bindtap="goMessage">
-    <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
-  </view>
-  <view class="press-story concept-screen-note concept-hit" bindtap="goCalendar" aria-label="打开日子">
-    <view>
+  <view class="press-story concept-screen-note concept-hit {{nextMilestone && nextMilestone.bgImage ? 'concept-next--has-bg' : ''}}" bindtap="goCalendar" aria-label="打开日子">
+    <image wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="concept-next__bg" src="{{nextMilestone.bgImage}}" mode="aspectFill" />
+    <view wx:if="{{nextMilestone && nextMilestone.bgImage}}" class="concept-next__scrim"></view>
+    <view class="concept-next__main">
       <view class="concept-home-heading concept-strong">
         <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
         <text>{{nextMilestone ? nextMilestone.title : '新增日子'}}</text>
@@ -145,6 +150,9 @@
       <view wx:if="{{nextMilestone}}" class="concept-paragraph">{{nextMilestone.dateText}} · {{nextMilestone.dirText}} {{nextMilestone.mainText}}{{nextMilestone.unit}}</view>
     </view>
     <text wx:if="{{nextMilestone}}" class="concept-unit">{{nextMilestone.shortDate || nextMilestone.dateText}}</text>
+  </view>
+  <view class="dispatch-note concept-screen-note concept-hit" bindtap="goMessage">
+    <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
   </view>
   <view class="dispatch-note concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
     <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
@@ -188,11 +196,11 @@
       <image class="concept-image" src="/images/journal/flower-kitten.png" mode="aspectFit" />
     </view>
   </view>
+  <view class="comic-panel comic-next concept-hit {{nextMilestone && nextMilestone.bgImage ? 'concept-next--has-bg' : ''}}" bindtap="goCalendar" aria-label="打开日子">
+    <template is="concept-next" data="{{item: nextMilestone, myTint: myTint}}" />
+  </view>
   <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goMessage">
     <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
-  </view>
-  <view class="comic-panel comic-next concept-hit" bindtap="goCalendar" aria-label="打开日子">
-    <template is="concept-next" data="{{item: nextMilestone, myTint: myTint}}" />
   </view>
   <view class="comic-panel comic-strip concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
     <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />
@@ -236,11 +244,11 @@
       </view>
     </view>
   </view>
+  <view class="fridge-next concept-hit {{nextMilestone && nextMilestone.bgImage ? 'concept-next--has-bg' : ''}}" bindtap="goCalendar" aria-label="打开日子">
+    <template is="concept-next" data="{{item: nextMilestone, myTint: myTint}}" />
+  </view>
   <view class="fridge-note concept-screen-note concept-hit" bindtap="goMessage">
     <template is="concept-message" data="{{message: lastMessage, unread: unreadCount, myTint: myTint}}" />
-  </view>
-  <view class="fridge-next concept-hit" bindtap="goCalendar" aria-label="打开日子">
-    <template is="concept-next" data="{{item: nextMilestone, myTint: myTint}}" />
   </view>
   <view class="fridge-promise concept-screen-note concept-hit" bindtap="goPromise" aria-label="打开约定">
     <template is="concept-promise" data="{{summary: promiseSummary, myTint: myTint}}" />

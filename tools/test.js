@@ -1858,6 +1858,42 @@ ok('timeline.isVisible 省略 now 默认当前时间，timeline-photos.coverSize
   deepEq(photosUtil.fromRecord(null), []);
 });
 
+ok('time.formatChatTime 区分今天/昨天/前天/同年/跨年与非法时间', function () {
+  const now = new Date(2026, 11, 5, 13, 46, 0);
+  eq(time.formatChatTime(new Date(2026, 11, 5, 8, 5, 0).getTime(), now), '今天 08:05');
+  eq(time.formatChatTime(new Date(2026, 11, 4, 23, 24, 0).getTime(), now), '昨天 23:24');
+  eq(time.formatChatTime(new Date(2026, 11, 3, 17, 10, 0).getTime(), now), '前天 17:10');
+  eq(time.formatChatTime(new Date(2026, 10, 21, 18, 44, 0).getTime(), now), '11月21日 18:44');
+  eq(time.formatChatTime(new Date(2025, 10, 21, 9, 2, 0).getTime(), now), '2025年11月21日 09:02');
+  eq(time.formatChatTime(0, now), '');
+  eq(time.formatChatTime('bad', now), '');
+});
+
+ok('timeline.defaultMonthIndex 默认定位本月，无本月时取最近非未来月份', function () {
+  const tl = require('../utils/timeline.js');
+  const now = new Date(2026, 11, 5, 12, 0, 0);
+  const groupsWithFutureAndCurrent = [
+    { key: '2027-1', title: '2027年1月' },
+    { key: '2026-12', title: '2026年12月' },
+    { key: '2026-11', title: '2026年11月' },
+  ];
+  eq(tl.defaultMonthIndex(groupsWithFutureAndCurrent, now), 1);
+
+  const groupsWithoutCurrent = [
+    { key: '2027-1', title: '2027年1月' },
+    { key: '2026-11', title: '2026年11月' },
+    { key: '2026-10', title: '2026年10月' },
+  ];
+  eq(tl.defaultMonthIndex(groupsWithoutCurrent, now), 1);
+
+  const allFuture = [
+    { key: '2027-2', title: '2027年2月' },
+    { key: '2027-1', title: '2027年1月' },
+  ];
+  eq(tl.defaultMonthIndex(allFuture, now), 0);
+  eq(tl.defaultMonthIndex([], now), 0);
+});
+
 // ======================================================================
 console.log('\n【动效：切换动画交替与清理】');
 // ======================================================================

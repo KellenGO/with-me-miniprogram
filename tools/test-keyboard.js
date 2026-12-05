@@ -383,6 +383,46 @@ async function main() {
 
     const letterWxml = fs.readFileSync(path.join(ROOT, 'pages/letter/letter.wxml'), 'utf8');
     assert(letterWxml.includes('adjust-position="{{true}}"'), 'pages/letter 应保持原有 adjust-position="{{true}}"');
+
+    [
+      'components/tab-calendar/tab-calendar.wxml',
+      'components/tab-home/tab-home.wxml',
+      'pages/ledger/ledger.wxml',
+      'pages/mine/sheets.wxml',
+      'pages/promise/promise.wxml',
+    ].forEach(function (rel) {
+      const wxml = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      const tags = wxml.match(/<textarea[\s\S]*?\/>/g) || [];
+      assert(tags.length > 0, rel + ' 应包含 textarea');
+      tags.forEach(function (tag) {
+        if (tag.includes('adjust-position="{{false}}"')) {
+          assert(tag.includes('show-confirm-bar="{{false}}"'), rel + ' 弹层 textarea 应关闭自带完成栏');
+        }
+      });
+    });
+
+    const appWxss = fs.readFileSync(path.join(ROOT, 'app.wxss'), 'utf8');
+    assert(/\.sheet\s*\{[^}]*bottom:\s*0;/.test(appWxss), 'app.wxss .sheet 应贴底 bottom: 0');
+    assert(/\.sheet\.is-keyboard-open\s*\{[^}]*padding-bottom:\s*calc\(var\(--kb-h,\s*0px\)\s*\+\s*20rpx\);/.test(appWxss),
+      'app.wxss .sheet.is-keyboard-open 应使用 padding-bottom 预留键盘高度');
+
+    const homeWxss = fs.readFileSync(path.join(ROOT, 'components/tab-home/tab-home.wxss'), 'utf8');
+    assert(!/^\s*\.sheet__head\s+\.sheet__close\b/m.test(homeWxss),
+      'tab-home.wxss 不应有未限定作用域的 .sheet__head .sheet__close');
+    assert(homeWxss.includes('.sheet--status-flow .sheet__actions + .sheet__close'),
+      'tab-home.wxss 应限定 .sheet--status-flow .sheet__actions + .sheet__close');
+
+    const calWxss = fs.readFileSync(path.join(ROOT, 'components/tab-calendar/tab-calendar.wxss'), 'utf8');
+    assert(/\.cal-textarea\s*\{[^}]*height:\s*148rpx;/.test(calWxss),
+      'tab-calendar.wxss .cal-textarea 应显式设置 height 避免默认过撑');
+
+    const ledgerWxss = fs.readFileSync(path.join(ROOT, 'pages/ledger/ledger.wxss'), 'utf8');
+    assert(/\.ledger-textarea\s*\{[^}]*height:\s*148rpx;/.test(ledgerWxss),
+      'ledger.wxss .ledger-textarea 应显式设置 height 避免默认过撑');
+
+    const schedWxss = fs.readFileSync(path.join(ROOT, 'components/tab-schedule/tab-schedule.wxss'), 'utf8');
+    assert(/\.sheet\.is-keyboard-open\s+\.imp-view-pane\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/.test(schedWxss),
+      'tab-schedule.wxss 应在键盘打开时收缩 .imp-view-pane 避免导入编辑按钮被挤出');
   });
 
   console.log('\n通过 ' + passed + ' 项键盘避让测试');

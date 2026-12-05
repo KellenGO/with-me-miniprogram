@@ -751,7 +751,7 @@
   height: 24rpx;
 }
 
-.sheet__head .sheet__close {
+.sheet--status-flow .sheet__actions + .sheet__close {
   margin-left: 8rpx;
 }
 
