@@ -97,8 +97,32 @@
 }
 .entry--hit, .album-tile--hit, .photo-tile--hit { transition: opacity var(--dur-fast) var(--ease-out); }
 .entry--hit:active, .album-tile--hit:active, .photo-tile--hit:active { opacity: .8; }
-.entry__title, .album-tile__name { display: block; font-size: 32.8rpx; font-weight: 750; margin-bottom: 7rpx; }
-.entry__text { margin: 7rpx 0 11.7rpx; font-size: 28.1rpx; line-height: 1.52; overflow-wrap: anywhere; }
+.album-tile__name { display: block; font-size: 32.8rpx; font-weight: 750; margin-bottom: 7rpx; }
+.entry__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  font-size: 32.8rpx;
+  font-weight: 750;
+  margin-bottom: 7rpx;
+}
+.entry__title--excerpt {
+  -webkit-line-clamp: 3;
+}
+.entry__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 7rpx 0 11.7rpx;
+  font-size: 28.1rpx;
+  line-height: 1.52;
+  overflow-wrap: anywhere;
+}
 .entry__meta, .album-tile__count, .photo-tile__meta { font-size: 25.8rpx; color: var(--deep); }
 .entry__copy { min-width: 0; }
 .entry__art { width: 164.1rpx; height: 140.6rpx; object-fit: contain; flex-shrink: 0; }
@@ -186,15 +210,15 @@
 .comic-records .entry:not(:first-child) .entry__meta { margin-top: auto; }
 
 /* 时光：冰箱贴 · 回忆磁贴 */
-.fridge-records { display: grid; gap: 37.5rpx; padding: 16.4rpx 7rpx; }
+.fridge-records { display: grid; gap: 37.5rpx; padding: 16.4rpx 14rpx; }
 .fridge-records .entry {
-  width: 94%; padding: 23.4rpx 23.4rpx;
+  width: 92%; padding: 23.4rpx 23.4rpx;
   background: repeating-linear-gradient(#fffbed 0 44.5rpx, #e0dac5 44.5rpx 46.9rpx);
   border: 2.3rpx solid #b7b09b; box-shadow: 2.3rpx 7rpx 7rpx #243a2e44;
-  border-radius: 9.4rpx 14.1rpx 23.4rpx 9.4rpx; transform: rotate(-2deg);
+  border-radius: 9.4rpx 14.1rpx 23.4rpx 9.4rpx; transform: rotate(-1.5deg);
   display: flex; align-items: center; gap: 11.7rpx;
 }
-.fridge-records .entry:nth-child(even) { justify-self: end; background: #f7dfe5; transform: rotate(2deg); }
+.fridge-records .entry:nth-child(even) { justify-self: end; background: #f7dfe5; transform: rotate(1.5deg); }
 .fridge-records .entry::before {
   content: ""; position: absolute; z-index: 1; top: -11.7rpx; right: 56.3rpx;
   width: 25.8rpx; height: 25.8rpx; border: 2.3rpx solid var(--deep);

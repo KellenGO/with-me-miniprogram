@@ -54,9 +54,12 @@
 .profile-person__body { display: flex; flex-direction: column; min-width: 0; }
 .profile-person__name {
   display: block; font-size: 28.1rpx; font-weight: 750; line-height: 1.25;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .profile-person__state {
-  display: block; font-size: 25.8rpx; line-height: 1.35; opacity: .9;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; text-overflow: ellipsis;
+  font-size: 25.8rpx; line-height: 1.35; opacity: .9;
   overflow-wrap: anywhere;
 }
 

@@ -175,6 +175,11 @@
 }
 
 .prom-card__note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-top: 10rpx;
   font-size: 24rpx;
   color: var(--ink-mid);

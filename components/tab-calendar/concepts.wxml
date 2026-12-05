@@ -29,7 +29,7 @@
 
       <view class="concept-event__text">
         <text wx:if="{{skinKey === 'press' && index === 0}}" class="concept-bold">{{item.info.mainText}}<text class="concept-small">{{item.info.unit}}</text></text>
-        <text class="concept-strong concept-h4">{{item.title}}</text>
+        <view class="concept-strong concept-h4">{{item.title}}</view>
         <text class="concept-time">{{item.dateText}} · {{item.info.isToday ? '今天' : item.info.dir === 'backward' ? '纪念' : '倒数'}}{{item.repeat ? ' · 每年' : ''}}</text>
         <view wx:if="{{item.info.subText}}" class="concept-event__note">{{item.info.subText}}</view>
         <view wx:if="{{item.note}}" class="concept-event__note">{{item.note}}</view>

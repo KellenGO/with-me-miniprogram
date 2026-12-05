@@ -32,7 +32,7 @@
       <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
       <text class="concept-small">{{item ? item.heading + ' · ' + item.dateText : '日子'}}</text>
     </view>
-    <text class="concept-strong">{{item ? item.title : '新增日子'}}</text>
+    <view class="concept-strong concept-next__title">{{item ? item.title : '新增日子'}}</view>
   </view>
   <text wx:if="{{item}}" class="concept-bold">{{item.mainText}} <text class="concept-unit">{{item.unit}}</text></text>
 </template>
@@ -92,7 +92,7 @@
           <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
           <text>{{nextMilestone ? (nextMilestone.isToday ? nextMilestone.heading : nextMilestone.heading + ' · ' + nextMilestone.dirText + ' ' + nextMilestone.mainText + ' ' + nextMilestone.unit) : '日子'}}</text>
         </view>
-        <text>{{nextMilestone ? nextMilestone.title : '新增日子'}}</text>
+        <view class="concept-next__title">{{nextMilestone ? nextMilestone.title : '新增日子'}}</view>
       </view>
     </view>
     <view class="village-note concept-screen-note concept-hit" bindtap="goMessage">
@@ -145,7 +145,7 @@
     <view class="concept-next__main">
       <view class="concept-home-heading concept-strong">
         <image class="concept-home-heading__icon" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
-        <text>{{nextMilestone ? nextMilestone.title : '新增日子'}}</text>
+        <view class="concept-next__title">{{nextMilestone ? nextMilestone.title : '新增日子'}}</view>
       </view>
       <view wx:if="{{nextMilestone}}" class="concept-paragraph">{{nextMilestone.dateText}} · {{nextMilestone.dirText}} {{nextMilestone.mainText}}{{nextMilestone.unit}}</view>
     </view>
@@ -178,7 +178,7 @@
         <text class="concept-bold">{{momoName}}</text>
         <view class="concept-status-line">
           <image wx:if="{{myStatusHas}}" class="concept-status-line__ic" src="/images/st/{{myStatusIcon}}-{{myTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
-          <text class="concept-status-line__text">{{myStatusText || '未设置'}}</text>
+          <view class="concept-status-line__text">{{myStatusText || '未设置'}}</view>
         </view>
       </view>
       <image class="concept-image" src="/images/journal/book-nap-kitten.png" mode="aspectFit" />
@@ -190,7 +190,7 @@
         <text class="concept-bold">{{taName}}</text>
         <view class="concept-status-line">
           <image wx:if="{{taStatusHas}}" class="concept-status-line__ic" src="/images/st/{{taStatusIcon}}-{{taTint}}.png" mode="aspectFit" aria-hidden="{{true}}" />
-          <text class="concept-status-line__text">{{taStatusText || '未设置'}}</text>
+          <view class="concept-status-line__text">{{taStatusText || '未设置'}}</view>
         </view>
       </view>
       <image class="concept-image" src="/images/journal/flower-kitten.png" mode="aspectFit" />

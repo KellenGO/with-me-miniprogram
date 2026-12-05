@@ -39,7 +39,7 @@
           <view class="trip-card__copy">
             <view class="trip-place-row">
               <image class="trip-place-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
-              <text class="trip-place">{{item.place}}</text>
+              <view class="trip-place">{{item.place}}</view>
             </view>
             <view class="trip-meta-row">
               <text class="trip-date">{{item.dateDot || item.date}}</text>

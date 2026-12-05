@@ -51,9 +51,9 @@
               <view class="entry__copy">
                 <view wx:if="{{item.isFootprint}}" class="entry__title entry__title--loc">
                   <image class="entry__loc-ic" src="/images/ic/map-pin-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
-                  <text>{{item.place || item.title}}</text>
+                  <view class="entry__loc-text">{{item.place || item.title}}</view>
                 </view>
-                <text wx:else class="entry__title" style="font-family: {{item.fontCss}};">{{item.title || (item.previewText || item.text)}}</text>
+                <view wx:else class="entry__title {{item.title ? '' : 'entry__title--excerpt'}}" style="font-family: {{item.fontCss}};">{{item.title || (item.previewText || item.text)}}</view>
                 <view wx:if="{{item.isFootprint ? item.previewText : item.title}}" class="entry__text" style="font-family: {{item.isFootprint ? item.footprintFontCss : item.fontCss}};">{{item.previewText || item.text}}</view>
                 <view class="entry__meta-row">
                   <text class="entry__meta">{{item.dateFormatted || item.dateHuman || item.date}} · {{item.isFootprint ? ('足迹' + (item.moodEmoji ? ' ' + item.moodEmoji : '')) : item.whoName}}</text>

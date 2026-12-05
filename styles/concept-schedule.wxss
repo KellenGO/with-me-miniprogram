@@ -66,7 +66,19 @@
   border: 0; border-radius: 0;
   vertical-align: middle; line-height: 1.12;
 }
-.timetable__name { font-size: 23.4rpx; line-height: 1.15; overflow-wrap: anywhere; }
+.timetable__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 23.4rpx;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.timetable__cell--multi .timetable__name {
+  -webkit-line-clamp: 5;
+}
 .timetable__cell--hit { transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
 .timetable__cell--hit:active { transform: scale(0.95); opacity: .8; }
 .timetable__cell--now { outline: 4.7rpx solid var(--accent); outline-offset: -4.7rpx; }
@@ -81,6 +93,7 @@
   transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .schedule-view .current-classes__row:active { transform: scale(0.985); opacity: 0.78; }
+.current-classes__name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .current-classes__empty { padding: 16.4rpx 2.3rpx; font-size: 28.1rpx; color: var(--deep); }
 
 /* ---------------------------------------------------------------

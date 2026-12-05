@@ -28,8 +28,8 @@
             <text wx:else>{{momoName[0]}}</text>
           </view>
           <view class="profile-person__body">
-            <text class="profile-person__name">{{momoName}}</text>
-            <text class="profile-person__state">{{conceptMomoState}}</text>
+            <view class="profile-person__name">{{momoName}}</view>
+            <view class="profile-person__state">{{conceptMomoState}}</view>
           </view>
         </view>
         <view class="profile-person profile-person--ta {{taStatus.hasStatus && taStatus.bgImageSrc ? 'profile-person--has-bg' : ''}}" bindtap="previewTaStatusBg" aria-label="{{taStatus.hasStatus && taStatus.bgImageSrc ? '查看' + taName + '的状态背景图片' : taName + '，' + taStatus.text}}">
@@ -40,8 +40,8 @@
             <text wx:else>{{taName[0]}}</text>
           </view>
           <view class="profile-person__body">
-            <text class="profile-person__name">{{taName}}</text>
-            <text class="profile-person__state">{{conceptTaState}}</text>
+            <view class="profile-person__name">{{taName}}</view>
+            <view class="profile-person__state">{{conceptTaState}}</view>
           </view>
         </view>
       </view>

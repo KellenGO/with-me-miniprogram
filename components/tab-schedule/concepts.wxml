@@ -70,7 +70,7 @@
         data-period="{{ri}}"
         bindtap="openEdit"
       >
-        <text wx:if="{{cell.filled}}" class="timetable__name">{{cell.name}}</text>
+        <view wx:if="{{cell.filled}}" class="timetable__name">{{cell.name}}</view>
       </view>
     </block>
   </view>
@@ -79,7 +79,7 @@
     <view class="current-classes__title">今天</view>
     <view wx:for="{{todayCourses}}" wx:key="_id" class="current-classes__row"
       data-id="{{item._id}}" data-day="{{todayDay}}" data-period="{{item.start - 1}}" bindtap="openEdit">
-      <text>{{item.name}}</text>
+      <view class="current-classes__name">{{item.name}}</view>
       <text class="current-classes__time">{{item.timeText}}</text>
     </view>
     <view wx:if="{{todayCourses.length === 0}}" class="current-classes__empty">今天没课</view>
