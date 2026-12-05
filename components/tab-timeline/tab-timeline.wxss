@@ -422,6 +422,20 @@
   line-height: 1;
 }
 
+.trip-voice-ic,
+.entry__voice-ic {
+  width: 22rpx;
+  height: 22rpx;
+  flex-shrink: 0;
+}
+
+.entry__meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+}
+
 .trip-authors {
   display: flex;
   align-items: center;
@@ -742,13 +756,26 @@
   background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.35) 100%);
 }
 .letter-skinned .tl-reader__dock { position: static; flex-shrink: 0; background: transparent; }
-.tl-dock-btn, page button.tl-dock-btn:not([size='mini']) {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10rpx; height: 80rpx; padding: 0 30rpx;
+.tl-dock-btn,
+page button.tl-dock-btn:not([size='mini']),
+.tl-reader__dock button.tl-dock-btn:not([size='mini']) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10rpx;
+  width: auto; min-height: 0; height: 80rpx; margin: 0; padding: 0 30rpx; flex-shrink: 0; white-space: nowrap;
   border-radius: 999rpx; background: var(--surface); border: 2rpx solid var(--line-strong); color: var(--ink);
   font-size: 27rpx; font-weight: 650; box-shadow: 0 6rpx 0 var(--paper-shadow), 0 8rpx 22rpx var(--shadow);
 }
-.tl-dock-btn--primary, page button.tl-dock-btn--primary:not([size='mini']) { flex: 1; max-width: 260rpx; background: #2c2623; border-color: transparent; color: #ffffff; }
-.tl-dock-btn--danger, page button.tl-dock-btn--danger:not([size='mini']) { width: 80rpx; padding: 0; background: var(--pink-soft); border-color: var(--pink-line); }
+.tl-dock-btn--primary,
+page button.tl-dock-btn--primary:not([size='mini']),
+.tl-reader__dock button.tl-dock-btn--primary:not([size='mini']) {
+  flex: 1; width: auto; min-width: 0; max-width: 260rpx;
+  background: #2c2623; border-color: transparent; color: #ffffff;
+}
+.tl-dock-btn--danger,
+page button.tl-dock-btn--danger:not([size='mini']),
+.tl-reader__dock button.tl-dock-btn--danger:not([size='mini']) {
+  width: 80rpx; min-width: 80rpx; padding: 0; flex-shrink: 0;
+  background: var(--pink-soft); border-color: var(--pink-line);
+}
 .tl-dock-btn__ic { width: 30rpx; height: 30rpx; }
 @media (prefers-reduced-motion: reduce) {
   .wall-stage--prev-a, .wall-stage--prev-b, .wall-stage--next-a, .wall-stage--next-b { animation: none !important; }

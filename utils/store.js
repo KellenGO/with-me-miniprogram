@@ -866,6 +866,14 @@ function normalizeLocalFootprintDetails(data) {
   const journal = data.journal && typeof data.journal === 'object'
     ? journalDiy.normalize(data.journal)
     : null;
+  const voiceUrl = typeof data.voiceUrl === 'string' && data.voiceUrl ? data.voiceUrl : '';
+  const rawDur = Number(data.voiceDuration);
+  const voiceDuration = voiceUrl && Number.isFinite(rawDur) && rawDur > 0
+    ? Math.min(600, Math.round(rawDur))
+    : 0;
+  const voiceName = voiceUrl && typeof data.voiceName === 'string'
+    ? data.voiceName.trim().slice(0, 28)
+    : '';
   return {
     place: data.place,
     title: data.place,
@@ -879,6 +887,9 @@ function normalizeLocalFootprintDetails(data) {
     stickerId: stickerId,
     stickerSide: stickerSide,
     journal: journal,
+    voiceUrl: voiceUrl,
+    voiceDuration: voiceDuration,
+    voiceName: voiceName,
   };
 }
 
@@ -932,7 +943,9 @@ async function mutateFootprint(operation, id, data) {
     item.photos.forEach(p => { if (p && typeof p.url === 'string' && p.url) prevUrls.push(p.url); });
   }
   if (typeof item.photoUrl === 'string' && item.photoUrl) prevUrls.push(item.photoUrl);
+  if (typeof item.voiceUrl === 'string' && item.voiceUrl) prevUrls.push(item.voiceUrl);
   const nextSet = new Set(details && Array.isArray(details.photos) ? details.photos.map(p => p.url) : []);
+  if (details && typeof details.voiceUrl === 'string' && details.voiceUrl) nextSet.add(details.voiceUrl);
   if (operation === 'delete') {
     if (!item.canDeleteFootprint) throw new Error('只有创建者可以删除足迹');
     retiredPhotos = Array.from(new Set(prevUrls));

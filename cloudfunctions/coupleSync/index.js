@@ -928,6 +928,24 @@ function footprintDetails(data, coupleId) {
     : '';
   const stickerSide = data.stickerSide === 'left' ? 'left' : 'right';
   const journal = sanitizeFootprintJournal(data.journal);
+  let voiceUrl = '';
+  if (data.voiceUrl !== undefined && data.voiceUrl !== null && data.voiceUrl !== '') {
+    if (typeof data.voiceUrl !== 'string') return null;
+    const voicePath = parseCloudFile(data.voiceUrl);
+    if (!voicePath.startsWith(prefix) || !/^(?:footprint-)?voice-[a-z0-9._-]+\.(?:mp3|m4a|wav|aac)$/i.test(voicePath.slice(prefix.length))) {
+      return null;
+    }
+    voiceUrl = data.voiceUrl;
+  }
+  const rawVoiceDuration = data.voiceDuration === undefined ? 0 : Number(data.voiceDuration);
+  if (data.voiceDuration !== undefined && (!Number.isFinite(rawVoiceDuration) || rawVoiceDuration < 0 || rawVoiceDuration > 600)) {
+    return null;
+  }
+  if (data.voiceName !== undefined && data.voiceName !== null && typeof data.voiceName !== 'string') {
+    return null;
+  }
+  const voiceDuration = voiceUrl ? Math.min(600, Math.max(0, Math.round(rawVoiceDuration))) : 0;
+  const voiceName = voiceUrl && typeof data.voiceName === 'string' ? data.voiceName.trim().slice(0, 28) : '';
   return {
     place,
     title: place,
@@ -941,6 +959,9 @@ function footprintDetails(data, coupleId) {
     stickerId,
     stickerSide,
     journal,
+    voiceUrl,
+    voiceDuration,
+    voiceName,
   };
 }
 
@@ -1022,7 +1043,9 @@ async function handleMutateFootprint(openid, event) {
     current.photos.forEach(p => { if (p && typeof p.url === 'string' && p.url) prevUrls.push(p.url); });
   }
   if (typeof current.photoUrl === 'string' && current.photoUrl) prevUrls.push(current.photoUrl);
+  if (typeof current.voiceUrl === 'string' && current.voiceUrl) prevUrls.push(current.voiceUrl);
   const nextSet = new Set(details && Array.isArray(details.photos) ? details.photos.map(p => p.url) : []);
+  if (details && typeof details.voiceUrl === 'string' && details.voiceUrl) nextSet.add(details.voiceUrl);
   const retiredPhotos = Array.from(new Set(prevUrls)).filter(url => op === 'delete' || !nextSet.has(url));
   return op === 'details'
     ? { ok: true, footprintRevision: revision + 1, retiredPhotos, retiredCover: retiredPhotos[0] || '' }
@@ -1626,7 +1649,7 @@ async function handleDeleteFiles(openid, event) {
 
 const MEDIA_MAX_AGE = 600;
 const MEDIA_PROJECTIONS = {
-  timeline: { _id: true, _openid: true, _creatorOpenid: true, visibility: true, visibleAt: true, photoUrl: true, photos: true },
+  timeline: { _id: true, _openid: true, _creatorOpenid: true, visibility: true, visibleAt: true, photoUrl: true, photos: true, voiceUrl: true },
   milestone: { _id: true, bgImage: true },
   photo: { _id: true, fileID: true },
   promise: { _id: true, done: true, donePhoto: true },
@@ -1655,7 +1678,7 @@ function mediaReferences(collection, item) {
       item && item.statusMomo && item.statusMomo.bgImage,
       item && item.statusTa && item.statusTa.bgImage,
     ].concat((Array.isArray(item && item.statusHistory) ? item.statusHistory : []).map(entry => entry && entry.bgImage));
-    case 'timeline': return [item.photoUrl].concat((Array.isArray(item.photos) ? item.photos : []).map(photo => photo && photo.url));
+    case 'timeline': return [item.photoUrl, item.voiceUrl].concat((Array.isArray(item.photos) ? item.photos : []).map(photo => photo && photo.url));
     case 'milestone': return [item.bgImage];
     case 'photo': return [item.fileID];
     case 'promise': return item.done === true ? [item.donePhoto] : [];
@@ -1674,7 +1697,19 @@ function validateItemMedia(collection, coupleId, patch, existing = {}) {
   const previous = mediaReferences(collection, existing);
   const field = { timeline: 'photoUrl', milestone: 'bgImage', photo: 'fileID' }[collection];
   if (field && patch[field] !== undefined && !validMediaReference(patch[field], collection, coupleId, previous)) return false;
-  if (collection !== 'timeline' || patch.photos === undefined) return true;
+  if (collection !== 'timeline') return true;
+  if (patch.voiceUrl !== undefined && !validMediaReference(patch.voiceUrl, collection, coupleId, previous)) return false;
+  if (patch.voiceDuration !== undefined) {
+    if (typeof patch.voiceDuration !== 'number' || !Number.isFinite(patch.voiceDuration) || patch.voiceDuration < 0 || patch.voiceDuration > 600) {
+      return false;
+    }
+    patch.voiceDuration = Math.round(patch.voiceDuration);
+  }
+  if (patch.voiceName !== undefined) {
+    if (typeof patch.voiceName !== 'string') return false;
+    patch.voiceName = patch.voiceName.trim().slice(0, 28);
+  }
+  if (patch.photos === undefined) return true;
   if (!Array.isArray(patch.photos) || patch.photos.length > 9) return false;
   for (const photo of patch.photos) {
     if (!photo || typeof photo !== 'object' || !validMediaReference(photo.url || '', collection, coupleId, previous)) return false;
@@ -1721,7 +1756,11 @@ async function referencedMedia(found, ids, openid) {
     }
     const matches = _.in(Array.from(wanted));
     const scope = collection === 'timeline'
-      ? _.or([{ coupleId, photoUrl: matches }, { coupleId, photos: _.elemMatch({ url: matches }) }])
+      ? _.or([
+          { coupleId, photoUrl: matches },
+          { coupleId, photos: _.elemMatch({ url: matches }) },
+          { coupleId, voiceUrl: matches },
+        ])
       : { coupleId, [MEDIA_FIELDS[collection]]: matches };
     for await (const page of matchingPages(collection, scope, MEDIA_PROJECTIONS[collection])) {
       for (const row of page) {

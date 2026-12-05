@@ -3,6 +3,7 @@
   "styleIsolation": "shared",
   "usingComponents": {
     "letter-card": "/components/letter-card/letter-card",
-    "cover-photo": "/components/cover-photo/cover-photo"
+    "cover-photo": "/components/cover-photo/cover-photo",
+    "voice-card": "/components/voice-card/voice-card"
   }
 }

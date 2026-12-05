@@ -8,7 +8,7 @@ const COMMON = ['_id', '_openid', '_creatorOpenid', 'coupleId', '_createdAt', '_
 const METADATA = Object.fromEntries(Object.entries({
   couple: ['slotAOpenid', 'slotBOpenid', 'inviteCode', 'scheduleMomo', 'scheduleTa', 'termStartMomo', 'termStartTa',
     'momoAvatar', 'taAvatar', 'encryptionGeneration', 'encryptionMembershipNonce'],
-  timeline: ['who', 'visibility', 'visibleAt', 'date', 'kind', 'pinnedAt', 'footprintRequest', 'footprintRevision', 'photoUrl', 'photos'],
+  timeline: ['who', 'visibility', 'visibleAt', 'date', 'kind', 'pinnedAt', 'footprintRequest', 'footprintRevision', 'photoUrl', 'photos', 'voiceUrl'],
   milestone: ['date', 'pinnedAt', 'bgImage'],
   photo: ['fileID', 'albumId', 'date', 'who'],
   album: [],

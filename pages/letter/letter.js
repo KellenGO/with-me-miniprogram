@@ -10,6 +10,7 @@ const stationery = require('../../utils/stationery.js');
 const stickers = require('../../utils/timeline-stickers.js');
 const journalDiy = require('../../utils/journal-diy.js');
 const photos = require('../../utils/timeline-photos.js');
+const voice = require('../../utils/timeline-voice.js');
 const fonts = require('../../utils/fonts.js');
 const posterCanvas = require('../../utils/poster-canvas.js');
 const motion = require('../../utils/motion.js');
@@ -67,12 +68,16 @@ function buildFootprintShared(data) {
   const recordPhotos = (data.formPhotos || []).map(function (photo) {
     return { url: photo.url, x: photo.x, y: photo.y };
   });
+  const formVoice = data.formVoice && data.formVoice.url ? data.formVoice : null;
   const journal = journalDiy.normalize(data.journal);
   const sticker = journal.layers[0];
   return {
     place: String(data.formPlace || '').trim(),
     date: String(data.formDate || ''),
     photos: recordPhotos,
+    voiceUrl: formVoice ? formVoice.url : '',
+    voiceDuration: formVoice ? voice.sanitizeDuration(formVoice.duration) : 0,
+    voiceName: formVoice ? voice.sanitizeName(formVoice.name) : '',
     mood: mood ? mood.text : '',
     pinnedAt: data.formPinned ? (data.formPinnedAt || Date.now()) : 0,
     templateId: stationery.resolveTemplateId(data.templateId),
@@ -88,6 +93,9 @@ function footprintSharedKey(details, formPinned) {
     place: details.place,
     date: details.date,
     photos: details.photos,
+    voiceUrl: details.voiceUrl || '',
+    voiceDuration: details.voiceDuration || 0,
+    voiceName: details.voiceName || '',
     mood: details.mood,
     pinned: Boolean(formPinned),
     templateId: details.templateId,
@@ -184,6 +192,12 @@ Page({
     photoLimit: photos.MAX_PHOTOS,
     photoDrag: null,
     photoUploading: false,
+    formVoice: null,
+    voiceUploading: false,
+    voiceRecordState: 'idle',
+    voiceElapsedText: '00:00',
+    voiceMaxText: voice.formatDuration(voice.MAX_DURATION_SEC),
+    voiceRecordPercent: 0,
     saving: false,
     formVisibility: 'both',
     formPinned: false,
@@ -215,13 +229,32 @@ Page({
   onLoad: function (query) {
     const q = query || {};
     const today = time.formatDate(new Date());
+    this._uploadedVoices = [];
+    this._savedVoiceUrl = '';
     this.setData({ today: today });
     this._openedAsEdit = q.mode === 'compose' || q.mode === 'edit';
     this.initPage(q);
   },
 
+  onHide: function () {
+    voice.stopPlayback();
+  },
+
   onUnload: function () {
     motion.clearTimers(this);
+    this.clearVoiceTimer();
+    voice.stopPlayback();
+    if (this.data.voiceRecordState !== 'idle' && this._recorder) {
+      this._recordDiscarded = true;
+      try { this._recorder.stop(); } catch (_) {}
+    }
+    if (Array.isArray(this._uploadedVoices) && this._uploadedVoices.length) {
+      const saved = this._savedVoiceUrl || '';
+      this._uploadedVoices.forEach(function (url) {
+        if (url && url !== saved) images.remove(url).catch(function () {});
+      });
+      this._uploadedVoices = [];
+    }
   },
 
   async initPage(q) {
@@ -265,6 +298,8 @@ Page({
         };
         this._footprintRequestId = isFootprint ? store.newId() : '';
         this._initialFootprintSnapshot = null;
+        this._savedVoiceUrl = '';
+        this._uploadedVoices = [];
         this.applyDeskTheme(tid, true, false, isFootprint);
         this.setData({
           loading: false,
@@ -298,6 +333,11 @@ Page({
           formDateText: formatDateChip(today),
           formPhotos: [],
           photoIndex: 0,
+          formVoice: null,
+          voiceUploading: false,
+          voiceRecordState: 'idle',
+          voiceElapsedText: '00:00',
+          voiceRecordPercent: 0,
           journal: initialJournal,
           journalSelection: '',
           journalStep: 'text',
@@ -335,7 +375,9 @@ Page({
       const mediaIds = (item.kind === 'footprint'
         ? [profile && profile.momoAvatar, profile && profile.taAvatar]
         : [rawAvatar]
-      ).concat(photos.fromRecord(item).map(function (p) { return p.url; })).filter(Boolean);
+      ).concat(photos.fromRecord(item).map(function (p) { return p.url; }))
+        .concat(item.voiceUrl ? [item.voiceUrl] : [])
+        .filter(Boolean);
       const mediaUrls = await store.getMediaUrls(mediaIds);
       this.fillFromRecord(item, profile, q.mode === 'edit', mediaUrls);
     } catch (error) {
@@ -392,6 +434,12 @@ Page({
       const preview = resolve(photo.url);
       return Object.assign({}, photo, { url: preview, preview });
     });
+    const rawVoice = voice.fromRecord(item);
+    const recordVoice = rawVoice
+      ? { url: rawVoice.url, preview: resolve(rawVoice.url), duration: rawVoice.duration, name: rawVoice.name }
+      : null;
+    this._savedVoiceUrl = recordVoice ? recordVoice.url : '';
+    this._uploadedVoices = [];
     const place = isFootprint ? (item.place || item.title || '') : '';
     const dualNotes = isFootprint
       ? buildDualNotes({ isFootprint: true, myName, taName, formText: myText, taText, fontId: fid, taFontId: taFid }, tid)
@@ -419,6 +467,7 @@ Page({
       pendingText: pending ? time.formatDate(new Date(visibleAt)) + ' 才可见' : '',
       photos: viewPhotos,
       photoUrl: viewPhotos.length ? viewPhotos[0].url : '',
+      voice: recordVoice,
     });
 
     const filledJournal = this.getRecordJournal(item, tid, openEdit);
@@ -429,6 +478,7 @@ Page({
             formPlace: place,
             formDate: item.date || this.data.today,
             formPhotos: recordPhotos,
+            formVoice: recordVoice,
             formMood: moodKey,
             formPinned: pinned,
             formPinnedAt: pinnedAt,
@@ -478,6 +528,11 @@ Page({
       formDateText: formatDateChip(item.date || this.data.today),
       formPhotos: recordPhotos.map((photo) => ({ ...photo, preview: resolve(photo.url) })),
       photoIndex: 0,
+      formVoice: recordVoice,
+      voiceUploading: false,
+      voiceRecordState: 'idle',
+      voiceElapsedText: '00:00',
+      voiceRecordPercent: 0,
       journal: filledJournal,
       journalSpacePreview: null,
       journalSelection: '',
@@ -617,6 +672,10 @@ Page({
   },
 
   togglePreview: function () {
+    if (this.data.voiceRecordState !== 'idle') {
+      this.confirmActiveRecording(() => this.togglePreview());
+      return;
+    }
     this.dismissJournalKeyboard();
     const nextPreview = !this.data.previewing;
     if (this.data.activePanel) {
@@ -779,6 +838,16 @@ Page({
     const current = this.data.activePanel === 'template' ? 'paper' : this.data.activePanel;
     const target = panel === 'template' ? 'paper' : panel;
     const next = current === target ? '' : target;
+    if (this.data.voiceRecordState !== 'idle' && next !== 'voice') {
+      this.confirmActiveRecording(() => {
+        if (!next) {
+          motion.closeSheet(this, 'activePanel', { journalSpacePreview: null, writingFocus: false }, 280, { panelType: '' });
+          return;
+        }
+        this.togglePanel({ currentTarget: { dataset: { panel: panel } } });
+      });
+      return;
+    }
     if (next) this.dismissJournalKeyboard();
     if (this.data.activePanel === 'photos' || next === 'photos') this.cancelPhotoDrag();
     if (!next) {
@@ -804,6 +873,10 @@ Page({
   },
 
   closePanel: function () {
+    if (this.data.voiceRecordState !== 'idle') {
+      this.confirmActiveRecording(() => this.closePanel());
+      return;
+    }
     this.cancelPhotoDrag();
     if (this.data.activePanel) {
       motion.closeSheet(this, 'activePanel', { journalSpacePreview: null, tplScrollTarget: '' }, 280, { panelType: '' });
@@ -1190,16 +1263,369 @@ Page({
     if (urls.length) wx.previewImage({ urls: urls, current: urls.indexOf(url) >= 0 ? url : urls[0] });
   },
 
+  // ---------------- 留声：在线录音与本地上传 ----------------
+
+  confirmActiveRecording: function (onDone) {
+    if (this.data.voiceRecordState === 'idle') {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    const self = this;
+    wx.showModal({
+      title: '正在录音',
+      content: '结束并保留这段录音？',
+      confirmText: '完成录音',
+      cancelText: '放弃',
+      success: function (res) {
+        if (res.confirm) self.stopVoiceRecord();
+        else self.cancelVoiceRecord();
+        if (typeof onDone === 'function') onDone();
+      },
+    });
+  },
+
+  ensureRecordPermission: function () {
+    if (typeof wx === 'undefined') return Promise.resolve(true);
+    const askAuth = () => {
+      if (typeof wx.authorize !== 'function') return Promise.resolve(true);
+      return new Promise((resolve) => {
+        wx.authorize({
+          scope: 'scope.record',
+          success: function () { resolve(true); },
+          fail: () => {
+            if (typeof wx.showModal !== 'function' || typeof wx.openSetting !== 'function') {
+              this.toast('需要麦克风权限才能录音');
+              resolve(false);
+              return;
+            }
+            wx.showModal({
+              title: '需要麦克风权限',
+              content: '请在设置中允许使用麦克风',
+              confirmText: '去设置',
+              success: (m) => {
+                if (!m.confirm) return resolve(false);
+                wx.openSetting({
+                  success: (st) => resolve(Boolean(st && st.authSetting && st.authSetting['scope.record'])),
+                  fail: () => resolve(false),
+                });
+              },
+              fail: () => resolve(false),
+            });
+          },
+        });
+      });
+    };
+
+    if (typeof wx.getSetting !== 'function') return askAuth();
+    return new Promise((resolve) => {
+      wx.getSetting({
+        success: (res) => {
+          const auth = res && res.authSetting && res.authSetting['scope.record'];
+          if (auth === true) return resolve(true);
+          if (auth === false && typeof wx.openSetting === 'function' && typeof wx.showModal === 'function') {
+            wx.showModal({
+              title: '需要麦克风权限',
+              content: '请在设置中允许使用麦克风',
+              confirmText: '去设置',
+              success: (m) => {
+                if (!m.confirm) return resolve(false);
+                wx.openSetting({
+                  success: (st) => resolve(Boolean(st && st.authSetting && st.authSetting['scope.record'])),
+                  fail: () => resolve(false),
+                });
+              },
+              fail: () => resolve(false),
+            });
+            return;
+          }
+          askAuth().then(resolve);
+        },
+        fail: () => askAuth().then(resolve),
+      });
+    });
+  },
+
+  ensureRecorder: function () {
+    if (this._recorder) return this._recorder;
+    if (typeof wx === 'undefined' || typeof wx.getRecorderManager !== 'function') return null;
+    const recorder = wx.getRecorderManager();
+    this._recorder = recorder;
+    if (this._recorderBound) return recorder;
+    this._recorderBound = true;
+
+    recorder.onStart(() => {
+      this._recordStartedAt = Date.now();
+      this.startVoiceTimer();
+      this.setData({ voiceRecordState: 'recording' });
+    });
+
+    recorder.onPause(() => {
+      if (this._recordStartedAt) {
+        this._recordAccumMs = (this._recordAccumMs || 0) + Math.max(0, Date.now() - this._recordStartedAt);
+        this._recordStartedAt = 0;
+      }
+      this.clearVoiceTimer();
+      this.syncVoiceTimerUi();
+      this.setData({ voiceRecordState: 'paused' });
+    });
+
+    recorder.onResume(() => {
+      this._recordStartedAt = Date.now();
+      this.startVoiceTimer();
+      this.setData({ voiceRecordState: 'recording' });
+    });
+
+    recorder.onStop((res) => {
+      this.clearVoiceTimer();
+      const discarded = Boolean(this._recordDiscarded);
+      this._recordDiscarded = false;
+      this._recordStartedAt = 0;
+      const elapsedMs = Math.max(Number(res && res.duration) || 0, this._recordAccumMs || 0);
+      this._recordAccumMs = 0;
+      this.setData({
+        voiceRecordState: 'idle',
+        voiceElapsedText: '00:00',
+        voiceRecordPercent: 0,
+      });
+      if (discarded) return;
+      if (!res || !res.tempFilePath || elapsedMs < 1000) {
+        this.toast('录音时间太短');
+        return;
+      }
+      const durationSec = Math.max(1, Math.min(voice.MAX_DURATION_SEC, Math.round(elapsedMs / 1000)));
+      this.uploadVoiceFile(res.tempFilePath, durationSec, '', 'mp3');
+    });
+
+    if (typeof recorder.onInterruptionBegin === 'function') {
+      recorder.onInterruptionBegin(() => {
+        if (this.data.voiceRecordState === 'recording') {
+          if (this._recordStartedAt) {
+            this._recordAccumMs = (this._recordAccumMs || 0) + Math.max(0, Date.now() - this._recordStartedAt);
+            this._recordStartedAt = 0;
+          }
+          this.clearVoiceTimer();
+          this.syncVoiceTimerUi();
+          this.setData({ voiceRecordState: 'paused' });
+        }
+      });
+    }
+
+    recorder.onError(() => {
+      const discarded = Boolean(this._recordDiscarded);
+      this._recordDiscarded = false;
+      this._recordStartedAt = 0;
+      this._recordAccumMs = 0;
+      this.clearVoiceTimer();
+      this.setData({
+        voiceRecordState: 'idle',
+        voiceElapsedText: '00:00',
+        voiceRecordPercent: 0,
+      });
+      if (!discarded) this.toast('录音失败，请重试');
+    });
+
+    return recorder;
+  },
+
+  startVoiceTimer: function () {
+    this.clearVoiceTimer();
+    this.syncVoiceTimerUi();
+    this._recordTimer = setInterval(() => this.syncVoiceTimerUi(), 250);
+  },
+
+  clearVoiceTimer: function () {
+    if (this._recordTimer) {
+      clearInterval(this._recordTimer);
+      this._recordTimer = null;
+    }
+  },
+
+  syncVoiceTimerUi: function () {
+    const runningMs = this._recordStartedAt ? Math.max(0, Date.now() - this._recordStartedAt) : 0;
+    const totalMs = (this._recordAccumMs || 0) + runningMs;
+    const sec = Math.min(voice.MAX_DURATION_SEC, Math.floor(totalMs / 1000));
+    const percent = Math.min(100, Math.round((totalMs / (voice.MAX_DURATION_SEC * 1000)) * 100));
+    if (this.data.voiceElapsedText !== voice.formatDuration(sec) || this.data.voiceRecordPercent !== percent) {
+      this.setData({
+        voiceElapsedText: voice.formatDuration(sec),
+        voiceRecordPercent: percent,
+      });
+    }
+  },
+
+  startVoiceRecord: async function () {
+    if (this.data.voiceUploading || this.data.voiceRecordState !== 'idle') return;
+    voice.stopPlayback();
+    const granted = await this.ensureRecordPermission();
+    if (!granted) return;
+    const recorder = this.ensureRecorder();
+    if (!recorder) {
+      this.toast('当前版本暂不支持录音');
+      return;
+    }
+    this._recordAccumMs = 0;
+    this._recordStartedAt = Date.now();
+    this._recordDiscarded = false;
+    this.setData({
+      voiceRecordState: 'recording',
+      voiceElapsedText: '00:00',
+      voiceRecordPercent: 0,
+    });
+    this.startVoiceTimer();
+    recorder.start({
+      duration: voice.MAX_DURATION_SEC * 1000,
+      sampleRate: 44100,
+      numberOfChannels: 1,
+      encodeBitRate: 96000,
+      format: 'mp3',
+    });
+  },
+
+  togglePauseVoiceRecord: function () {
+    const recorder = this._recorder;
+    if (!recorder) return;
+    if (this.data.voiceRecordState === 'recording') {
+      if (this._recordStartedAt) {
+        this._recordAccumMs = (this._recordAccumMs || 0) + Math.max(0, Date.now() - this._recordStartedAt);
+        this._recordStartedAt = 0;
+      }
+      this.clearVoiceTimer();
+      this.syncVoiceTimerUi();
+      this.setData({ voiceRecordState: 'paused' });
+      recorder.pause();
+    } else if (this.data.voiceRecordState === 'paused') {
+      this._recordStartedAt = Date.now();
+      this.startVoiceTimer();
+      this.setData({ voiceRecordState: 'recording' });
+      recorder.resume();
+    }
+  },
+
+  stopVoiceRecord: function () {
+    if (this.data.voiceRecordState === 'idle') return;
+    const recorder = this._recorder;
+    this._recordDiscarded = false;
+    if (recorder && typeof recorder.stop === 'function') {
+      recorder.stop();
+    } else {
+      this.clearVoiceTimer();
+      this.setData({ voiceRecordState: 'idle', voiceElapsedText: '00:00', voiceRecordPercent: 0 });
+    }
+  },
+
+  cancelVoiceRecord: function () {
+    if (this.data.voiceRecordState === 'idle') return;
+    const recorder = this._recorder;
+    this._recordDiscarded = true;
+    this._recordStartedAt = 0;
+    this._recordAccumMs = 0;
+    this.clearVoiceTimer();
+    this.setData({
+      voiceRecordState: 'idle',
+      voiceElapsedText: '00:00',
+      voiceRecordPercent: 0,
+    });
+    if (recorder && typeof recorder.stop === 'function') {
+      recorder.stop();
+    }
+  },
+
+  chooseLocalVoice: async function () {
+    if (this.data.voiceUploading || this.data.voiceRecordState !== 'idle') return;
+    if (typeof wx === 'undefined' || typeof wx.chooseMessageFile !== 'function') {
+      this.toast('当前版本暂不支持选择本地音频');
+      return;
+    }
+    voice.stopPlayback();
+    try {
+      const res = await wx.chooseMessageFile({
+        count: 1,
+        type: 'file',
+        extension: voice.ALLOWED_EXTS,
+      });
+      const file = res && res.tempFiles && res.tempFiles[0];
+      if (!file) return;
+      const check = voice.validateLocalAudio(file);
+      if (!check.ok) {
+        this.toast(check.error);
+        return;
+      }
+      const duration = await voice.probeDuration(file.path);
+      await this.uploadVoiceFile(file.path, duration, check.name, check.ext);
+    } catch (error) {
+      if (error && error.errMsg && error.errMsg.indexOf('cancel') >= 0) return;
+      console.error('[letter] 选择本地音频失败', error);
+      this.toast('音频选择失败');
+    }
+  },
+
+  uploadVoiceFile: async function (tempPath, durationSec, name, ext) {
+    if (!tempPath) return;
+    this.setData({ voiceUploading: true });
+    let loadingShown = false;
+    try {
+      wx.showLoading({ title: '上传中', mask: true });
+      loadingShown = true;
+      const cloudPath = voice.buildCloudPath(this.data.isFootprint, ext);
+      const url = await images.save(tempPath, cloudPath);
+      if (!Array.isArray(this._uploadedVoices)) this._uploadedVoices = [];
+      this._uploadedVoices.push(url);
+      this.setData({
+        formVoice: {
+          url: url,
+          preview: url.indexOf('cloud://') === 0 ? tempPath : url,
+          duration: voice.sanitizeDuration(durationSec),
+          name: voice.sanitizeName(name),
+        },
+      });
+    } catch (error) {
+      console.error('[letter] 音频上传失败', error);
+      this.toast(voice.errorTitle(error));
+    } finally {
+      if (loadingShown) wx.hideLoading();
+      this.setData({ voiceUploading: false });
+    }
+  },
+
+  removeVoice: function () {
+    if (this.data.voiceUploading || this.data.voiceRecordState !== 'idle') return;
+    voice.stopPlayback();
+    this.setData({ formVoice: null });
+  },
+
+  cleanupUnusedVoices: function (finalVoiceUrl) {
+    const keeper = finalVoiceUrl || '';
+    const stale = new Set();
+    if (this._savedVoiceUrl && this._savedVoiceUrl !== keeper) {
+      stale.add(this._savedVoiceUrl);
+    }
+    if (Array.isArray(this._uploadedVoices)) {
+      this._uploadedVoices.forEach(function (url) {
+        if (url && url !== keeper) stale.add(url);
+      });
+    }
+    this._savedVoiceUrl = keeper;
+    this._uploadedVoices = [];
+    if (stale.size) {
+      Promise.all(Array.from(stale).map(function (url) {
+        return images.remove(url).catch(console.warn);
+      }));
+    }
+  },
+
   // ---------------- 保存与删除 ----------------
 
   async submit() {
     if (this.data.saving) return;
+    if (this.data.voiceRecordState !== 'idle') return this.toast('请先完成录音');
     if (this.data.photoUploading) return this.toast('图片处理中');
+    if (this.data.voiceUploading) return this.toast('音频处理中');
     if (this.data.isFootprint) return this.submitFootprint();
     const text = String(this.data.formText || '').trim();
     const title = String(this.data.formTitle || '').trim();
     const journal = journalDiy.normalize(this.data.journal);
-    if (!text && !title && !journal.layers.length && !this.data.formPhotos.length) {
+    const formVoice = this.data.formVoice && this.data.formVoice.url ? this.data.formVoice : null;
+    if (!text && !title && !journal.layers.length && !this.data.formPhotos.length && !formVoice) {
       return this.toast('请添加手账内容');
     }
     if (!time.parseDate(this.data.formDate)) return this.toast('请选择有效日期');
@@ -1216,6 +1642,9 @@ Page({
       date: this.data.formDate,
       photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
       photos: recordPhotos,
+      voiceUrl: formVoice ? formVoice.url : '',
+      voiceDuration: formVoice ? voice.sanitizeDuration(formVoice.duration) : 0,
+      voiceName: formVoice ? voice.sanitizeName(formVoice.name) : '',
       stickerId: sticker ? sticker.stickerId : '',
       stickerSide: sticker && sticker.x < 50 ? 'left' : 'right',
       visibility: this.data.formVisibility,
@@ -1236,6 +1665,7 @@ Page({
       } else {
         saved = await store.addItem('timeline', payload);
       }
+      this.cleanupUnusedVoices(payload.voiceUrl);
       wx.hideLoading();
       loadingShown = false;
       this.toast('已保存');
@@ -1245,9 +1675,10 @@ Page({
         try {
           const profile = await store.loadProfile();
           const record = saved || Object.assign({ _id: this.data.editId }, payload);
-          const mediaIds = [profile && profile.momoAvatar].concat(
-            photos.fromRecord(record).map(function (p) { return p.url; })
-          );
+          const mediaIds = [profile && profile.momoAvatar]
+            .concat(photos.fromRecord(record).map(function (p) { return p.url; }))
+            .concat(record.voiceUrl ? [record.voiceUrl] : [])
+            .filter(Boolean);
           const mediaUrls = await store.getMediaUrls(mediaIds);
           this.fillFromRecord(record, profile, false, mediaUrls);
         } catch (reloadErr) {
@@ -1265,6 +1696,9 @@ Page({
 
   async submitFootprint() {
     if (this.data.saving) return;
+    if (this.data.voiceRecordState !== 'idle') return this.toast('请先完成录音');
+    if (this.data.photoUploading) return this.toast('图片处理中');
+    if (this.data.voiceUploading) return this.toast('音频处理中');
     const shared = buildFootprintShared(this.data);
     if (!shared.place) return this.toast('请输入地点');
     if (shared.place.length > 28) return this.toast('地点最多 28 个字');
@@ -1315,6 +1749,7 @@ Page({
         }
       }
 
+      this.cleanupUnusedVoices(shared.voiceUrl);
       wx.hideLoading();
       loadingShown = false;
       this.toast('已保存');
@@ -1330,9 +1765,10 @@ Page({
         ]);
         const record = latest || createdItem;
         if (!record) return;
-        const mediaIds = [profile && profile.momoAvatar, profile && profile.taAvatar].concat(
-          photos.fromRecord(record).map(function (p) { return p.url; })
-        ).filter(Boolean);
+        const mediaIds = [profile && profile.momoAvatar, profile && profile.taAvatar]
+          .concat(photos.fromRecord(record).map(function (p) { return p.url; }))
+          .concat(record.voiceUrl ? [record.voiceUrl] : [])
+          .filter(Boolean);
         const mediaUrls = mediaIds.length ? await store.getMediaUrls(mediaIds) : new Map();
         this.fillFromRecord(record, profile, false, mediaUrls);
       } catch (reloadErr) {
@@ -1378,7 +1814,12 @@ Page({
             }
           } else {
             await store.removeItem('timeline', id);
+            if (self._savedVoiceUrl) {
+              images.remove(self._savedVoiceUrl).catch(console.warn);
+              self._savedVoiceUrl = '';
+            }
           }
+          voice.stopPlayback();
           if (typeof wx.navigateBack === 'function') wx.navigateBack();
         } catch (error) {
           console.error('[letter] 删除失败', error);

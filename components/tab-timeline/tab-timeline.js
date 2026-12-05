@@ -5,6 +5,7 @@ const tabBehavior = require('../../utils/tab-behavior.js');
 const stationery = require('../../utils/stationery.js');
 const stickers = require('../../utils/timeline-stickers.js');
 const photos = require('../../utils/timeline-photos.js');
+const voice = require('../../utils/timeline-voice.js');
 const timeline = require('../../utils/timeline.js');
 const fonts = require('../../utils/fonts.js');
 const theme = require('../../utils/theme.js');
@@ -76,6 +77,7 @@ Component({
     },
     detached: function () {
       this._detached = true;
+      voice.stopPlayback();
       if (this._readerOpenCancel) {
         this._readerOpenCancel();
         this._readerOpenCancel = null;
@@ -106,6 +108,7 @@ Component({
         }
       } else if (!isActive) {
         this._wasActive = false;
+        voice.stopPlayback();
       }
     },
     'displayGroups, monthIndex, fontVersion, conceptLayout, active': function () {
@@ -118,6 +121,9 @@ Component({
   pageLifetimes: {
     resize: function () {
       this.layoutWall();
+    },
+    hide: function () {
+      voice.stopPlayback();
     },
   },
 
@@ -173,6 +179,7 @@ Component({
           photos.fromRecord(item).forEach(function (photo) {
             mediaIds.push(photo.url);
           });
+          if (item.voiceUrl) mediaIds.push(item.voiceUrl);
         });
         const mediaUrls = await store.getMediaUrls(mediaIds);
         if (this._detached || seq !== this._refreshSeq) return;
@@ -229,8 +236,8 @@ Component({
           startDate: profile.startDate || '',
           list: list,
           footprints: list.filter(item => item.kind === 'footprint').sort(timeline.newestFirst)
-            .map(({ _id, place, date, dateDot, coverPhoto, photoCount, moodEmoji, pinnedAt, hasMomoNote, hasTaNote }) => ({
-              _id, place, date, dateDot, coverPhoto, photoCount, moodEmoji, pinnedAt, hasMomoNote, hasTaNote,
+            .map(({ _id, place, date, dateDot, coverPhoto, photoCount, moodEmoji, pinnedAt, hasMomoNote, hasTaNote, hasVoice }) => ({
+              _id, place, date, dateDot, coverPhoto, photoCount, moodEmoji, pinnedAt, hasMomoNote, hasTaNote, hasVoice,
             })),
           groups: groups,
           displayGroups: displayGroups,
@@ -348,6 +355,16 @@ Component({
       const recordPhotos = photos.fromRecord(item).map(function (photo) {
         return Object.assign({}, photo, { url: resolve(photo.url) });
       });
+      const recVoice = voice.fromRecord(item);
+      const decoratedVoice = recVoice
+        ? {
+            url: resolve(recVoice.url),
+            rawUrl: recVoice.url,
+            duration: recVoice.duration,
+            durationText: voice.formatDuration(recVoice.duration),
+            name: recVoice.name,
+          }
+        : null;
       const fpNotes = item.footprintNotes || { momo: item.text || '', ta: '' };
       const fpFonts = item.footprintFonts || { momo: item.fontId || '', ta: '' };
       const myFpText = isFootprint ? (fpNotes.momo || '') : '';
@@ -390,6 +407,8 @@ Component({
         photoUrl: recordPhotos.length ? recordPhotos[0].url : '',
         photos: recordPhotos,
         coverPhoto: recordPhotos[0] || null,
+        voice: decoratedVoice,
+        hasVoice: Boolean(recVoice),
         stickerSrc: sticker ? sticker.src : '',
         stickerSide: stickers.resolveSide(item.stickerSide),
         cardTone: timeline.cardTone(item, p),
@@ -511,6 +530,7 @@ Component({
         : fonts.resolveFontId(item.fontId, tid);
       const align = stationery.resolveAlign(item.align);
       const recordPhotos = photos.fromRecord(item);
+      const itemVoice = item.voice || voice.fromRecord(item);
       const journal = tid === journalDiy.TEMPLATE_ID
         ? journalDiy.toView(item.journal)
         : item.journal ? journalDiy.toView(item.journal, tpl.deskBg) : null;
@@ -538,6 +558,8 @@ Component({
         taInitial: item.taInitial || this.data.taInitial || 'T',
         dateFull: time.fullDateText(item.date) || item.date,
         photos: recordPhotos,
+        voice: itemVoice || null,
+        hasVoice: Boolean(itemVoice),
         isPending: pending,
         pendingText: pending ? time.formatDate(new Date(visibleAt)) + ' 才可见' : '',
       });
@@ -678,6 +700,7 @@ Component({
     },
 
     closeReader: function () {
+      voice.stopPlayback();
       if (!this.data.readerMounted && !this.data.readerOpen) return;
       this._readerSeq = (this._readerSeq || 0) + 1;
       const seq = this._readerSeq;
@@ -721,6 +744,7 @@ Component({
       const item = this.data.readerItem;
       if (!item || !item._id) return;
       if (!item.isFootprint && !this.data.readerIsMine) return this.toast('只能编辑自己的记录');
+      voice.stopPlayback();
       wx.navigateTo({
         url: '/pages/letter/letter?id=' + encodeURIComponent(item._id) + '&mode=edit',
       });
@@ -813,6 +837,8 @@ Component({
               }
             } else {
               await store.removeItem('timeline', item._id);
+              const voiceRaw = (item.voice && item.voice.rawUrl) || item.voiceUrl || '';
+              if (voiceRaw) images.remove(voiceRaw).catch(console.warn);
             }
             self.closeReader();
             self.refresh();
@@ -855,6 +881,8 @@ Component({
           if (!res.confirm) return;
           try {
             await store.removeItem('timeline', id);
+            const voiceRaw = (item.voice && item.voice.rawUrl) || item.voiceUrl || '';
+            if (voiceRaw) images.remove(voiceRaw).catch(console.warn);
             self.refresh();
           } catch (error) {
             console.error('[timeline] 删除失败', error);

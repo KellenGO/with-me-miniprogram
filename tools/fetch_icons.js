@@ -126,6 +126,11 @@ const ICON_JOBS = [
   { name: 'badge-check', source: 'lucide', out: 'ic/stamp', sizes: THEME_SIZES_64 },
   { name: 'wallet', source: 'lucide', out: 'ic/ledger', sizes: THEME_SIZES_64 },
   { name: 'folder', source: 'lucide', out: 'ic/folder', sizes: THEME_SIZES_64 },
+  { name: 'mic', source: 'lucide', out: 'ic/mic', sizes: [[64, 'ink', INK], [64, 'white', WHITE]].concat(THEME_SIZES_64) },
+  { name: 'play', source: 'lucide', style: 'filled', out: 'ic/play', sizes: [[64, 'white', WHITE]] },
+  { name: 'pause', source: 'lucide', style: 'filled', out: 'ic/pause', sizes: [[64, 'white', WHITE], [64, 'ink', INK]] },
+  { name: 'square', source: 'lucide', style: 'filled', out: 'ic/stop', sizes: [[64, 'white', WHITE]] },
+  { name: 'upload', source: 'lucide', out: 'ic/upload', sizes: THEME_SIZES_64 },
 ];
 
 const JOBS = [...tabJobs, ...ICON_JOBS, ...statusJobs];

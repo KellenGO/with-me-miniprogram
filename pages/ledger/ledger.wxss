@@ -137,16 +137,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   background: var(--surface);
   border: 2rpx solid var(--line-strong);
-  border-top: 8rpx solid var(--primary);
   border-radius: 22rpx;
   padding: 12rpx 10rpx;
   margin-bottom: 20rpx;
   box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
-  transition: border-top-color 280ms var(--ease-out);
-}
-
-.ledger-page--ta .ledger-sum {
-  border-top-color: var(--ta);
 }
 
 .ledger-sum__col {

@@ -107,6 +107,7 @@
                     <text class="wall-item__date">{{g.isPinned ? (item.dateFormatted || item.dateHuman || item.date) : item.dateHuman}}</text>
                     <text wx:if="{{item.moodEmoji}}" class="wall-item__mood">{{item.moodEmoji}}</text>
                     <view class="wall-item__marks">
+                      <image wx:if="{{item.hasVoice}}" class="wall-item__mark" src="/images/ic/mic-{{myTint}}.png" mode="aspectFit" aria-label="含录音" />
                       <view wx:if="{{item.isPending}}" class="wall-item__pending" aria-label="{{item.pendingText}}">
                         <image class="wall-item__mark" src="/images/ic/hourglass-pink.png" mode="aspectFit" />
                         <text>{{item.visibleAtShort}}</text>
@@ -223,6 +224,15 @@
                 <image class="tl-gallery__image" src="{{item.url}}" mode="aspectFill" lazy-load />
               </view>
             </view>
+
+            <voice-card
+              wx:if="{{readerItem.voice && readerItem.voice.url}}"
+              src="{{readerItem.voice.url}}"
+              duration="{{readerItem.voice.duration}}"
+              name="{{readerItem.voice.name}}"
+              my-tint="{{myTint}}"
+              dark="{{readerIsDarkDesk && !conceptLayout}}"
+            />
 
             <letter-card
               mode="full"

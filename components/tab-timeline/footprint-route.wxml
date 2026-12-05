@@ -44,6 +44,7 @@
             <view class="trip-meta-row">
               <text class="trip-date">{{item.dateDot || item.date}}</text>
               <text wx:if="{{item.moodEmoji}}" class="trip-mood">{{item.moodEmoji}}</text>
+              <image wx:if="{{item.hasVoice}}" class="trip-voice-ic" src="/images/ic/mic-{{myTint}}.png" mode="aspectFit" aria-label="含录音" />
             </view>
           </view>
           <view class="trip-authors" aria-hidden="true">

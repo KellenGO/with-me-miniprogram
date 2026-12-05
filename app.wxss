@@ -116,7 +116,8 @@ scroll-view {
 }
 
 button,
-page button:not([size='mini']) {
+page button:not([size='mini']),
+.portal-theme button:not([size='mini']) {
   width: auto;
   min-height: 0;
   padding: 0;
@@ -131,7 +132,8 @@ page button:not([size='mini']) {
 }
 
 button::after,
-page button:not([size='mini'])::after {
+page button:not([size='mini'])::after,
+.portal-theme button:not([size='mini'])::after {
   content: none;
   border: none;
 }
@@ -313,7 +315,8 @@ page button:not([size='mini'])::after {
 
 /* ---------- 按钮（手账印章钮） ---------- */
 .btn,
-page button.btn:not([size='mini']) {
+page button.btn:not([size='mini']),
+.portal-theme button.btn:not([size='mini']) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -353,7 +356,8 @@ page button.btn:not([size='mini']) {
 }
 
 .btn--ghost,
-page button.btn--ghost:not([size='mini']) {
+page button.btn--ghost:not([size='mini']),
+.portal-theme button.btn--ghost:not([size='mini']) {
   background: var(--surface);
   color: var(--primary-deep);
   border: 2rpx solid var(--line-strong);
@@ -361,7 +365,8 @@ page button.btn--ghost:not([size='mini']) {
 }
 
 .btn--quiet,
-page button.btn--quiet:not([size='mini']) {
+page button.btn--quiet:not([size='mini']),
+.portal-theme button.btn--quiet:not([size='mini']) {
   background: var(--primary-soft);
   color: var(--primary-deep);
   border: 2rpx solid var(--primary-line);
@@ -369,7 +374,8 @@ page button.btn--quiet:not([size='mini']) {
 }
 
 .btn--danger,
-page button.btn--danger:not([size='mini']) {
+page button.btn--danger:not([size='mini']),
+.portal-theme button.btn--danger:not([size='mini']) {
   background: var(--pink-soft);
   color: var(--pink-deep);
   border: 2rpx solid var(--pink-line);
@@ -377,7 +383,8 @@ page button.btn--danger:not([size='mini']) {
 }
 
 .btn--small,
-page button.btn--small:not([size='mini']) {
+page button.btn--small:not([size='mini']),
+.portal-theme button.btn--small:not([size='mini']) {
   height: 68rpx;
   padding: 0 30rpx;
   font-size: var(--t-meta);
@@ -385,7 +392,8 @@ page button.btn--small:not([size='mini']) {
 }
 
 .btn--block,
-page button.btn--block:not([size='mini']) {
+page button.btn--block:not([size='mini']),
+.portal-theme button.btn--block:not([size='mini']) {
   display: flex;
   width: 100%;
 }
@@ -1452,7 +1460,8 @@ page button.btn--block:not([size='mini']) {
 }
 
 .stpick-custom__next,
-page button.btn.stpick-custom__next:not([size='mini']) {
+page button.btn.stpick-custom__next:not([size='mini']),
+.portal-theme button.btn.stpick-custom__next:not([size='mini']) {
   height: 68rpx;
   padding: 0 26rpx;
   border-radius: 18rpx;
@@ -1891,7 +1900,8 @@ page button.btn.stpick-custom__next:not([size='mini']) {
 }
 
 .stedit__save,
-page button.btn.stedit__save:not([size='mini']) {
+page button.btn.stedit__save:not([size='mini']),
+.portal-theme button.btn.stedit__save:not([size='mini']) {
   height: 82rpx;
   min-width: 184rpx;
   padding: 0 46rpx;

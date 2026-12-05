@@ -82,14 +82,9 @@
   padding: 24rpx 28rpx;
   background: var(--surface);
   border: 2rpx solid var(--line);
-  border-left: 10rpx solid var(--primary);
   border-radius: 22rpx;
   margin-bottom: 18rpx;
   box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
-}
-
-.day--backward {
-  border-left-color: var(--ta);
 }
 
 .day__bg {
@@ -117,7 +112,6 @@
   min-height: 204rpx;
   justify-content: center;
   padding: 30rpx 28rpx;
-  border-left-width: 2rpx;
   border-color: transparent;
 }
 
@@ -292,7 +286,6 @@
 .day--today {
   background: var(--surface);
   border-color: var(--pink-line);
-  border-left-color: var(--pink);
 }
 
 .day--today .day__num {

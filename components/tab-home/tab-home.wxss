@@ -164,18 +164,9 @@
   padding: 18rpx 22rpx 18rpx;
   background: var(--surface);
   border: 2rpx solid var(--line);
-  border-top-width: 10rpx;
   border-radius: 22rpx;
   box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
   min-width: 0;
-}
-
-.duo__card--me {
-  border-top-color: var(--primary-line);
-}
-
-.duo__card--ta {
-  border-top-color: var(--ta-line);
 }
 
 .duo__head {
@@ -389,7 +380,6 @@
   padding: 22rpx 26rpx;
   background: var(--surface);
   border: 2rpx solid var(--line);
-  border-left: 8rpx solid var(--primary);
   border-radius: 22rpx;
   margin-bottom: 20rpx;
   box-shadow: 0 5rpx 0 var(--paper-shadow), 0 8rpx 18rpx var(--shadow);
@@ -397,11 +387,6 @@
 
 .ledgercard {
   margin-bottom: 26rpx;
-}
-
-.msgcard--ta,
-.promcard--agree {
-  border-left-color: var(--ta);
 }
 
 .msgcard__ic-wrap,

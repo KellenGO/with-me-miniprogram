@@ -120,6 +120,9 @@
 
       <view class="letter-stage">
         <template is="letter-gallery" data="{{photos: viewItem.photos}}" />
+        <voice-card wx:if="{{viewItem.voice && viewItem.voice.preview}}" src="{{viewItem.voice.preview}}"
+          duration="{{viewItem.voice.duration}}" name="{{viewItem.voice.name}}"
+          my-tint="{{myTint}}" dark="{{isDarkDesk && !conceptLayout}}" />
         <letter-card
           mode="full"
           template-id="{{templateId}}"
@@ -193,6 +196,9 @@
 
     <view wx:if="{{journalStep === 'text' && !previewing}}" class="letter-stage journal-writing">
       <template is="letter-gallery" data="{{photos: formPhotos}}" />
+      <voice-card wx:if="{{formVoice && formVoice.preview}}" src="{{formVoice.preview}}"
+        duration="{{formVoice.duration}}" name="{{formVoice.name}}"
+        my-tint="{{myTint}}" dark="{{isDarkDesk && !conceptLayout}}" />
       <view class="journal-writing__fields" style="background-color:{{writingPaperBg}};color:{{writingInkColor}};">
         <image wx:if="{{writingPaperSrc}}" class="diy-page__texture" src="{{writingPaperSrc}}" mode="scaleToFill" />
         <view class="journal-writing__inner">
@@ -236,6 +242,9 @@
       scroll-into-view="{{previewing ? '' : journalScrollTarget}}">
       <view class="letter-stage">
         <template is="letter-gallery" data="{{photos: formPhotos}}" />
+        <voice-card wx:if="{{formVoice && formVoice.preview}}" src="{{formVoice.preview}}"
+          duration="{{formVoice.duration}}" name="{{formVoice.name}}"
+          my-tint="{{myTint}}" dark="{{isDarkDesk && !conceptLayout}}" />
         <view id="journal-sheet">
           <letter-card id="journal-card"
             mode="full"
@@ -290,6 +299,10 @@
           <image class="tool-btn__ic" src="/images/ic/photo-ink.png" mode="aspectFit" />
           <view wx:if="{{formPhotos.length}}" class="tool-btn__dot"></view>
         </view>
+        <view class="tool-btn press-icon {{activePanel === 'voice' ? 'is-on' : ''}}" data-panel="voice" bindtap="togglePanel" aria-role="button" aria-label="留声">
+          <image class="tool-btn__ic" src="/images/ic/mic-ink.png" mode="aspectFit" />
+          <view wx:if="{{formVoice || voiceRecordState !== 'idle'}}" class="tool-btn__dot {{voiceRecordState === 'recording' ? 'tool-btn__dot--recording' : 'tool-btn__dot--primary'}}"></view>
+        </view>
         <view class="tool-btn press-icon {{activePanel === 'font' ? 'is-on' : ''}}" data-panel="font" bindtap="togglePanel" aria-role="button" aria-label="字体">
           <image class="tool-btn__ic" src="/images/ic/font-ink.png" mode="aspectFit" />
         </view>
@@ -330,7 +343,7 @@
       >
         <view class="sheet__grab"></view>
         <view class="drawer__head">
-          <text class="drawer__title">{{(activePanel || panelType) === 'paper' || (activePanel || panelType) === 'template' ? '纸面' : (activePanel || panelType) === 'sticker' ? '贴纸' : (activePanel || panelType) === 'font' ? '字体' : (activePanel || panelType) === 'photos' ? '配图' : '设置'}}</text>
+          <text class="drawer__title">{{(activePanel || panelType) === 'paper' || (activePanel || panelType) === 'template' ? '纸面' : (activePanel || panelType) === 'sticker' ? '贴纸' : (activePanel || panelType) === 'font' ? '字体' : (activePanel || panelType) === 'photos' ? '配图' : (activePanel || panelType) === 'voice' ? '留声' : '设置'}}</text>
           <view class="drawer__close press-icon" bindtap="closePanel" aria-label="关闭">
             <image class="drawer__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
           </view>
@@ -440,6 +453,69 @@
           <text wx:if="{{formPhotos.length > 1}}" class="record-photos__hint">拖动缩略图排序</text>
           <view class="top-pill press" bindtap="removeSelectedPhoto" aria-role="button" aria-label="移除选中的图片">
             <image class="top-pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <!-- 留声：在线录音 / 本地上传 / 试听 -->
+      <view wx:elif="{{(activePanel || panelType) === 'voice'}}" class="voice-drawer">
+        <view wx:if="{{voiceRecordState === 'recording' || voiceRecordState === 'paused'}}" class="voice-rec">
+          <view class="voice-rec__head">
+            <view class="voice-rec__status">
+              <view class="voice-rec__dot {{voiceRecordState === 'recording' ? 'is-recording' : ''}}" aria-hidden="true"></view>
+              <text class="voice-rec__state">{{voiceRecordState === 'recording' ? '录音中' : '已暂停'}}</text>
+            </view>
+            <text class="voice-rec__timer">{{voiceElapsedText}} / {{voiceMaxText}}</text>
+          </view>
+          <view class="voice-rec__bar" aria-hidden="true">
+            <view class="voice-rec__bar-fill" style="width:{{voiceRecordPercent}}%;"></view>
+          </view>
+          <view class="voice-rec__actions">
+            <view class="voice-rec__cancel press-icon" bindtap="cancelVoiceRecord" aria-role="button" aria-label="取消录音">
+              <image class="voice-rec__btn-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+            </view>
+            <view class="voice-rec__btn press {{voiceRecordState === 'paused' ? 'voice-rec__btn--resume' : ''}}" bindtap="togglePauseVoiceRecord" aria-role="button" aria-label="{{voiceRecordState === 'recording' ? '暂停录音' : '继续录音'}}">
+              <image wx:if="{{voiceRecordState === 'recording'}}" class="voice-rec__btn-ic" src="/images/ic/pause-ink.png" mode="aspectFit" />
+              <image wx:else class="voice-rec__btn-ic" src="/images/ic/play-white.png" mode="aspectFit" />
+              <text>{{voiceRecordState === 'recording' ? '暂停' : '继续'}}</text>
+            </view>
+            <view class="voice-rec__btn voice-rec__btn--stop press" bindtap="stopVoiceRecord" aria-role="button" aria-label="完成录音">
+              <image class="voice-rec__btn-ic" src="/images/ic/stop-white.png" mode="aspectFit" />
+              <text>完成</text>
+            </view>
+          </view>
+        </view>
+
+        <view wx:elif="{{formVoice}}" class="voice-preview">
+          <voice-card src="{{formVoice.preview}}" duration="{{formVoice.duration}}" name="{{formVoice.name}}"
+            my-tint="{{myTint}}" compact="{{true}}" />
+          <view class="voice-preview__actions">
+            <view class="top-pill press {{voiceUploading ? 'is-busy' : ''}}" bindtap="startVoiceRecord" aria-role="button" aria-label="重录">
+              <image class="top-pill__ic" src="/images/ic/mic-ink.png" mode="aspectFit" />
+              <text>重录</text>
+            </view>
+            <view class="top-pill press {{voiceUploading ? 'is-busy' : ''}}" bindtap="chooseLocalVoice" aria-role="button" aria-label="更换">
+              <image class="top-pill__ic" src="/images/ic/upload-{{myTint}}.png" mode="aspectFit" />
+              <text>更换</text>
+            </view>
+            <view class="top-pill voice-preview__del press {{voiceUploading ? 'is-busy' : ''}}" bindtap="removeVoice" aria-role="button" aria-label="删除录音">
+              <image class="top-pill__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+
+        <view wx:else class="voice-entry-grid">
+          <view class="voice-entry-card press {{voiceUploading ? 'is-busy' : ''}}" bindtap="startVoiceRecord" aria-role="button" aria-label="开始录音">
+            <view class="voice-entry-card__badge voice-entry-card__badge--primary">
+              <image class="voice-entry-card__ic" src="/images/ic/mic-white.png" mode="aspectFit" />
+            </view>
+            <text class="voice-entry-card__label">开始录音</text>
+          </view>
+          <view class="voice-entry-card press {{voiceUploading ? 'is-busy' : ''}}" bindtap="chooseLocalVoice" aria-role="button" aria-label="上传本地录音">
+            <view class="voice-entry-card__badge voice-entry-card__badge--soft">
+              <image class="voice-entry-card__ic" src="/images/ic/upload-{{myTint}}.png" mode="aspectFit" />
+            </view>
+            <text class="voice-entry-card__label">上传本地录音</text>
           </view>
         </view>
       </view>

@@ -55,7 +55,10 @@
                 </view>
                 <text wx:else class="entry__title" style="font-family: {{item.fontCss}};">{{item.title || (item.previewText || item.text)}}</text>
                 <view wx:if="{{item.isFootprint ? item.previewText : item.title}}" class="entry__text" style="font-family: {{item.isFootprint ? item.footprintFontCss : item.fontCss}};">{{item.previewText || item.text}}</view>
-                <text class="entry__meta">{{item.dateFormatted || item.dateHuman || item.date}} · {{item.isFootprint ? ('足迹' + (item.moodEmoji ? ' ' + item.moodEmoji : '')) : item.whoName}}</text>
+                <view class="entry__meta-row">
+                  <text class="entry__meta">{{item.dateFormatted || item.dateHuman || item.date}} · {{item.isFootprint ? ('足迹' + (item.moodEmoji ? ' ' + item.moodEmoji : '')) : item.whoName}}</text>
+                  <image wx:if="{{item.hasVoice}}" class="entry__voice-ic" src="/images/ic/mic-{{myTint}}.png" mode="aspectFit" aria-label="含录音" />
+                </view>
               </view>
               <image wx:if="{{item.stickerSrc && (skinKey !== 'press' || idx === 0 || item.stickerId)}}" class="entry__art"
                 src="{{item.stickerSrc}}" mode="aspectFit" />

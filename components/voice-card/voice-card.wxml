@@ -1,0 +1,47 @@
+<view class="voice-card {{dark ? 'voice-card--dark' : ''}} {{compact ? 'voice-card--compact' : ''}} {{isPlaying ? 'is-playing' : ''}}">
+  <view
+    class="voice-card__play {{isPlaying ? 'is-playing' : ''}}"
+    bindtap="onTogglePlay"
+    aria-role="button"
+    aria-label="{{isPlaying ? '暂停留声' : '播放留声'}}"
+  >
+    <image
+      wx:if="{{isPlaying}}"
+      class="voice-card__play-ic"
+      src="/images/ic/pause-white.png"
+      mode="aspectFit"
+    />
+    <image
+      wx:else
+      class="voice-card__play-ic voice-card__play-ic--play"
+      src="/images/ic/play-white.png"
+      mode="aspectFit"
+    />
+  </view>
+
+  <view class="voice-card__body">
+    <view class="voice-card__top">
+      <view class="voice-card__title-wrap">
+        <image class="voice-card__mic-ic" src="/images/ic/mic-{{myTint}}.png" mode="aspectFit" aria-hidden="true" />
+        <text class="voice-card__title">{{displayName}}</text>
+      </view>
+      <text class="voice-card__time">{{isLoading ? '加载中' : ((isPlaying || (isCurrent && currentSec > 0)) ? currentText + ' / ' + totalText : totalText)}}</text>
+    </view>
+
+    <slider
+      class="voice-card__slider"
+      min="0"
+      max="{{sliderMax}}"
+      step="1"
+      value="{{sliderValue}}"
+      disabled="{{totalSec <= 0}}"
+      activeColor="{{sliderColor}}"
+      backgroundColor="{{dark ? 'rgba(255,255,255,0.22)' : 'rgba(125,110,95,0.2)'}}"
+      block-color="{{sliderColor}}"
+      block-size="12"
+      bindchanging="onSeekChanging"
+      bindchange="onSeekChange"
+      aria-label="播放进度"
+    />
+  </view>
+</view>

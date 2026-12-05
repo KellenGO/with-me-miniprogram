@@ -2255,6 +2255,135 @@ async function main() {
     }
   });
 
+  await check('时光留声支持云端鉴权加密、胶囊隔离、足迹协同与孤儿清理', async function () {
+    const clock = Date.now;
+    let now = clock();
+    Date.now = () => now;
+    try {
+      clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+      await clientA.store.ensureSession();
+      const sharedVoice = await clientA.images.save('tmp/song.mp3', 'timeline/voice-shared-1.mp3');
+      const selfVoice = await clientA.images.save('tmp/secret.m4a', 'timeline/voice-self-1.m4a');
+      const futureVoice = await clientA.images.save('tmp/future.wav', 'timeline/voice-capsule-1.wav');
+      const orphanVoice = await clientA.images.save('tmp/orphan.mp3', 'timeline/voice-orphan-1.mp3');
+      const fpVoice1 = await clientA.images.save('tmp/fp1.mp3', 'timeline/footprint-voice-1.mp3');
+      const fpVoice2 = await clientA.images.save('tmp/fp2.aac', 'timeline/footprint-voice-2.aac');
+
+      // 合法留声信笺写入与存储加密校验
+      const sharedRec = await clientA.store.addItem('timeline', {
+        date: '2026-05-20',
+        text: '听一首歌',
+        voiceUrl: sharedVoice,
+        voiceDuration: 128,
+        voiceName: '晚安小曲',
+      });
+      const rawShared = cloudEnv.tables.timeline.find(r => r._id === sharedRec._id);
+      assert.strictEqual(rawShared.voiceUrl, sharedVoice);
+      assert.ok(Array.isArray(rawShared.voiceDuration) && rawShared.voiceDuration[0] === 'withme/storage/gcm1');
+      assert.ok(Array.isArray(rawShared.voiceName) && rawShared.voiceName[0] === 'withme/storage/gcm1');
+
+      // 非法路径与越界时长拦截
+      await assert.rejects(
+        clientA.store.addItem('timeline', { date: '2026-05-20', voiceUrl: 'cloud://cloud1-d8gqi5is99e70295c/couples/other/timeline/voice-x.mp3' }),
+        /图片引用无效|INVALID_ARGS/
+      );
+      await assert.rejects(
+        clientA.store.addItem('timeline', { date: '2026-05-20', voiceUrl: sharedVoice, voiceDuration: 999 }),
+        /图片引用无效|INVALID_ARGS/
+      );
+
+      // 私密与未到期时光胶囊保护
+      await clientA.store.addItem('timeline', {
+        date: '2026-05-20',
+        visibility: 'self',
+        voiceUrl: selfVoice,
+        voiceDuration: 22,
+        voiceName: '悄悄话',
+      });
+      const futureAt = now + 86400 * 1000;
+      await clientA.store.addItem('timeline', {
+        date: '2026-05-21',
+        visibility: 'both',
+        visibleAt: futureAt,
+        voiceUrl: futureVoice,
+        voiceDuration: 45,
+        voiceName: '明日留声',
+      });
+
+      // 自己可全部签出，另一半只能签出公开留声
+      const aUrls = await clientA.store.getMediaUrls([sharedVoice, selfVoice, futureVoice]);
+      assert.strictEqual(aUrls.size, 3);
+
+      clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+      await clientB.store.ensureSession();
+      const bUrlsBefore = await clientB.store.getMediaUrls([sharedVoice, selfVoice, futureVoice]);
+      assert.strictEqual(bUrlsBefore.has(sharedVoice), true);
+      assert.strictEqual(bUrlsBefore.has(selfVoice), false);
+      assert.strictEqual(bUrlsBefore.has(futureVoice), false);
+
+      // 跨情侣 C 无法访问任何语音
+      clientC = makeClientFor('openid_C', cloudEnv, coupleSync.main);
+      await clientC.store.ensureSession();
+      assert.strictEqual((await clientC.store.getMediaUrls([sharedVoice, selfVoice, futureVoice])).size, 0);
+
+      // 到期后胶囊音频对另一半解锁
+      now = futureAt + 1000;
+      clientB = makeClientFor('openid_B', cloudEnv, coupleSync.main);
+      await clientB.store.ensureSession();
+      const bUrlsAfter = await clientB.store.getMediaUrls([sharedVoice, selfVoice, futureVoice]);
+      assert.strictEqual(bUrlsAfter.has(sharedVoice), true);
+      assert.strictEqual(bUrlsAfter.has(selfVoice), false);
+      assert.strictEqual(bUrlsAfter.has(futureVoice), true);
+
+      // 已引用语音受删除保护，孤儿语音可删除
+      clientA = makeClientFor('openid_A', cloudEnv, coupleSync.main);
+      await clientA.store.ensureSession();
+      cloudEnv.deletedFiles.length = 0;
+      await clientA.images.remove(sharedVoice);
+      await clientA.images.remove(orphanVoice);
+      assert.strictEqual(cloudEnv.deletedFiles.includes(sharedVoice), false);
+      assert.strictEqual(cloudEnv.deletedFiles.includes(orphanVoice), true);
+
+      // 足迹携带语音创建、替换返回 retiredPhotos、删除回收
+      await assert.rejects(
+        clientA.store.mutateFootprint('create', '', {
+          requestId: 'fpvoicebad1',
+          place: '海边',
+          date: '2026-05-22',
+          photos: [],
+          voiceUrl: 'cloud://cloud1-d8gqi5is99e70295c/couples/other/timeline/footprint-voice-1.mp3',
+        }),
+        /地点、日期或封面无效|INVALID_ARGS/
+      );
+      const fpCreated = await clientA.store.mutateFootprint('create', '', {
+        requestId: 'fpvoiceok1',
+        place: '海边',
+        date: '2026-05-22',
+        photos: [],
+        voiceUrl: fpVoice1,
+        voiceDuration: 36,
+        voiceName: '海浪声',
+      });
+      assert.strictEqual(fpCreated.item.voiceUrl, fpVoice1);
+      const fpUpdated = await clientA.store.mutateFootprint('details', fpCreated.item._id, {
+        revision: 0,
+        place: '海边',
+        date: '2026-05-22',
+        photos: [],
+        voiceUrl: fpVoice2,
+        voiceDuration: 52,
+        voiceName: '合唱',
+      });
+      assert.ok(fpUpdated.retiredPhotos.includes(fpVoice1));
+      const fpDeleted = await clientA.store.mutateFootprint('delete', fpCreated.item._id, {
+        revision: fpUpdated.footprintRevision,
+      });
+      assert.ok(fpDeleted.retiredPhotos.includes(fpVoice2));
+    } finally {
+      Date.now = clock;
+    }
+  });
+
   console.log('\n通过 ' + passed + ' 项配对与防串台测试');
 }
 

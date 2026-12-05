@@ -911,6 +911,203 @@ async function main() {
     assert.strictEqual(timeline.data.groups[timeline.data.monthIndex].key, curKey);
   });
 
+  await check('时光留声工具与全局播放控制：格式/大小校验、单例切换互斥与停播清理', async function () {
+    runtime();
+    const audioContexts = [];
+    let audioOptCalled = false;
+    global.wx.setInnerAudioOption = function (opts) {
+      if (opts && opts.obeyMuteSwitch === false) audioOptCalled = true;
+    };
+    global.wx.createInnerAudioContext = function () {
+      const listeners = {};
+      const ctx = {
+        src: '',
+        duration: 42,
+        currentTime: 0,
+        playCalls: 0,
+        pauseCalls: 0,
+        stopCalls: 0,
+        seekCalls: [],
+        onPlay: fn => { listeners.play = fn; },
+        onPause: fn => { listeners.pause = fn; },
+        onStop: fn => { listeners.stop = fn; },
+        onEnded: fn => { listeners.ended = fn; },
+        onWaiting: fn => { listeners.waiting = fn; },
+        onCanplay: fn => { listeners.canplay = fn; },
+        onTimeUpdate: fn => { listeners.timeUpdate = fn; },
+        onError: fn => { listeners.error = fn; },
+        play: function () { ctx.playCalls += 1; if (listeners.play) listeners.play(); },
+        pause: function () { ctx.pauseCalls += 1; if (listeners.pause) listeners.pause(); },
+        stop: function () { ctx.stopCalls += 1; if (listeners.stop) listeners.stop(); },
+        seek: function (sec) { ctx.currentTime = sec; ctx.seekCalls.push(sec); },
+        destroy: function () {},
+      };
+      audioContexts.push(ctx);
+      return ctx;
+    };
+
+    delete require.cache[require.resolve('../utils/timeline-voice.js')];
+    const voice = require('../utils/timeline-voice.js');
+    voice.resetPlaybackForTest();
+
+    assert.strictEqual(voice.formatDuration(0), '00:00');
+    assert.strictEqual(voice.formatDuration(65), '01:05');
+    assert.strictEqual(voice.sanitizeName('  我的歌.M4A  '), '我的歌');
+    assert.strictEqual(voice.validateLocalAudio({ path: 'tmp/a.mp3', name: 'a.mp3', size: 1024 }).ok, true);
+    assert.strictEqual(voice.validateLocalAudio({ path: 'tmp/a.aac', name: 'a.aac', size: 1024 }).ok, true);
+    assert.strictEqual(voice.validateLocalAudio({ path: 'tmp/a.txt', name: 'a.txt', size: 1024 }).ok, false);
+    assert.strictEqual(voice.validateLocalAudio({ path: 'tmp/big.mp3', name: 'big.mp3', size: 16 * 1024 * 1024 }).ok, false);
+    assert.deepStrictEqual(
+      voice.fromRecord({ voiceUrl: 'cloud://x/voice.mp3', voiceDuration: 18, voiceName: '晴天.mp3' }),
+      { url: 'cloud://x/voice.mp3', duration: 18, name: '晴天' }
+    );
+
+    const states = [];
+    const unsub = voice.subscribe(s => states.push(s));
+    voice.togglePlayback('https://a.test/1.mp3', 30);
+    assert.strictEqual(audioOptCalled, true);
+    assert.strictEqual(voice.getState().playing, true);
+    assert.strictEqual(voice.getState().src, 'https://a.test/1.mp3');
+
+    voice.seekPlayback('https://a.test/1.mp3', 15);
+    assert.strictEqual(voice.getState().currentTime, 15);
+
+    // 切换第二段留声时先停前一段
+    voice.togglePlayback('https://a.test/2.mp3', 50);
+    assert.strictEqual(audioContexts[0].stopCalls >= 1, true);
+    assert.strictEqual(voice.getState().src, 'https://a.test/2.mp3');
+    assert.strictEqual(voice.getState().playing, true);
+
+    voice.stopPlayback();
+    assert.strictEqual(voice.getState().playing, false);
+    assert.strictEqual(voice.getState().src, '');
+    unsub();
+    voice.resetPlaybackForTest();
+  });
+
+  await check('信笺页录音录制/暂停/继续/终止、本地上传、纯留声保存与时光展示停播闭环（零振动）', async function () {
+    const r = runtime();
+    let vibrateCalls = 0;
+    global.wx.vibrateShort = function () { vibrateCalls += 1; };
+    global.wx.vibrateLong = function () { vibrateCalls += 1; };
+    global.wx.navigateBack = function () {};
+    global.wx.getSetting = function (opts) { opts.success({ authSetting: { 'scope.record': true } }); };
+
+    let recorderHandlers = {};
+    let recorderState = { startOpts: null, paused: 0, resumed: 0, stopped: 0 };
+    global.wx.getRecorderManager = function () {
+      return {
+        onStart: fn => { recorderHandlers.start = fn; },
+        onPause: fn => { recorderHandlers.pause = fn; },
+        onResume: fn => { recorderHandlers.resume = fn; },
+        onStop: fn => { recorderHandlers.stop = fn; },
+        onInterruptionBegin: fn => { recorderHandlers.interrupt = fn; },
+        onError: fn => { recorderHandlers.error = fn; },
+        start: function (opts) {
+          recorderState.startOpts = opts;
+          if (recorderHandlers.start) recorderHandlers.start();
+        },
+        pause: function () {
+          recorderState.paused += 1;
+          if (recorderHandlers.pause) recorderHandlers.pause();
+        },
+        resume: function () {
+          recorderState.resumed += 1;
+          if (recorderHandlers.resume) recorderHandlers.resume();
+        },
+        stop: function () {
+          recorderState.stopped += 1;
+          if (recorderHandlers.stop) {
+            recorderHandlers.stop({ tempFilePath: 'tmp/rec-song.mp3', duration: 12400 });
+          }
+        },
+      };
+    };
+
+    global.wx.createInnerAudioContext = function () {
+      return {
+        src: '',
+        duration: 38,
+        currentTime: 0,
+        onPlay: function () {},
+        onPause: function () {},
+        onStop: function () {},
+        onEnded: function () {},
+        onWaiting: function () {},
+        onCanplay: function (fn) { setTimeout(fn, 0); },
+        onTimeUpdate: function () {},
+        onError: function () {},
+        play: function () {},
+        pause: function () {},
+        stop: function () {},
+        seek: function () {},
+        destroy: function () {},
+      };
+    };
+
+    const letter = await openLetter(r, { mode: 'compose' });
+    await letter.startVoiceRecord();
+    assert.strictEqual(letter.data.voiceRecordState, 'recording');
+    assert.strictEqual(recorderState.startOpts.format, 'mp3');
+
+    letter.togglePauseVoiceRecord();
+    assert.strictEqual(letter.data.voiceRecordState, 'paused');
+    assert.strictEqual(recorderState.paused, 1);
+
+    letter.togglePauseVoiceRecord();
+    assert.strictEqual(letter.data.voiceRecordState, 'recording');
+    assert.strictEqual(recorderState.resumed, 1);
+
+    letter.stopVoiceRecord();
+    await tick();
+    assert.strictEqual(letter.data.voiceRecordState, 'idle');
+    assert.strictEqual(recorderState.stopped, 1);
+    assert.ok(letter.data.formVoice && letter.data.formVoice.url === 'saved/tmp/rec-song.mp3');
+    assert.strictEqual(letter.data.formVoice.duration, 12);
+
+    // 不合规格的本地音频拦截（保留原有录音）
+    global.wx.chooseMessageFile = async function () {
+      return { tempFiles: [{ path: 'tmp/bad.exe', name: 'bad.exe', size: 500 }] };
+    };
+    await letter.chooseLocalVoice();
+    assert.strictEqual(letter.data.formVoice.url, 'saved/tmp/rec-song.mp3');
+
+    // 选择合法本地录音并替换
+    global.wx.chooseMessageFile = async function () {
+      return { tempFiles: [{ path: 'tmp/local-wish.m4a', name: '生日快乐.m4a', size: 2048 }] };
+    };
+    await letter.chooseLocalVoice();
+    assert.strictEqual(letter.data.formVoice.url, 'saved/tmp/local-wish.m4a');
+    assert.strictEqual(letter.data.formVoice.name, '生日快乐');
+    assert.strictEqual(letter.data.formVoice.duration, 38);
+
+    // 纯留声（无正文无标题无配图）保存成功
+    await letter.submit();
+    await tick();
+
+    const tl = r.page('timeline');
+    await tl.refresh();
+    assert.strictEqual(tl.data.list.length, 1);
+    const savedItem = tl.data.list[0];
+    assert.strictEqual(savedItem.hasVoice, true);
+    assert.strictEqual(savedItem.voice.url, 'saved/tmp/local-wish.m4a');
+    assert.strictEqual(savedItem.voice.name, '生日快乐');
+
+    // 打开阅读层后关闭，触发 stopPlayback
+    tl.measureCardRect = function (id, cb) { cb(null); };
+    tl.openEntry({ currentTarget: { dataset: { id: savedItem._id } } });
+    await tick();
+    assert.strictEqual(tl.data.readerItem.voice.url, 'saved/tmp/local-wish.m4a');
+    const voiceMod = require('../utils/timeline-voice.js');
+    voiceMod.togglePlayback(savedItem.voice.url, savedItem.voice.duration);
+    tl.closeReader();
+    assert.strictEqual(voiceMod.getState().playing, false);
+
+    assert.strictEqual(vibrateCalls, 0);
+    letter.onUnload();
+    voiceMod.resetPlaybackForTest();
+  });
+
   console.log('\n通过 ' + passed + ' 项');
 }
 
