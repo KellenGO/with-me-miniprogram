@@ -219,7 +219,7 @@
           <textarea class="journal-writing__text journal-writing__text--{{writingRuled}}"
             style="font-family:{{writingFontCss}};text-align:{{align}};color:{{writingInkColor}};"
             placeholder-style="color:{{writingMutedColor}};"
-            value="{{formText}}" maxlength="2000" placeholder="正文" aria-label="正文"
+            value="{{formText}}" maxlength="5000" placeholder="正文" aria-label="正文"
             adjust-position="{{true}}" cursor-spacing="{{20}}" focus="{{writingFocus && !activePanel}}"
             disabled="{{!!activePanel}}" bindinput="onTextInput" bindblur="onWritingBlur" />
           <view wx:if="{{isFootprint && taText}}" class="journal-writing__ta-ref" style="border-color:{{writingMutedColor}};">

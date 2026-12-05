@@ -1,51 +1,144 @@
-<!-- 概念版：四套皮肤也落在皮肤外壳里（圆角描边 / 报框 / 分镜粗框 / 冰箱门），
-     所以复用 styles/concept-skins.wxss 里 .main-shell.<skin> 的外框规则。 -->
+<wxs src="../../utils/sheet-drag.wxs" module="sheetDrag" />
+
 <view
   wx:if="{{conceptLayout}}"
-  class="app-skin skin-{{skinKey}} concept-phone main-shell tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}} message-concept {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
-  style="{{themeStyle}}{{keyboardHeight > 0 ? 'padding-bottom:' + keyboardHeight + 'px;' : ''}}"
+  class="app-skin skin-{{skinKey}} concept-phone main-shell tone-{{myTint}} {{skinKey === 'press' ? 'press-paper' : skinKey}} message-concept"
+  style="{{themeStyle}}"
 >
   <include src="./concepts.wxml" />
 </view>
 
-<view
-  wx:else
-  class="app-skin skin-{{skinKey}} page msg-page {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
-  style="{{themeStyle}}{{keyboardHeight > 0 ? 'padding-bottom:' + keyboardHeight + 'px;' : ''}}"
->
+<view wx:else class="app-skin skin-{{skinKey}} page msg-page" style="{{themeStyle}}">
+  <view class="phead">
+    <view class="phead__badge">
+      <image class="phead__ic" src="/images/ic/message-{{myTint}}.png" mode="aspectFit" />
+    </view>
+    <text class="phead__title">留言</text>
+    <text wx:if="{{unreadCount > 0}}" class="msg-head-unread" aria-label="{{unreadCount}}条未读">{{unreadCount}}</text>
+    <view class="phead__action press-icon" bindtap="openCompose" aria-label="新增留言">
+      <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+    </view>
+  </view>
+
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
-  <block wx:else>
-    <scroll-view class="chat" scroll-y scroll-into-view="{{scrollTo}}" scroll-with-animation>
-      <block wx:if="{{list.length > 0}}">
-        <view wx:for="{{list}}" wx:key="_id" id="m{{item._id}}" class="row row--{{item.side}}">
-          <view wx:if="{{item.showTime}}" class="row__time-wrap">
-            <text class="row__time">{{item.timeText}}</text>
+  <view wx:elif="{{unreadList.length > 0 || readList.length > 0}}" class="note-stream">
+    <view
+      wx:for="{{unreadList}}"
+      wx:key="_id"
+      class="js-note-card note-card note-card--ta note-card--unread press-soft {{item._id === unsealingId ? 'is-unsealing' : ''}} {{flipPhase === 'invert' ? 'is-flip-hold' : flipPhase === 'play' ? 'is-flip-play' : ''}}"
+      style="{{item.flipY || (item.flipSx && item.flipSx !== 1) ? '--flip-y:' + (item.flipY || 0) + 'px;--flip-sx:' + (item.flipSx || 1) + ';' : ''}}"
+      data-id="{{item._id}}"
+      bindtap="unsealMsg"
+      bindlongpress="deleteMsg"
+      hover-class="none"
+      aria-label="未读留言，点击拆开火漆"
+    >
+      <image class="note-wax" src="/images/journal/heart-wax.png" mode="aspectFit" aria-hidden="true" />
+      <view class="note-card__head">
+        <view class="note-card__who">
+          <view class="avatar avatar--{{item.avatarClass}} note-card__av">
+            <image wx:if="{{item.avatar}}" class="avatar__img" src="{{item.avatar}}" mode="aspectFill" />
+            <text wx:else>{{item.initial}}</text>
           </view>
+          <text class="note-card__name">{{item.whoName}}</text>
+          <text class="note-card__time">{{item.timeText}}</text>
+        </view>
+      </view>
+      <text class="note-card__text">{{item.text}}</text>
+    </view>
 
-          <view class="bubble-wrap">
-            <view class="avatar avatar--{{item.avatarClass}} bubble__av" wx:if="{{!item.mine}}">
-              <image wx:if="{{item.avatar}}" class="avatar__img" src="{{item.avatar}}" mode="aspectFill" />
-              <text wx:else>{{item.initial}}</text>
-            </view>
-            <view class="bubble bubble--{{item.side}} {{item._id === justSentId ? 'bubble--sent' : ''}}" data-id="{{item._id}}" bindlongpress="deleteMsg"><text>{{item.text}}</text></view>
+    <view wx:if="{{unreadList.length > 0 && readList.length > 0}}" class="stream-divider {{unreadList.length === 1 && unsealingId === unreadList[0]._id ? 'is-fading' : ''}}" aria-hidden="true"></view>
+
+    <view
+      wx:for="{{readList}}"
+      wx:key="_id"
+      class="js-note-card note-card {{item.mine ? 'note-card--mine' : 'note-card--ta'}} {{index % 2 === 0 ? 'note-card--odd' : 'note-card--even'}} {{item._id === justSentId ? 'note-card--fresh' : ''}} {{item._id === slidingId ? 'note-card--sliding' : ''}} {{item._id === removingId ? 'note-card--removing' : ''}} {{flipPhase === 'invert' ? 'is-flip-hold' : flipPhase === 'play' ? 'is-flip-play' : ''}}"
+      style="{{item.flipY || (item.flipSx && item.flipSx !== 1) ? '--flip-y:' + (item.flipY || 0) + 'px;--flip-sx:' + (item.flipSx || 1) + ';' : ''}}"
+      data-id="{{item._id}}"
+      bindlongpress="deleteMsg"
+    >
+      <image wx:if="{{index % 2 === 0}}" class="note-tape" src="/images/journal/washi-tape.png" mode="aspectFit" aria-hidden="true" />
+      <image wx:else class="note-clip" src="/images/journal/paperclip.png" mode="aspectFit" aria-hidden="true" />
+      <view class="note-card__head">
+        <view class="note-card__who">
+          <view class="avatar avatar--{{item.avatarClass}} note-card__av">
+            <image wx:if="{{item.avatar}}" class="avatar__img" src="{{item.avatar}}" mode="aspectFill" />
+            <text wx:else>{{item.initial}}</text>
+          </view>
+          <text class="note-card__name">{{item.whoName}}</text>
+          <text class="note-card__time">{{item.timeText}}</text>
+        </view>
+        <view wx:if="{{item.mine}}" class="note-del-btn press-icon" data-id="{{item._id}}" catchtap="deleteMsg" aria-label="删除">
+          <image class="note-del-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+        </view>
+      </view>
+      <text class="note-card__text">{{item.text}}</text>
+    </view>
+  </view>
+
+  <view wx:else class="empty">
+    <image class="empty__pet" src="/images/journal/envelope-kitten.png" mode="aspectFit" />
+    <text>暂无留言</text>
+    <button class="btn btn--small" bindtap="openCompose">新增留言</button>
+  </view>
+</view>
+
+<!-- ============ 轻量写便签弹层（五套皮肤共用） ============ -->
+<root-portal wx:if="{{composing || composingMounted}}" enable="{{true}}">
+  <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+    <view class="mask mask--motion mask--msg-compose {{composingVisible || (composing && !composingMounted) ? 'is-open' : ''}}" bindtap="closeCompose" catchtouchmove="noop"></view>
+    <view
+      class="sheet sheet--motion sheet--msg-compose {{composingVisible || (composing && !composingMounted) ? 'is-open' : ''}} {{keyboardHeight > 0 ? 'is-keyboard-open' : ''}}"
+      style="{{keyboardHeight > 0 ? '--kb-h:' + keyboardHeight + 'px;' : ''}}"
+    >
+      <view
+        class="sheet__drag"
+        data-sheet=".sheet--msg-compose"
+        data-mask=".mask--msg-compose"
+        data-close="closeCompose"
+        dragvisible="{{composingVisible}}"
+        change:dragvisible="{{sheetDrag.onVisibleChange}}"
+        bindtouchstart="{{sheetDrag.onStart}}"
+        catchtouchmove="{{sheetDrag.onMove}}"
+        bindtouchend="{{sheetDrag.onEnd}}"
+        bindtouchcancel="{{sheetDrag.onEnd}}"
+      >
+        <view class="sheet__grab"></view>
+        <view class="sheet__head">
+          <text class="sheet__title">留言</text>
+          <text class="msg-sheet-count">{{draftLen}}/120</text>
+          <view class="sheet__close press-icon" bindtap="closeCompose" aria-label="关闭">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
           </view>
         </view>
-      </block>
-
-      <view wx:else class="chat-empty">
-        <image class="empty__pet" src="/images/journal/envelope-kitten.png" mode="aspectFit" />
-        <text>暂无留言</text>
       </view>
-    </scroll-view>
 
-    <view class="composer">
-      <input class="composer__input" value="{{draft}}" placeholder="输入留言" maxlength="200"
-        adjust-position="{{false}}" hold-keyboard="{{true}}" confirm-type="send"
-        bindinput="onInput" bindconfirm="send" bindkeyboardheightchange="onKeyboardHeight" bindblur="onInputBlur" />
-      <view class="composer__send press-icon {{draft ? 'is-on' : ''}}" bindtap="send" aria-label="发送">
-        <image class="composer__ic" src="/images/ic/send-white.png" mode="aspectFit" />
+      <scroll-view class="sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
+        <view id="kb-msg-text" class="field">
+          <textarea
+            class="textarea msg-textarea"
+            value="{{draft}}"
+            maxlength="120"
+            placeholder="留言"
+            adjust-position="{{false}}"
+            show-confirm-bar="{{false}}"
+            data-kb-target="kb-msg-text"
+            bindinput="onInput"
+            bindfocus="onKbFocus"
+            bindblur="onKbBlur"
+            bindkeyboardheightchange="onKbHeightChange"
+          />
+        </view>
+      </scroll-view>
+
+      <view class="btn-row msg-sheet-foot">
+        <button class="btn btn--ghost" bindtap="closeCompose">取消</button>
+        <button class="btn grow" disabled="{{!draft || sending}}" bindtap="send">
+          <image class="btn__ic" src="/images/ic/send-white.png" mode="aspectFit" aria-hidden="true" />
+          <text>贴上</text>
+        </button>
       </view>
     </view>
-  </block>
-</view>
+  </view>
+</root-portal>

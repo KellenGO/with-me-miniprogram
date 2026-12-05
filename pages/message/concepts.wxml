@@ -1,14 +1,4 @@
-<!-- 留言 · 四套皮肤的概念版版式。
-
-     数据沿用 message.js 的 list（已有 mine / showTime / timeText / initial /
-     avatar 这些展示字段），只用 skinKey 决定气泡落在哪套形态里。
-
-     结构照参考稿：页头（返回 + 留言）→ 可滚动的聊天流（时间戳居中、对方带
-     小头像、自己靠右）→ 底部输入条。气泡形态已经写在
-     styles/concept-pages.wxss 的 .chat-bubble 里（comic 粗描边硬投影 /
-     press 只留左侧竖线 / fridge 便签微旋转加圆点磁钉），这里只负责排列。
-
-     输入条位于滚动区域下方。 -->
+<!-- 留言 · 四套概念皮肤统一版式：错落阶梯便签流 + 未读跨栏小火漆 -->
 <view class="ext-view message-view">
   <view class="screen-head">
     <view class="screen-head__main">
@@ -17,57 +7,73 @@
       </view>
       <text class="screen-head__title">留言</text>
     </view>
+    <view class="msg-concept-actions">
+      <text wx:if="{{unreadCount > 0}}" class="msg-concept-unread" aria-label="{{unreadCount}}条未读">{{unreadCount}}</text>
+      <view class="screen-action" bindtap="openCompose" aria-label="新增留言">
+        <image class="screen-action__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+        <text>新增</text>
+      </view>
+    </view>
   </view>
 
   <view wx:if="{{loading}}" class="loading">加载中…</view>
 
-  <scroll-view
-    wx:else
-    class="message-scroll"
-    scroll-y
-    enhanced
-    show-scrollbar="{{false}}"
-    scroll-into-view="{{scrollTo}}"
-    scroll-with-animation
-  >
-    <view class="chat-log">
-      <block wx:if="{{list.length > 0}}">
-        <block wx:for="{{list}}" wx:key="_id">
-          <text wx:if="{{item.showTime}}" class="chat-time">{{item.timeText}}</text>
-
-          <view id="m{{item._id}}" class="chat-row {{item.mine ? 'chat-row--mine' : ''}}">
-            <view wx:if="{{!item.mine}}" class="concept-avatar concept-avatar--{{item.avatarClass}}">
-              <image wx:if="{{item.avatar}}" class="concept-avatar__photo" src="{{item.avatar}}" mode="aspectFill" />
-              <text wx:else>{{item.initial}}</text>
-            </view>
-            <view class="chat-bubble {{item._id === justSentId ? 'bubble--sent' : ''}}" data-id="{{item._id}}" bindlongpress="deleteMsg">{{item.text}}</view>
+  <view wx:elif="{{unreadList.length > 0 || readList.length > 0}}" class="note-stream">
+    <view
+      wx:for="{{unreadList}}"
+      wx:key="_id"
+      class="js-note-card note-card note-card--ta note-card--unread {{item._id === unsealingId ? 'is-unsealing' : ''}} {{flipPhase === 'invert' ? 'is-flip-hold' : flipPhase === 'play' ? 'is-flip-play' : ''}}"
+      style="{{item.flipY || (item.flipSx && item.flipSx !== 1) ? '--flip-y:' + (item.flipY || 0) + 'px;--flip-sx:' + (item.flipSx || 1) + ';' : ''}}"
+      data-id="{{item._id}}"
+      bindtap="unsealMsg"
+      bindlongpress="deleteMsg"
+      aria-label="未读留言，点击拆开火漆"
+    >
+      <view class="note-magnet" aria-hidden="true"></view>
+      <image class="note-wax" src="/images/journal/heart-wax.png" mode="aspectFit" aria-hidden="true" />
+      <view class="note-card__head">
+        <view class="note-card__who">
+          <view class="concept-avatar concept-avatar--{{item.avatarClass}}">
+            <image wx:if="{{item.avatar}}" class="concept-avatar__photo" src="{{item.avatar}}" mode="aspectFill" />
+            <text wx:else>{{item.initial}}</text>
           </view>
-        </block>
-      </block>
-
-      <view wx:else class="ext-empty">
-        <image class="ext-empty__pet" src="/images/journal/envelope-kitten.png" mode="aspectFit" />
-        <text class="ext-empty__text">暂无留言</text>
+          <text class="note-card__name">{{item.whoName}}</text>
+          <text class="note-card__time">{{item.timeText}}</text>
+        </view>
       </view>
+      <text class="note-card__text">{{item.text}}</text>
     </view>
-  </scroll-view>
 
-  <!-- 输入条放在 scroll-view 外面：scroll-view 里的 sticky 在真机上不可靠，
-       旧版留言页也是把它作为兄弟节点固定在底部的。 -->
-  <view class="chat-compose">
-    <input
-      class="chat-compose__input"
-      value="{{draft}}"
-      placeholder="留言"
-      maxlength="200"
-      adjust-position="{{false}}"
-      hold-keyboard="{{true}}"
-      confirm-type="send"
-      bindinput="onInput"
-      bindconfirm="send"
-      bindkeyboardheightchange="onKeyboardHeight"
-      bindblur="onInputBlur"
-    />
-    <view class="screen-submit chat-compose__send {{draft ? 'is-on' : ''}}" bindtap="send" aria-label="发送">发送</view>
+    <view wx:if="{{unreadList.length > 0 && readList.length > 0}}" class="stream-divider {{unreadList.length === 1 && unsealingId === unreadList[0]._id ? 'is-fading' : ''}}" aria-hidden="true"></view>
+
+    <view
+      wx:for="{{readList}}"
+      wx:key="_id"
+      class="js-note-card note-card {{item.mine ? 'note-card--mine' : 'note-card--ta'}} {{index % 2 === 0 ? 'note-card--odd' : 'note-card--even'}} {{item._id === justSentId ? 'note-card--fresh' : ''}} {{item._id === slidingId ? 'note-card--sliding' : ''}} {{item._id === removingId ? 'note-card--removing' : ''}} {{flipPhase === 'invert' ? 'is-flip-hold' : flipPhase === 'play' ? 'is-flip-play' : ''}}"
+      style="{{item.flipY || (item.flipSx && item.flipSx !== 1) ? '--flip-y:' + (item.flipY || 0) + 'px;--flip-sx:' + (item.flipSx || 1) + ';' : ''}}"
+      data-id="{{item._id}}"
+      bindlongpress="deleteMsg"
+    >
+      <view class="note-magnet" aria-hidden="true"></view>
+      <view class="note-card__head">
+        <view class="note-card__who">
+          <view class="concept-avatar concept-avatar--{{item.avatarClass}}">
+            <image wx:if="{{item.avatar}}" class="concept-avatar__photo" src="{{item.avatar}}" mode="aspectFill" />
+            <text wx:else>{{item.initial}}</text>
+          </view>
+          <text class="note-card__name">{{item.whoName}}</text>
+          <text class="note-card__time">{{item.timeText}}</text>
+        </view>
+        <view wx:if="{{item.mine}}" class="note-del-btn press-icon" data-id="{{item._id}}" catchtap="deleteMsg" aria-label="删除">
+          <image class="note-del-btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
+        </view>
+      </view>
+      <text class="note-card__text">{{item.text}}</text>
+    </view>
+  </view>
+
+  <view wx:else class="ext-empty">
+    <image class="ext-empty__pet" src="/images/journal/envelope-kitten.png" mode="aspectFit" />
+    <text class="ext-empty__text">暂无留言</text>
   </view>
 </view>

@@ -1,0 +1,1690 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>With ME · 留言改版 A / B 对比</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Songti SC", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  h1, h2, h3, p { margin: 0; }
+  button, textarea { font: inherit; color: inherit; }
+  button { border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid #5E7EA4; outline-offset: 2px; }
+
+  body {
+    margin: 0;
+    color: #3D312B;
+    background-color: #EFE9DE;
+    background-image: radial-gradient(rgba(140, 118, 98, 0.22) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+
+  .workbench {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 20px 18px 36px;
+  }
+
+  /* ---------- 顶部对比控制条 ---------- */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 18px;
+    padding: 14px 18px;
+    margin-bottom: 22px;
+    background: #FFFDF7;
+    border: 1.5px solid #CFC1AC;
+    border-radius: 16px;
+    box-shadow: 0 3px 0 rgba(116, 94, 72, 0.14);
+  }
+  .topbar__title {
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #3D312B;
+  }
+  .topbar__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ctrl-divider {
+    width: 1px;
+    height: 20px;
+    background: #E3D9C8;
+  }
+  .tone-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px 4px 6px;
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    font-size: 12px;
+    color: #7A6C63;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .tone-btn:hover { background: #F3EAE0; }
+  .tone-btn[aria-pressed="true"] {
+    background: #F5EFE4;
+    border-color: #CFC1AC;
+    color: #3D312B;
+    font-weight: 600;
+  }
+  .tone-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+  }
+  .tone-swatch::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 50%;
+    background: var(--ta-sample);
+  }
+
+  .skin-btn {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1.5px solid #E3D9C8;
+    background: #FAF6EE;
+    font-size: 12px;
+    color: #7A6C63;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .skin-btn:hover { border-color: #CFC1AC; color: #3D312B; }
+  .skin-btn[aria-pressed="true"] {
+    background: #3D312B;
+    border-color: #3D312B;
+    color: #FFFDF7;
+    font-weight: 600;
+  }
+
+  .sim-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1.5px solid #CFC1AC;
+    background: #FFFDF7;
+    font-size: 12px;
+    font-weight: 600;
+    color: #3D312B;
+    box-shadow: 0 2px 0 rgba(116, 94, 72, 0.12);
+    transition: transform 100ms ease, background-color 150ms ease;
+  }
+  .sim-btn:hover { background: #F5EFE4; }
+  .sim-btn:active { transform: translateY(1px); }
+  .sim-btn--primary {
+    background: #8C6249;
+    border-color: #684531;
+    color: #FFFFFF;
+  }
+  .sim-btn--primary:hover { background: #7D553E; }
+
+  /* ---------- 双手机并排舞台 ---------- */
+  .stage {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 375px));
+    justify-content: center;
+    gap: 24px 36px;
+  }
+  @media (max-width: 840px) {
+    .stage { grid-template-columns: minmax(0, 375px); }
+    .ctrl-divider { display: none; }
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .column__label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    font-family: var(--serif);
+    font-size: 15px;
+    font-weight: 700;
+    color: #3D312B;
+  }
+  .column__tag {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #7A6C63;
+    background: #FFFDF7;
+    border: 1px solid #CFC1AC;
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  /* ---------- 主题色变量（与 utils/theme.js 保持一致） ---------- */
+  .phone[data-theme="oat"] {
+    --bg: #F5EFE4;
+    --bg-dot: rgba(140, 118, 98, 0.22);
+    --surface: #FFFDF7;
+    --surface-soft: #EFE7D8;
+    --line: #E3D9C8;
+    --line-strong: #CFC1AC;
+    --paper-shadow: rgba(116, 94, 72, 0.14);
+    --ink: #3D312B;
+    --ink-mid: #7A6C63;
+    --ink-soft: #A39488;
+    --primary: #8C6249;
+    --deep: #684531;
+    --soft: #F3EAE0;
+    --primary-line: #DECBB7;
+    --rgb: 140, 98, 73;
+    --ta: #C4757B;
+    --ta-deep: #944D53;
+    --ta-soft: #F9ECEC;
+    --ta-line: #E8CCCE;
+    --ta-rgb: 196, 117, 123;
+    --village-sky: #EDE5CC;
+    --comic-paper: #F4E7C8;
+    --comic-partner: #F7ECE9;
+    --fridge-metal: #DFDFD0;
+    --fridge-mine: #FFFBEE;
+    --fridge-ta: #FDF4F4;
+  }
+  .phone[data-theme="caramel"] {
+    --bg: #F4E5CE;
+    --bg-dot: rgba(148, 96, 56, 0.22);
+    --surface: #FFFBF2;
+    --surface-soft: #EEDAC0;
+    --line: #E2CEB3;
+    --line-strong: #CEB28E;
+    --paper-shadow: rgba(130, 82, 42, 0.15);
+    --ink: #472E1E;
+    --ink-mid: #7E5F4B;
+    --ink-soft: #AA8D78;
+    --primary: #B56537;
+    --deep: #884620;
+    --soft: #F9ECDC;
+    --primary-line: #E7C8AB;
+    --rgb: 181, 101, 55;
+    --ta: #C4756B;
+    --ta-deep: #954D45;
+    --ta-soft: #FAECEA;
+    --ta-line: #E9C8C4;
+    --ta-rgb: 196, 117, 107;
+    --village-sky: #F0E3C6;
+    --comic-paper: #F5E5C5;
+    --comic-partner: #F8EDE9;
+    --fridge-metal: #E0DECC;
+    --fridge-mine: #FFF9EE;
+    --fridge-ta: #FCF3F1;
+  }
+  .phone[data-theme="matcha"] {
+    --bg: #ECF0E4;
+    --bg-dot: rgba(85, 127, 90, 0.22);
+    --surface: #FDFDF7;
+    --surface-soft: #E2E8D8;
+    --line: #D4DEC9;
+    --line-strong: #BAC8AC;
+    --paper-shadow: rgba(74, 106, 78, 0.14);
+    --ink: #313B32;
+    --ink-mid: #647266;
+    --ink-soft: #919E92;
+    --primary: #557F5A;
+    --deep: #3B5F40;
+    --soft: #EAF1E6;
+    --primary-line: #C2D5BE;
+    --rgb: 85, 127, 90;
+    --ta: #C47D6E;
+    --ta-deep: #955447;
+    --ta-soft: #FAEEEB;
+    --ta-line: #E9CDC7;
+    --ta-rgb: 196, 125, 110;
+    --village-sky: #E5ECCF;
+    --comic-paper: #EDE8C9;
+    --comic-partner: #F5EDE9;
+    --fridge-metal: #D8E4D2;
+    --fridge-mine: #FAFDF5;
+    --fridge-ta: #FBF4F1;
+  }
+  .phone[data-theme="rose"] {
+    --bg: #F6EAE8;
+    --bg-dot: rgba(185, 111, 123, 0.22);
+    --surface: #FFFCF9;
+    --surface-soft: #EFE0DE;
+    --line: #E8D4D2;
+    --line-strong: #D6B8B6;
+    --paper-shadow: rgba(150, 92, 100, 0.14);
+    --ink: #453134;
+    --ink-mid: #7D6568;
+    --ink-soft: #A68E91;
+    --primary: #B96F7B;
+    --deep: #8D4B56;
+    --soft: #F9ECEE;
+    --primary-line: #E9C8CE;
+    --rgb: 185, 111, 123;
+    --ta: #6A84A4;
+    --ta-deep: #4B627E;
+    --ta-soft: #EDF2F7;
+    --ta-line: #CBD7E5;
+    --ta-rgb: 106, 132, 164;
+    --village-sky: #F0E2DC;
+    --comic-paper: #F5E5D5;
+    --comic-partner: #F1F4F8;
+    --fridge-metal: #E0DDDB;
+    --fridge-mine: #FFF9FA;
+    --fridge-ta: #F4F7FB;
+  }
+  .phone[data-theme="mist"] {
+    --bg: #EFF2F5;
+    --bg-dot: rgba(94, 126, 164, 0.22);
+    --surface: #FCFDFE;
+    --surface-soft: #E7ECF1;
+    --line: #DAE1E8;
+    --line-strong: #C3CDD7;
+    --paper-shadow: rgba(74, 98, 126, 0.14);
+    --ink: #313946;
+    --ink-mid: #646F7F;
+    --ink-soft: #919CAB;
+    --primary: #5E7EA4;
+    --deep: #415D80;
+    --soft: #EAF0F6;
+    --primary-line: #C2D2E3;
+    --rgb: 94, 126, 164;
+    --ta: #C27A86;
+    --ta-deep: #92515D;
+    --ta-soft: #F9ECEE;
+    --ta-line: #E8CBD0;
+    --ta-rgb: 194, 122, 134;
+    --village-sky: #E0EAE6;
+    --comic-paper: #ECE8D6;
+    --comic-partner: #F7EFF2;
+    --fridge-metal: #D5E3E2;
+    --fridge-mine: #F8FBFE;
+    --fridge-ta: #FCF4F6;
+  }
+
+  /* ---------- 手机外壳与五套皮肤底纹 ---------- */
+  .phone {
+    position: relative;
+    width: 100%;
+    height: 676px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--ink);
+    background-color: var(--bg);
+    border: 2px solid #AFA593;
+    border-radius: 26px;
+    box-shadow: 0 6px 0 #D8D0C1, 0 18px 34px -18px rgba(61, 49, 43, 0.35);
+    transition: background-color 180ms ease;
+  }
+  .phone[data-skin="stickers"] {
+    background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .phone[data-skin="village"] {
+    background-color: var(--village-sky);
+    background-image:
+      radial-gradient(ellipse at top, var(--surface-soft), transparent 380px),
+      radial-gradient(rgba(var(--rgb), 0.16) 1px, transparent 1px);
+    background-size: 100% 100%, 16px 16px;
+  }
+  .phone[data-skin="press"] {
+    background-color: var(--surface);
+    background-image: linear-gradient(90deg, rgba(var(--rgb), 0.08), transparent 10px, transparent calc(100% - 10px), rgba(var(--rgb), 0.08));
+  }
+  .phone[data-skin="comic"] {
+    background-color: var(--bg);
+    background-image: radial-gradient(rgba(40, 35, 30, 0.065) 1px, transparent 1px);
+    background-size: 10px 10px;
+    border-color: #28231E;
+    box-shadow: 4px 4px 0 rgba(40, 35, 30, 0.22);
+  }
+  .phone[data-skin="fridge"] {
+    background-color: var(--fridge-metal);
+    background-image:
+      linear-gradient(90deg, rgba(255, 255, 255, 0.52), transparent 16%, rgba(255, 255, 255, 0.25) 54%, rgba(53, 72, 59, 0.12)),
+      linear-gradient(180deg, var(--surface-soft) 0%, var(--fridge-metal) 100%);
+  }
+
+  /* ---------- 手机顶部导航 ---------- */
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px 12px;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(var(--rgb), 0.12);
+    background: rgba(255, 255, 255, 0.35);
+    backdrop-filter: blur(6px);
+  }
+  .phone[data-skin="press"] .nav {
+    background: var(--surface);
+    border-bottom: 2px solid var(--ink);
+  }
+  .phone[data-skin="comic"] .nav {
+    background: var(--surface);
+    border-bottom: 2px solid var(--ink);
+  }
+  .nav__left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .nav__btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface);
+    border: 1.5px solid var(--line-strong);
+    color: var(--ink);
+    transition: transform 100ms ease, background-color 140ms ease;
+  }
+  .nav__btn:active { transform: scale(0.94); }
+  .nav__btn--add {
+    background: var(--primary);
+    border-color: var(--deep);
+    color: #FFFFFF;
+    box-shadow: 0 2px 0 var(--paper-shadow);
+  }
+  .phone[data-skin="comic"] .nav__btn {
+    border-radius: 6px;
+    border: 2px solid var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+  .phone[data-skin="press"] .nav__btn {
+    border-radius: 3px;
+    border-color: var(--ink);
+  }
+  .nav__title {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .nav__right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .unread-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--ta);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* ---------- 手机滚动区 ---------- */
+  .phone__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px 16px 24px;
+    scrollbar-width: thin;
+  }
+
+  /* ---------- 共用小头像与图标 ---------- */
+  .av {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #FFFFFF;
+    background: var(--primary);
+    flex-shrink: 0;
+  }
+  .av--ta { background: var(--ta); }
+  .ic {
+    width: 17px;
+    height: 17px;
+    display: block;
+  }
+  .ic--sm {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* ---------- 方案 A：便签流（错落阶梯 + 未读跨栏置顶 + 小火漆） ---------- */
+  .note-stream {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    padding-top: 8px;
+  }
+  .stream-divider {
+    height: 1px;
+    margin: 2px 6px;
+    border-top: 1px dashed var(--line-strong);
+    opacity: 0.65;
+  }
+  .note-card {
+    position: relative;
+    width: 88%;
+    padding: 13px 15px 14px;
+    background: var(--surface);
+    border: 1.5px solid var(--line-strong);
+    border-radius: 10px;
+    box-shadow: 0 3px 0 var(--paper-shadow);
+    transition: background-color 160ms ease, border-color 160ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+  .note-card--ta {
+    align-self: flex-start;
+    border-color: var(--ta-line);
+  }
+  .note-card--mine {
+    align-self: flex-end;
+    border-color: var(--primary-line);
+  }
+  .note-card--unread {
+    width: 100%;
+    align-self: stretch;
+    border-color: var(--ta);
+    cursor: pointer;
+  }
+  .note-card--unread:hover {
+    transform: translateY(-1px);
+  }
+  .note-card--unread .note-card__head {
+    padding-right: 28px;
+  }
+  .note-card--fresh {
+    animation: notePop 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  @keyframes notePop {
+    0% { opacity: 0.45; transform: scale(0.97); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+
+  /* 装饰性配件（胶带 / 回形针 / 扁平小磁贴 / 火漆封口 / 漫画角标） */
+  .note-tape {
+    display: none;
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    width: 64px;
+    height: 18px;
+    transform: translateX(-50%) rotate(-1.6deg);
+    pointer-events: none;
+    opacity: 0.88;
+    z-index: 2;
+  }
+  .note-clip {
+    display: none;
+    position: absolute;
+    top: -11px;
+    right: 16px;
+    width: 21px;
+    height: 27px;
+    object-fit: contain;
+    transform: rotate(10deg);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .note-magnet {
+    display: none;
+    position: absolute;
+    top: -5px;
+    right: 15px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--primary);
+    border: 1.5px solid var(--deep);
+    box-shadow: 1px 2px 0 rgba(85, 73, 57, 0.2);
+    z-index: 2;
+  }
+  .note-card--ta .note-magnet,
+  .pinned-note--ta .note-magnet {
+    background: var(--ta);
+    border-color: var(--ta-deep);
+  }
+  .note-wax {
+    display: none;
+    position: absolute;
+    top: -10px;
+    right: 12px;
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    transform: rotate(-8deg);
+    filter: drop-shadow(0 2px 3px rgba(90, 42, 46, 0.28));
+    pointer-events: none;
+    z-index: 3;
+  }
+  .note-card--unread .note-wax,
+  .pinned-note--unread .note-wax {
+    display: block;
+  }
+
+  /* 1) stickers 贴纸册：干净圆角手账便签（方格/细横线 + 胶带/回形针交替） */
+  .phone[data-skin="stickers"] .note-stream { gap: 16px; }
+  .phone[data-skin="stickers"] .note-card {
+    border-radius: 10px;
+    padding: 15px 15px 14px;
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 2px 0 rgba(116, 94, 72, 0.08), 0 6px 14px -10px rgba(61, 49, 43, 0.2);
+  }
+  .phone[data-skin="stickers"] .note-card--mine {
+    background-color: var(--surface);
+    background-image:
+      linear-gradient(rgba(var(--rgb), 0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(var(--rgb), 0.055) 1px, transparent 1px);
+    background-size: 14px 14px, 14px 14px;
+  }
+  .phone[data-skin="stickers"] .note-card--ta {
+    background-color: color-mix(in srgb, var(--surface) 78%, var(--ta-soft));
+    background-image:
+      repeating-linear-gradient(180deg, transparent 0 23px, rgba(var(--ta-rgb), 0.11) 23px 24px);
+    background-size: 100% 24px;
+    background-position: 0 41px;
+  }
+  .phone[data-skin="stickers"] .note-card--unread {
+    background-color: var(--ta-soft);
+    border: 1.5px solid var(--ta);
+    box-shadow: 0 3px 0 rgba(var(--ta-rgb), 0.18), 0 10px 18px -10px rgba(var(--ta-rgb), 0.28);
+  }
+  .phone[data-skin="stickers"] .note-card:nth-child(odd) { transform: rotate(-0.35deg); }
+  .phone[data-skin="stickers"] .note-card:nth-child(even) { transform: rotate(0.35deg); }
+  .phone[data-skin="stickers"] .note-card--unread,
+  .phone[data-skin="stickers"] .note-card--unread:hover { transform: none; }
+  .phone[data-skin="stickers"] .note-card:nth-child(odd) .note-tape { display: block; }
+  .phone[data-skin="stickers"] .note-card:nth-child(even) .note-clip { display: block; }
+  .phone[data-skin="stickers"] .note-card--unread .note-clip { display: none; }
+
+  /* 2) fridge 冰箱贴：淡米白错落便签 + 未读跨栏贴纸 + 右上小火漆 */
+  .phone[data-skin="fridge"] .note-stream { gap: 15px; padding-top: 8px; }
+  .phone[data-skin="fridge"] .note-card {
+    border-radius: 7px 9px 12px 7px;
+    border: 1px solid rgba(152, 165, 154, 0.6);
+    padding: 14px 15px 14px;
+    box-shadow: 2px 4px 6px rgba(36, 58, 46, 0.14);
+  }
+  .phone[data-skin="fridge"] .note-card--mine {
+    background-color: #FFFDF4;
+    background-image: repeating-linear-gradient(180deg, transparent 0 23px, rgba(var(--rgb), 0.08) 23px 24px);
+    background-position: 0 40px;
+  }
+  .phone[data-skin="fridge"] .note-card--ta {
+    background-color: #FAF8F4;
+    border-color: rgba(152, 165, 154, 0.66);
+    background-image: repeating-linear-gradient(180deg, transparent 0 23px, rgba(var(--ta-rgb), 0.07) 23px 24px);
+    background-position: 0 40px;
+  }
+  .phone[data-skin="fridge"] .note-card--unread {
+    background-color: var(--ta-soft);
+    border: 1.5px solid var(--ta);
+    box-shadow: 2px 5px 10px rgba(var(--ta-rgb), 0.2);
+    background-image: repeating-linear-gradient(180deg, transparent 0 23px, rgba(var(--ta-rgb), 0.11) 23px 24px);
+    background-position: 0 40px;
+  }
+  .phone[data-skin="fridge"] .note-card--unread .note-magnet {
+    left: 16px;
+    right: auto;
+    box-shadow: 0 0 0 3px rgba(var(--ta-rgb), 0.25), 1px 2px 0 rgba(85, 73, 57, 0.2);
+  }
+  .phone[data-skin="fridge"] .note-card:nth-child(odd) { transform: rotate(-0.85deg); }
+  .phone[data-skin="fridge"] .note-card:nth-child(even) { transform: rotate(0.75deg); }
+  .phone[data-skin="fridge"] .note-card--unread { transform: rotate(-0.3deg); }
+  .phone[data-skin="fridge"] .note-magnet { display: block; }
+
+  /* 3) village 宠物村：手剪暖纸便签（无打孔，柔圆手账边框 + 内细虚线 + 轻横线） */
+  .phone[data-skin="village"] .note-stream { gap: 14px; }
+  .phone[data-skin="village"] .note-card {
+    border-radius: 11px 17px 14px 9px;
+    border: 1.5px solid #B5B893;
+    padding: 14px 15px 14px;
+    box-shadow: 0 3px 0 rgba(165, 178, 138, 0.24);
+    background-color: #FFFDF3;
+    background-image: repeating-linear-gradient(180deg, transparent 0 23px, rgba(139, 152, 107, 0.12) 23px 24px);
+    background-position: 0 39px;
+  }
+  .phone[data-skin="village"] .note-card--ta {
+    background-color: color-mix(in srgb, #FFFDF5 65%, var(--ta-soft));
+    border-color: var(--ta-line);
+    background-image: repeating-linear-gradient(180deg, transparent 0 23px, rgba(var(--ta-rgb), 0.11) 23px 24px);
+  }
+  .phone[data-skin="village"] .note-card--unread {
+    background-color: var(--ta-soft);
+    border-color: var(--ta);
+  }
+  .phone[data-skin="village"] .note-card::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1px dashed rgba(var(--rgb), 0.14);
+    border-radius: 8px 13px 10px 6px;
+    pointer-events: none;
+  }
+  .phone[data-skin="village"] .note-card--ta::after {
+    border-color: rgba(var(--ta-rgb), 0.18);
+  }
+
+  /* 4) press 双人画报：无框双栏线排版（靠左右错落 + 衬线署名，未读双细线整栏封蜡） */
+  .phone[data-skin="press"] .note-stream { gap: 10px; }
+  .phone[data-skin="press"] .note-card {
+    border-radius: 0;
+    border: 0;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 4px 11px;
+    box-shadow: none;
+    background: transparent;
+  }
+  .phone[data-skin="press"] .note-card__name {
+    font-family: var(--serif);
+    font-size: 13.5px;
+  }
+  .phone[data-skin="press"] .note-card--ta .note-card__name {
+    color: var(--ta-deep);
+  }
+  .phone[data-skin="press"] .note-card--unread {
+    background-color: var(--ta-soft);
+    border-top: 3px double var(--ink);
+    border-bottom: 3px double var(--ink);
+    padding: 12px 12px 13px;
+  }
+  .phone[data-skin="press"] .note-card__head {
+    margin-bottom: 5px;
+  }
+  .phone[data-skin="press"] .note-card--unread .note-wax {
+    top: -8px;
+    right: 8px;
+  }
+
+  /* 5) comic 猫狗漫画：素净分镜格（Ta 带淡网点，未读跨栏抬升+火漆） */
+  .phone[data-skin="comic"] .note-stream { gap: 13px; }
+  .phone[data-skin="comic"] .note-card {
+    border-radius: 5px;
+    border: 1.5px solid #28231E;
+    box-shadow: 3px 3px 0 rgba(40, 35, 30, 0.14);
+    padding: 12px 14px 13px;
+    background-color: #FFFDF8;
+  }
+  .phone[data-skin="comic"] .note-card__head {
+    margin-bottom: 6px;
+  }
+  .phone[data-skin="comic"] .note-card--ta {
+    background-image: radial-gradient(rgba(40, 35, 30, 0.055) 1px, transparent 1px);
+    background-size: 7px 7px;
+  }
+  .phone[data-skin="comic"] .note-card--unread {
+    background-color: var(--ta-soft);
+    background-image: none;
+    border: 2px solid #28231E;
+    box-shadow: 4px 4px 0 #28231E;
+  }
+
+  .note-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  .note-card__who {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .note-card__name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .note-card__time {
+    font-size: 11px;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .note-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .del-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-soft);
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .del-btn:hover {
+    background: var(--surface-soft);
+    color: var(--ta-deep);
+  }
+  .note-card__text {
+    font-size: 14.5px;
+    line-height: 24px;
+    color: var(--ink);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* ---------- 方案 B：双人当前纸条 + 往期 ---------- */
+  .board-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+    margin-bottom: 16px;
+  }
+  .pinned-note {
+    position: relative;
+    min-height: 168px;
+    padding: 13px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1.5px solid var(--line-strong);
+    border-radius: 16px;
+    box-shadow: 0 4px 0 var(--paper-shadow);
+    text-align: left;
+  }
+  .pinned-note--ta {
+    background: var(--ta-soft);
+    border-color: var(--ta-line);
+  }
+  .pinned-note--mine {
+    background: var(--soft);
+    border-color: var(--primary-line);
+  }
+  .pinned-note--unread {
+    border-color: var(--ta);
+    cursor: pointer;
+  }
+  .pinned-note--unread .pinned-note__head {
+    padding-right: 22px;
+  }
+  .pinned-note--mine { cursor: pointer; }
+
+  .phone[data-skin="village"] .pinned-note {
+    border-radius: 20px;
+    border-color: #B4B690;
+    box-shadow: 0 4px 0 rgba(139, 152, 107, 0.25);
+  }
+  .phone[data-skin="press"] .pinned-note {
+    border-radius: 0;
+    border: 0;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
+    box-shadow: none;
+    background: transparent;
+  }
+  .phone[data-skin="press"] .pinned-note--ta .pinned-note__name {
+    color: var(--ta-deep);
+  }
+  .phone[data-skin="press"] .pinned-note--unread {
+    border-top: 3px double var(--ink);
+    border-bottom: 3px double var(--ink);
+    background: var(--ta-soft);
+  }
+  .phone[data-skin="comic"] .pinned-note {
+    border-radius: 6px;
+    border: 1.5px solid #28231E;
+    box-shadow: 3px 3px 0 rgba(40, 35, 30, 0.14);
+    background: #FFFDF8;
+  }
+  .phone[data-skin="comic"] .pinned-note--ta {
+    background-color: #FFFDF8;
+    background-image: radial-gradient(rgba(40, 35, 30, 0.055) 1px, transparent 1px);
+    background-size: 7px 7px;
+  }
+  .phone[data-skin="comic"] .pinned-note--unread {
+    border: 2px solid #28231E;
+    background: var(--ta-soft);
+    background-image: none;
+    box-shadow: 4px 4px 0 #28231E;
+  }
+  .phone[data-skin="fridge"] .pinned-note {
+    border-radius: 7px 9px 12px 7px;
+    border: 1px solid rgba(152, 165, 154, 0.65);
+    box-shadow: 2px 4px 6px rgba(36, 58, 46, 0.14);
+    padding-top: 15px;
+  }
+  .phone[data-skin="fridge"] .pinned-note--ta {
+    background: #FAF8F4;
+    transform: rotate(-1.1deg);
+  }
+  .phone[data-skin="fridge"] .pinned-note--unread {
+    background: var(--ta-soft);
+    border: 1.5px solid var(--ta);
+    box-shadow: 2px 5px 10px rgba(var(--ta-rgb), 0.22);
+  }
+  .phone[data-skin="fridge"] .pinned-note--unread .note-magnet {
+    left: 14px;
+    right: auto;
+    box-shadow: 0 0 0 3px rgba(var(--ta-rgb), 0.25), 1px 2px 0 rgba(85, 73, 57, 0.2);
+  }
+  .phone[data-skin="fridge"] .pinned-note--mine {
+    background: #FFFDF5;
+    transform: rotate(0.9deg);
+  }
+  .phone[data-skin="fridge"] .pinned-note .note-magnet { display: block; }
+  .phone[data-skin="stickers"] .pinned-note .note-tape {
+    display: block;
+    width: 48px;
+    height: 15px;
+    top: -8px;
+  }
+
+  .pinned-note__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .pinned-note__who {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .pinned-note__name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pinned-note__text {
+    flex: 1;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .pinned-note__empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+  .pinned-note__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .pinned-note__edit-ic {
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* 往期抽屉 */
+  .archive {
+    background: rgba(255, 255, 255, 0.56);
+    border: 1.5px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .phone[data-skin="press"] .archive {
+    border-radius: 2px;
+    background: var(--surface);
+    border-color: var(--line-strong);
+  }
+  .phone[data-skin="comic"] .archive {
+    border-radius: 6px;
+    border: 2px solid var(--ink);
+    background: var(--surface);
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .phone[data-skin="fridge"] .archive {
+    border-radius: 12px;
+    background: rgba(255, 253, 247, 0.8);
+  }
+  .archive__toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-mid);
+  }
+  .archive__left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .archive__count {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--surface-soft);
+    color: var(--ink-mid);
+  }
+  .archive__chev {
+    transition: transform 180ms ease;
+  }
+  .archive.is-open .archive__chev {
+    transform: rotate(90deg);
+  }
+  .archive__list {
+    border-top: 1px solid var(--line);
+    padding: 6px 14px 10px;
+    display: flex;
+    flex-direction: column;
+  }
+  .archive-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  .archive-row:last-child { border-bottom: 0; }
+  .archive-row__main {
+    flex: 1;
+    min-width: 0;
+  }
+  .archive-row__meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+  }
+  .archive-row__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--primary);
+    flex-shrink: 0;
+  }
+  .archive-row__dot--ta { background: var(--ta); }
+  .archive-row__name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .archive-row__time {
+    font-size: 11px;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .archive-row__text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-mid);
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+
+  /* ---------- 空状态 ---------- */
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 58px 20px;
+    color: var(--ink-mid);
+    font-size: 13px;
+  }
+  .empty__pet {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+  }
+
+  /* ---------- 手机内轻量写便签弹层 ---------- */
+  .sheet-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(34, 26, 20, 0.34);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+    z-index: 20;
+  }
+  .sheet-mask.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 21;
+    background: var(--surface);
+    border-top: 1.5px solid var(--line-strong);
+    border-radius: 20px 20px 0 0;
+    padding: 10px 16px 18px;
+    box-shadow: 0 -8px 24px rgba(40, 28, 18, 0.16);
+    transform: translateY(105%);
+    transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .sheet.is-open {
+    transform: translateY(0);
+  }
+  .phone[data-skin="comic"] .sheet {
+    border-top: 2px solid var(--ink);
+    border-radius: 10px 10px 0 0;
+  }
+  .sheet__grab {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line-strong);
+    margin: 0 auto 12px;
+  }
+  .sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .sheet__title {
+    font-family: var(--serif);
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .sheet__count {
+    font-size: 12px;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .sheet__textarea {
+    width: 100%;
+    min-height: 98px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--line-strong);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.55;
+    resize: none;
+  }
+  .phone[data-skin="comic"] .sheet__textarea {
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+  }
+  .sheet__foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .btn-cancel {
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink-mid);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .btn-submit {
+    padding: 8px 18px;
+    border-radius: 10px;
+    border: 1.5px solid var(--deep);
+    background: var(--primary);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .btn-submit:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .phone[data-skin="comic"] .btn-cancel,
+  .phone[data-skin="comic"] .btn-submit {
+    border-radius: 6px;
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+</style>
+</head>
+<body>
+<main class="workbench">
+  <section class="topbar" aria-label="对比控制">
+    <h1 class="topbar__title">With ME · 留言改版 A / B 对比</h1>
+    <div class="topbar__controls">
+      <div class="ctrl-group" id="toneControls" aria-label="主题色"></div>
+      <div class="ctrl-divider" aria-hidden="true"></div>
+      <div class="ctrl-group" id="skinControls" aria-label="皮肤"></div>
+      <div class="ctrl-divider" aria-hidden="true"></div>
+      <div class="ctrl-group">
+        <button type="button" class="sim-btn sim-btn--primary" id="simulateTaBtn">模拟 Ta 留一句</button>
+        <button type="button" class="sim-btn" id="resetBtn">重置</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="stage">
+    <!-- 方案 A -->
+    <div class="column">
+      <div class="column__label">
+        <span>方案 A · 便签流</span>
+        <span class="column__tag">最新在前</span>
+      </div>
+      <div class="phone" id="phoneA" data-theme="oat" data-skin="stickers">
+        <header class="nav">
+          <div class="nav__left">
+            <button type="button" class="nav__btn" aria-label="返回" data-noop>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <span class="nav__title">留言</span>
+          </div>
+          <div class="nav__right">
+            <span class="unread-badge" id="unreadA" hidden>0</span>
+            <button type="button" class="nav__btn nav__btn--add" aria-label="写留言" data-open-sheet="A">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="phone__body" id="bodyA"></div>
+        <div class="sheet-mask" id="maskA" data-close-sheet="A"></div>
+        <div class="sheet" id="sheetA" role="dialog" aria-modal="true" aria-label="留言">
+          <div class="sheet__grab"></div>
+          <div class="sheet__head">
+            <span class="sheet__title">留言</span>
+            <span class="sheet__count" id="countA">0/120</span>
+          </div>
+          <textarea class="sheet__textarea" id="inputA" maxlength="120" aria-label="留言内容"></textarea>
+          <div class="sheet__foot">
+            <button type="button" class="btn-cancel" data-close-sheet="A">取消</button>
+            <button type="button" class="btn-submit" id="submitA" disabled>贴上</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 方案 B -->
+    <div class="column">
+      <div class="column__label">
+        <span>方案 B · 双人当前纸条</span>
+        <span class="column__tag">各留一张 + 往期</span>
+      </div>
+      <div class="phone" id="phoneB" data-theme="oat" data-skin="stickers">
+        <header class="nav">
+          <div class="nav__left">
+            <button type="button" class="nav__btn" aria-label="返回" data-noop>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <span class="nav__title">留言</span>
+          </div>
+          <div class="nav__right">
+            <span class="unread-badge" id="unreadB" hidden>0</span>
+            <button type="button" class="nav__btn nav__btn--add" aria-label="写留言" data-open-sheet="B">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="phone__body" id="bodyB"></div>
+        <div class="sheet-mask" id="maskB" data-close-sheet="B"></div>
+        <div class="sheet" id="sheetB" role="dialog" aria-modal="true" aria-label="留言">
+          <div class="sheet__grab"></div>
+          <div class="sheet__head">
+            <span class="sheet__title">留言</span>
+            <span class="sheet__count" id="countB">0/120</span>
+          </div>
+          <textarea class="sheet__textarea" id="inputB" maxlength="120" aria-label="留言内容"></textarea>
+          <div class="sheet__foot">
+            <button type="button" class="btn-cancel" data-close-sheet="B">取消</button>
+            <button type="button" class="btn-submit" id="submitB" disabled>贴上</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var THEMES = [
+    { key: 'oat', name: '奶油', primary: '#8C6249', ta: '#C4757B' },
+    { key: 'caramel', name: '焦糖', primary: '#B56537', ta: '#C4756B' },
+    { key: 'matcha', name: '抹茶', primary: '#557F5A', ta: '#C47D6E' },
+    { key: 'rose', name: '玫瑰', primary: '#B96F7B', ta: '#6A84A4' },
+    { key: 'mist', name: '雾蓝', primary: '#5E7EA4', ta: '#C27A86' }
+  ];
+
+  var SKINS = [
+    { key: 'stickers', name: '贴纸册' },
+    { key: 'village', name: '宠物村' },
+    { key: 'press', name: '画报' },
+    { key: 'comic', name: '漫画' },
+    { key: 'fridge', name: '冰箱贴' }
+  ];
+
+  var ME_NAME = '林屿';
+  var TA_NAME = '小桃';
+
+  var TA_SIM_SAMPLES = [
+    '刚路过花店，买了一小束洋甘菊带回去',
+    '楼下烤红薯好香，要给你带一个吗',
+    '到站了，风有点大，你在屋里等我呀',
+    '冰箱门上贴了便利贴，记得看一眼'
+  ];
+
+  var TRASH_SVG = '<svg class="ic ic--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+  var PEN_SVG = '<svg class="ic ic--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  var CHEV_SVG = '<svg class="ic ic--sm archive__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
+
+  var state = {
+    theme: 'oat',
+    skin: 'stickers',
+    simIndex: 0,
+    nextId: 100,
+    archiveOpen: true,
+    notesA: [],
+    notesB: [],
+    freshA: '',
+    freshB: ''
+  };
+
+  function seedNotes() {
+    return [
+      { id: 'n6', who: 'ta', text: '冰箱里有洗好的草莓，回来先垫垫肚子', time: '今天 14:18', unread: true },
+      { id: 'n5', who: 'me', text: '今天降温了，晚上下班我顺路去接你', time: '今天 09:05', unread: false },
+      { id: 'n4', who: 'ta', text: '出门别忘带伞，预报说傍晚有小雨', time: '昨天 22:40', unread: false },
+      { id: 'n3', who: 'me', text: '阳台的茉莉开了一朵，明天早上给你看', time: '昨天 18:12', unread: false },
+      { id: 'n2', who: 'ta', text: '周末想再去喝上次那家海盐拿铁', time: '12-02 20:30', unread: false },
+      { id: 'n1', who: 'me', text: '新买的薄荷糖放在玄关小盘子里啦', time: '12-01 11:20', unread: false }
+    ];
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatNow() {
+    var d = new Date();
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    return '今天 ' + hh + ':' + mm;
+  }
+
+  function buildControls() {
+    var toneBox = document.getElementById('toneControls');
+    toneBox.innerHTML = THEMES.map(function (t) {
+      return '<button type="button" class="tone-btn" data-theme-pick="' + t.key + '" aria-pressed="' + (state.theme === t.key) + '">' +
+        '<span class="tone-swatch" style="background:' + t.primary + ';--ta-sample:' + t.ta + ';"></span>' +
+        '<span>' + t.name + '</span>' +
+      '</button>';
+    }).join('');
+
+    var skinBox = document.getElementById('skinControls');
+    skinBox.innerHTML = SKINS.map(function (s) {
+      return '<button type="button" class="skin-btn" data-skin-pick="' + s.key + '" aria-pressed="' + (state.skin === s.key) + '">' + s.name + '</button>';
+    }).join('');
+  }
+
+  function syncThemeAndSkin() {
+    ['phoneA', 'phoneB'].forEach(function (id) {
+      var el = document.getElementById(id);
+      el.setAttribute('data-theme', state.theme);
+      el.setAttribute('data-skin', state.skin);
+    });
+    document.querySelectorAll('[data-theme-pick]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-theme-pick') === state.theme));
+    });
+    document.querySelectorAll('[data-skin-pick]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-skin-pick') === state.skin));
+    });
+  }
+
+  function renderEmpty() {
+    return '<div class="empty">' +
+      '<img class="empty__pet" src="../../images/journal/envelope-kitten.png" alt="暂无留言">' +
+      '<span>暂无留言</span>' +
+    '</div>';
+  }
+
+  function renderNoteCardA(n) {
+    var isTa = n.who === 'ta';
+    var whoName = isTa ? TA_NAME : ME_NAME;
+    var initial = whoName.slice(0, 1);
+    var isUnread = Boolean(isTa && n.unread);
+    var cls = 'note-card ' + (isTa ? 'note-card--ta' : 'note-card--mine') +
+      (isUnread ? ' note-card--unread' : '') +
+      (state.freshA === n.id ? ' note-card--fresh' : '');
+    return '<article class="' + cls + '" data-read-a="' + n.id + '"' + (isUnread ? ' aria-label="未读留言，点击拆开火漆"' : '') + '>' +
+      '<img class="note-tape" src="../../images/journal/washi-tape.png" alt="" aria-hidden="true">' +
+      '<img class="note-clip" src="../../images/journal/paperclip.png" alt="" aria-hidden="true">' +
+      '<span class="note-magnet" aria-hidden="true"></span>' +
+      '<img class="note-wax" src="../../images/journal/heart-wax.png" alt="" aria-hidden="true">' +
+      '<div class="note-card__head">' +
+        '<div class="note-card__who">' +
+          '<span class="av ' + (isTa ? 'av--ta' : '') + '">' + initial + '</span>' +
+          '<span class="note-card__name">' + whoName + '</span>' +
+          '<span class="note-card__time">' + n.time + '</span>' +
+        '</div>' +
+        '<div class="note-card__actions">' +
+          (!isTa ? '<button type="button" class="del-btn" data-del-a="' + n.id + '" aria-label="删除">' + TRASH_SVG + '</button>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="note-card__text">' + escapeHtml(n.text) + '</div>' +
+    '</article>';
+  }
+
+  function renderPhoneA() {
+    var unreadNotes = state.notesA.filter(function (n) { return n.who === 'ta' && n.unread; });
+    var readNotes = state.notesA.filter(function (n) { return !(n.who === 'ta' && n.unread); });
+    var badge = document.getElementById('unreadA');
+    badge.hidden = unreadNotes.length === 0;
+    badge.textContent = String(unreadNotes.length);
+
+    var body = document.getElementById('bodyA');
+    if (state.notesA.length === 0) {
+      body.innerHTML = renderEmpty();
+      return;
+    }
+
+    var parts = unreadNotes.map(renderNoteCardA);
+    if (unreadNotes.length > 0 && readNotes.length > 0) {
+      parts.push('<div class="stream-divider" aria-hidden="true"></div>');
+    }
+    parts = parts.concat(readNotes.map(renderNoteCardA));
+
+    body.innerHTML = '<div class="note-stream">' + parts.join('') + '</div>';
+  }
+
+  function renderPinnedSlot(who, note) {
+    var isTa = who === 'ta';
+    var name = isTa ? TA_NAME : ME_NAME;
+    var initial = name.slice(0, 1);
+    var isUnread = Boolean(isTa && note && note.unread);
+    var isFresh = Boolean(note && state.freshB === note.id);
+    var cls = 'pinned-note ' + (isTa ? 'pinned-note--ta' : 'pinned-note--mine') +
+      (isUnread ? ' pinned-note--unread' : '') +
+      (isFresh ? ' note-card--fresh' : '');
+    var attr = isTa
+      ? (note ? 'data-read-b="' + note.id + '"' : '')
+      : 'data-open-sheet="B"';
+
+    return '<div class="' + cls + '" ' + attr + ' role="button" tabindex="0" aria-label="' + name + '的当前纸条">' +
+      '<img class="note-tape" src="../../images/journal/washi-tape.png" alt="" aria-hidden="true">' +
+      '<span class="note-magnet" aria-hidden="true"></span>' +
+      '<img class="note-wax" src="../../images/journal/heart-wax.png" alt="" aria-hidden="true">' +
+      '<div class="pinned-note__head">' +
+        '<div class="pinned-note__who">' +
+          '<span class="av ' + (isTa ? 'av--ta' : '') + '">' + initial + '</span>' +
+          '<span class="pinned-note__name">' + name + '</span>' +
+        '</div>' +
+        (!isTa ? '<span class="pinned-note__edit-ic" aria-hidden="true">' + PEN_SVG + '</span>' : '') +
+      '</div>' +
+      (note
+        ? '<div class="pinned-note__text">' + escapeHtml(note.text) + '</div>'
+        : '<div class="pinned-note__empty">暂无</div>') +
+      '<div class="pinned-note__foot">' +
+        '<span>' + (note ? note.time : '') + '</span>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderPhoneB() {
+    var unread = state.notesB.filter(function (n) { return n.who === 'ta' && n.unread; }).length;
+    var badge = document.getElementById('unreadB');
+    badge.hidden = unread === 0;
+    badge.textContent = String(unread);
+
+    var body = document.getElementById('bodyB');
+    if (state.notesB.length === 0) {
+      body.innerHTML = renderEmpty();
+      return;
+    }
+
+    var latestTa = state.notesB.find(function (n) { return n.who === 'ta'; }) || null;
+    var latestMe = state.notesB.find(function (n) { return n.who === 'me'; }) || null;
+    var pinnedIds = {};
+    if (latestTa) pinnedIds[latestTa.id] = true;
+    if (latestMe) pinnedIds[latestMe.id] = true;
+
+    var history = state.notesB.filter(function (n) { return !pinnedIds[n.id]; });
+
+    var html = '<div class="board-pair">' +
+      renderPinnedSlot('ta', latestTa) +
+      renderPinnedSlot('me', latestMe) +
+    '</div>';
+
+    if (history.length > 0) {
+      html += '<section class="archive ' + (state.archiveOpen ? 'is-open' : '') + '">' +
+        '<button type="button" class="archive__toggle" id="toggleArchiveBtn" aria-expanded="' + state.archiveOpen + '">' +
+          '<span class="archive__left"><span>往期</span><span class="archive__count">' + history.length + '</span></span>' +
+          CHEV_SVG +
+        '</button>' +
+        '<div class="archive__list"' + (state.archiveOpen ? '' : ' hidden') + '>' +
+          history.map(function (n) {
+            var isTa = n.who === 'ta';
+            var whoName = isTa ? TA_NAME : ME_NAME;
+            return '<div class="archive-row">' +
+              '<div class="archive-row__main">' +
+                '<div class="archive-row__meta">' +
+                  '<span class="archive-row__dot ' + (isTa ? 'archive-row__dot--ta' : '') + '"></span>' +
+                  '<span class="archive-row__name">' + whoName + '</span>' +
+                  '<span class="archive-row__time">' + n.time + '</span>' +
+                '</div>' +
+                '<div class="archive-row__text">' + escapeHtml(n.text) + '</div>' +
+              '</div>' +
+              (!isTa ? '<button type="button" class="del-btn" data-del-b="' + n.id + '" aria-label="删除">' + TRASH_SVG + '</button>' : '') +
+            '</div>';
+          }).join('') +
+        '</div>' +
+      '</section>';
+    }
+
+    body.innerHTML = html;
+  }
+
+  function renderAll() {
+    renderPhoneA();
+    renderPhoneB();
+  }
+
+  function openSheet(which) {
+    document.getElementById('mask' + which).classList.add('is-open');
+    document.getElementById('sheet' + which).classList.add('is-open');
+    var input = document.getElementById('input' + which);
+    input.focus();
+  }
+
+  function closeSheet(which) {
+    document.getElementById('mask' + which).classList.remove('is-open');
+    document.getElementById('sheet' + which).classList.remove('is-open');
+  }
+
+  function submitNote(which) {
+    var input = document.getElementById('input' + which);
+    var text = input.value.trim();
+    if (!text) return;
+    state.nextId += 1;
+    var id = 'm' + state.nextId;
+    var note = { id: id, who: 'me', text: text, time: formatNow(), unread: false };
+    if (which === 'A') {
+      state.notesA.unshift(note);
+      state.freshA = id;
+    } else {
+      state.notesB.unshift(note);
+      state.freshB = id;
+    }
+    input.value = '';
+    document.getElementById('count' + which).textContent = '0/120';
+    document.getElementById('submit' + which).disabled = true;
+    closeSheet(which);
+    renderAll();
+    document.getElementById('body' + which).scrollTop = 0;
+  }
+
+  function simulateTaNote() {
+    var text = TA_SIM_SAMPLES[state.simIndex % TA_SIM_SAMPLES.length];
+    state.simIndex += 1;
+    state.nextId += 1;
+    var baseId = state.nextId;
+    var time = formatNow();
+    state.notesA.unshift({ id: 'taA' + baseId, who: 'ta', text: text, time: time, unread: true });
+    state.notesB.unshift({ id: 'taB' + baseId, who: 'ta', text: text, time: time, unread: true });
+    state.freshA = 'taA' + baseId;
+    state.freshB = 'taB' + baseId;
+    renderAll();
+    document.getElementById('bodyA').scrollTop = 0;
+    document.getElementById('bodyB').scrollTop = 0;
+  }
+
+  function resetDemo() {
+    state.notesA = seedNotes();
+    state.notesB = seedNotes();
+    state.freshA = '';
+    state.freshB = '';
+    state.archiveOpen = true;
+    closeSheet('A');
+    closeSheet('B');
+    renderAll();
+  }
+
+  document.addEventListener('click', function (e) {
+    var themeBtn = e.target.closest('[data-theme-pick]');
+    if (themeBtn) {
+      state.theme = themeBtn.getAttribute('data-theme-pick');
+      syncThemeAndSkin();
+      return;
+    }
+
+    var skinBtn = e.target.closest('[data-skin-pick]');
+    if (skinBtn) {
+      state.skin = skinBtn.getAttribute('data-skin-pick');
+      syncThemeAndSkin();
+      return;
+    }
+
+    var openBtn = e.target.closest('[data-open-sheet]');
+    if (openBtn) {
+      openSheet(openBtn.getAttribute('data-open-sheet'));
+      return;
+    }
+
+    var closeBtn = e.target.closest('[data-close-sheet]');
+    if (closeBtn) {
+      closeSheet(closeBtn.getAttribute('data-close-sheet'));
+      return;
+    }
+
+    var delA = e.target.closest('[data-del-a]');
+    if (delA) {
+      e.stopPropagation();
+      var idA = delA.getAttribute('data-del-a');
+      state.notesA = state.notesA.filter(function (n) { return n.id !== idA; });
+      renderPhoneA();
+      return;
+    }
+
+    var delB = e.target.closest('[data-del-b]');
+    if (delB) {
+      e.stopPropagation();
+      var idB = delB.getAttribute('data-del-b');
+      state.notesB = state.notesB.filter(function (n) { return n.id !== idB; });
+      renderPhoneB();
+      return;
+    }
+
+    var readA = e.target.closest('[data-read-a]');
+    if (readA) {
+      var ridA = readA.getAttribute('data-read-a');
+      var targetA = state.notesA.find(function (n) { return n.id === ridA; });
+      if (targetA && targetA.unread) {
+        targetA.unread = false;
+        renderPhoneA();
+      }
+      return;
+    }
+
+    var readB = e.target.closest('[data-read-b]');
+    if (readB) {
+      var ridB = readB.getAttribute('data-read-b');
+      var targetB = state.notesB.find(function (n) { return n.id === ridB; });
+      if (targetB && targetB.unread) {
+        targetB.unread = false;
+        renderPhoneB();
+      }
+      return;
+    }
+
+    if (e.target.closest('#toggleArchiveBtn')) {
+      state.archiveOpen = !state.archiveOpen;
+      renderPhoneB();
+    }
+  });
+
+  ['A', 'B'].forEach(function (which) {
+    var input = document.getElementById('input' + which);
+    var count = document.getElementById('count' + which);
+    var submit = document.getElementById('submit' + which);
+    input.addEventListener('input', function () {
+      var len = input.value.length;
+      count.textContent = len + '/120';
+      submit.disabled = input.value.trim().length === 0;
+    });
+    submit.addEventListener('click', function () {
+      submitNote(which);
+    });
+  });
+
+  document.getElementById('simulateTaBtn').addEventListener('click', simulateTaNote);
+  document.getElementById('resetBtn').addEventListener('click', resetDemo);
+
+  buildControls();
+  resetDemo();
+  syncThemeAndSkin();
+})();
+</script>
+</body>
+</html>

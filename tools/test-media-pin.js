@@ -736,40 +736,131 @@ async function main() {
     assert.strictEqual(album.maxPickCount(), 20);
   });
 
-  await check('留言页监听键盘高度并手动避让，失焦回落', async function () {
+  await check('留言页写便签弹层监听键盘高度并手动避让，关闭回落', async function () {
     const r = runtime();
     const message = r.page('message');
-    message.setData = function (patch, cb) {
-      Object.assign(message.data, patch);
-      if (typeof cb === 'function') cb();
-    };
-    message.setData({ list: [{ _id: 'm1' }] });
-    message.onKeyboardHeight({ detail: { height: 312 } });
+    message.onLoad();
+    message.openCompose();
+    assert.strictEqual(message.data.composing, true);
+    message.onKbFocus({ detail: { height: 0 }, currentTarget: { dataset: { kbTarget: 'kb-msg-text' } } });
+    message.onKbHeightChange({ detail: { height: 312 } });
     assert.strictEqual(message.data.keyboardHeight, 312);
-    assert.strictEqual(message.data.scrollTo, 'mm1');
-    message.onInputBlur();
+    message.closeCompose();
+    assert.strictEqual(message.data.composing, false);
     assert.strictEqual(message.data.keyboardHeight, 0);
+    message.onUnload();
   });
 
-  await check('留言页时间戳包含日期，跨天即使间隔不足 5 分钟也显示日期时间', async function () {
+  await check('留言页按最新在前展示日期时间，未读置顶并在拆开火漆后推进已读水位线', async function () {
     const r = runtime();
     const now = new Date();
     const yesterdayLate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 0).getTime();
     const todayEarly = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 1, 0).getTime();
     const todaySameBucket = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 3, 0).getTime();
-    await r.store.addItem('message', { from: 'ta', text: '昨晚最后一句', at: yesterdayLate });
+    const olderTa = await r.store.addItem('message', { from: 'ta', text: '昨晚最后一句', at: yesterdayLate });
     await r.store.addItem('message', { from: 'momo', text: '零点过两分', at: todayEarly });
-    await r.store.addItem('message', { from: 'ta', text: '同日两分钟后', at: todaySameBucket });
+    const newerTa = await r.store.addItem('message', { from: 'ta', text: '同日两分钟后', at: todaySameBucket });
 
     const message = r.page('message');
+    message.onLoad();
     await message.refresh();
-    assert.strictEqual(message.data.list.length, 3);
-    assert.strictEqual(message.data.list[0].showTime, true);
-    assert.strictEqual(message.data.list[0].timeText, '昨天 23:59');
-    assert.strictEqual(message.data.list[1].showTime, true);
-    assert.strictEqual(message.data.list[1].timeText, '今天 00:01');
-    assert.strictEqual(message.data.list[2].showTime, false);
-    assert.strictEqual(message.data.list[2].timeText, '今天 00:03');
+    assert.strictEqual(message.data.unreadCount, 2);
+    assert.strictEqual(message.data.unreadList.length, 2);
+    assert.strictEqual(message.data.readList.length, 1);
+    assert.strictEqual(message.data.unreadList[0].timeText, '今天 00:03');
+    assert.strictEqual(message.data.unreadList[1].timeText, '昨天 23:59');
+    assert.strictEqual(message.data.readList[0].timeText, '今天 00:01');
+
+    message.unsealMsg({ currentTarget: { dataset: { id: newerTa._id } } });
+    assert.strictEqual(message.data.unreadCount, 1);
+    assert.strictEqual(message.data.readList.length, 2);
+    assert.strictEqual(r.store.getMessageSeenAt(), 0);
+
+    message.unsealMsg({ currentTarget: { dataset: { id: olderTa._id } } });
+    assert.strictEqual(message.data.unreadCount, 0);
+    assert.strictEqual(message.data.readList.length, 3);
+    assert.strictEqual(message.data.readList[0].timeText, '今天 00:03');
+    assert.strictEqual(message.data.readList[1].timeText, '今天 00:01');
+    assert.strictEqual(message.data.readList[2].timeText, '昨天 23:59');
+    assert.strictEqual(r.store.getMessageSeenAt(), todaySameBucket);
+    message.onUnload();
+  });
+
+  await check('留言页拆火漆触发原地揭封与 FLIP 平滑落位动效（零振动）', async function () {
+    const r = runtime();
+    let vibrateCalls = 0;
+    wx.vibrateShort = function () { vibrateCalls += 1; };
+    wx.vibrateLong = function () { vibrateCalls += 1; };
+
+    const t0 = Date.now() - 300000;
+    const olderTa = await r.store.addItem('message', { from: 'ta', text: '早一点的留言', at: t0 });
+    const newerMe = await r.store.addItem('message', { from: 'momo', text: '我刚贴的', at: t0 + 60000 });
+    const newestTa = await r.store.addItem('message', { from: 'ta', text: '最新一条未读', at: t0 + 120000 });
+
+    const rectData = [
+      { dataset: { id: newestTa._id }, top: 80, height: 80, width: 343 },
+      { dataset: { id: olderTa._id }, top: 174, height: 80, width: 343 },
+      { dataset: { id: newerMe._id }, top: 282, height: 80, width: 302 },
+    ];
+    wx.createSelectorQuery = function () {
+      let cb = null;
+      const q = {
+        in: function () { return q; },
+        selectAll: function () { return q; },
+        fields: function (_opts, fn) { cb = fn; return q; },
+        exec: function (execFn) {
+          if (typeof cb === 'function') cb(rectData);
+          if (typeof execFn === 'function') execFn([rectData]);
+        },
+      };
+      return q;
+    };
+
+    const message = r.page('message');
+    const snapshots = [];
+    const origSetData = message.setData;
+    message.setData = function (patch, cb) {
+      origSetData.call(message, patch, cb);
+      snapshots.push({
+        unsealingId: message.data.unsealingId,
+        flipPhase: message.data.flipPhase,
+        slidingId: message.data.slidingId,
+        unreadCount: message.data.unreadCount,
+        list: (message.data.list || []).map(function (it) {
+          return { _id: it._id, flipY: it.flipY, flipSx: it.flipSx };
+        }),
+      });
+    };
+
+    message.onLoad();
+    await message.refresh();
+    snapshots.length = 0;
+
+    await message.unsealMsg({ currentTarget: { dataset: { id: olderTa._id } } });
+
+    const peelSnap = snapshots.find(function (s) { return s.unsealingId === olderTa._id; });
+    assert.ok(peelSnap, '应先触发火漆揭开态');
+
+    const invertSnap = snapshots.find(function (s) { return s.flipPhase === 'invert'; });
+    assert.ok(invertSnap, '应进入 FLIP invert 逆变换帧');
+    assert.strictEqual(invertSnap.slidingId, olderTa._id);
+    const invOlder = invertSnap.list.find(function (it) { return it._id === olderTa._id; });
+    const invNewerMe = invertSnap.list.find(function (it) { return it._id === newerMe._id; });
+    assert.ok(invOlder && invOlder.flipY < 0 && invOlder.flipSx > 1, '拆封卡片应从上方宽位平滑滑下');
+    assert.ok(invNewerMe && invNewerMe.flipY > 0, '下方卡片应同步向上补位');
+
+    const playSnap = snapshots.find(function (s) { return s.flipPhase === 'play'; });
+    assert.ok(playSnap, '应进入 FLIP play 过渡帧');
+    const playOlder = playSnap.list.find(function (it) { return it._id === olderTa._id; });
+    assert.strictEqual(playOlder.flipY, 0);
+    assert.strictEqual(playOlder.flipSx, 1);
+
+    assert.strictEqual(message.data.flipPhase, '');
+    assert.strictEqual(message.data.slidingId, '');
+    assert.strictEqual(message.data.unsealingId, '');
+    assert.strictEqual(message.data.unreadCount, 1);
+    assert.strictEqual(vibrateCalls, 0);
+    message.onUnload();
   });
 
   await check('时光页默认跳转到本月，手动翻月在同页刷新保留，重进标签或跨月重置回本月', async function () {

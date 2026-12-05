@@ -958,7 +958,7 @@ async function handleMutateFootprint(openid, event) {
     : '';
   const note = {
     author: openid,
-    text: typeof data.text === 'string' ? data.text.trim().slice(0, 2000) : '',
+    text: typeof data.text === 'string' ? data.text.trim().slice(0, 5000) : '',
     fontId,
   };
   const details = op === 'create' || op === 'details' ? footprintDetails(data, coupleId) : null;

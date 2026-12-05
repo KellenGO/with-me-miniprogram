@@ -687,32 +687,49 @@ const statusHistoryFull = {
 
 // ---------------- 留言 ----------------
 
+const messageUnreadList = [
+  { _id: '6', text: '冰箱里有洗好的草莓，回来先垫垫肚子', from: 'ta', mine: false, whoName: '小弦',
+    avatarClass: 'ta', initial: '小', at: 1763286660000, timeText: '17:31', unread: true },
+];
+
+const messageReadList = [
+  { _id: '5', text: '今天降温了，晚上下班我顺路去接你', from: 'momo', mine: true, whoName: '木木',
+    avatarClass: 'momo', initial: '木', at: 1763285400000, timeText: '17:30', unread: false },
+  { _id: '4', text: '出门别忘带伞，预报说傍晚有小雨', from: 'ta', mine: false, whoName: '小弦',
+    avatarClass: 'ta', initial: '小', at: 1763264640000, timeText: '11:44', unread: false },
+  { _id: '3', text: '阳台的茉莉开了一朵，明天早上给你看', from: 'momo', mine: true, whoName: '木木',
+    avatarClass: 'momo', initial: '木', at: 1763264520000, timeText: '11:42', unread: false },
+  { _id: '2', text: '周末想再去喝上次那家海盐拿铁', from: 'ta', mine: false, whoName: '小弦',
+    avatarClass: 'ta', initial: '小', at: 1763264460000, timeText: '11:41', unread: false },
+  { _id: '1', text: '新买的薄荷糖放在玄关小盘子里啦', from: 'momo', mine: true, whoName: '木木',
+    avatarClass: 'momo', initial: '木', at: 1763264400000, timeText: '11:40', unread: false },
+];
+
 const messageFull = {
   loading: false,
+  composing: false,
+  composingMounted: false,
+  composingVisible: false,
   draft: '',
+  draftLen: 0,
   sending: false,
+  justSentId: '',
   me: 'momo',
   momoName: '木木',
   taName: '小弦',
-  scrollTo: 'm9',
   today: '2026-11-16',
-  list: [
-    { _id: '1', text: '今天中午吃什么', from: 'momo', mine: true, side: 'right',
-      avatarClass: 'momo', initial: '木', showTime: true, timeText: '11:40' },
-    { _id: '2', text: '楼下那家面？', from: 'ta', mine: false, side: 'left',
-      avatarClass: 'ta', initial: '小', showTime: false, timeText: '11:41' },
-    { _id: '3', text: '好，我下课过去', from: 'momo', mine: true, side: 'right',
-      avatarClass: 'momo', initial: '木', showTime: false, timeText: '11:42' },
-    { _id: '4', text: '我可能会晚五分钟，你先点', from: 'ta', mine: false, side: 'left',
-      avatarClass: 'ta', initial: '小', showTime: false, timeText: '11:44' },
-    { _id: '5', text: '没事，我等你', from: 'momo', mine: true, side: 'right',
-      avatarClass: 'momo', initial: '木', showTime: true, timeText: '17:30' },
-    { _id: '6', text: '在上课，晚上找你', from: 'ta', mine: false, side: 'left',
-      avatarClass: 'ta', initial: '小', showTime: false, timeText: '17:31' },
-  ],
+  unreadCount: messageUnreadList.length,
+  unreadList: messageUnreadList,
+  readList: messageReadList,
+  list: messageUnreadList.concat(messageReadList),
 };
 
-const messageEmpty = Object.assign({}, messageFull, { list: [] });
+const messageEmpty = Object.assign({}, messageFull, {
+  unreadCount: 0,
+  unreadList: [],
+  readList: [],
+  list: [],
+});
 
 // ---------------- 日子（纪念日 + 倒数日） ----------------
 

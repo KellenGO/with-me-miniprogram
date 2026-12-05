@@ -894,7 +894,7 @@ async function mutateFootprint(operation, id, data) {
   const local = localRead();
   const entries = local.timeline || [];
   const payload = data || {};
-  const myText = typeof payload.text === 'string' ? payload.text.trim().slice(0, 2000) : '';
+  const myText = typeof payload.text === 'string' ? payload.text.trim().slice(0, 5000) : '';
   const details = operation === 'create' || operation === 'details'
     ? normalizeLocalFootprintDetails(payload)
     : null;

@@ -1,99 +1,440 @@
 /* =====================================================================
    四套概念皮肤 · 留言页（pages/message）
-
-   结构来自 styles/concept-pages.wxss：
-   screen-head / screen-back / chat-log / chat-time / chat-row /
-   concept-avatar / chat-bubble / chat-compose / screen-submit。
-   气泡的四套形态那边已经写好（comic 粗描边硬投影、press 只留左侧竖线、
-   fridge 便签微旋转加圆点磁钉），这里只补留言页自己的三点：
-
-   1. 独立页的皮肤外壳：聊天流要撑满页头与底栏之间的高度；
-   2. 聊天流可滚动，输入条作为它的兄弟节点固定在下方
-      （scroll-view 内部的 sticky 在真机上不可靠）；
-   3. 空状态的落位。
-
-   换算沿用 px * 2.344 = rpx。参考稿的 chat-compose / 输入框在四套皮肤里
-   用的是同一套几何（只有发送按钮随皮肤变），所以这里不写皮肤差异。
+   错落阶梯便签流 + 拆火漆 FLIP 平滑落位，不使用粗边色条。
    ===================================================================== */
 
-/* ---------------------------------------------------------------
-   1. 独立页外壳
-   参考稿里「留言」这类独立页同样落在皮肤外框里（village 圆角描边、
-   press 报纸边框、comic 粗黑框、fridge 金属门），
-   .main-shell.<skin> 已写好外框与内距，这里只补高度约束。
-   --------------------------------------------------------------- */
 .main-shell.concept-phone.message-concept {
+  position: relative;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
 }
 
-/* 页头之上留出参考稿 .detail-view 的 9px 顶距 */
-.message-view {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
+.concept-phone.village .message-view,
+.concept-phone.press-paper .message-view,
+.concept-phone.comic .message-view,
+.concept-phone.fridge .message-view {
   padding-top: 21.1rpx;
 }
 
-/* 键盘高度由外壳预留，收起皮肤内容区的底部留白。 */
-.message-concept.is-keyboard-open .message-view {
-  padding-bottom: 0;
+.msg-concept-actions {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  flex-shrink: 0;
 }
 
-/* ---------------------------------------------------------------
-   2. 聊天流：占满页头与底栏之间的高度，内部滚动
-   chat-log / chat-time / chat-row / chat-bubble 的间距与字号沿用
-   concept-pages.wxss，这里不改。
-   --------------------------------------------------------------- */
-.message-scroll {
-  flex: 1;
-  min-height: 0;
-  height: 0;
-}
-
-/* fridge 的磁钉是绝对定位，气泡要能给锚点 */
-.message-view .chat-bubble { position: relative; }
-
-/* ---------------------------------------------------------------
-   3. 底部输入条
-   参考稿：一条上分隔线 + 输入框 + 发送，四套皮肤共用；
-   padding 7px 0 4px，输入框 min-height 33px，发送 stretch 到同样高度。
-   --------------------------------------------------------------- */
-.message-view .chat-compose {
-  padding: 16.4rpx 0 calc(9.4rpx + env(safe-area-inset-bottom));
-  background: transparent;
-}
-
-.message-concept.is-keyboard-open .message-view .chat-compose {
-  padding-bottom: 9.4rpx;
+.msg-concept-unread {
+  min-width: 40rpx;
+  height: 40rpx;
+  padding: 0 12rpx;
+  border-radius: 999rpx;
+  background: var(--partner);
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .message-view .loading {
-  flex: 1;
+  padding: 120rpx 0;
 }
 
-.message-view .chat-compose__input {
-  min-height: 77.3rpx;
-  height: 77.3rpx;
-  line-height: 77.3rpx;
-  padding: 0 16.4rpx;
-}
-
-.message-view .chat-compose__send {
-  flex: 0 0 auto;
-  min-height: 77.3rpx;
-}
-
-/* ---------------------------------------------------------------
-   4. 空状态：居中放在聊天流里
-   --------------------------------------------------------------- */
 .message-view .ext-empty {
-  flex: 1;
-  min-height: 0;
+  padding: 80rpx 0;
+}
+
+/* ---------- 错落便签流基础几何 ---------- */
+.message-view .note-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 26rpx;
+  padding: 12rpx 0 36rpx;
+}
+
+.message-view .stream-divider {
+  height: 2rpx;
+  margin: 4rpx 12rpx;
+  border-top: 2rpx dashed var(--line-strong);
+  opacity: 0.65;
+  transition: opacity 220ms var(--ease-out);
+}
+
+.message-view .stream-divider.is-fading {
+  opacity: 0;
+}
+
+.message-view .note-card {
+  --note-rot: 0deg;
+  position: relative;
+  width: 88%;
+  box-sizing: border-box;
+  padding: 26rpx 28rpx;
+  border-radius: 18rpx;
+  background: var(--paper);
+  border: 2.3rpx solid var(--line-local);
+  transform: translate3d(0, var(--flip-y, 0px), 0) scaleX(var(--flip-sx, 1)) rotate(var(--note-rot, 0deg));
+  transition:
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.message-view .note-card--ta {
+  align-self: flex-start;
+}
+
+.message-view .note-card--mine {
+  align-self: flex-end;
+}
+
+.message-view .note-card--unread {
+  width: 100%;
+  align-self: stretch;
+}
+
+.message-view .note-card--unread .note-card__head {
+  padding-right: 52rpx;
+}
+
+.message-view .note-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  margin-bottom: 12rpx;
+}
+
+.message-view .note-card__who {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.message-view .note-card .concept-avatar {
+  width: 44rpx;
+  height: 44rpx;
+  flex-basis: 44rpx;
+  font-size: 20rpx;
+}
+
+.message-view .note-card__name {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--ink-local);
+}
+
+.message-view .note-card__time {
+  font-size: 22rpx;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.message-view .note-del-btn {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  padding: 60rpx 0;
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+
+.message-view .note-del-btn__ic {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.message-view .note-card__text {
+  display: block;
+  font-size: 29rpx;
+  line-height: 46rpx;
+  color: var(--ink-local);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message-view .note-magnet {
+  display: none;
+}
+
+.message-view .note-wax {
+  position: absolute;
+  top: -18rpx;
+  right: 22rpx;
+  width: 56rpx;
+  height: 56rpx;
+  transform: rotate(-8deg);
+  pointer-events: none;
+  z-index: 3;
+  transition: transform 220ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+
+/* ---------- 动效：拆火漆 + FLIP 平滑落位 + 新贴 + 轻揭删除 ---------- */
+.message-view .note-card.is-unsealing .note-wax {
+  transform: translate3d(10rpx, -16rpx, 0) rotate(14deg) scale(1.16);
+  opacity: 0;
+}
+
+.message-view .note-card.is-flip-hold {
+  transition: none !important;
+}
+
+.message-view .note-card.is-flip-play {
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 320ms var(--ease-out),
+    border-color 320ms var(--ease-out),
+    box-shadow 320ms var(--ease-out) !important;
+  will-change: transform;
+}
+
+.message-view .note-card--sliding {
+  transform-origin: left center;
+  z-index: 4;
+}
+
+.message-view .note-card--fresh {
+  animation: concept-note-in 320ms var(--ease-out) both;
+}
+
+.message-view .note-card--fresh .note-magnet {
+  animation: concept-magnet-drop 240ms var(--ease-out) 70ms both;
+}
+
+.message-view .note-card--removing {
+  opacity: 0;
+  transform: translate3d(32rpx, -8rpx, 0) scale(0.94) rotate(calc(var(--note-rot, 0deg) + 1.5deg));
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+  pointer-events: none;
+}
+
+@keyframes concept-note-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14rpx, 0) scale(0.96) rotate(var(--note-rot, 0deg));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(var(--note-rot, 0deg));
+  }
+}
+
+@keyframes concept-magnet-drop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10rpx, 0) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ---------- 1. 宠物村：手剪暖纸便签 + 轻细虚线内框 ---------- */
+.concept-phone.village .message-view .note-card {
+  border-radius: 22rpx 34rpx 28rpx 18rpx;
+  border: 2.5rpx solid #b5b893;
+  box-shadow: 0 6rpx 0 rgba(165, 178, 138, 0.24);
+  background-color: #fffdf3;
+  background-image: repeating-linear-gradient(180deg, transparent 0 44rpx, rgba(139, 152, 107, 0.12) 44rpx 46rpx);
+  background-size: 100% 46rpx;
+  background-position: 0 76rpx;
+}
+
+.concept-phone.village .message-view .note-card--ta {
+  border-color: var(--ta-line);
+  background-color: #fffdf5;
+  background-image:
+    linear-gradient(rgba(var(--ta-rgb), 0.055), rgba(var(--ta-rgb), 0.055)),
+    repeating-linear-gradient(180deg, transparent 0 44rpx, rgba(var(--ta-rgb), 0.11) 44rpx 46rpx);
+  background-size: 100% 100%, 100% 46rpx;
+  background-position: 0 0, 0 76rpx;
+}
+
+.concept-phone.village .message-view .note-card--unread {
+  background-color: var(--ta-soft);
+  background-image: repeating-linear-gradient(180deg, transparent 0 44rpx, rgba(var(--ta-rgb), 0.11) 44rpx 46rpx);
+  background-size: 100% 46rpx;
+  background-position: 0 76rpx;
+  border-color: var(--partner);
+}
+
+.concept-phone.village .message-view .note-card--unread.is-unsealing {
+  background-color: #fffdf5;
+  border-color: var(--ta-line);
+}
+
+.concept-phone.village .message-view .note-card::after {
+  content: "";
+  position: absolute;
+  inset: 8rpx;
+  border: 1.5rpx dashed rgba(var(--primary-rgb), 0.14);
+  border-radius: 16rpx 26rpx 20rpx 12rpx;
+  pointer-events: none;
+}
+
+.concept-phone.village .message-view .note-card--ta::after {
+  border-color: rgba(var(--ta-rgb), 0.18);
+}
+
+/* ---------- 2. 双人画报：无框细横线排栏 + 衬线署名 ---------- */
+.concept-phone.press-paper .message-view .note-stream {
+  gap: 20rpx;
+}
+
+.concept-phone.press-paper .message-view .note-card {
+  border-radius: 0;
+  border: 0;
+  border-top: 2rpx solid var(--line-strong);
+  border-bottom: 2rpx solid var(--line);
+  padding: 20rpx 8rpx 22rpx;
+  box-shadow: none;
+  background: transparent;
+}
+
+.concept-phone.press-paper .message-view .note-card__name {
+  font-family: Georgia, "Songti SC", "SimSun", serif;
+  font-size: 27rpx;
+}
+
+.concept-phone.press-paper .message-view .note-card--ta .note-card__name {
+  color: var(--partner-deep);
+}
+
+.concept-phone.press-paper .message-view .note-card--unread {
+  background: var(--ta-soft);
+  border-top: 6rpx double var(--ink-local);
+  border-bottom: 6rpx double var(--ink-local);
+  padding: 24rpx 22rpx 26rpx;
+}
+
+.concept-phone.press-paper .message-view .note-card--unread.is-unsealing {
+  background: transparent;
+}
+
+.concept-phone.press-paper .message-view .note-card--unread .note-wax {
+  top: -16rpx;
+  right: 16rpx;
+}
+
+/* ---------- 3. 猫狗漫画：素净分镜格（无编号，淡网点区分 Ta，未读抬升） ---------- */
+.concept-phone.comic .message-view .note-card {
+  border-radius: 10rpx;
+  border: 3rpx solid #28231e;
+  box-shadow: 6rpx 6rpx 0 rgba(40, 35, 30, 0.14);
+  background-color: #fffdf8;
+}
+
+.concept-phone.comic .message-view .note-card--ta {
+  background-image: radial-gradient(rgba(40, 35, 30, 0.055) 2rpx, transparent 2rpx);
+  background-size: 14rpx 14rpx;
+}
+
+.concept-phone.comic .message-view .note-card--unread {
+  background-color: var(--ta-soft);
+  background-image: none;
+  border: 4rpx solid #28231e;
+  box-shadow: 8rpx 8rpx 0 #28231e;
+}
+
+.concept-phone.comic .message-view .note-card--unread.is-unsealing {
+  background-color: #fffdf8;
+  box-shadow: 6rpx 6rpx 0 rgba(40, 35, 30, 0.14);
+}
+
+/* ---------- 4. 冰箱贴：淡米白便签 + 扁平哑光圆磁贴 + 未读火漆 ---------- */
+.concept-phone.fridge .message-view .note-stream {
+  gap: 30rpx;
+  padding-top: 16rpx;
+}
+
+.concept-phone.fridge .message-view .note-card {
+  border-radius: 14rpx 18rpx 24rpx 14rpx;
+  border: 2rpx solid rgba(152, 165, 154, 0.6);
+  box-shadow: 4rpx 8rpx 12rpx rgba(36, 58, 46, 0.14);
+}
+
+.concept-phone.fridge .message-view .note-card--mine {
+  background-color: #fffdf4;
+  background-image: repeating-linear-gradient(180deg, transparent 0 44rpx, rgba(var(--primary-rgb), 0.08) 44rpx 46rpx);
+  background-size: 100% 46rpx;
+  background-position: 0 78rpx;
+}
+
+.concept-phone.fridge .message-view .note-card--ta {
+  background-color: #faf8f4;
+  border-color: rgba(152, 165, 154, 0.66);
+  background-image: repeating-linear-gradient(180deg, transparent 0 44rpx, rgba(var(--ta-rgb), 0.07) 44rpx 46rpx);
+  background-size: 100% 46rpx;
+  background-position: 0 78rpx;
+}
+
+.concept-phone.fridge .message-view .note-card--odd {
+  --note-rot: -0.85deg;
+}
+
+.concept-phone.fridge .message-view .note-card--even {
+  --note-rot: 0.75deg;
+}
+
+.concept-phone.fridge .message-view .note-card--unread {
+  --note-rot: -0.3deg;
+  background-color: var(--ta-soft);
+  border: 3rpx solid var(--partner);
+  box-shadow: 4rpx 10rpx 20rpx rgba(var(--ta-rgb), 0.2);
+  background-image: repeating-linear-gradient(180deg, transparent 0 44rpx, rgba(var(--ta-rgb), 0.11) 44rpx 46rpx);
+  background-size: 100% 46rpx;
+  background-position: 0 78rpx;
+}
+
+.concept-phone.fridge .message-view .note-card--unread.is-unsealing {
+  background-color: #faf8f4;
+  border-color: rgba(152, 165, 154, 0.66);
+}
+
+.concept-phone.fridge .message-view .note-magnet {
+  display: block;
+  position: absolute;
+  top: -10rpx;
+  right: 28rpx;
+  width: 22rpx;
+  height: 22rpx;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3rpx solid var(--deep);
+  box-shadow: 2rpx 4rpx 0 rgba(85, 73, 57, 0.22);
+  z-index: 2;
+}
+
+.concept-phone.fridge .message-view .note-card--ta .note-magnet {
+  background: var(--partner);
+  border-color: var(--partner-deep);
+}
+
+.concept-phone.fridge .message-view .note-card--unread .note-magnet {
+  left: 28rpx;
+  right: auto;
+  box-shadow: 0 0 0 6rpx rgba(var(--ta-rgb), 0.24), 2rpx 4rpx 0 rgba(85, 73, 57, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-view .stream-divider,
+  .message-view .note-card,
+  .message-view .note-wax,
+  .message-view .note-card--removing,
+  .message-view .note-card.is-flip-play {
+    transition: none !important;
+  }
+  .message-view .note-card--fresh,
+  .message-view .note-card--fresh .note-magnet {
+    animation: none !important;
+  }
 }

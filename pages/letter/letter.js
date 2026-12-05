@@ -1270,7 +1270,7 @@ Page({
     if (shared.place.length > 28) return this.toast('地点最多 28 个字');
     if (!time.parseDate(shared.date)) return this.toast('请选择有效日期');
 
-    const myText = String(this.data.formText || '').trim().slice(0, 2000);
+    const myText = String(this.data.formText || '').trim().slice(0, 5000);
     const fid = fonts.resolveFontId(this.data.fontId, this.data.templateId);
     const requestId = this._footprintRequestId || (this._footprintRequestId = store.newId());
 
