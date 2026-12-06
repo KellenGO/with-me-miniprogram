@@ -482,6 +482,130 @@ async function main() {
     assert.strictEqual((await r.store.fetchAll('milestone')).find(function (m) { return m._id === older._id; }).pinnedAt, 0);
   });
 
+  await check('日子按天数升降排序，列表长按拖动保留置顶、筛选与保存规则', async function () {
+    const r = runtime();
+    const time = require('../utils/time.js');
+    const today = new Date();
+    function addDay(title, offset, pinnedAt) {
+      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+      return r.store.addItem('milestone', { title, date: time.formatDate(date), pinnedAt });
+    }
+    const pinnedOld = await addDay('置顶纪念', -6, 100);
+    const pinnedNew = await addDay('置顶倒数', 2, 200);
+    const past = await addDay('纪念日', -4, 0);
+    const future = await addDay('倒数日', 10, 0);
+    const eventToday = await addDay('今天', 0, 0);
+    const calendar = r.page('calendar');
+    const ids = items => items.map(item => item._id);
+    const choose = mode => {
+      calendar.openSortMenu();
+      calendar.chooseSortMode({ currentTarget: { dataset: { mode } } });
+    };
+    calendar.createSelectorQuery = () => ({
+      selectAll() { return this; },
+      boundingClientRect(callback) {
+        callback(calendar.data.list.map((_, index) => ({ top: index * 100, height: 84 })));
+        return this;
+      },
+      exec() {},
+    });
+    const touch = index => ({ identifier: 0, clientY: index * 100 + 42 });
+    const begin = item => {
+      const index = calendar.data.list.findIndex(day => day._id === item._id);
+      calendar.onSortTouchStart();
+      calendar.startSortDrag({ currentTarget: { dataset: { index } }, touches: [touch(index)] });
+    };
+    const move = index => calendar.moveSortDrag({ touches: [touch(index)] });
+    const drop = index => calendar.finishSortDrag({ changedTouches: [touch(index)] });
+    const settle = () => new Promise(resolve => setTimeout(resolve, 230));
+    let deletePrompt = 0;
+    wx.showModal = () => { deletePrompt += 1; };
+    await calendar.refresh();
+    choose('ascending');
+    assert.deepStrictEqual(ids(calendar.data.list), [pinnedNew._id, pinnedOld._id, eventToday._id, past._id, future._id]);
+    begin(past);
+    assert.strictEqual(calendar.data.dragDayId, '');
+    assert.strictEqual(deletePrompt, 0);
+    choose('descending');
+    const descending = [pinnedOld._id, pinnedNew._id, future._id, past._id, eventToday._id];
+    assert.deepStrictEqual(ids(calendar.data.list), descending);
+
+    choose('manual');
+    assert.strictEqual(calendar.data.sortMenu, false);
+    begin(future);
+    move(1);
+    assert.deepStrictEqual(calendar.data.dragNeighborOffsets, []);
+    drop(1);
+    await settle();
+    begin(eventToday);
+    move(2);
+    assert.deepStrictEqual(calendar.data.dragNeighborOffsets, [0, 0, 100, 100, 0], '上移时跨过的卡片一起下滑');
+    move(4);
+    assert.deepStrictEqual(calendar.data.dragNeighborOffsets, [0, 0, 0, 0, 0], '拖回原位时让位卡片回到原处');
+    calendar.cancelSortDrag();
+    begin(future);
+    move(4);
+    assert.deepStrictEqual(calendar.data.dragNeighborOffsets, [0, 0, 0, -100, -100], '下移时跨过的卡片一起上滑');
+    calendar.cancelSortDrag();
+    begin(past);
+    move(2);
+    assert.strictEqual(calendar.data.dragDayId, past._id);
+    assert.deepStrictEqual(calendar.data.dragNeighborOffsets, [0, 0, 100, 0, 0]);
+    assert.strictEqual(calendar.data.dragOffset, -100);
+    calendar.cancelSortDrag();
+    assert.deepStrictEqual(ids(calendar.data.all), descending);
+
+    begin(past);
+    move(2);
+    const writeStorage = wx.setStorageSync;
+    wx.setStorageSync = () => { throw new Error('本地空间不足'); };
+    try {
+      drop(2);
+      assert.strictEqual(calendar.data.dragSettling, true);
+      assert.deepStrictEqual(calendar.data.dragNeighborOffsets, []);
+      assert.strictEqual(r.toasts[r.toasts.length - 1], '排序保存失败');
+      assert.deepStrictEqual(ids(calendar.data.all), descending);
+    } finally {
+      wx.setStorageSync = writeStorage;
+    }
+    await settle();
+    assert.strictEqual(calendar.data.dragDayId, '');
+    begin(past);
+    move(2.25);
+    assert.strictEqual(calendar.data.dragOffset, -75);
+    drop(2.25);
+    assert.strictEqual(calendar.data.dragSettling, true);
+    assert.strictEqual(calendar.data.dragOffset, -100, '松手后滑进空位');
+    assert.deepStrictEqual(ids(calendar.data.all), descending, '动画期间保留原来的视图位置');
+    await settle();
+    begin(pinnedNew);
+    drop(0);
+    await settle();
+    calendar.openEdit({ currentTarget: { dataset: { index: 0 } } });
+    assert.strictEqual(calendar.data.editing, false, '拖放松手不打开编辑页');
+    calendar.applyTab('backward');
+    begin(eventToday);
+    drop(1);
+    await settle();
+    const manual = [pinnedNew._id, pinnedOld._id, eventToday._id, future._id, past._id];
+    assert.deepStrictEqual(ids(calendar.data.all), manual, '筛选中拖动不移动隐藏卡片');
+    choose('default');
+    choose('manual');
+    assert.deepStrictEqual(ids(calendar.data.all), manual);
+    const newDay = await addDay('新日子', 1, 0);
+    const reopened = r.page('calendar');
+    await reopened.refresh();
+    assert.strictEqual(reopened.data.sortMode, 'manual');
+    assert.deepStrictEqual(ids(reopened.data.list), manual.concat(newDay._id));
+    reopened.openEdit({ currentTarget: { dataset: { index: 0 } } });
+    reopened.removeEditedDay();
+    assert.strictEqual(deletePrompt, 1, '删除确认仍可从编辑页打开');
+
+    r.store.getCoupleId = () => 'another-space';
+    await reopened.refresh();
+    assert.strictEqual(reopened.data.sortMode, 'default');
+  });
+
   await check('时光置顶跨月份显示，不重复进入月列表，取消后恢复归属月份', async function () {
     const r = runtime();
     const old = await r.store.addItem('timeline', {

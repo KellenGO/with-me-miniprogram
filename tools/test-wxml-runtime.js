@@ -83,14 +83,33 @@ for (const skin of ['classic', 'village', 'press', 'comic', 'fridge']) {
   const appearance = { skinKey: skin, conceptLayout: skin !== 'classic' };
   const calendar = render('tab-calendar', fixtures.calendar, { ...appearance, tabs: [] });
   assert.doesNotMatch(calendar, /纪念|倒数|每年/, skin + ' 的日子卡片仍有标签');
-  for (const content of ['她的生日', '3月14日', '118', '第一次见面', '今天']) {
+  for (const content of ['她的生日', '3月14日', '118', '第一次见面', '今天', 'openSortMenu', 'startSortDrag']) {
     assert.ok(calendar.includes(content), skin + ' 的日子卡片缺少 ' + content);
   }
   const editor = render('tab-calendar', fixtures['calendar-editing'], appearance);
-  for (const content of ['每年重复', 'onRepeatChange', 'spring-switch is-on', '她的生日 还有', 'cal-hero--forward']) {
+  assert.ok(!calendar.includes('removeEditedDay'), skin + ' 的列表还可直接删除日子');
+  for (const content of ['每年重复', 'onRepeatChange', 'spring-switch is-on', '她的生日 还有', 'cal-hero--forward', 'removeEditedDay']) {
     assert.ok(editor.includes(content), skin + ' 日子编辑页缺少 ' + content);
   }
   assert.ok(!editor.includes('pickDir') && !editor.includes('"类型"'), skin + ' 日子编辑页仍有手动类型选择');
+  const menu = render('tab-calendar', fixtures.calendar, {
+    ...appearance, sortMenuMounted: true, sortMenuVisible: true, sortMode: 'manual',
+    sortOptions: [
+      { mode: 'default', text: '默认顺序' }, { mode: 'ascending', text: '天数从小到大' },
+      { mode: 'descending', text: '天数从大到小' }, { mode: 'manual', text: '手动排序' },
+    ],
+  });
+  for (const content of ['手动排序', '天数从小到大', '天数从大到小', '默认顺序', 'chooseSortMode', 'sort-option--checked']) {
+    assert.ok(menu.includes(content), skin + ' 排序菜单缺少 ' + content);
+  }
+  assert.equal(menu.split('sort-option--checked').length - 1, 1, skin + ' 排序菜单只应选中一项');
+  const dragged = render('tab-calendar', fixtures.calendar, {
+    ...appearance, sortMode: 'manual', dragDayId: fixtures.calendar.data.list[1]._id,
+    dragOffset: -90, dragNeighborOffsets: [110, 0], dragSettling: true,
+  });
+  for (const content of ['day-list--sorting', 'day-sort-card--settling', 'top:-90px;', 'top:110px;']) {
+    assert.ok(dragged.includes(content), skin + ' 拖动让位缺少 ' + content);
+  }
 }
 
 for (const skin of ['classic', 'village', 'press', 'comic', 'fridge']) {

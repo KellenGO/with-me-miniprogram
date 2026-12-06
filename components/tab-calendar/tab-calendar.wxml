@@ -2,14 +2,18 @@
 <view class="tab-pane app-skin skin-{{skinKey}}">
   <scroll-view
     class="tab-scroll"
-    scroll-y
+    scroll-y="{{!dragDayId}}"
     enhanced
     show-scrollbar="{{false}}"
     scroll-top="{{scrollTop}}"
     scroll-with-animation
-    refresher-enabled="{{!editing && !editingMounted}}"
+    refresher-enabled="{{!editing && !editingMounted && !sortMenuMounted && !dragDayId}}"
     refresher-triggered="{{refreshing}}"
     bindrefresherrefresh="onPullRefresh"
+    bindtouchstart="onSortTouchStart"
+    bindtouchmove="moveSortDrag"
+    bindtouchend="finishSortDrag"
+    bindtouchcancel="cancelSortDrag"
   >
     <block wx:if="{{conceptLayout}}">
       <include src="./concepts.wxml" />
@@ -21,8 +25,13 @@
           <image class="phead__ic" src="/images/ic/tab-calendar-{{myTint}}.png" mode="aspectFit" />
         </view>
         <text class="phead__title">日子</text>
-        <view class="phead__action press-icon" bindtap="openAdd" aria-label="新增日子">
-          <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+        <view class="phead__tools">
+          <view wx:if="{{counts.all > 0}}" class="phead__action phead__action--quiet press-icon {{sortMode === 'manual' ? 'sort-trigger--manual' : ''}}" bindtap="openSortMenu" aria-label="排序">
+            <image class="phead__ic" src="/images/ic/list-{{myTint}}.png" mode="aspectFit" />
+          </view>
+          <view class="phead__action press-icon" bindtap="openAdd" aria-label="新增日子">
+            <image class="phead__ic" src="/images/ic/plus-white.png" mode="aspectFit" />
+          </view>
         </view>
       </view>
 
@@ -40,10 +49,11 @@
       <!-- ============ 列表 ============ -->
       <view wx:if="{{loading}}" class="loading">加载中…</view>
 
-      <view wx:elif="{{list.length > 0}}" class="day-list {{listAnimClass}}">
+      <view wx:elif="{{list.length > 0}}" class="day-list {{listAnimClass}} {{dragDayId ? 'day-list--sorting' : ''}}">
         <view wx:for="{{list}}" wx:key="_id"
-          class="day day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}} {{item.bgImageSrc ? 'day--has-bg' : ''}}"
-          data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById" hover-class="none">
+          class="day day-sort-card day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}} {{item.bgImageSrc ? 'day--has-bg' : ''}} {{dragDayId === item._id ? (dragSettling ? 'day-sort-card--dragging day-sort-card--settling' : 'day-sort-card--dragging') : ''}}"
+          style="{{dragDayId ? 'top:' + (dragDayId === item._id ? dragOffset : (dragNeighborOffsets[index] || 0)) + 'px;' : ''}}"
+          data-index="{{index}}" bindtap="openEdit" bindlongpress="startSortDrag" hover-class="none">
 
           <image wx:if="{{item.bgImageSrc}}" class="day__bg" src="{{item.bgImageSrc}}" mode="aspectFill" />
           <view wx:if="{{item.bgImageSrc}}" class="day__scrim"></view>
@@ -88,6 +98,32 @@
       </view>
     </view>
   </scroll-view>
+
+  <root-portal wx:if="{{sortMenuMounted}}" enable="{{true}}">
+    <view class="portal-theme app-skin skin-{{skinKey}}" style="{{themeStyle}}">
+      <view class="mask mask--motion {{sortMenuVisible ? 'is-open' : ''}}" bindtap="closeSortMenu" catchtouchmove="noop"></view>
+      <view class="sheet sheet--motion sort-menu {{sortMenuVisible ? 'is-open' : ''}}">
+        <view class="sheet__head">
+          <text class="sheet__title">排序</text>
+          <view class="sheet__close press-icon" bindtap="closeSortMenu" aria-label="关闭排序">
+            <image class="sheet__close-ic" src="/images/ic/close-ink.png" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="sort-options">
+          <button wx:for="{{sortOptions}}" wx:key="mode" class="sort-option press-soft {{sortMode === item.mode ? 'sort-option--checked' : ''}}"
+            data-mode="{{item.mode}}" bindtap="chooseSortMode" aria-role="radio" aria-checked="{{sortMode === item.mode}}">
+            <image wx:if="{{item.mode === 'default'}}" class="sort-option__icon" src="/images/ic/calendar-ink.png" mode="aspectFit" />
+            <image wx:elif="{{item.mode === 'manual'}}" class="sort-option__icon" src="/images/ic/list-{{myTint}}.png" mode="aspectFit" />
+            <image wx:else class="sort-option__icon sort-option__icon--{{item.mode}}" src="/images/ic/chevron-ink.png" mode="aspectFit" />
+            <text>{{item.text}}</text>
+            <view wx:if="{{sortMode === item.mode}}" class="sort-option__check">
+              <image src="/images/ic/check-white.png" mode="aspectFit" />
+            </view>
+          </button>
+        </view>
+      </view>
+    </view>
+  </root-portal>
 
   <!-- ============ 新加 / 编辑弹层 ============ -->
   <root-portal wx:if="{{editing || editingMounted}}" enable="{{true}}">
@@ -190,7 +226,7 @@
 
         <view class="btn-row cal-foot">
           <button class="btn grow" bindtap="save">保存</button>
-          <button wx:if="{{formId}}" class="btn btn--danger" bindtap="removeById" aria-label="删除">
+          <button wx:if="{{formId}}" class="btn btn--danger" bindtap="removeEditedDay" aria-label="删除">
             <image class="btn__ic" src="/images/ic/trash-pink.png" mode="aspectFit" />
             <text>删除</text>
           </button>
