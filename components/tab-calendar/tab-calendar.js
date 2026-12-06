@@ -34,12 +34,12 @@ Component({
     formRepeat: false,
     formPinned: false,
     formPinnedAt: 0,
-    formDir: 'forward',
     formNote: '',
     formBgImage: '',
     formBgPreview: '',
     bgUploading: false,
     previewInfo: {
+      dir: 'forward',
       heading: '日子',
       mainText: '今天',
       unit: '',
@@ -86,6 +86,16 @@ Component({
     async refresh() {
       const seq = (this._refreshSeq || 0) + 1;
       this._refreshSeq = seq;
+      const now = new Date();
+      const today = time.formatDate(now);
+      if (today !== this.data.today) {
+        const patch = { today: today };
+        if (this.data.editing) {
+          const { formTitle, formDate, formRepeat } = this.data;
+          patch.previewInfo = this.buildPreview(formTitle, formDate, formRepeat, now);
+        }
+        this.setData(patch);
+      }
       try {
         const raw = await store.fetchAll('milestone');
         if (this._detached || seq !== this._refreshSeq) return;
@@ -93,9 +103,6 @@ Component({
           return m && m.bgImage;
         }));
         if (this._detached || seq !== this._refreshSeq) return;
-        const now = new Date();
-        const today = time.formatDate(now);
-
         const all = [];
         for (let i = 0; i < raw.length; i += 1) {
           const m = raw[i];
@@ -121,7 +128,7 @@ Component({
           return ai.days - bi.days;
         });
 
-        this.applyTab(this.data.tab, all, { loading: false, today: today });
+        this.applyTab(this.data.tab, all, { loading: false });
       } catch (error) {
         if (this._detached || seq !== this._refreshSeq) return;
         console.error('[calendar] 加载失败', error);
@@ -177,12 +184,13 @@ Component({
       this.setData({ formPinned: !this.data.formPinned });
     },
 
-    buildPreview(title, date, repeat, dir) {
-      const ref = time.parseDate(this.data.today) || new Date();
-      const info = time.dayInfo({ date: date, repeat: Boolean(repeat), dir: dir }, ref);
+    buildPreview(title, date, repeat, now) {
+      const ref = now || time.parseDate(this.data.today);
+      const info = time.dayInfo({ date: date, repeat: repeat }, ref);
       const cleanTitle = String(title || '').trim() || '日子';
       if (!info) {
         return {
+          dir: 'forward',
           heading: cleanTitle,
           mainText: '--',
           unit: '天',
@@ -192,6 +200,7 @@ Component({
         };
       }
       return {
+        dir: info.dir,
         heading: info.isToday ? cleanTitle : cleanTitle + ' ' + info.dirText,
         mainText: info.mainText,
         unit: info.unit,
@@ -202,7 +211,6 @@ Component({
     },
 
     openAdd: function () {
-      this._dirTouched = false;
       this._origBgImage = '';
       this._sessionBgUploads = [];
       this.syncTabBar(true);
@@ -214,12 +222,11 @@ Component({
         formRepeat: false,
         formPinned: false,
         formPinnedAt: 0,
-        formDir: 'forward',
         formNote: '',
         formBgImage: '',
         formBgPreview: '',
         bgUploading: false,
-        previewInfo: this.buildPreview('', date, false, 'forward'),
+        previewInfo: this.buildPreview('', date, false),
       });
     },
 
@@ -228,11 +235,7 @@ Component({
       const item = this.data.list[index];
       if (!item) return;
       const repeat = Boolean(item.repeat);
-      const dir = repeat
-        ? (item.dir || 'backward')
-        : (item.info ? item.info.dir : (item.dir || 'backward'));
       const date = item.date || this.data.today;
-      this._dirTouched = true;
       this._origBgImage = item.bgImage || '';
       this._sessionBgUploads = [];
       this.syncTabBar(true);
@@ -243,12 +246,11 @@ Component({
         formRepeat: repeat,
         formPinned: Boolean(item.pinnedAt),
         formPinnedAt: Number(item.pinnedAt) || 0,
-        formDir: dir,
         formNote: item.note || '',
         formBgImage: item.bgImage || '',
         formBgPreview: item.bgImageSrc || '',
         bgUploading: false,
-        previewInfo: this.buildPreview(item.title || '', date, repeat, dir),
+        previewInfo: this.buildPreview(item.title || '', date, repeat),
       });
     },
 
@@ -263,7 +265,7 @@ Component({
       const val = e.detail.value;
       this.setData({
         formTitle: val,
-        previewInfo: this.buildPreview(val, this.data.formDate, this.data.formRepeat, this.data.formDir),
+        previewInfo: this.buildPreview(val, this.data.formDate, this.data.formRepeat),
       });
     },
 
@@ -273,16 +275,9 @@ Component({
 
     onDateChange: function (e) {
       const v = e.detail.value;
-      const d = time.parseDate(v);
-      const ref = time.parseDate(this.data.today) || new Date();
-      let dir = this.data.formDir;
-      if (!this._dirTouched && d !== undefined) {
-        dir = time.daysBetween(d, ref) > 0 ? 'backward' : 'forward';
-      }
       this.setData({
         formDate: v,
-        formDir: dir,
-        previewInfo: this.buildPreview(this.data.formTitle, v, this.data.formRepeat, dir),
+        previewInfo: this.buildPreview(this.data.formTitle, v, this.data.formRepeat),
       });
     },
 
@@ -290,16 +285,7 @@ Component({
       const on = e.detail.value.indexOf('repeat') !== -1;
       this.setData({
         formRepeat: on,
-        previewInfo: this.buildPreview(this.data.formTitle, this.data.formDate, on, this.data.formDir),
-      });
-    },
-
-    pickDir: function (e) {
-      const dir = e.currentTarget.dataset.dir;
-      this._dirTouched = true;
-      this.setData({
-        formDir: dir,
-        previewInfo: this.buildPreview(this.data.formTitle, this.data.formDate, this.data.formRepeat, dir),
+        previewInfo: this.buildPreview(this.data.formTitle, this.data.formDate, on),
       });
     },
 
@@ -364,19 +350,8 @@ Component({
       if (title === '') {
         return wx.showToast({ title: '请输入名称', icon: 'none' });
       }
-      const d = time.parseDate(this.data.formDate);
-      if (!d) {
+      if (!time.parseDate(this.data.formDate)) {
         return wx.showToast({ title: '请选择日期', icon: 'none' });
-      }
-      const ref = time.parseDate(this.data.today) || new Date();
-      const diff = time.daysBetween(d, ref);
-      if (!this.data.formRepeat) {
-        if (this.data.formDir === 'forward' && diff > 0) {
-          return wx.showToast({ title: '过去日期选倒数日请开启每年重复', icon: 'none' });
-        }
-        if (this.data.formDir === 'backward' && diff < 0) {
-          return wx.showToast({ title: '纪念日请选择今天或之前的日期', icon: 'none' });
-        }
       }
 
       const payload = {
@@ -384,7 +359,6 @@ Component({
         pinnedAt: this.data.formPinned ? this.data.formPinnedAt || Date.now() : 0,
         date: this.data.formDate,
         repeat: Boolean(this.data.formRepeat),
-        dir: this.data.formDir,
         note: String(this.data.formNote || '').trim(),
         bgImage: this.data.formBgImage || '',
       };

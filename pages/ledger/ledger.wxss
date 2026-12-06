@@ -1,3 +1,5 @@
+@import "./concepts.wxss";
+
 /* 日常记账页：暖纸手账流水本 + 自定义分类夹 + 共享弹层控件 */
 
 .ledger-page {

@@ -1,3 +1,5 @@
+@import "./concepts.wxss";
+
 /* 留言页：错落阶梯便签流 + 拆火漆 FLIP 平滑落位 + 轻量写便签弹层 */
 
 .msg-page {

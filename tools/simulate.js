@@ -674,20 +674,18 @@ async function runMessage() {
   check('发送者是自己', saved.message[0].from, 'momo');
   check('发完清空输入框', msg.data.draft, '');
 
-  msg._lastAt = 0;
   await msg.refresh();
   await tick();
-  check('自己的气泡在右边', msg.data.list[0].side, 'right');
-  check('自己的消息标记为 mine', msg.data.list[0].mine, true);
+  check('自己的便签进入已读列表', msg.data.readList.length, 1);
+  check('自己的消息标记为 mine', msg.data.readList[0].mine, true);
 
   const receivedAt = saved.message[0].at + 1;
   await store2.addItem('message', { from: 'ta', text: '在上课', at: receivedAt });
-  msg._lastAt = 0;
   await msg.refresh();
   await tick();
   check('收到对方的消息', msg.data.list.length, 2);
-  check('对方的气泡在左边', msg.data.list[1].side, 'left');
-  check('对方的消息不是 mine', msg.data.list[1].mine, false);
+  check('对方的新便签进入未读列表', msg.data.unreadList.length, 1);
+  check('对方的消息不是 mine', msg.data.unreadList[0].mine, false);
 
   const beforeCount = global.wx.getStorageSync('couple_local_state').message.length;
   msg.onInput(ev({}, { value: '   ' }));
@@ -729,8 +727,10 @@ async function runMessage() {
   await store2.removeItem('message', old._id);
   await store2.addItem('message', { from: 'ta', text: '下课了', at: newAt });
   await msg.refresh(true);
-  check('轮询能更新数量相同的新留言', msg.data.list[0].text, '下课了');
-  check('刷新成功后按已收到的留言更新时间标记已读', store2.getMessageSeenAt(), newAt);
+  check('刷新能更新数量相同的新留言', msg.data.unreadList[0].text, '下课了');
+  check('刷新后保留未拆封状态', store2.getMessageSeenAt(), 0);
+  await msg.unsealMsg(ev({ id: msg.data.unreadList[0]._id }));
+  check('拆开便签后更新已读时间', store2.getMessageSeenAt(), newAt);
 
   const fetchAll = store2.fetchAll;
   const routes = [];
@@ -1352,6 +1352,32 @@ async function runMainShell() {
   } });
   check('双人画报进入独立排版和报头', [shell.data.conceptLayout, shell.data.coverNames], [true, '木木 & 小弦']);
   check('画报报头接管页面标题', navTitle, '');
+
+  const OriginalDate = Date;
+  const setTimer = global.setTimeout;
+  const clearTimer = global.clearTimeout;
+  let now = new OriginalDate(2026, 11, 6, 23, 59, 59);
+  let delay;
+  let rollover;
+  try {
+    global.Date = class extends OriginalDate {
+      constructor(...args) { super(...(args.length ? args : [now.getTime()])); }
+    };
+    global.setTimeout = function (callback, ms) { rollover = callback; delay = ms; return 1; };
+    global.clearTimeout = function (id) { if (id === 1) rollover = null; };
+    shell.setData({ activeTab: 1 });
+    shell.onShow();
+    check('主界面在下一次本地午夜刷新', delay, 1000);
+    now = new OriginalDate(2026, 11, 7);
+    rollover();
+    check('跨天刷新当前日子页和报头日期', [refreshed[refreshed.length - 1], shell.data.coverDate], ['#tab-1', '2026.12.07　周一']);
+    shell.onHide();
+    check('主界面隐藏后取消下一次跨天刷新', rollover, null);
+  } finally {
+    global.Date = OriginalDate;
+    global.setTimeout = setTimer;
+    global.clearTimeout = clearTimer;
+  }
 }
 
   await checkPairConfirmation(mine2);

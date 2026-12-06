@@ -10,6 +10,13 @@ const TABS = [
   { key: 'schedule', text: '课表', title: '课表' },
 ];
 
+function coverDateText(now, skinKey) {
+  const date = time.formatDate(now);
+  return skinKey === 'press'
+    ? date.replace(/-/g, '.') + '　' + time.weekdayText(now)
+    : time.monthDayText(date) + ' · ' + time.weekdayText(now);
+}
+
 Page({
   data: {
     tabs: TABS,
@@ -64,14 +71,31 @@ Page({
       this.refreshTab(this.data.activeTab);
     }
     this._shownOnce = true;
+    this.scheduleDayRefresh();
+  },
+
+  onHide: function () {
+    clearTimeout(this._dayRefreshTimer);
   },
 
   onUnload: function () {
     this._unloaded = true;
+    clearTimeout(this._dayRefreshTimer);
     if (this._premountTimer) {
       clearTimeout(this._premountTimer);
       this._premountTimer = null;
     }
+  },
+
+  scheduleDayRefresh() {
+    const now = new Date();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    this._dayRefreshTimer = setTimeout(() => {
+      this.scheduleDayRefresh();
+      this.setData({ coverDate: coverDateText(new Date(), this.data.skinKey) });
+      const tab = this.data.activeTab;
+      if (tab === 0 || tab === 1) this.refreshTab(tab);
+    }, tomorrow - now);
   },
 
   readWinWidth() {
@@ -119,16 +143,13 @@ Page({
   applyAppearance(profile) {
     const t = theme.applyFromProfile(profile);
     const conceptLayout = theme.hasConceptLayout(t.skinKey);
-    const now = new Date();
     this.setData({
       themeStyle: t.themeStyle,
       skinKey: t.skinKey,
       myTint: t.myTint,
       taTint: t.taTint,
       conceptLayout: conceptLayout,
-      coverDate: t.skinKey === 'press'
-        ? time.formatDate(now).replace(/-/g, '.') + '　' + time.weekdayText(now)
-        : time.monthDayText(time.formatDate(now)) + ' · ' + time.weekdayText(now),
+      coverDate: coverDateText(new Date(), t.skinKey),
       coverNames: profile ? (profile.momoName || '我') + ' & ' + (profile.taName || 'Ta') : '',
     }, () => this.updateTitle(this.data.activeTab));
     theme.syncNavBar(t.myTheme);

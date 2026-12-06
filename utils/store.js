@@ -366,26 +366,57 @@ function messageSeenKey(coupleId) {
   return MESSAGE_SEEN_PREFIX + (coupleId || getCoupleId() || APP_ID);
 }
 
-function getMessageSeenAt() {
+function getMessageReadState() {
+  let saved;
   try {
-    return Number(wx.getStorageSync(messageSeenKey())) || 0;
+    saved = wx.getStorageSync(messageSeenKey());
   } catch (e) {
-    return 0;
+    /* 本地读取失败时按未读处理 */
+  }
+  const record = saved && typeof saved === 'object' ? saved : { seenAt: saved };
+  return {
+    seenAt: Number(record.seenAt) || 0,
+    openedIds: new Set(Array.isArray(record.openedIds) ? record.openedIds : []),
+  };
+}
+
+function getMessageSeenAt() {
+  return getMessageReadState().seenAt;
+}
+
+function writeMessageReadState(seenAt, openedIds) {
+  try {
+    const value = openedIds.size ? { seenAt: seenAt, openedIds: Array.from(openedIds) } : seenAt;
+    wx.setStorageSync(messageSeenKey(), value);
+  } catch (e) {
+    /* 忽略 */
   }
 }
 
 function setMessageSeenAt(ts) {
   const next = Number(ts) || 0;
-  if (next <= 0) return;
-  try {
-    const key = messageSeenKey();
-    const cur = Number(wx.getStorageSync(key)) || 0;
-    if (next > cur) {
-      wx.setStorageSync(key, next);
+  const { seenAt, openedIds } = getMessageReadState();
+  if (next > seenAt) writeMessageReadState(next, openedIds);
+}
+
+function markMessageRead(id, messages) {
+  const { seenAt, openedIds } = getMessageReadState();
+  openedIds.add(id);
+  let firstUnreadAt = Infinity;
+  for (const item of messages) {
+    if (!item.mine && item.at > seenAt && !openedIds.has(item._id)) {
+      firstUnreadAt = Math.min(firstUnreadAt, item.at);
     }
-  } catch (e) {
-    /* 忽略 */
   }
+  // 同一时间的便签都拆开后，才能用时间合并这批已读记录。
+  let nextSeenAt = seenAt;
+  for (const item of messages) {
+    if (!item.mine && item.at < firstUnreadAt) {
+      nextSeenAt = Math.max(nextSeenAt, item.at);
+      openedIds.delete(item._id);
+    }
+  }
+  writeMessageReadState(nextSeenAt, openedIds);
 }
 
 function clearMessageSeenAt(coupleId) {
@@ -1638,6 +1669,8 @@ module.exports = {
   markSpaceEntered: markSpaceEntered,
   hasSpaceEntered: hasSpaceEntered,
   clearSpaceEntered: clearSpaceEntered,
+  getMessageReadState: getMessageReadState,
+  markMessageRead: markMessageRead,
   getMessageSeenAt: getMessageSeenAt,
   setMessageSeenAt: setMessageSeenAt,
   setLocalBypass: setLocalBypass,

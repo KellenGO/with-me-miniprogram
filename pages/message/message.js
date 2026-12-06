@@ -17,24 +17,6 @@ const theme = require('../../utils/theme.js');
 const motion = require('../../utils/motion.js');
 const keyboard = require('../../utils/keyboard.js');
 
-function readSeenAt() {
-  try {
-    return typeof store.getMessageSeenAt === 'function' ? Number(store.getMessageSeenAt()) || 0 : 0;
-  } catch (error) {
-    console.warn('[message] 读取已读时间失败', error);
-    return 0;
-  }
-}
-
-function writeSeenAt(ts) {
-  if (!(ts > 0) || typeof store.setMessageSeenAt !== 'function') return;
-  try {
-    store.setMessageSeenAt(ts);
-  } catch (error) {
-    console.warn('[message] 保存已读时间失败', error);
-  }
-}
-
 function splitSections(items) {
   const unreadList = [];
   const readList = [];
@@ -90,7 +72,6 @@ Page({
     this._motionSeq = 0;
     this._unsealLock = false;
     this._flipFrameCancel = null;
-    this._unsealedIds = Object.create(null);
     const t0 = theme.applyFromProfile(null);
     this.setData({
       themeStyle: t0.themeStyle,
@@ -316,14 +297,13 @@ Page({
       if (seq !== this._refreshSeq || this._unloaded) return;
 
       const now = new Date();
-      const seenAt = readSeenAt();
-      const unsealed = this._unsealedIds || Object.create(null);
+      const { seenAt, openedIds } = store.getMessageReadState();
       const decorated = raw
         .slice()
         .sort(function (a, b) {
           return (Number(b.at) || 0) - (Number(a.at) || 0);
         })
-        .map((item) => this.decorate(item, profile, mediaUrls, now, seenAt, unsealed));
+        .map((item) => this.decorate(item, profile, mediaUrls, now, seenAt, openedIds));
 
       const sections = splitSections(decorated);
       const t = theme.applyFromProfile(profile);
@@ -366,7 +346,7 @@ Page({
     }
   },
 
-  decorate(item, profile, mediaUrls, now, seenAt, unsealed) {
+  decorate(item, profile, mediaUrls, now, seenAt, openedIds) {
     const from = item.who === 'ta' || item.from === 'ta' ? 'ta' : 'momo';
     const mine = from === 'momo';
     const rawAvatar = from === 'ta' ? profile.taAvatar || '' : profile.momoAvatar || '';
@@ -374,7 +354,7 @@ Page({
     const whoName = from === 'ta' ? (profile.taName || 'Ta') : (profile.momoName || '我');
     const at = Number(item.at) || 0;
     const timeText = at > 0 ? time.formatChatTime(new Date(at), now) : '';
-    const unread = !mine && at > seenAt && !unsealed[item._id];
+    const unread = !mine && at > seenAt && !openedIds.has(item._id);
 
     return {
       _id: item._id,
@@ -403,22 +383,7 @@ Page({
     });
     if (!unreadHit) return;
 
-    if (!this._unsealedIds) this._unsealedIds = Object.create(null);
-    this._unsealedIds[id] = true;
-
-    const prevSeenAt = readSeenAt();
-    let watermark = prevSeenAt;
-    const taAsc = (this.data.list || [])
-      .filter(function (item) { return !item.mine && item.at > prevSeenAt; })
-      .sort(function (a, b) { return a.at - b.at; });
-
-    for (let i = 0; i < taAsc.length; i += 1) {
-      if (!this._unsealedIds[taAsc[i]._id]) break;
-      watermark = taAsc[i].at;
-    }
-    if (watermark > prevSeenAt) {
-      writeSeenAt(watermark);
-    }
+    store.markMessageRead(id, this.data.list);
 
     const beforeIds = (this.data.list || []).map(function (item) { return item._id; });
     const unreadCountBefore = unreadListBefore.length;

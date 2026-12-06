@@ -42,7 +42,7 @@ function daysBetween(a, b) {
 }
 
 /**
- * 在一起多少天，开始当天算第 1 天。
+ * 在一起已经过了多少天，开始当天为 0 天。
  *
  * @param {string} startDate YYYY-MM-DD
  * @param {Date} [now]
@@ -50,7 +50,7 @@ function daysBetween(a, b) {
 function daysTogether(startDate, now) {
   const start = parseDate(startDate);
   if (start === undefined) return 0;
-  return Math.max(0, daysBetween(start, now || new Date()) + 1);
+  return Math.max(0, daysBetween(start, now || new Date()));
 }
 
 /**
@@ -113,12 +113,9 @@ function fullDateText(date) {
  * 这是这个模块的核心。一个日子相对今天只有三种处境：
  *   还有 N 天 / 就是今天 / 已经 N 天
  *
- * 不重复的日子方向是确定的，自动判断即可。
- * 每年重复的日子麻烦一点 —— 它同时有两个数字：
- *   「下次还有多少天」和「从最初那天算起已经多少天」
- * 主数字显示哪个由 item.dir 决定（生日看还有多久，纪念日看已经多久）。
+ * 单次日子从当天起归入纪念，每年重复的日子始终倒数到下一次。
  *
- * @param {{date: string, repeat: boolean, dir: string}} item
+ * @param {{date: string, repeat: boolean}} item
  * @param {Date} [now]
  * @returns {{
  *   dir: 'forward'|'backward',
@@ -130,84 +127,30 @@ function fullDateText(date) {
  *   dirText: string,
  *   mainText: string,
  *   unit: string,
- *   subText: string,
  * } | undefined}
  */
 function dayInfo(item, now) {
-  const base = parseDate(item && item.date);
-  if (base === undefined) return undefined;
+  const occurrence = nextOccurrence(item, now);
+  if (!occurrence) return undefined;
 
-  const today = startOfDay(now || new Date());
-  const start = startOfDay(base);
-  const repeat = Boolean(item && item.repeat);
-  const wantBackward = (item && item.dir) === 'backward';
+  const repeat = Boolean(item.repeat);
+  const { next, days, isToday } = occurrence;
+  const backward = !repeat && days <= 0;
+  const mainDays = Math.abs(days);
 
-  // 从最初那天到今天过了多少天。负数代表那天还没到。
-  const passed = daysBetween(start, today);
-
-  // 每年重复：下一次（含今天）落在哪天。
-  const occurrence = repeat ? nextOccurrence(item, today) : null;
-
-  const isToday = repeat
-    ? occurrence.isToday
-    : passed === 0;
-
-  // 主数字往哪边算。
-  // 不重复：已经过去就是「已经」，还没到就是「还有」，当天按用户选择的 dir。
-  // 重复：听用户的，但如果日期本身还没到，「已经」就没意义，退回「还有」。
-  let backward = repeat
-    ? wantBackward
-    : passed === 0
-      ? wantBackward
-      : passed > 0;
-  if (backward && passed < 0) backward = false;
-
-  const forwardDays = repeat ? occurrence.days : -passed;
-  const mainDays = Math.abs(backward ? passed : forwardDays);
-
-  // 显示哪个日期、周几
-  const target = repeat ? occurrence.next : start;
-  const weekday = weekdayText(target);
-
-  const out = {
+  return {
     dir: backward ? 'backward' : 'forward',
     days: mainDays,
     isToday: isToday,
     repeat: repeat,
-    dateText: repeat ? monthDayText(formatDate(target)) : fullDateText(start),
-    weekdayText: weekday,
+    dateText: repeat ? monthDayText(formatDate(next)) : fullDateText(next),
+    weekdayText: weekdayText(next),
     // 今天也用一个小字「就是」，这样每张卡片都有同一个位置的那行字，
     // 列表看起来才对得齐（空着会让卡片高低不齐）
     dirText: isToday ? '就是' : backward ? '已经' : '还有',
     mainText: isToday ? '今天' : String(mainDays),
     unit: isToday ? '' : '天',
-    subText: '',
   };
-
-  // 「已经多少天」只对纪念类有意义。
-  // 生日这类起点是出生那天的日子，算出来是一万天，没人关心。
-  // 超过 tenYears 天就不摆那个数字了，改说下次还有多久。
-  if (repeat && backward && passed > 3650) {
-    out.dir = 'forward';
-    out.days = forwardDays;
-    if (!isToday) {
-      out.dirText = '还有';
-      out.mainText = String(forwardDays);
-      out.unit = '天';
-    }
-    out.subText = '';
-    return out;
-  }
-
-  // 副信息：把另一个方向的天数也告诉用户，「每年」的日子才完整。
-  // 但「已经多少天」只对纪念类有意义 —— 生日算出来是一万天，纯噪音，不显示。
-  if (!isToday && repeat && passed > 0 && passed <= 3650) {
-    out.subText = backward
-      ? '下次还有 ' + forwardDays + ' 天'
-      : '已经 ' + passed + ' 天';
-  }
-
-  return out;
 }
 
 /** Date 换成 YYYY-MM-DD。 */

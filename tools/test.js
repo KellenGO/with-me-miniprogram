@@ -294,10 +294,14 @@ ok('合法数据原样保留', function () {
 console.log('\n【日期】');
 // ======================================================================
 
-ok('daysTogether 开始当天算第 1 天', function () {
-  eq(time.daysTogether('2026-11-16', new Date(2026, 10, 16)), 1);
-  eq(time.daysTogether('2026-11-16', new Date(2026, 10, 17)), 2);
-  eq(time.daysTogether('2025-11-16', new Date(2026, 10, 16)), 366);
+ok('在一起从 0 天开始，与日子的日期差一致', function () {
+  const date = '2025-11-02';
+  eq(time.daysTogether(date, new Date(2025, 10, 1)), 0);
+  eq(time.daysTogether(date, new Date(2025, 10, 2, 22)), 0);
+  eq(time.daysTogether(date, new Date(2025, 10, 3)), 1);
+  const now = new Date(2026, 11, 6);
+  eq(time.daysTogether(date, now), 399);
+  eq(time.dayInfo({ date: date }, now).days, 399);
 });
 
 ok('parseDate 不会被时区坑', function () {
@@ -382,11 +386,14 @@ ok('不重复·过去 → 已经', function () {
   eq(brief({ date: '2026-11-01', repeat: false }), '已经15天');
 });
 
-ok('不重复·当天 → 就是今天，保留纪念日/倒数日归属', function () {
-  eq(brief({ date: '2026-11-16' }), '就是今天');
-  eq(info({ date: '2026-11-16', repeat: false, dir: 'backward' }).dir, 'backward');
-  eq(info({ date: '2026-11-16', repeat: false, dir: 'forward' }).dir, 'forward');
-  eq(info({ date: '2026-11-16', repeat: true, dir: 'backward' }).dir, 'backward');
+ok('单次考研日从倒数切为纪念，旧类型不影响归类', function () {
+  const exam = { date: '2027-12-25', repeat: false, dir: 'forward' };
+  const before = time.dayInfo(exam, new Date(2027, 11, 24));
+  deepEq([before.dir, before.dirText, before.mainText], ['forward', '还有', '1']);
+  const today = time.dayInfo(exam, new Date(2027, 11, 25));
+  deepEq([today.dir, today.dirText, today.mainText], ['backward', '就是', '今天']);
+  const after = time.dayInfo(exam, new Date(2027, 11, 26));
+  deepEq([after.dir, after.dirText, after.mainText], ['backward', '已经', '1']);
 });
 
 ok('数字永远是正数（不说「-1 天」）', function () {
@@ -394,45 +401,14 @@ ok('数字永远是正数（不说「-1 天」）', function () {
   eq(info({ date: '2026-11-15', repeat: false }).dir, 'backward');
 });
 
-ok('每年·倒数型 → 还有下一个', function () {
-  eq(brief({ date: '1999-03-14', repeat: true, dir: 'forward' }), '还有118天');
-});
-
-ok('每年·纪念型 → 已经多少天', function () {
-  const d = info({ date: '2025-11-09', repeat: true, dir: 'backward' });
-  eq(d.dir, 'backward');
-  eq(d.mainText, '372');
-});
-
-ok('每年·纪念型 副标题给下次还有多久', function () {
-  const d = info({ date: '2025-11-09', repeat: true, dir: 'backward' });
-  eq(d.subText, '下次还有 358 天');
-});
-
-ok('每年·倒数型 副标题给已经多少天', function () {
-  const d = info({ date: '2025-11-09', repeat: true, dir: 'forward' });
-  eq(d.dir, 'forward');
-  eq(d.subText, '已经 372 天');
-});
-
-ok('生日起点超过十年时，不显示「已经一万天」', function () {
-  const d = info({ date: '1999-03-14', repeat: true, dir: 'backward' });
-  eq(d.dir, 'forward');
-  eq(d.mainText, '118');
-  eq(d.dirText, '还有');
-  eq(d.subText, '');
-});
-
-ok('日期在未来时，「已经」自动退回「还有」', function () {
-  const d = info({ date: '2027-03-14', repeat: true, dir: 'backward' });
-  eq(d.dir, 'forward');
-});
-
-ok('每年·当天 → 就是今天', function () {
-  const d = info({ date: '2020-11-16', repeat: true, dir: 'forward' });
-  eq(d.isToday, true);
-  eq(d.mainText, '今天');
-  eq(d.dirText, '就是');
+ok('每年重复从原始日期倒数，当天显示今天，次日倒数到明年', function () {
+  const birthday = { date: '2025-11-16', repeat: true, dir: 'backward' };
+  const before = time.dayInfo(birthday, new Date(2026, 10, 15));
+  deepEq([before.dir, before.dirText, before.mainText], ['forward', '还有', '1']);
+  const today = info(birthday);
+  deepEq([today.dir, today.dirText, today.mainText], ['forward', '就是', '今天']);
+  const after = time.dayInfo(birthday, new Date(2026, 10, 17));
+  deepEq([after.dir, after.dirText, after.mainText, after.weekdayText], ['forward', '还有', '364', '周二']);
 });
 
 ok('repeat 的日子显示「11月9日」，不重复显示完整年份', function () {

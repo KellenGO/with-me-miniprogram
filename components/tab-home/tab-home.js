@@ -277,14 +277,7 @@ Component({
     },
 
     summarizeMessages(messages, profile) {
-      let seenAt = 0;
-      try {
-        seenAt = typeof store.getMessageSeenAt === 'function'
-          ? store.getMessageSeenAt()
-          : (Number(wx.getStorageSync('message_seen_at')) || 0);
-      } catch (e) {
-        /* 本地读取失败时按未读处理 */
-      }
+      const { seenAt, openedIds } = store.getMessageReadState();
 
       let unreadCount = 0;
       let last = null;
@@ -293,7 +286,7 @@ Component({
       for (const message of messages || []) {
         const fromTa = message.from === 'ta' || message.who === 'ta';
         const at = Number(message.at);
-        if (fromTa && at > seenAt) unreadCount += 1;
+        if (fromTa && at > seenAt && !openedIds.has(message._id)) unreadCount += 1;
         // 同一时间的留言沿用原顺序，显示列表中靠后的那条。
         if ((at || 0) >= latestAt) {
           last = message;

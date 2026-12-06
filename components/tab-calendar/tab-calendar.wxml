@@ -42,7 +42,7 @@
 
       <view wx:elif="{{list.length > 0}}" class="day-list {{listAnimClass}}">
         <view wx:for="{{list}}" wx:key="_id"
-          class="day day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}} {{item.bgImageSrc ? 'day--has-bg' : ''}} {{item.pinnedAt ? 'day--pinned' : ''}}"
+          class="day day--{{item.info.dir}} press-soft {{item.info.isToday ? 'day--today' : ''}} {{item.bgImageSrc ? 'day--has-bg' : ''}}"
           data-index="{{index}}" bindtap="openEdit" bindlongpress="removeById" hover-class="none">
 
           <image wx:if="{{item.bgImageSrc}}" class="day__bg" src="{{item.bgImageSrc}}" mode="aspectFill" />
@@ -54,22 +54,16 @@
             <view class="day__left">
               <view class="day__heading">
                 <view class="day__title">{{item.title}}</view>
-                <view class="day__kind {{item.info.isToday ? 'day__kind--today' : 'day__kind--' + item.info.dir}}">{{item.info.isToday ? '今天' : (item.info.dir === 'backward' ? '纪念' : '倒数')}}</view>
+                <view wx:if="{{item.info.isToday}}" class="day__today">今天</view>
               </view>
 
               <view class="day__date">
                 <text>{{item.dateText}}</text>
                 <text class="day__wd">{{item.weekdayText}}</text>
-                <view wx:if="{{item.repeat}}" class="day__tag">
-                  <image class="day__tag-ic" src="/images/ic/repeat-{{myTint}}.png" mode="aspectFit" />
-                  <text>每年</text>
-                </view>
               </view>
-
-              <view wx:if="{{item.info.subText}}" class="day__sub">{{item.info.subText}}</view>
             </view>
 
-            <view class="day__right">
+            <view class="day__right" style="--day-digits: {{item.info.isToday ? 2 : item.info.mainText.length}};">
               <text class="day__dir">{{item.info.dirText}}</text>
               <view class="day__figures">
                 <text class="day__num">{{item.info.mainText}}</text>
@@ -125,7 +119,7 @@
         </view>
 
         <scroll-view class="cal-scroll sheet__scroll" scroll-y scroll-into-view="{{kbScrollTarget}}" scroll-with-animation>
-          <view class="cal-hero cal-hero--{{formDir}} {{formBgPreview ? 'cal-hero--has-bg' : ''}} press-soft" bindtap="chooseBgImage" aria-label="背景图片">
+          <view class="cal-hero cal-hero--{{previewInfo.dir}} {{formBgPreview ? 'cal-hero--has-bg' : ''}} press-soft" bindtap="chooseBgImage" aria-label="背景图片">
             <image wx:if="{{formBgPreview}}" class="cal-hero__bg" src="{{formBgPreview}}" mode="aspectFill" />
             <view wx:if="{{formBgPreview}}" class="cal-hero__scrim"></view>
 
@@ -147,22 +141,6 @@
             <input class="input" value="{{formTitle}}" maxlength="20" placeholder="生日、纪念日等"
               adjust-position="{{false}}" data-kb-target="kb-cal-title"
               bindinput="onTitleInput" bindfocus="onKbFocus" bindblur="onKbBlur" bindkeyboardheightchange="onKbHeightChange" />
-          </view>
-
-          <view class="field">
-            <view class="field__label">类型</view>
-            <view class="kinds">
-              <view class="kind kind--backward press {{formDir === 'backward' ? 'kind--on' : ''}}"
-                data-dir="backward" bindtap="pickDir">
-                <image class="kind__ic" src="/images/ic/heart-pink.png" mode="aspectFit" />
-                <text class="kind__name">纪念日</text>
-              </view>
-              <view class="kind kind--forward press {{formDir === 'forward' ? 'kind--on' : ''}}"
-                data-dir="forward" bindtap="pickDir">
-                <image class="kind__ic" src="/images/ic/hourglass-{{myTint}}.png" mode="aspectFit" />
-                <text class="kind__name">倒数日</text>
-              </view>
-            </view>
           </view>
 
           <view class="field">

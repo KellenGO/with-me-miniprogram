@@ -80,6 +80,20 @@ for (const skin of ['village', 'press', 'comic', 'fridge']) {
 }
 
 for (const skin of ['classic', 'village', 'press', 'comic', 'fridge']) {
+  const appearance = { skinKey: skin, conceptLayout: skin !== 'classic' };
+  const calendar = render('tab-calendar', fixtures.calendar, { ...appearance, tabs: [] });
+  assert.doesNotMatch(calendar, /纪念|倒数|每年/, skin + ' 的日子卡片仍有标签');
+  for (const content of ['她的生日', '3月14日', '118', '第一次见面', '今天']) {
+    assert.ok(calendar.includes(content), skin + ' 的日子卡片缺少 ' + content);
+  }
+  const editor = render('tab-calendar', fixtures['calendar-editing'], appearance);
+  for (const content of ['每年重复', 'onRepeatChange', 'spring-switch is-on', '她的生日 还有', 'cal-hero--forward']) {
+    assert.ok(editor.includes(content), skin + ' 日子编辑页缺少 ' + content);
+  }
+  assert.ok(!editor.includes('pickDir') && !editor.includes('"类型"'), skin + ' 日子编辑页仍有手动类型选择');
+}
+
+for (const skin of ['classic', 'village', 'press', 'comic', 'fridge']) {
   const footprints = [];
   for (const place of ['南京', '长沙', '武汉']) {
     footprints.unshift({ _id: place, place, date: '2026-11-23' });
@@ -152,7 +166,8 @@ for (const skin of ['village', 'press', 'comic', 'fridge', 'stickers']) {
   assert.ok(timeline.includes('"y":12'), skin + ' 应使用保存的配图取景');
   if (conceptLayout) {
     for (const part of ['title', 'text']) {
-      assert.ok(timeline.includes('"class":"entry__' + part + '","style":"font-family: WithMeHandwrite, serif;"'), skin + ' 的列表应使用记录字体');
+      const style = new RegExp('"class":"entry__' + part + '(?: [^"]*)?","style":"font-family: WithMeHandwrite, serif;"');
+      assert.match(timeline, style, skin + ' 的列表应使用记录字体');
     }
   }
 

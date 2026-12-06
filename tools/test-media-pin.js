@@ -511,48 +511,38 @@ async function main() {
     assert.strictEqual(saved.pinnedAt, 0);
   });
 
-  await check('复选框值转换为布尔值，类型选择独立于每年重复并保持保存与回填', async function () {
+  await check('日子按日期自动归类，每年重复可保存、回填和取消', async function () {
     const r = runtime();
     const calendar = r.page('calendar');
-    calendar.setData({ today: '2026-11-17' });
+    await calendar.refresh();
     calendar.openAdd();
-    calendar.setData({ formTitle: '今日纪念' });
-    // 不开启每年重复也可以直接切换为纪念日并保存
-    calendar.pickDir({ currentTarget: { dataset: { dir: 'backward' } } });
-    assert.strictEqual(calendar.data.formDir, 'backward');
+    calendar.onTitleInput({ detail: { value: '今日纪念' } });
+    assert.strictEqual(calendar.data.previewInfo.dir, 'backward');
     assert.strictEqual(calendar.data.formRepeat, false);
     await calendar.save();
     await calendar.refresh();
     assert.strictEqual(calendar.data.list[0].info.dir, 'backward');
+    assert.strictEqual(calendar.data.list[0].info.mainText, '今天');
 
     calendar.openEdit({ currentTarget: { dataset: { index: 0 } } });
-    assert.strictEqual(calendar.data.formDir, 'backward');
+    calendar.onDateChange({ detail: { value: '1999-03-14' } });
+    assert.strictEqual(calendar.data.previewInfo.dir, 'backward');
     calendar.onRepeatChange({ detail: { value: ['repeat'] } });
-    assert.strictEqual(calendar.data.formRepeat, true);
+    assert.strictEqual(calendar.data.previewInfo.dir, 'forward');
     await calendar.save();
     await calendar.refresh();
+    assert.deepStrictEqual(calendar.data.counts, { all: 1, backward: 0, forward: 1 });
     calendar.openEdit({ currentTarget: { dataset: { index: 0 } } });
     assert.strictEqual(calendar.data.formRepeat, true);
     calendar.onRepeatChange({ detail: { value: [] } });
-    assert.strictEqual(calendar.data.formRepeat, false);
+    assert.strictEqual(calendar.data.previewInfo.dir, 'backward');
     await calendar.save();
-    assert.strictEqual((await r.store.fetchAll('milestone'))[0].repeat, false);
-
-    // 手动选好倒数日后再改过去的日期，不会被覆盖成纪念日；若未开每年重复则提示校验
-    calendar.openAdd();
-    calendar.setData({ formTitle: '生日' });
-    calendar.pickDir({ currentTarget: { dataset: { dir: 'forward' } } });
-    calendar.onDateChange({ detail: { value: '1999-03-14' } });
-    assert.strictEqual(calendar.data.formDir, 'forward');
-    await calendar.save();
-    assert.strictEqual(r.toasts[r.toasts.length - 1], '过去日期选倒数日请开启每年重复');
-    calendar.onRepeatChange({ detail: { value: ['repeat'] } });
-    await calendar.save();
-    const all = await r.store.fetchAll('milestone');
-    const bday = all.find(function (x) { return x.title === '生日'; });
-    assert.ok(bday);
-    assert.strictEqual(bday.dir, 'forward');
-    assert.strictEqual(bday.repeat, true);
+    await calendar.refresh();
+    const [saved] = await r.store.fetchAll('milestone');
+    assert.strictEqual(saved.repeat, false);
+    assert.strictEqual(saved.date, '1999-03-14');
+    assert.strictEqual(saved.dir, undefined);
+    assert.deepStrictEqual(calendar.data.counts, { all: 1, backward: 1, forward: 0 });
   });
 
   await check('云端置顶保存失败时保留编辑草稿，列表原状态不变', async function () {
@@ -721,15 +711,20 @@ async function main() {
     assert.strictEqual(letter.data.exporting, false);
   });
 
-  await check('日子编辑页大图预览实时联动，相册单次选图上限提升至 20 张', async function () {
+  await check('首页与日子编辑预览的在一起天数一致，相册单次选图上限为 20 张', async function () {
     const r = runtime();
     const calendar = r.page('calendar');
-    calendar.setData({ today: '2026-11-17' });
+    calendar.setData({ today: '2026-12-06' });
     calendar.openAdd();
     calendar.onTitleInput({ detail: { value: '在一起' } });
     calendar.onDateChange({ detail: { value: '2025-11-02' } });
     assert.strictEqual(calendar.data.previewInfo.heading, '在一起 已经');
-    assert.strictEqual(calendar.data.previewInfo.mainText, '380');
+    const date = '2025-11-02';
+    const home = r.page('home');
+    home.render({ startDate: date }, [{ title: '在一起', date: date }], [], [], new Map(), [], [], undefined, new Date(2026, 11, 6));
+    assert.strictEqual(home.data.daysTogether, 399);
+    assert.strictEqual(home.data.nextMilestone.mainText, '399');
+    assert.strictEqual(calendar.data.previewInfo.mainText, '399');
 
     wx.getAppBaseInfo = function () { return { SDKVersion: '3.5.5' }; };
     const album = r.page('album-detail');
@@ -784,6 +779,34 @@ async function main() {
     assert.strictEqual(message.data.readList[2].timeText, '昨天 23:59');
     assert.strictEqual(r.store.getMessageSeenAt(), todaySameBucket);
     message.onUnload();
+  });
+
+  await check('乱序拆封后首页与重进留言页的未读一致，同时间的便签仍逐条拆封', async function () {
+    const r = runtime();
+    const t0 = Date.now() - 1000;
+    const first = await r.store.addItem('message', { from: 'ta', text: '第一张', at: t0 });
+    const second = await r.store.addItem('message', { from: 'ta', text: '第二张', at: t0 });
+    const newest = await r.store.addItem('message', { from: 'ta', text: '最新一张', at: t0 + 1 });
+    const message = r.page('message');
+    message.onLoad();
+    await message.refresh();
+    await message.unsealMsg({ currentTarget: { dataset: { id: newest._id } } });
+    message.onUnload();
+
+    const home = r.page('home');
+    assert.strictEqual(home.summarizeMessages(await r.store.fetchAll('message'), {}).unreadCount, 2);
+    const reopened = r.page('message');
+    reopened.onLoad();
+    await reopened.refresh();
+    assert.deepStrictEqual(new Set(reopened.data.unreadList.map((item) => item._id)), new Set([first._id, second._id]));
+    await reopened.unsealMsg({ currentTarget: { dataset: { id: reopened.data.unreadList[0]._id } } });
+    await reopened.refresh();
+    assert.strictEqual(reopened.data.unreadCount, 1);
+    assert.strictEqual(r.store.getMessageSeenAt(), 0);
+    await reopened.unsealMsg({ currentTarget: { dataset: { id: reopened.data.unreadList[0]._id } } });
+    assert.strictEqual(reopened.data.unreadCount, 0);
+    assert.strictEqual(r.store.getMessageSeenAt(), t0 + 1);
+    reopened.onUnload();
   });
 
   await check('留言页拆火漆触发原地揭封与 FLIP 平滑落位动效（零振动）', async function () {
@@ -983,6 +1006,63 @@ async function main() {
     assert.strictEqual(voice.getState().src, '');
     unsub();
     voice.resetPlaybackForTest();
+  });
+
+  await check('离开信笺后清理迟到的音频上传，并跳过晚返回的选音频结果', async function () {
+    const r = runtime();
+    const letter = await openLetter(r, { mode: 'compose' });
+    const manager = wx.getFileSystemManager();
+    let finishUpload;
+    wx.getFileSystemManager = () => ({
+      ...manager,
+      saveFile(options) { finishUpload = () => manager.saveFile(options); },
+    });
+    const uploading = letter.uploadVoiceFile('tmp/leaving.mp3', 12, '临时录音', 'mp3');
+    await tick();
+    letter.onUnload();
+    finishUpload();
+    await uploading;
+    assert.strictEqual(r.files.has('saved/tmp/leaving.mp3'), false);
+    assert.strictEqual(letter.data.formVoice, null);
+
+    const otherLetter = await openLetter(r, { mode: 'compose' });
+    let finishPicking;
+    wx.getFileSystemManager = () => manager;
+    wx.chooseMessageFile = () => new Promise((resolve) => { finishPicking = resolve; });
+    const picking = otherLetter.chooseLocalVoice();
+    otherLetter.onUnload();
+    finishPicking({ tempFiles: [{ path: 'tmp/picked.mp3', name: 'picked.mp3', size: 1024 }] });
+    await picking;
+    assert.strictEqual(r.files.has('saved/tmp/picked.mp3'), false);
+    assert.strictEqual(otherLetter.data.formVoice, null);
+  });
+
+  await check('保存信笺或足迹期间离开页面，留声文件按保存结果保留或清理', async function () {
+    for (const [kind, failed] of [['timeline', false], ['footprint', false], ['timeline', true]]) {
+      const r = runtime();
+      const editor = await openLetter(r, { mode: 'compose', kind });
+      if (kind === 'footprint') editor.setData({ formPlace: '公园' });
+      await editor.uploadVoiceFile('tmp/saving.mp3', 12, '散步录音', 'mp3');
+      const voiceUrl = editor.data.formVoice.url;
+      const method = kind === 'footprint' ? 'mutateFootprint' : 'addItem';
+      const runWrite = r.store[method];
+      let finishSave;
+      r.store[method] = function (...args) {
+        return new Promise((resolve, reject) => {
+          finishSave = failed ? () => reject(new Error('模拟本地写入失败')) : resolve;
+        }).then(() => runWrite(...args));
+      };
+      const saving = editor.submit();
+      await tick();
+      editor.onUnload();
+      assert.strictEqual(r.files.has(voiceUrl), true, kind + ' 保存完成前应保留音频');
+      finishSave();
+      await saving;
+      const saved = await r.store.fetchAll('timeline');
+      assert.strictEqual(saved.length, failed ? 0 : 1);
+      if (!failed) assert.strictEqual(saved[0].voiceUrl, voiceUrl);
+      assert.strictEqual(r.files.has(voiceUrl), !failed);
+    }
   });
 
   await check('信笺页录音录制/暂停/继续/终止、本地上传、纯留声保存与时光展示停播闭环（零振动）', async function () {

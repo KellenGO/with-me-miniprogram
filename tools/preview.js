@@ -374,6 +374,12 @@ const TAB_LIST = [
   { key: 'schedule', text: '课表' },
 ];
 
+function readStyles(file) {
+  return fs.readFileSync(file, 'utf8').replace(/@import\s+["']([^"']+\.wxss)["'];/g, function (_, src) {
+    return readStyles(path.resolve(path.dirname(file), src));
+  });
+}
+
 function build(name, fixture) {
   const page = fixture.page;
   const wxmlPath = TAB_COMPONENTS[page]
@@ -392,13 +398,10 @@ function build(name, fixture) {
 
   let body = renderChildren(tree.children, ctx);
 
-  let css = fs.readFileSync(path.join(ROOT, 'app.wxss'), 'utf8');
-  css = css.replace(/@import "(\.\/styles\/[^"]+\.wxss)";/g, function (_, file) {
-    return fs.readFileSync(path.join(ROOT, file), 'utf8');
-  });
+  let css = readStyles(path.join(ROOT, 'app.wxss'));
   const pageCss = PAGE_CSS[page];
   if (pageCss && fs.existsSync(path.join(ROOT, pageCss))) {
-    css += '\n' + fs.readFileSync(path.join(ROOT, pageCss), 'utf8');
+    css += '\n' + readStyles(path.join(ROOT, pageCss));
   }
   if (page === 'timeline' || page === 'letter') {
     css += '\n' + fs.readFileSync(path.join(ROOT, 'components', 'letter-card', 'letter-card.wxss'), 'utf8');

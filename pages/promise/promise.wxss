@@ -1,3 +1,5 @@
+@import "./concepts.wxss";
+
 /* 约定页：暖纸手账愿望券 + 拍立得成就墙 + 底部弹层 */
 
 .promise-page {

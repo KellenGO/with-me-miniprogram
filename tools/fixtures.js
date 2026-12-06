@@ -740,7 +740,6 @@ function day(over) {
       title: '',
       date: '2026-11-16',
       repeat: false,
-      dir: 'forward',
       note: '',
       dateText: '',
       weekdayText: '',
@@ -760,12 +759,12 @@ function mkDay(base) {
 }
 
 const dayItems = [
-  mkDay(day({ _id: 'm1', title: '她的生日', date: '1999-03-14', repeat: true, dir: 'forward', note: '记得提前藏礼物' })),
-  mkDay(day({ _id: 'm2', title: '在一起', date: '2025-11-09', repeat: true, dir: 'backward' })),
-  mkDay(day({ _id: 'm3', title: '一起去看海', date: '2027-01-20', repeat: false, dir: 'forward', note: '机票已买，住三晚' })),
-  mkDay(day({ _id: 'm4', title: '第一次见面', date: '2026-11-16', repeat: true, dir: 'backward' })),
-  mkDay(day({ _id: 'm5', title: '搬进新家', date: '2026-09-01', repeat: false, dir: 'backward' })),
-  mkDay(day({ _id: 'm6', title: '期末考试开始', date: '2026-12-28', repeat: false, dir: 'forward' })),
+  mkDay(day({ _id: 'm1', title: '她的生日', date: '1999-03-14', repeat: true, note: '记得提前藏礼物' })),
+  mkDay(day({ _id: 'm2', title: '在一起', date: '2025-11-09' })),
+  mkDay(day({ _id: 'm3', title: '一起去看海', date: '2027-01-20', note: '机票已买，住三晚' })),
+  mkDay(day({ _id: 'm4', title: '第一次见面', date: '2026-11-16' })),
+  mkDay(day({ _id: 'm5', title: '搬进新家', date: '2026-09-01' })),
+  mkDay(day({ _id: 'm6', title: '期末考试开始', date: '2026-12-28' })),
 ];
 
 const calendarFull = {
@@ -784,7 +783,6 @@ const calendarFull = {
   formTitle: '',
   formDate: '2026-11-16',
   formRepeat: false,
-  formDir: 'forward',
   formNote: '',
   today: '2026-11-16',
 };
@@ -1614,11 +1612,13 @@ module.exports = {
       page: 'calendar',
       data: Object.assign({}, calendarFull, {
         editing: true,
-        formId: '1',
-        formTitle: '一起去看海',
+        formId: dayItems[0]._id,
+        formTitle: dayItems[0].title,
+        formDate: dayItems[0].date,
         formRepeat: true,
         formBgImage: SAMPLE_BG,
         formBgPreview: SAMPLE_BG,
+        previewInfo: Object.assign({}, dayItems[0].info, { heading: dayItems[0].title + ' 还有' }),
       }),
     },
     'calendar-empty': { page: 'calendar', data: calendarEmpty },

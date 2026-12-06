@@ -229,6 +229,7 @@ Page({
   onLoad: function (query) {
     const q = query || {};
     const today = time.formatDate(new Date());
+    this._unloaded = false;
     this._uploadedVoices = [];
     this._savedVoiceUrl = '';
     this.setData({ today: today });
@@ -241,19 +242,17 @@ Page({
   },
 
   onUnload: function () {
+    this._unloaded = true;
     motion.clearTimers(this);
     this.clearVoiceTimer();
+    this.hideVoiceLoading();
     voice.stopPlayback();
     if (this.data.voiceRecordState !== 'idle' && this._recorder) {
       this._recordDiscarded = true;
       try { this._recorder.stop(); } catch (_) {}
     }
-    if (Array.isArray(this._uploadedVoices) && this._uploadedVoices.length) {
-      const saved = this._savedVoiceUrl || '';
-      this._uploadedVoices.forEach(function (url) {
-        if (url && url !== saved) images.remove(url).catch(function () {});
-      });
-      this._uploadedVoices = [];
+    if (!this.data.saving) {
+      this.cleanupUnusedVoices(this._savedVoiceUrl);
     }
   },
 
@@ -1354,12 +1353,14 @@ Page({
     this._recorderBound = true;
 
     recorder.onStart(() => {
+      if (this._unloaded) return;
       this._recordStartedAt = Date.now();
       this.startVoiceTimer();
       this.setData({ voiceRecordState: 'recording' });
     });
 
     recorder.onPause(() => {
+      if (this._unloaded) return;
       if (this._recordStartedAt) {
         this._recordAccumMs = (this._recordAccumMs || 0) + Math.max(0, Date.now() - this._recordStartedAt);
         this._recordStartedAt = 0;
@@ -1370,12 +1371,14 @@ Page({
     });
 
     recorder.onResume(() => {
+      if (this._unloaded) return;
       this._recordStartedAt = Date.now();
       this.startVoiceTimer();
       this.setData({ voiceRecordState: 'recording' });
     });
 
     recorder.onStop((res) => {
+      if (this._unloaded) return;
       this.clearVoiceTimer();
       const discarded = Boolean(this._recordDiscarded);
       this._recordDiscarded = false;
@@ -1398,7 +1401,7 @@ Page({
 
     if (typeof recorder.onInterruptionBegin === 'function') {
       recorder.onInterruptionBegin(() => {
-        if (this.data.voiceRecordState === 'recording') {
+        if (!this._unloaded && this.data.voiceRecordState === 'recording') {
           if (this._recordStartedAt) {
             this._recordAccumMs = (this._recordAccumMs || 0) + Math.max(0, Date.now() - this._recordStartedAt);
             this._recordStartedAt = 0;
@@ -1411,6 +1414,7 @@ Page({
     }
 
     recorder.onError(() => {
+      if (this._unloaded) return;
       const discarded = Boolean(this._recordDiscarded);
       this._recordDiscarded = false;
       this._recordStartedAt = 0;
@@ -1531,12 +1535,13 @@ Page({
   },
 
   chooseLocalVoice: async function () {
-    if (this.data.voiceUploading || this.data.voiceRecordState !== 'idle') return;
+    if (this._unloaded || this.data.voiceUploading || this.data.voiceRecordState !== 'idle') return;
     if (typeof wx === 'undefined' || typeof wx.chooseMessageFile !== 'function') {
       this.toast('当前版本暂不支持选择本地音频');
       return;
     }
     voice.stopPlayback();
+    this.setData({ voiceUploading: true });
     try {
       const res = await wx.chooseMessageFile({
         count: 1,
@@ -1544,7 +1549,7 @@ Page({
         extension: voice.ALLOWED_EXTS,
       });
       const file = res && res.tempFiles && res.tempFiles[0];
-      if (!file) return;
+      if (!file || this._unloaded) return;
       const check = voice.validateLocalAudio(file);
       if (!check.ok) {
         this.toast(check.error);
@@ -1553,21 +1558,32 @@ Page({
       const duration = await voice.probeDuration(file.path);
       await this.uploadVoiceFile(file.path, duration, check.name, check.ext);
     } catch (error) {
-      if (error && error.errMsg && error.errMsg.indexOf('cancel') >= 0) return;
+      if (this._unloaded || (error && /cancel/i.test(error.errMsg || ''))) return;
       console.error('[letter] 选择本地音频失败', error);
       this.toast('音频选择失败');
+    } finally {
+      if (!this._unloaded && this.data.voiceUploading) this.setData({ voiceUploading: false });
     }
   },
 
+  hideVoiceLoading: function () {
+    if (!this._voiceLoading) return;
+    this._voiceLoading = false;
+    wx.hideLoading();
+  },
+
   uploadVoiceFile: async function (tempPath, durationSec, name, ext) {
-    if (!tempPath) return;
-    this.setData({ voiceUploading: true });
-    let loadingShown = false;
+    if (!tempPath || this._unloaded) return;
+    if (!this.data.voiceUploading) this.setData({ voiceUploading: true });
     try {
       wx.showLoading({ title: '上传中', mask: true });
-      loadingShown = true;
+      this._voiceLoading = true;
       const cloudPath = voice.buildCloudPath(this.data.isFootprint, ext);
       const url = await images.save(tempPath, cloudPath);
+      if (this._unloaded) {
+        await images.remove(url).catch(console.warn);
+        return;
+      }
       if (!Array.isArray(this._uploadedVoices)) this._uploadedVoices = [];
       this._uploadedVoices.push(url);
       this.setData({
@@ -1579,11 +1595,12 @@ Page({
         },
       });
     } catch (error) {
+      if (this._unloaded) return;
       console.error('[letter] 音频上传失败', error);
       this.toast(voice.errorTitle(error));
     } finally {
-      if (loadingShown) wx.hideLoading();
-      this.setData({ voiceUploading: false });
+      this.hideVoiceLoading();
+      if (!this._unloaded) this.setData({ voiceUploading: false });
     }
   },
 
@@ -1611,6 +1628,12 @@ Page({
         return images.remove(url).catch(console.warn);
       }));
     }
+  },
+
+  cleanupVoiceAfterFailedSave: function (error) {
+    // 云端写入结果不确定时，保留文件以免删掉已入库记录引用的音频。
+    if (error && (error.code === 'CLOUD_TRANSPORT' || error.code === 'SPACE_CHANGED')) return;
+    this.cleanupUnusedVoices(this._savedVoiceUrl);
   },
 
   // ---------------- 保存与删除 ----------------
@@ -1668,6 +1691,7 @@ Page({
       this.cleanupUnusedVoices(payload.voiceUrl);
       wx.hideLoading();
       loadingShown = false;
+      if (this._unloaded) return;
       this.toast('已保存');
       if (this._openedAsEdit) {
         if (typeof wx.navigateBack === 'function') wx.navigateBack();
@@ -1680,7 +1704,7 @@ Page({
             .concat(record.voiceUrl ? [record.voiceUrl] : [])
             .filter(Boolean);
           const mediaUrls = await store.getMediaUrls(mediaIds);
-          this.fillFromRecord(record, profile, false, mediaUrls);
+          if (!this._unloaded) this.fillFromRecord(record, profile, false, mediaUrls);
         } catch (reloadErr) {
           console.warn('[letter] 保存后刷新展示失败', reloadErr);
         }
@@ -1688,9 +1712,13 @@ Page({
     } catch (error) {
       if (loadingShown) wx.hideLoading();
       console.error('[letter] 保存失败', error);
+      if (this._unloaded) {
+        this.cleanupVoiceAfterFailedSave(error);
+        return;
+      }
       this.toast('保存失败');
     } finally {
-      this.setData({ saving: false });
+      if (!this._unloaded) this.setData({ saving: false });
     }
   },
 
@@ -1752,6 +1780,7 @@ Page({
       this.cleanupUnusedVoices(shared.voiceUrl);
       wx.hideLoading();
       loadingShown = false;
+      if (this._unloaded) return;
       this.toast('已保存');
       if (this._openedAsEdit) {
         if (typeof wx.navigateBack === 'function') wx.navigateBack();
@@ -1770,20 +1799,24 @@ Page({
           .concat(record.voiceUrl ? [record.voiceUrl] : [])
           .filter(Boolean);
         const mediaUrls = mediaIds.length ? await store.getMediaUrls(mediaIds) : new Map();
-        this.fillFromRecord(record, profile, false, mediaUrls);
+        if (!this._unloaded) this.fillFromRecord(record, profile, false, mediaUrls);
       } catch (reloadErr) {
         console.warn('[letter] 足迹保存后刷新展示失败', reloadErr);
       }
     } catch (error) {
       if (loadingShown) wx.hideLoading();
       console.error('[letter] 足迹保存失败', error);
+      if (this._unloaded) {
+        this.cleanupVoiceAfterFailedSave(error);
+        return;
+      }
       if (error && error.code === 'FOOTPRINT_CONFLICT') {
         this.toast('足迹已被对方更新，请返回刷新');
         return;
       }
       this.toast((error && error.message) || '保存失败');
     } finally {
-      this.setData({ saving: false });
+      if (!this._unloaded) this.setData({ saving: false });
     }
   },
 
