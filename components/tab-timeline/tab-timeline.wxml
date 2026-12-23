@@ -104,7 +104,7 @@
                       <image wx:if="{{item.whoAvatar}}" class="avatar__img" src="{{item.whoAvatar}}" mode="aspectFill" />
                       <text wx:else>{{item.initial}}</text>
                     </view>
-                    <text class="wall-item__date">{{g.isPinned ? (item.dateFormatted || item.dateHuman || item.date) : item.dateHuman}}</text>
+                    <text class="wall-item__date">{{g.isPinned ? (item.dateDot || item.dateFormatted || item.dateHuman || item.date) : item.dateHuman}}</text>
                     <text wx:if="{{item.moodEmoji}}" class="wall-item__mood">{{item.moodEmoji}}</text>
                     <view class="wall-item__marks">
                       <image wx:if="{{item.hasVoice}}" class="wall-item__mark" src="/images/ic/mic-{{myTint}}.png" mode="aspectFit" aria-label="含录音" />
