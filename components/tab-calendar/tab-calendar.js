@@ -164,12 +164,16 @@ Component({
         this.setData(patch);
       }
       try {
+        // 列表、背景图和排序偏好必须属于同一空间。切换后丢弃旧结果并重新加载。
+        const key = sortStorageKey();
         const raw = await store.fetchAll('milestone');
         if (this._detached || seq !== this._refreshSeq) return;
+        if (key !== sortStorageKey()) return this.refresh();
         const mediaUrls = await store.getMediaUrls(raw.map(function (m) {
           return m && m.bgImage;
         }));
         if (this._detached || seq !== this._refreshSeq) return;
+        if (key !== sortStorageKey()) return this.refresh();
         const all = [];
         for (let i = 0; i < raw.length; i += 1) {
           const m = raw[i];
@@ -183,7 +187,6 @@ Component({
           }));
         }
 
-        const key = sortStorageKey();
         this.cancelSortDrag();
         if (this._sortKey !== key) this.closeSortMenu();
         this._sortKey = key;
