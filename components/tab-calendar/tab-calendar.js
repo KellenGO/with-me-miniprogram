@@ -350,10 +350,13 @@ Component({
       const drag = this._dayDrag;
       if (!drag || drag.settling) return;
       const touch = (e.changedTouches || []).find(candidate => candidate.identifier === drag.touchId);
-      if (touch && Number.isFinite(touch.clientY)) {
-        drag.y = touch.clientY;
-        this.updateSortDrag(drag);
+      // 只有原触点正常松开才保存，避免沿用上一次移动的落点。
+      if (!touch || !Number.isFinite(touch.clientY)) {
+        this.cancelSortDrag();
+        return;
       }
+      drag.y = touch.clientY;
+      this.updateSortDrag(drag);
       const { from, to, rects } = drag;
       if (from !== to) {
         const ids = drag.list.map(item => item._id);
